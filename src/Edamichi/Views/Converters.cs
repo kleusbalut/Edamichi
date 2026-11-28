@@ -14,6 +14,18 @@ public sealed class ShortShaConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>数値 (ピクセル) を左だけの余白 (Thickness) にする。</summary>
+public sealed class LeftMarginConverter : IValueConverter
+{
+    public static readonly LeftMarginConverter Instance = new();
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        new System.Windows.Thickness(value is double d ? d : 0, 0, 0, 0);
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>
 /// ツールチップの中身が文字列のときだけ折り返しの TextBlock で表示する。
 /// (i) のように要素を入れたツールチップは、その要素をそのまま表示する。

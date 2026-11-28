@@ -472,7 +472,7 @@ public sealed class GitRepo
         {
             try
             {
-                var full = System.IO.Path.Combine(Root, path.Replace('/', '\\'));
+                var full = System.IO.Path.Combine(Root, path.Replace('/', System.IO.Path.DirectorySeparatorChar));
                 var size = new FileInfo(full).Length;
                 await using var fs = File.OpenRead(full);
                 var buf = new byte[(int)Math.Min(size, maxBytes)];

@@ -25,7 +25,7 @@ public static class AccountIdentities
             if (settings.IdentityFor(host, user) is { IsComplete: true } again) return again;
             CommitIdentity? id = null;
             // 既定のアカウントは、今まで git が使っていた名前とメールを引き継ぐ (テストでは実際の設定を読まない)
-            if (!App.TestMode && string.Equals(settings.DefaultAccountFor(host), user, StringComparison.OrdinalIgnoreCase))
+            if (!AppEnv.TestMode && string.Equals(settings.DefaultAccountFor(host), user, StringComparison.OrdinalIgnoreCase))
                 id = await FromGitGlobalAsync();
             id ??= await FromGitHubAsync(host, user);
             if (id == null) return null;
@@ -49,8 +49,8 @@ public static class AccountIdentities
     /// <summary>そのアカウントのトークン (gh から取得、保存しない) で GitHub のプロフィールを読む。</summary>
     public static async Task<CommitIdentity?> FromGitHubAsync(string host, string user)
     {
-        if (App.GitHubApiOverride is { } api) return await FromApiAsync(host, api, "test-" + user);
-        if (App.TestMode) return null;
+        if (AppEnv.GitHubApiOverride is { } api) return await FromApiAsync(host, api, "test-" + user);
+        if (AppEnv.TestMode) return null;
         var r = await GhCli.RunAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             new[] { "auth", "token", "--hostname", host, "--user", user });
         var token = r.Ok ? r.Stdout.Trim() : "";

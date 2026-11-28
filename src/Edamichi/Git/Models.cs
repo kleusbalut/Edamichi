@@ -140,12 +140,13 @@ public sealed class FileItem
     public bool IsConflict => Status == 'U';
 
     public string FileName => System.IO.Path.GetFileName(Path.TrimEnd('/'));
+    /// <summary>フォルダの部分 ("src/Login")。ルート直下なら空。OS によらず "/" で区切る (Linux 版でも同じ結果にするため)。</summary>
     public string Directory
     {
         get
         {
-            var d = System.IO.Path.GetDirectoryName(Path.Replace('/', '\\'));
-            return string.IsNullOrEmpty(d) ? "" : d.Replace('\\', '/');
+            int i = Path.LastIndexOf('/');
+            return i > 0 ? Path[..i] : "";
         }
     }
     /// <summary>パスを含めて表示するときの前の部分 ("src/Login/")。ルート直下なら空。</summary>
@@ -158,6 +159,17 @@ public sealed class FileItem
     public string ToolTip => OrigPath != null ? $"{OrigPath} → {Path}" : Path;
     /// <summary>ツリー表示での字下げ (ピクセル)。一覧の表示用。</summary>
     public double TreeIndent { get; set; }
+
+    /// <summary>git status の 1 行から、未ステージ (staged = false) / ステージ済みの一覧の行を作る。</summary>
+    public static FileItem FromStatus(StatusEntry e, bool staged) => staged
+        ? new FileItem { Path = e.Path, OrigPath = e.OrigPath, Status = e.Index, Staged = true }
+        : new FileItem
+        {
+            Path = e.Path,
+            Status = e.IsUntracked ? '?' : e.IsConflict ? 'U' : e.Work,
+            ConflictCode = e.IsConflict ? $"{e.Index}{e.Work}" : null,
+            Staged = false,
+        };
 }
 
 public sealed class CommitDetail

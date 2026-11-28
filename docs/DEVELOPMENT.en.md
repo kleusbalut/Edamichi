@@ -14,15 +14,23 @@ How to build, test and take screenshots of Edamichi, and how the source is organ
 
 ```
 Edamichi.sln              Solution (app and tests)
-src/Edamichi/             The app (WPF / .NET 8)
-  Git/                    git CLI wrapper; parsing of log, status and diffs
-  GitHub/                 GitHub API, notifications, accounts
-  Graph/                  Commit graph lane assignment (GraphBuilder) and drawing (GraphCell)
-  Views/                  RepoView (main screen), DiffView, sidebar, preview rendering
+src/Edamichi/             The app (Windows version; WPF / .NET 8)
+  Git/                    git CLI wrapper; parsing of log, status and diffs (linked into Edamichi.Core)
+  GitHub/                 GitHub API, notifications, accounts (linked into Edamichi.Core)
+  Graph/                  Commit graph lane assignment (GraphBuilder; linked into Edamichi.Core) and drawing (GraphCell)
+  Views/                  RepoView (main screen), DiffView, sidebar, preview rendering (IntegratePreview). IntegrateScenario and RelativeTime are linked into Edamichi.Core
   Dialogs/                Code-built dialogs (PromptDialog) and others
   Themes/                 Colors.Dark.xaml / Colors.Light.xaml (same keys in both) and Controls.xaml (shared styles)
   Assets/                 App icon
-  Terms.cs                English / Japanese Git terms and their explanations (UI text is written in Japanese; T() swaps only the terms)
+  Localization/           English translations (Strings.en.resx; linked into Edamichi.Core)
+  Loc.cs / Terms.cs       UI language, and English / Japanese Git terms with explanations (UI text is written in Japanese; T() swaps only the terms. Linked into Edamichi.Core)
+  Settings.cs             Settings (settings.json; linked into Edamichi.Core)
+  TermsMarkup.cs          {l:T …} / {l:Tip …} for XAML
+src/Edamichi.Core/        Project for the UI-independent code (.NET 8, any OS), shared by the Windows and Linux versions.
+                          Most sources stay in src/Edamichi and are linked into this project (the Windows project excludes them with Compile Remove)
+  Views/IntegrateFrames.cs  The preview model (PFrame etc.)
+  AppEnv.cs               Startup flags the core needs (test mode etc.; set by the app)
+src/Edamichi.Linux/       Linux version (experimental; Avalonia / .NET 8). See "Linux version" below
 tests/Edamichi.UiTests/   UI tests that start the app and drive it (FlaUI)
 tests/Edamichi.SelfTest/  Headless tests for the git layer, preview calculations and GitHub integration (fake API)
 tools/
@@ -236,13 +244,26 @@ If `%APPDATA%\Sprig` (the app's former name) exists and `%APPDATA%\Edamichi` doe
 
 ## UI language (Japanese / English)
 
-UI text is written in Japanese and wrapped in `L("…")` / `L($"…{x}…")` (`Loc.cs`). In the English UI it is replaced with the translation from the .NET resource `src/Edamichi/Localization/Strings.en.resx` (name = the Japanese text, value = English; built into the satellite assembly `en/Edamichi.resources.dll`); text without a translation stays in Japanese.
+UI text is written in Japanese and wrapped in `L("…")` / `L($"…{x}…")` (`src/Edamichi/Loc.cs`, linked into Edamichi.Core). In the English UI it is replaced with the translation from the .NET resource `src/Edamichi/Localization/Strings.en.resx` (name = the Japanese text, value = English; linked into Edamichi.Core and built into the satellite assembly `en/Edamichi.Core.resources.dll`); text without a translation stays in Japanese.
 
 - For interpolated strings, the key is the text with the holes turned into `{0}` `{1}` … (e.g. `L($"{n} 件のコミット")` → key `"{0} 件のコミット"`). The translation uses the same numbers to fill in the values (the order may change)
 - In XAML, use `Text="{l:T '日本語'}"`. When the same Japanese text needs different English in different places, use `{l:T ブランチ, En='Branches'}` / `Pick("ブランチ", "Branches")`
 - The language is decided at startup (on first launch: Japanese if Windows is set to Japanese, English otherwise; change it in Settings → Appearance → Language, takes effect after a restart)
 - When you add or change text, add the translation to `Strings.en.resx` too (you can edit it with the resx editor in Visual Studio, for example). The self test section "英語の画面 (訳)" finds text without a translation and mismatched `{0}` placeholders
 - To list the text that had no translation in the running app, start it with the environment variable `EDAMICHI_LOC_MISSING` set to a file name; the list is written on exit
+
+## Linux version (experimental)
+
+`src/Edamichi.Linux` is a Linux version whose UI is rebuilt with [Avalonia](https://avaloniaui.net/). Git operations, graph lane assignment and the merge / rebase preview calculation come from `Edamichi.Core`, shared with the Windows version; the Linux project contains only the UI. Most Core sources stay in `src/Edamichi` and are linked into the Core project. See the Japanese guide ([DEVELOPMENT.md](DEVELOPMENT.md), "Linux 版") for the full list of features and limitations.
+
+```bash
+dotnet build src/Edamichi.Linux -c Release
+dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>
+# screenshot without a display (same options as the Windows version: --view changes, --dialog merge:main, --run-dialog, --lang en …)
+xvfb-run -a dotnet src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll --screenshot out.png <repo>
+```
+
+Main limitations: the preview shows only the result (no animation), there is no conflict resolution screen, and tabs, GitHub integration, the file browser, stash / worktree / undo, hunk / line staging, the light theme and the settings screen are not available.
 
 ## Environment variables
 

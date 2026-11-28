@@ -22,8 +22,9 @@ public partial class App : Application
     public static string? ScreenshotDialog { get; private set; }
     /// <summary>テスト用: --dialog で開いたダイアログを既定の選択のまま実行する。</summary>
     public static bool TestRunDialog { get; private set; }
+    // TestMode / UiTest / GitHubApiOverride / GitHubRepoOverride は画面に依存しない部分 (Edamichi.Core) からも参照するので、値は AppEnv に置く
     /// <summary>テスト用: GitHub API の URL を差し替える (ローカルの偽サーバー)。</summary>
-    public static string? GitHubApiOverride { get; private set; }
+    public static string? GitHubApiOverride { get => AppEnv.GitHubApiOverride; private set => AppEnv.GitHubApiOverride = value; }
     /// <summary>テスト用: ファイル名の表示方法 (name / full)。</summary>
     public static string? PathModeOverride { get; private set; }
     /// <summary>テスト用: 開いたリポジトリで使うアカウント (リポジトリごとの設定の代わり)。</summary>
@@ -31,7 +32,7 @@ public partial class App : Application
     /// <summary>テスト用: Edamichi の既定のアカウント (github.com)。</summary>
     public static string? TestDefaultAccount { get; private set; }
     /// <summary>テスト用: GitHub のリポジトリ (owner/name) を指定する。</summary>
-    public static string? GitHubRepoOverride { get; private set; }
+    public static string? GitHubRepoOverride { get => AppEnv.GitHubRepoOverride; private set => AppEnv.GitHubRepoOverride = value; }
     /// <summary>テスト用: pulls[:番号] / issues[:番号] / pulls:番号:files を開いて撮影する。</summary>
     public static string? ScreenshotGitHubView { get; private set; }
     /// <summary>テスト用: 自分の作業の絞り込み (review / author / assignee)。</summary>
@@ -86,7 +87,7 @@ public partial class App : Application
     /// --ui-test: UI テスト (tests/Edamichi.UiTests) から操作される。テストモード (偽の gh・設定を読まない) のまま、
     /// ウィンドウを画面に出して前面に表示する (撮影用のテストモードは画面外に置く)。
     /// </summary>
-    public static bool UiTest { get; private set; }
+    public static bool UiTest { get => AppEnv.UiTest; private set => AppEnv.UiTest = value; }
 
     /// <summary>--diff-editor vscode (テスト用: 差分を表示するエディタ)。</summary>
     public static string? DiffEditorOverride { get; private set; }
@@ -110,7 +111,7 @@ public partial class App : Application
         md.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Edamichi;component/Themes/Controls.xaml") });
         Graph.GraphCell.RefreshTheme();
     }
-    public static bool TestMode { get; private set; }
+    public static bool TestMode { get => AppEnv.TestMode; private set => AppEnv.TestMode = value; }
 
     protected override void OnStartup(StartupEventArgs e)
     {

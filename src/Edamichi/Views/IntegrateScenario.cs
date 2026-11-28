@@ -22,6 +22,53 @@ public sealed class IntegrateData
     public string? CurUpstreamSha { get; init; }
     /// <summary>リベースで作り直される、プッシュ済みのコミットの数。</summary>
     public int Published { get; init; }
+
+    /// <summary>いまのブランチ cur と相手 other のコミットを読む (自分だけ・相手だけ・共通の祖先・プッシュ済みの数)。</summary>
+    public static async Task<IntegrateData> LoadAsync(GitRepo repo, RefsSnapshot refs, BranchInfo cur, string other)
+    {
+        var mineTask = repo.ListCommitsAsync(3, $"{other}..HEAD");
+        var mineCountTask = repo.CountCommitsAsync($"{other}..HEAD");
+        var incTask = repo.ListCommitsAsync(3, $"HEAD..{other}");
+        var incCountTask = repo.CountCommitsAsync($"HEAD..{other}");
+        var baseTask = repo.MergeBaseAsync("HEAD", other);
+        await Task.WhenAll(mineTask, mineCountTask, incTask, incCountTask, baseTask);
+        int published = 0;
+        if (cur.Upstream != null && mineCountTask.Result > 0 && cur.Upstream != other)
+        {
+            var unpublished = await repo.CountCommitsAsync("HEAD", "^" + other, "^" + cur.Upstream);
+            published = Math.Max(0, mineCountTask.Result - unpublished);
+        }
+        return new IntegrateData
+        {
+            Cur = cur.Name,
+            Other = other,
+            OtherRemote = refs.Remotes.Any(r => r.Name == other),
+            Mine = mineTask.Result,
+            MineCount = mineCountTask.Result,
+            Incoming = incTask.Result,
+            IncomingCount = incCountTask.Result,
+            Base = baseTask.Result,
+            CurUpstream = cur.Upstream,
+            CurUpstreamSha = cur.Upstream != null ? refs.Remotes.FirstOrDefault(r => r.Name == cur.Upstream)?.Sha : null,
+            Published = published,
+        };
+    }
+
+    /// <summary>
+    /// 「入れる」で切り替える先のローカルブランチ。相手がリモートブランチなら、それを追跡しているローカルブランチ。
+    /// 使えなければ null と理由。
+    /// </summary>
+    public static (string? Local, string? Reason) DeliverTarget(RefsSnapshot refs, string other, BranchInfo cur)
+    {
+        var local = refs.Locals.FirstOrDefault(b => b.Name == other)
+                    ?? refs.Locals.FirstOrDefault(b => b.Upstream == other)
+                    ?? refs.Locals.FirstOrDefault(b => other.EndsWith("/" + b.Name) && refs.Remotes.Any(r => r.Name == other));
+        if (local == null) return (null, L($"{other} のローカルブランチがないため、切り替えて取り込めません"));
+        if (local.Name == cur.Name) return (null, L("相手がいまのブランチと同じです"));
+        if (refs.Worktrees.FirstOrDefault(w => !w.IsCurrent && w.Branch == local.Name) is { } wt)
+            return (null, L($"{local.Name} はワークツリー {wt.Name} でチェックアウト中です (そちらで取り込んでください)"));
+        return (local.Name, null);
+    }
 }
 
 public enum IntegrateGoal { Follow, Deliver }

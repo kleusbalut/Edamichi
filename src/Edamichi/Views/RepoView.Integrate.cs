@@ -36,50 +36,10 @@ public partial class RepoView
         return candidates[0];
     }
 
-    /// <summary>
-    /// 「入れる」で切り替える先のローカルブランチ。相手がリモートブランチなら、それを追跡しているローカルブランチ。
-    /// 使えなければ null と理由。
-    /// </summary>
-    private (string? Local, string? Reason) DeliverTarget(string other, BranchInfo cur)
-    {
-        var local = _refs.Locals.FirstOrDefault(b => b.Name == other)
-                    ?? _refs.Locals.FirstOrDefault(b => b.Upstream == other)
-                    ?? _refs.Locals.FirstOrDefault(b => other.EndsWith("/" + b.Name) && _refs.Remotes.Any(r => r.Name == other));
-        if (local == null) return (null, L($"{other} のローカルブランチがないため、切り替えて取り込めません"));
-        if (local.Name == cur.Name) return (null, L("相手がいまのブランチと同じです"));
-        if (WorktreeOf(local.Name) is { } wt) return (null, L($"{local.Name} はワークツリー {wt.Name} でチェックアウト中です (そちらで取り込んでください)"));
-        return (local.Name, null);
-    }
+    /// <summary>「入れる」で切り替える先のローカルブランチ (計算は Edamichi.Core の IntegrateData)。</summary>
+    private (string? Local, string? Reason) DeliverTarget(string other, BranchInfo cur) => IntegrateData.DeliverTarget(_refs, other, cur);
 
-    private async Task<IntegrateData> LoadIntegrateDataAsync(BranchInfo cur, string other)
-    {
-        var mineTask = Repo.ListCommitsAsync(3, $"{other}..HEAD");
-        var mineCountTask = Repo.CountCommitsAsync($"{other}..HEAD");
-        var incTask = Repo.ListCommitsAsync(3, $"HEAD..{other}");
-        var incCountTask = Repo.CountCommitsAsync($"HEAD..{other}");
-        var baseTask = Repo.MergeBaseAsync("HEAD", other);
-        await Task.WhenAll(mineTask, mineCountTask, incTask, incCountTask, baseTask);
-        int published = 0;
-        if (cur.Upstream != null && mineCountTask.Result > 0 && cur.Upstream != other)
-        {
-            var unpublished = await Repo.CountCommitsAsync("HEAD", "^" + other, "^" + cur.Upstream);
-            published = Math.Max(0, mineCountTask.Result - unpublished);
-        }
-        return new IntegrateData
-        {
-            Cur = cur.Name,
-            Other = other,
-            OtherRemote = _refs.Remotes.Any(r => r.Name == other),
-            Mine = mineTask.Result,
-            MineCount = mineCountTask.Result,
-            Incoming = incTask.Result,
-            IncomingCount = incCountTask.Result,
-            Base = baseTask.Result,
-            CurUpstream = cur.Upstream,
-            CurUpstreamSha = cur.Upstream != null ? _refs.Remotes.FirstOrDefault(r => r.Name == cur.Upstream)?.Sha : null,
-            Published = published,
-        };
-    }
+    private Task<IntegrateData> LoadIntegrateDataAsync(BranchInfo cur, string other) => IntegrateData.LoadAsync(Repo, _refs, cur, other);
 
     private async Task IntegrateAsync(string? target, bool rebase, bool deliver = false)
     {

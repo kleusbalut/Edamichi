@@ -136,7 +136,7 @@ public sealed class Settings
 
     public void Save()
     {
-        if (App.TestMode && !App.UiTest) return;   // UI テストでは、テスト用の保存先 (EDAMICHI_SETTINGS_DIR) に保存して確かめる
+        if (AppEnv.TestMode && !AppEnv.UiTest) return;   // UI テストでは、テスト用の保存先 (EDAMICHI_SETTINGS_DIR) に保存して確かめる
         try
         {
             Directory.CreateDirectory(Dir);
@@ -190,4 +190,13 @@ public sealed class Settings
         RecentRepos.Insert(0, path);
         if (RecentRepos.Count > 20) RecentRepos.RemoveRange(20, RecentRepos.Count - 20);
     }
+}
+
+/// <summary>設定に保存するタブのグループ。</summary>
+public sealed class TabGroupSetting
+{
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "blue";
+    public bool Collapsed { get; set; }
+    public List<string> Paths { get; set; } = new();
 }
