@@ -54,6 +54,8 @@ public class PromptDialog : Window
             _ok.BorderBrush = _ok.Background;
         }
         _ok.Click += (_, _) => Accept();
+        // UI テスト (tests/Edamichi.UiTests) から探すための名前
+        System.Windows.Automation.AutomationProperties.SetAutomationId(_ok, "OkButton");
         var cancel = new Button
         {
             Content = L("キャンセル"),
@@ -62,6 +64,7 @@ public class PromptDialog : Window
             Margin = new Thickness(8, 0, 0, 0),
             Style = (Style)Application.Current.FindResource("FlatButton"),
         };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(cancel, "CancelButton");
         buttons.Children.Add(_ok);
         buttons.Children.Add(cancel);
         footer.Child = buttons;

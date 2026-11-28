@@ -113,7 +113,16 @@ public partial class MainWindow : Window
         RepoView.AccountsForHost = host => _ghAccounts.Where(a => a.Ok && string.Equals(a.Host, host, StringComparison.OrdinalIgnoreCase)).Select(a => a.User).ToList();
         RepoView.IdentitiesChanged = RefreshIdentitiesAsync;
 
-        if (App.TestMode)
+        if (App.UiTest)
+        {
+            // UI テスト: 画面に出して操作できるようにする (大きさは撮影と同じ)
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = 0;
+            Top = 0;
+            Width = 1400;
+            Height = 860;
+        }
+        else if (App.TestMode)
         {
             // テスト時は前面に出さない (テーマ切替で作り直したウィンドウも同じ)
             ShowActivated = false;

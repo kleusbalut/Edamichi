@@ -82,6 +82,12 @@ public partial class App : Application
     /// <summary>テスト用: ローカル変更の差分で変更行を n 行選択してから撮影する。</summary>
     public static int ScreenshotSelectLines { get; private set; }
 
+    /// <summary>
+    /// --ui-test: UI テスト (tests/Edamichi.UiTests) から操作される。テストモード (偽の gh・設定を読まない) のまま、
+    /// ウィンドウを画面に出して前面に表示する (撮影用のテストモードは画面外に置く)。
+    /// </summary>
+    public static bool UiTest { get; private set; }
+
     /// <summary>--diff-editor vscode (テスト用: 差分を表示するエディタ)。</summary>
     public static string? DiffEditorOverride { get; private set; }
 
@@ -142,6 +148,7 @@ public partial class App : Application
             else if (a == "--try-merge" && i + 1 < e.Args.Length) ScreenshotTryMerge = e.Args[++i];
             else if (a == "--conflict-index" && i + 1 < e.Args.Length) ScreenshotConflictIndex = int.Parse(e.Args[++i]);
             else if (a == "--select-lines" && i + 1 < e.Args.Length) ScreenshotSelectLines = int.Parse(e.Args[++i]);
+            else if (a == "--ui-test") UiTest = true;
             else if (a == "--diff-editor" && i + 1 < e.Args.Length) DiffEditorOverride = e.Args[++i];
             else if (a == "--lang" && i + 1 < e.Args.Length) LanguageOverride = e.Args[++i].ToLowerInvariant();
             else if (a == "--terms" && i + 1 < e.Args.Length) TermsOverride = e.Args[++i].ToLowerInvariant() != "ja";
@@ -158,7 +165,7 @@ public partial class App : Application
             else if (a == "--issue-template" && i + 1 < e.Args.Length) TestIssueTemplate = int.Parse(e.Args[++i]);
             else if (!a.StartsWith("--")) StartupRepos.Add(a);
         }
-        TestMode = ScreenshotPath != null || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";
+        TestMode = ScreenshotPath != null || UiTest || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";
         var settings = TestMode ? new Settings() : Settings.Load();
         // 画面の言語は、ほかのクラスが文言を作るより先に決める (static な一覧なども L() で作るため)。
         // 初回は OS の表示言語から決めて保存する (日本語以外は英語)。テストは既定で日本語

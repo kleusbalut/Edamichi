@@ -14,6 +14,12 @@ public sealed class Settings
     /// </summary>
     private static string PrepareDir()
     {
+        // テスト用: 設定の保存先を切り替える (UI テストで本物の設定を使わない)
+        if (Environment.GetEnvironmentVariable("EDAMICHI_SETTINGS_DIR") is { Length: > 0 } custom)
+        {
+            try { Directory.CreateDirectory(custom); } catch { }
+            return custom;
+        }
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         var dir = Path.Combine(appData, "Edamichi");
         var legacy = Path.Combine(appData, "Sprig");
