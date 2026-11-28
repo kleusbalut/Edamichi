@@ -547,6 +547,54 @@ public sealed class GitRepo
 
     public Task StageAllAsync() => ExecAsync("add", "-A");
 
+    /// <summary>paths のうち、属性 filter=lfs (Git LFS で管理) のファイル。git check-attr を 1 回だけ実行する。</summary>
+    public async Task<HashSet<string>> GetLfsPathsAsync(IEnumerable<string> paths)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        var list = paths.ToList();
+        if (list.Count == 0) return set;
+        var input = System.Text.Encoding.UTF8.GetBytes(string.Join("\0", list) + "\0");
+        var r = await RunCoreAsync(new[] { "check-attr", "-z", "--stdin", "filter" }, input, quiet: true);
+        if (!r.Ok) return set;
+        foreach (var (path, value) in ParseCheckAttr(r.Stdout))
+            if (value == "lfs") set.Add(path);
+        return set;
+    }
+
+    /// <summary>git check-attr -z の出力 (パス NUL 属性 NUL 値 NUL の繰り返し) を読む。</summary>
+    public static IEnumerable<(string Path, string Value)> ParseCheckAttr(string stdout)
+    {
+        var p = stdout.Split('\0');
+        for (int i = 0; i + 2 < p.Length; i += 3) yield return (p[i], p[i + 2]);
+    }
+
+    /// <summary>Git LFS (git lfs) が使えるか。</summary>
+    public async Task<bool> HasLfsAsync() => (await ProbeAsync("lfs", "version")).Ok;
+
+    /// <summary>
+    /// パターンを Git LFS で管理する (.gitattributes に書く)。
+    /// フィルターの設定 (git lfs install) がまだなら、このリポジトリにだけ設定する。
+    /// </summary>
+    public async Task LfsTrackAsync(IEnumerable<string> patterns)
+    {
+        if (!(await ProbeAsync("config", "--get", "filter.lfs.clean")).Ok)
+            await ExecAsync("lfs", "install", "--local");
+        await ExecAsync(Concat(new[] { "lfs", "track", "--" }, patterns));
+    }
+
+    /// <summary>追跡しているファイルのうち、.gitignore のパターン patterns に一致するもの (無視するつもりでも追跡が続くファイル)。</summary>
+    public async Task<List<string>> ListTrackedIgnoredAsync(IEnumerable<string> patterns)
+    {
+        var args = new List<string> { "ls-files", "-z", "-c", "-i" };
+        args.AddRange(patterns.Select(p => "--exclude=" + p));
+        if (args.Count == 4) return new List<string>();
+        var r = await QueryAsync(args.ToArray());
+        return r.Ok ? r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToList() : new List<string>();
+    }
+
+    /// <summary>追跡をやめる (作業ツリーのファイルは残す)。</summary>
+    public Task RemoveCachedAsync(IEnumerable<string> paths) => ExecAsync(Concat(new[] { "rm", "--cached", "-r", "-q", "--" }, paths));
+
     public async Task UnstageAllAsync()
     {
         var hasHead = (await ProbeAsync("rev-parse", "-q", "--verify", "HEAD")).Ok;

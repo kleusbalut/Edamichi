@@ -4737,4 +4737,76 @@ Uncommitted changes made after that will be lost.</value>
   <data name="コンフリクトが {0} ファイルあります。エディタで解決してからステージしてください (Linux 版には解決の画面はありません)。" xml:space="preserve">
     <value>There are conflicts in {0} files. Resolve them in an editor, then stage them (the Linux version has no conflict resolution screen).</value>
   </data>
+  <data name="大きなファイルがあります" xml:space="preserve">
+    <value>Large files found</value>
+  </data>
+  <data name="GitHub では 100 MB を超えるファイルをプッシュできません (50 MB を超えると警告が出ます)。大きなファイルは Git LFS で管理するか、.gitignore で無視するのがおすすめです。" xml:space="preserve">
+    <value>GitHub rejects files over 100 MB (and warns above 50 MB). Track large files with Git LFS, or ignore them with .gitignore.</value>
+  </data>
+  <data name="GitHub では 50 MB を超えるファイルをプッシュすると警告が出ます (100 MB を超えるとプッシュできません)。大きなファイルは Git LFS で管理するのがおすすめです。" xml:space="preserve">
+    <value>GitHub warns when you push files over 50 MB (and rejects files over 100 MB). Tracking large files with Git LFS is recommended.</value>
+  </data>
+  <data name="Git LFS で管理してステージ" xml:space="preserve">
+    <value>Track with Git LFS and stage</value>
+  </data>
+  <data name="ファイルの中身は LFS のサーバーに置き、リポジトリには小さな目印だけを記録します (.gitattributes に書いて、一緒にステージします)" xml:space="preserve">
+    <value>File contents go to the LFS server and the repository records only a small pointer (written to .gitattributes, which is staged too)</value>
+  </data>
+  <data name="Git LFS がインストールされていません。https://git-lfs.com からインストールすると選べます" xml:space="preserve">
+    <value>Git LFS is not installed. Install it from https://git-lfs.com to use this option</value>
+  </data>
+  <data name=".gitignore に追加 (ステージしない)" xml:space="preserve">
+    <value>Add to .gitignore (don't stage)</value>
+  </data>
+  <data name="これらのファイルを無視します。追跡中のファイルはリポジトリから外します (作業フォルダのファイルは残ります)" xml:space="preserve">
+    <value>Ignore these files. Tracked ones are removed from the repository (the files stay in your working folder)</value>
+  </data>
+  <data name="そのままステージ" xml:space="preserve">
+    <value>Stage anyway</value>
+  </data>
+  <data name="100 MB を超えるファイルがあると、GitHub へのプッシュが拒否されます" xml:space="preserve">
+    <value>GitHub will reject the push because of the files over 100 MB</value>
+  </data>
+  <data name="GitHub へのプッシュで警告が出ます" xml:space="preserve">
+    <value>GitHub will show a warning when you push</value>
+  </data>
+  <data name="拡張子ごとに LFS で管理する ({0})" xml:space="preserve">
+    <value>Track by extension with LFS ({0})</value>
+  </data>
+  <data name="同じ拡張子のファイルは、これからもすべて LFS で管理します。オフにすると、選んだファイルだけを登録します" xml:space="preserve">
+    <value>Every file with the same extension will be tracked with LFS from now on. Turn this off to track only these files</value>
+  </data>
+  <data name="LFS に登録" xml:space="preserve">
+    <value>Track with LFS</value>
+  </data>
+  <data name="選んだ {0} 件 ({1})" xml:space="preserve">
+    <value>Selected {0} items ({1})</value>
+  </data>
+  <data name="フォルダごと ({0})" xml:space="preserve">
+    <value>Whole folder ({0})</value>
+  </data>
+  <data name="同じ拡張子のファイルすべて ({0})" xml:space="preserve">
+    <value>All files with the same extension ({0})</value>
+  </data>
+  <data name=" ほか {0} 件" xml:space="preserve">
+    <value> and {0} more</value>
+  </data>
+  <data name="次のファイルは追跡中のため、.gitignore に書いても無視されません。&#10;リポジトリから外しますか？ (作業フォルダのファイルは残り、次のコミットで「削除」として記録されます)&#10;&#10;{0}" xml:space="preserve">
+    <value>These files are tracked, so .gitignore won't ignore them.
+Remove them from the repository? (The files stay in your working folder; the next commit records them as deleted)
+
+{0}</value>
+  </data>
+  <data name="追跡をやめる" xml:space="preserve">
+    <value>Stop tracking</value>
+  </data>
+  <data name="リポジトリから外す" xml:space="preserve">
+    <value>Remove from repository</value>
+  </data>
+  <data name="追跡を解除" xml:space="preserve">
+    <value>Stop tracking</value>
+  </data>
+  <data name="Git LFS で管理しているファイル (中身は LFS のサーバーに置き、リポジトリには目印だけを記録)" xml:space="preserve">
+    <value>Tracked with Git LFS (the contents are stored on the LFS server; the repository records only a pointer)</value>
+  </data>
 </root>

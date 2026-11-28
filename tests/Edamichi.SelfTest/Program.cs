@@ -1270,6 +1270,38 @@ Check(Edamichi.ExternalEditors.VsCodeArgs.Diff("a.txt", "b.txt").SequenceEqual(n
     try { Directory.Delete(Path.GetDirectoryName(tmp)!, true); } catch { }
 }
 
+Console.WriteLine("\n.gitignore と Git LFS");
+Check(GitIgnore.PatternFor("src/a b.txt", false) == "/src/a b.txt" && GitIgnore.PatternFor("bin", true) == "/bin/"
+      && GitIgnore.PatternFor("x[1]*.txt", false) == "/x\\[1]\\*.txt" && GitIgnore.PatternFor("#a ", false) == "/#a\\ ",
+    "パスからパターン (ルートに固定・フォルダは / で終わる・記号と末尾の空白は打ち消す)");
+Check(GitIgnore.ExtensionPattern("art/a.PSD") == "*.PSD" && GitIgnore.ExtensionPattern("Makefile") == null, "拡張子のパターン");
+Check(GitIgnore.PatternsFor(new[] { "a", "a/b", "c" }, new[] { "a/x.txt", "d.txt" }).SequenceEqual(new[] { "/a/", "/c/", "/d.txt" }),
+    "選んだフォルダの中のフォルダ・ファイルは外側のフォルダでまとめる");
+{
+    var text = GitIgnore.Append("obj/\r\n/bin/", new[] { "/bin/", "*.psd", "*.psd" }, out var added);
+    Check(text == "obj/\r\n/bin/\r\n*.psd\r\n" && added.SequenceEqual(new[] { "*.psd" }), "既にある行は足さない・改行は元のファイルに合わせる");
+    Check(GitIgnore.Append("", new[] { "/a" }, out _) == "/a\n", "空の .gitignore に足す");
+}
+{
+    var ldir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-lfs-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(ldir);
+    async Task<GitResult> G(params string[] a) => await GitRunner.RunAsync(ldir, a);
+    await G("init", "-q", "-b", "main");
+    await G("config", "user.name", "T"); await G("config", "user.email", "t@example.com");
+    File.WriteAllText(Path.Combine(ldir, ".gitattributes"), "*.psd filter=lfs diff=lfs merge=lfs -text\n");
+    File.WriteAllText(Path.Combine(ldir, "a.psd"), "x");
+    Directory.CreateDirectory(Path.Combine(ldir, "dir"));
+    File.WriteAllText(Path.Combine(ldir, "dir", "b c.txt"), "y");
+    File.WriteAllText(Path.Combine(ldir, "keep.txt"), "z");
+    await G("add", "dir", "keep.txt"); await G("commit", "-qm", "base");
+    var lrepo = (await GitRepo.OpenAsync(ldir))!;
+    var lfs = await lrepo.GetLfsPathsAsync(new[] { "a.psd", "dir/b c.txt" });
+    Check(lfs.SetEquals(new[] { "a.psd" }), "filter=lfs のファイルを見分ける (git check-attr)");
+    var tracked = await lrepo.ListTrackedIgnoredAsync(new[] { "/dir/" });
+    Check(tracked.SequenceEqual(new[] { "dir/b c.txt" }), "無視するパターンに一致する追跡中のファイル (git ls-files -ci)");
+    try { Directory.Delete(ldir, true); } catch { }
+}
+
 Console.WriteLine("\n英語の画面 (訳)");
 {
     var en = Edamichi.Loc.LoadEnglish();

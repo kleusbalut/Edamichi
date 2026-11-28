@@ -22,6 +22,7 @@ public partial class RepoView : UserControl
     private RepoState _state = RepoState.Normal;
     private string _refsSignature = "";
     private List<FileItem> _unstaged = new();
+    private HashSet<string> _lfsPaths = new();
     private List<FileItem> _staged = new();
     private CommitDetail? _detail;
     private readonly HashSet<string> _collapsed = new() { "tags" };
@@ -367,6 +368,11 @@ public partial class RepoView : UserControl
         staged = FileTree.Sort(staged);
 
         bool changed = !SameFiles(unstaged, _unstaged) || !SameFiles(staged, _staged);
+        // Git LFS で管理しているファイル (.gitattributes の変更でも変わるので毎回確かめる)
+        var lfs = await Repo.GetLfsPathsAsync(unstaged.Concat(staged).Select(f => f.Path).Distinct());
+        if (!lfs.SetEquals(_lfsPaths)) changed = true;
+        _lfsPaths = lfs;
+        foreach (var f in unstaged.Concat(staged)) f.IsLfs = lfs.Contains(f.Path);
         _unstaged = unstaged;
         _staged = staged;
 
@@ -1680,7 +1686,10 @@ public partial class RepoView : UserControl
     private async Task StageAsync(List<FileItem> files)
     {
         if (files.Count == 0) return;
-        await RunOp(L("ステージ"), () => Repo.StageAsync(files.Select(f => f.Path)), full: false);
+        var plan = await PlanStageAsync(files);
+        if (plan == null) return;
+        if (plan.Paths.Count > 0) await RunOp(L("ステージ"), () => Repo.StageAsync(plan.Paths), full: false);
+        else await RefreshStatusAsync();
     }
 
     private async Task UnstageAsync(List<FileItem> files)
@@ -1715,7 +1724,17 @@ public partial class RepoView : UserControl
 
     private async void OnStageAll(object sender, RoutedEventArgs e)
     {
-        if (_unstaged.Count > 0) await RunOp(L("すべてステージ"), () => Repo.StageAllAsync(), full: false);
+        if (_unstaged.Count > 0) await StageAllCheckedAsync();
+    }
+
+    /// <summary>すべてステージ (大きなファイルを確かめてから)。キャンセル・失敗なら false。</summary>
+    private async Task<bool> StageAllCheckedAsync()
+    {
+        var plan = await PlanStageAsync(_unstaged);
+        if (plan == null) return false;
+        if (!plan.Changed) return await RunOp(L("すべてステージ"), () => Repo.StageAllAsync(), full: false);
+        if (plan.Paths.Count == 0) { await RefreshStatusAsync(); return true; }
+        return await RunOp(L("すべてステージ"), () => Repo.StageAsync(plan.Paths), full: false);
     }
 
     private async void OnUnstageAll(object sender, RoutedEventArgs e)
@@ -1739,9 +1758,8 @@ public partial class RepoView : UserControl
         {
             Add(menu, L("ステージ"), () => StageAsync(files));
             Add(menu, L("変更を破棄…"), () => DiscardAsync(files));
-            if (files.Count == 1 && files[0].Untracked)
-                Add(menu, L(".gitignore に追加"), () => IgnoreAsync(files[0].Path));
         }
+        AddIgnoreMenu(menu, lb);
         menu.Items.Add(new Separator());
         var f0 = files[0];
         Add(menu, L("ファイルを開く"), () => OpenFile(f0.Path), File.Exists(FullPath(f0.Path)));
@@ -1759,16 +1777,6 @@ public partial class RepoView : UserControl
                   + (hasNew ? L("\n\n※ 未追跡 (新規) ファイルは削除されます。") : "");
         if (!PromptDialog.Confirm(Owner, L("変更を破棄"), msg, L("破棄する"), danger: true)) return;
         await RunOp(L("変更を破棄"), () => Repo.DiscardAsync(files), full: false);
-    }
-
-    private async Task IgnoreAsync(string path)
-    {
-        var gi = Path.Combine(Repo.Root, ".gitignore");
-        var line = "/" + path;
-        var existing = File.Exists(gi) ? await File.ReadAllTextAsync(gi) : "";
-        var prefix = existing.Length > 0 && !existing.EndsWith('\n') ? "\n" : "";
-        await File.AppendAllTextAsync(gi, prefix + line + "\n");
-        await RefreshStatusAsync();
     }
 
     private async void OnHunkRequested(FileDiff diff, int hunk, HunkAction action)
@@ -1914,7 +1922,8 @@ public partial class RepoView : UserControl
             }
             if (!PromptDialog.Confirm(Owner, L("コミット"), L($"ステージされた変更がありません。\nすべての変更 ({_unstaged.Count} ファイル) をステージしてコミットしますか？"), L("すべてステージしてコミット")))
                 return;
-            if (!await RunOp(L("すべてステージ"), () => Repo.StageAllAsync(), full: false)) return;
+            if (!await StageAllCheckedAsync()) return;
+            if (_staged.Count == 0) return;
         }
         // このコミットだけ別のアカウントを選んでいれば、その名前とメールで作る
         CommitIdentity? author = null;

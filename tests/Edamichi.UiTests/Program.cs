@@ -159,6 +159,23 @@ await Test("タイトルバー: 空き領域のダブルクリックで新しい
     if (Tabs(main).Count != 1) throw new Exception($"タブが増えた ({Tabs(main).Count})");
 });
 
+await Test("ローカル変更: ドラッグ＆ドロップでステージ・ステージ解除", MakeChangesRepo("golf"), async (app, main) =>
+{
+    (await WaitElement(main, cf.ByName("Local changes"))).Click();
+    var unstaged = await WaitElement(main, cf.ByAutomationId("UnstagedList"));
+    var staged = await WaitElement(main, cf.ByAutomationId("StagedList"));
+    int Count(AutomationElement lb) => lb.FindAllChildren(cf.ByControlType(ControlType.ListItem)).Length;
+    await WaitUntil(() => Count(unstaged) == 2, $"未ステージが 2 件にならない ({Count(unstaged)})");
+
+    // 1 件を未ステージ → ステージ済みへ
+    await DragTo(unstaged.FindAllChildren(cf.ByControlType(ControlType.ListItem))[0], staged);
+    await WaitUntil(() => Count(staged) == 1 && Count(unstaged) == 1, $"ドロップでステージされない (未ステージ {Count(unstaged)} / ステージ済み {Count(staged)})");
+
+    // ステージ済み → 未ステージへ戻す
+    await DragTo(staged.FindAllChildren(cf.ByControlType(ControlType.ListItem))[0], unstaged);
+    await WaitUntil(() => Count(staged) == 0 && Count(unstaged) == 2, $"ドロップでステージ解除されない (未ステージ {Count(unstaged)} / ステージ済み {Count(staged)})");
+});
+
 Console.WriteLine(failures == 0 ? $"\nすべて成功 ({passed} 件)" : $"\n{failures} 件失敗 / {passed} 件成功 (スクリーンショット: {failuresDir})");
 return failures == 0 ? 0 : 1;
 
@@ -309,6 +326,35 @@ string MakeConflictRepo(string name)
     Git(dir, "commit", "-q", "-am", "Change on main");
     RunGit(dir, true, new[] { "cherry-pick", "other" });   // ここでコンフリクトして止まる
     return dir;
+}
+
+/// <summary>未追跡のファイルが 2 つあるリポジトリ。</summary>
+string MakeChangesRepo(string name)
+{
+    var dir = MakeRepo(name, feature: false);
+    File.WriteAllText(Path.Combine(dir, "one.txt"), "1\n");
+    File.WriteAllText(Path.Combine(dir, "two.txt"), "2\n");
+    return dir;
+}
+
+/// <summary>要素を掴んで、少しずつ動かしてから target の中央で離す (WPF のドラッグの開始には途中の移動が要る)。</summary>
+static async Task DragTo(AutomationElement item, AutomationElement target)
+{
+    var a = item.BoundingRectangle;
+    var b = target.BoundingRectangle;
+    var from = new System.Drawing.Point(a.Left + 40, a.Top + a.Height / 2);
+    var to = new System.Drawing.Point(b.Left + b.Width / 2, b.Top + b.Height / 2);
+    Mouse.MoveTo(from);
+    await Task.Delay(200);
+    Mouse.Down(MouseButton.Left);
+    for (int i = 1; i <= 15; i++)
+    {
+        Mouse.MoveTo(new System.Drawing.Point(from.X + (to.X - from.X) * i / 15, from.Y + (to.Y - from.Y) * i / 15));
+        await Task.Delay(40);
+    }
+    await Task.Delay(200);
+    Mouse.Up(MouseButton.Left);
+    await Task.Delay(300);
 }
 
 static void Git(string dir, params string[] args) => RunGit(dir, false, args);

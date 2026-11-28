@@ -1543,6 +1543,20 @@ public partial class MainWindow : Window
                     SaveElementImage(pm, App.ScreenshotPath!);
                     return;
                 }
+                if (spec.StartsWith("ignoremenu:") && v?.BuildIgnoreMenuForTest(spec[11..].Split('|')) is { } im)
+                {
+                    // 変更ファイルの右クリックの「.gitignore に追加 ▸」の中身 (末尾が / ならフォルダの行)
+                    SaveElementImage(im, App.ScreenshotPath!);
+                    return;
+                }
+                if (spec.StartsWith("largefiles:") && v != null)
+                {
+                    // ステージする前の大きなファイルの確認 (この大きさ以上を大きなファイルとみなす)
+                    Views.RepoView.LargeFileThreshold = long.Parse(spec[11..]);
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.StageAllForTestAsync();
+                    return;
+                }
                 if (spec == "webmenu" && v != null)
                 {
                     SaveElementImage(v.BuildRemoteWebMenu(await v.RemoteWebUrlsAsync()), App.ScreenshotPath!);
