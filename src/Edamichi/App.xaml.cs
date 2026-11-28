@@ -166,7 +166,7 @@ public partial class App : Application
             else if (!a.StartsWith("--")) StartupRepos.Add(a);
         }
         TestMode = ScreenshotPath != null || UiTest || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";
-        var settings = TestMode ? new Settings() : Settings.Load();
+        var settings = TestMode && !UiTest ? new Settings() : Settings.Load();
         // 画面の言語は、ほかのクラスが文言を作るより先に決める (static な一覧なども L() で作るため)。
         // 初回は OS の表示言語から決めて保存する (日本語以外は英語)。テストは既定で日本語
         var language = LanguageOverride ?? settings.Language;
