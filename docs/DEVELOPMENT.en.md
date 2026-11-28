@@ -27,9 +27,10 @@ tests/Edamichi.SelfTest/  Headless tests for the git layer, preview calculations
 tools/
   build.ps1               Builds the distributable exe
   make-sample-repo.ps1    Creates a fictional repository for screenshots
+  protect-repo.ps1        Applies the protection rules for main on GitHub (once, after going public)
   icon/make-icon.py       Generates the icon (.ico / .png)
 docs/                     Screenshots and this guide
-.github/                  CI (build and self test), release, issue templates
+.github/                  CI (build and self test), release, issue templates, CODEOWNERS, protection rules for main (rulesets/)
 ```
 
 UI text and code comments are written in Japanese.
@@ -57,6 +58,20 @@ Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.
 - `Edamichi-<version>-win-x64-self-contained.zip` — runtime included
 
 The version comes from `Version` in `src/Edamichi/Edamichi.csproj` or from the tag.
+
+## Repository protection
+
+After making the repository public, run this once (GitHub's free plan cannot apply it to private repositories).
+
+```powershell
+.\tools\protect-repo.ps1
+```
+
+- No direct pushes, force pushes or deletion of `main`. Merging needs a pull request, approval from a code owner (`.github/CODEOWNERS`) and a passing CI (`build`).
+- Admins can merge their own pull requests without approval (GitHub does not let you approve your own pull request).
+- Pull requests from outside contributors need approval before GitHub Actions runs.
+
+The rules live in `.github/rulesets/main.json`; run the script again after changing them.
 
 ## Tests
 

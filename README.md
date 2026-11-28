@@ -2,13 +2,14 @@
 
 <h1 align="center">Edamichi</h1>
 
-<p align="center">マージ・リベースの結果を、押す前に絵で確かめられる Windows 用の Git クライアント。<br>軽くて素早く、日本語で迷わず使えることを大切にしています。</p>
+<p align="center">マージ・リベースの結果を、操作する前に確かめられる Windows 用の軽量な Git クライアント。<br>軽くて素早く、迷わず使えるようにしました。</p>
 
 <p align="center">
   <a href="https://github.com/kleusbalut/Edamichi/releases"><img src="https://img.shields.io/github/v/release/kleusbalut/Edamichi?label=release" alt="release"></a>
   <a href="https://github.com/kleusbalut/Edamichi/actions/workflows/ci.yml"><img src="https://github.com/kleusbalut/Edamichi/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-blue" alt="Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
+  <a href="https://ko-fi.com/kleusbalut"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi"></a>
 </p>
 
 <p align="center"><b>日本語</b> | <a href="README.en.md">English</a></p>
@@ -21,7 +22,7 @@
 
 ## 特色
 
-### マージ / リベースを「絵で」確かめてから実行
+### マージ / リベースを確かめてから実行
 
 「main に追従するとき、どっち側からマージ (リベース) すればいいんだっけ？」をなくすためのダイアログです。
 最初に **目的** (相手の最新を取り込む / いまのブランチを相手に入れる) を選び、**やり方** (マージ / リベース) を選ぶと、実際のコミットを使って「押すとどうなるか」をアニメーションで再生します。

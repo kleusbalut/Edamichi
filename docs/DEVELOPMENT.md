@@ -27,9 +27,10 @@ tests/Edamichi.SelfTest/  GUI なしで git 操作層・プレビューの計算
 tools/
   build.ps1               配布用の exe を作る
   make-sample-repo.ps1    スクリーンショット用の架空のリポジトリを作る
+  protect-repo.ps1        main の保護ルールなどを GitHub に設定する (公開後に一度)
   icon/make-icon.py       アイコン (.ico / .png) を作る
 docs/                     スクリーンショット・この説明
-.github/                  CI (ビルドとセルフテスト)・リリース・Issue テンプレート
+.github/                  CI (ビルドとセルフテスト)・リリース・Issue テンプレート・CODEOWNERS・main の保護ルール (rulesets/)
 ```
 
 ## ビルドと起動
@@ -55,6 +56,20 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 - `Edamichi-<版>-win-x64-self-contained.zip` — ランタイム同梱版
 
 版は `src/Edamichi/Edamichi.csproj` の `Version`、またはタグから決まります。
+
+## リポジトリの保護
+
+リポジトリを公開 (public) にしたら、一度だけ次を実行します (GitHub の無料プランでは、非公開のリポジトリには設定できません)。
+
+```powershell
+.\tools\protect-repo.ps1
+```
+
+- `main` へ直接のプッシュ・強制プッシュ・削除を禁止。マージにはプルリクエスト、コードオーナー (`.github/CODEOWNERS`) の承認、CI (`build`) の成功が必要
+- 管理者は、プルリクエストからなら承認なしでマージできる (自分のプルリクエストは自分で承認できないため)
+- 外部の人のプルリクエストでは、GitHub Actions を動かす前に毎回承認が必要
+
+ルールは `.github/rulesets/main.json` にあります。変えたらもう一度実行すると上書きされます。
 
 ## テスト
 
