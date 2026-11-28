@@ -91,7 +91,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         NativeMethods.UseDarkTitleBar(this);
-        _settings = App.TestMode ? new Settings() : Settings.Load();
+        _settings = App.TestMode && !App.UiTest ? new Settings() : Settings.Load();
         if (App.LayoutOverride is { } lo) _settings.Layout = lo;
         if (App.PathModeOverride is { } pm) _settings.FilePathMode = pm;
         if (App.DiffEditorOverride is { } de)
@@ -169,6 +169,8 @@ public partial class MainWindow : Window
         var activeIndex = fromArgs ? paths.Count - 1 : _settings.ActiveIndex;
 
         // 前回のタブを復元: まずタブだけ並べ (git rev-parse のみ)、選択中のタブを先に読み込む
+        // (グループを戻すまでは保存しない。途中で保存すると、まだ戻していないグループが空で保存される)
+        _restoringTabs = true;
         var repos = await Task.WhenAll(paths.Select(GitRepo.OpenAsync));
         for (int i = 0; i < repos.Length; i++)
         {
@@ -182,6 +184,8 @@ public partial class MainWindow : Window
             else if (fromArgs) MessageDialog.Show(this, L("リポジトリを開く"), L($"フォルダが見つかりません:\n{paths[i]}"));
         }
         if (!fromArgs || App.TestMode) RestoreGroups();
+        _restoringTabs = false;
+        SaveOpenRepos();
         if (_tabs.Count > 0)
         {
             var first = _tabs[Math.Clamp(activeIndex, 0, _tabs.Count - 1)];
@@ -338,8 +342,12 @@ public partial class MainWindow : Window
         Title = $"{_active.Name}{(b != null ? " — " + b : "")} - Edamichi";
     }
 
+    /// <summary>起動時に前回のタブを並べている間 (グループを戻す前) は保存しない。保存するとグループの設定が空で上書きされる (#11)。</summary>
+    private bool _restoringTabs;
+
     private void SaveOpenRepos()
     {
+        if (_restoringTabs) return;
         _settings.OpenRepos = _tabs.Where(t => !t.IsEmpty).Select(t => t.Path).ToList();
         _settings.TabGroups = GroupSettings();
         _settings.Save();

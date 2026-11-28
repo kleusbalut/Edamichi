@@ -108,6 +108,33 @@ await Test("タブ: 名前を変更すると表示と設定に残る", repoA, as
     if (!json.Contains("My tab")) throw new Exception("設定に名前が保存されていない");
 });
 
+await Test("タブのグループ: アプリを開き直しても残る (#11)", new[] { MakeRepo("echo", feature: false), MakeRepo("foxtrot", feature: false) }, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 2);
+    tabs[0].Click();
+    await Task.Delay(300);
+    using (Keyboard.Pressing(VirtualKeyShort.CONTROL)) tabs[1].Click();
+    await Task.Delay(300);
+    tabs[1].RightClick();
+    (await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Add to new group (2 tabs)")))).Click();
+    var d = await WaitWindow(app, "Tab group");
+    (await WaitElement(d, cf.ByControlType(ControlType.Edit))).AsTextBox().Text = "Keep";
+    Click(d, "OkButton");
+    await WaitUntil(() => main.FindFirstDescendant(cf.ByName("Keep")) != null, "グループのラベルが出ない");
+
+    // 閉じて、リポジトリを指定せずに開き直す (前回のタブとグループを設定から戻す)
+    main.Close();
+    await WaitUntil(() => app.HasExited, "アプリが終了しない");
+    using var again = Launch(Array.Empty<string>());
+    try
+    {
+        var main2 = again.GetMainWindow(automation, TimeSpan.FromSeconds(30)) ?? throw new Exception("開き直したウィンドウが開かない");
+        await WaitTabs(main2, 2);
+        await WaitUntil(() => main2.FindFirstDescendant(cf.ByName("Keep")) != null, "開き直したらグループが消えている");
+    }
+    finally { try { again.Kill(); } catch { } }
+});
+
 await Test("コンフリクト: 中止すると解決の画面が閉じる", MakeConflictRepo("delta"), async (app, main) =>
 {
     // バナーの「コンフリクトを解決」で解決の画面を開く
