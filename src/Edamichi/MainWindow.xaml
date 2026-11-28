@@ -226,7 +226,7 @@
                         <TextBlock Text="{l:T リポジトリのフォルダ}" Style="{StaticResource SectionHeader}"/>
                     </DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
-                        <TextBox x:Name="FolderFilter" Tag="{l:T リポジトリを名前で絞り込み}" Padding="24,3,6,3" TextChanged="OnFolderFilterChanged"
+                        <TextBox x:Name="FolderFilter" Tag="{l:T リポジトリを名前で絞り込み}" Padding="24,0,6,0" Height="26" VerticalContentAlignment="Center" TextChanged="OnFolderFilterChanged"
                                  PreviewKeyDown="OnFolderFilterKey"/>
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="11" Foreground="{StaticResource TextDim}"
                                    Margin="8,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"/>

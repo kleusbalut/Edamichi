@@ -229,8 +229,25 @@ public partial class DiffView : UserControl
     /// <summary>ポップアップを開いている間はプレビュー (WebView2) を隠す。</summary>
     public void SetWebHidden(bool hidden) => Preview.SetWebHidden(hidden);
 
+    private Func<Task>? _externalDiff;
+
+    /// <summary>次に表示するファイルを外部のエディタで差分表示する処理 (Show の前に呼ぶ)。editorName か run が null ならボタンを隠す。</summary>
+    public void SetExternalDiff(string? editorName, Func<Task>? run)
+    {
+        _externalDiff = editorName != null ? run : null;
+        ExternalDiffBtn.Visibility = _externalDiff != null ? Visibility.Visible : Visibility.Collapsed;
+        if (editorName != null) ExternalDiffBtn.Content = L($"{editorName} で Diff を表示");
+        ExternalDiffBtn.ToolTip = editorName != null ? L($"このファイルの差分を {editorName} で開きます (設定 → ツール・その他 → 差分を表示するエディタ)") : null;
+    }
+
+    private async void OnExternalDiff(object sender, RoutedEventArgs e)
+    {
+        if (_externalDiff != null) await _externalDiff();
+    }
+
     public void Clear(string? message = null)
     {
+        SetExternalDiff(null, null);
         SetPreviewSource(null, null);
         ApplyPreviewMode();
         _diff = null;

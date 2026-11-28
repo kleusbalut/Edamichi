@@ -54,6 +54,10 @@ public sealed class Settings
     public Git.PullFastForward PullFastForward { get; set; } = Git.PullFastForward.Allow;
     /// <summary>画面の言語 "ja" / "en"。null は未設定 (初回起動時に OS の表示言語から決める: 日本語以外は英語)。</summary>
     public string? Language { get; set; }
+    /// <summary>差分を表示する外部のエディタ (ExternalEditors の Id。null = 使わない)。</summary>
+    public string? DiffEditor { get; set; }
+    /// <summary>ローカル変更のコミット欄を差分の下に置く (false = ファイル一覧の下)。</summary>
+    public bool CommitBoxBelowDiff { get; set; } = true;
     /// <summary>"Dark" / "Light"</summary>
     public string Theme { get; set; } = "Dark";
     /// <summary>Git 用語を英語で表示する (false = カタカナ)。</summary>
@@ -68,7 +72,7 @@ public sealed class Settings
     /// <summary>現在のブランチの追跡先を自動フェッチする間隔 (分)。0 = オフ。</summary>
     public int AutoFetchMinutes { get; set; } = 5;
     /// <summary>自動フェッチの対象: true = 開いているすべてのタブ (既定) / false = 表示中のタブだけ (裏のタブは表示したときに追いつく)。</summary>
-    public bool AutoFetchAllTabs { get; set; } = true;
+    public bool AutoFetchAllTabs { get; set; }
 
     public HistoryLayout Layout { get; set; } = HistoryLayout.Stacked;
     // 上下分割: 下段 (詳細) の高さ / 詳細左列 (情報+ファイル) の幅

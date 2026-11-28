@@ -74,6 +74,13 @@ public partial class MainWindow : Window
         _settings = App.TestMode ? new Settings() : Settings.Load();
         if (App.LayoutOverride is { } lo) _settings.Layout = lo;
         if (App.PathModeOverride is { } pm) _settings.FilePathMode = pm;
+        if (App.DiffEditorOverride is { } de)
+        {
+            _settings.DiffEditor = de;
+            // テストでは実際のエディタがなくても、見つかったことにする
+            if (ExternalEditors.Find(de) == null)
+                ExternalEditors.Override = new[] { new ExternalEditor(de, "VS Code", "code.exe", ExternalEditors.VsCodeArgs) };
+        }
         if (App.TestSideBySide) _settings.DiffSideBySide = true;
         if (App.TestSidebarCollapsed) _settings.SidebarCollapsed = true;
         if (App.TestDefaultAccount is { } da) _settings.SetDefaultAccount("github.com", da);
@@ -720,11 +727,13 @@ public partial class MainWindow : Window
         }, Loc.English ? 1 : 0, translate: false);
         d.AddText(L("変更は再起動すると反映されます。"), dim: true);
         Heading(L("テーマ"));
-        theme = d.AddRadios(new[]
+        var (themeCards, themeSel) = OptionCards.Create(new[]
         {
-            (L("ダーク"), L("既定のテーマ")),
-            (L("ライト"), L("明るい背景のテーマ")),
-        }, _settings.Theme == "Light" ? 1 : 0);
+            new OptionCards.Option("Dark", L("ダーク"), L("既定のテーマ"), OptionCards.ThemePreview("Dark")),
+            new OptionCards.Option("Light", L("ライト"), L("明るい背景のテーマ"), OptionCards.ThemePreview("Light")),
+        }, _settings.Theme == "Light" ? "Light" : "Dark", this);
+        d.AddElement(themeCards);
+        theme = () => themeSel() == "Light" ? 1 : 0;
         if (Loc.English)
         {
             // 英語の画面では Git 用語も英語 (カタカナ表記は日本語の画面だけ)
@@ -734,18 +743,28 @@ public partial class MainWindow : Window
         else
         {
             Heading(L("Git 用語の表示"));
-            // ここは表示言語に関係なく両方の表記をそのまま見せる (translate: false)
-            terms = d.AddRadios(new[]
+            // ツールバーのボタンを、それぞれの表記で並べて見せる
+            var (termCards, termSel) = OptionCards.Create(new[]
             {
-                (L("英語"), L("Commit, Push, Branch, Merge … (それ以外の文言は日本語)")),
-                (L("日本語"), L("コミット, プッシュ, ブランチ, マージ …")),
-            }, _settings.GitTermsEnglish ? 0 : 1, translate: false);
+                new OptionCards.Option("en", L("英語"), L("Commit, Push, Branch, Merge … (それ以外の文言は日本語)"), OptionCards.ToolbarPreview(true, this)),
+                new OptionCards.Option("ja", L("日本語"), L("コミット, プッシュ, ブランチ, マージ …"), OptionCards.ToolbarPreview(false, this)),
+            }, _settings.GitTermsEnglish ? "en" : "ja", this);
+            d.AddElement(termCards);
+            terms = () => termSel() == "en" ? 0 : 1;
             d.AddText(L("どちらの表示でも、Git 用語にマウスを合わせると簡単な説明が出ます。"), dim: true);
         }
         Heading(L("変更ファイルの表示"));
         d.AddText(L("ローカル変更とコミットの変更ファイルの一覧で、ファイルをどう並べるか。ファイル一覧の「表示 ▾」からも切り替えられます。"), dim: true);
         var (pathCards, pathMode) = Views.FileModePicker.Cards(_settings.FilePathMode, this);
         d.AddElement(pathCards);
+        Heading(L("コミット欄の位置"));
+        d.AddText(L("ローカル変更の、コミットメッセージを入力する欄の位置です。"), dim: true);
+        var (commitCards, commitPos) = OptionCards.Create(new[]
+        {
+            new OptionCards.Option("diff", L("差分の下 (既定)"), L("差分を見ながらメッセージを書けます。ファイル一覧を縦に広く使えます"), OptionCards.CommitBoxPreview(true, this)),
+            new OptionCards.Option("list", L("ファイル一覧の下"), L("ステージしたファイルのすぐ下で書けます。差分を縦に広く使えます"), OptionCards.CommitBoxPreview(false, this)),
+        }, _settings.CommitBoxBelowDiff ? "diff" : "list", this);
+        d.AddElement(commitCards);
         Heading(L("タイトルバー"));
         var quickBar = d.AddCheckBox(L("クイック起動の入力欄を表示する"), _settings.ShowQuickLaunchBar,
             L("タイトルバーの「クイック起動」の欄です。表示しないときも Ctrl+P (サイドバーを折りたたんでいるときはアイコン) で開けます。"));
@@ -755,7 +774,7 @@ public partial class MainWindow : Window
         d.AddText(L("Git リポジトリをまとめて置いているフォルダです。新しいタブ (Ctrl+T) とクイック起動 (Ctrl+P) で、この中のリポジトリを一覧から開けます。")
                   + L($"フォルダの中は {Git.RepoScanner.DefaultDepth} 階層まで探します。"), dim: true);
         var folders = _settings.RepoFolders.ToList();
-        var folderList = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
+        var folderList = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
         void RefreshFolders()
         {
             folderList.Children.Clear();
@@ -778,7 +797,43 @@ public partial class MainWindow : Window
             }
         }
         RefreshFolders();
-        d.AddElement(folderList);
+        // エクスプローラーからフォルダをドラッグ＆ドロップしても追加できる
+        var dropZone = new Border
+        {
+            BorderBrush = (Brush)FindResource("BorderBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 8, 10, 4), Margin = new Thickness(0, 4, 0, 10), Background = Brushes.Transparent, AllowDrop = true,
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    folderList,
+                    new TextBlock
+                    {
+                        Text = L("ここにエクスプローラーからフォルダをドラッグ＆ドロップしても追加できます"), FontSize = 11.5,
+                        Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(2, 0, 0, 4), HorizontalAlignment = HorizontalAlignment.Center,
+                    },
+                },
+            },
+        };
+        static string[] DroppedFolders(DragEventArgs e) =>
+            e.Data.GetData(DataFormats.FileDrop) is string[] paths ? paths.Where(Directory.Exists).Select(p => p.TrimEnd('\\')).ToArray() : Array.Empty<string>();
+        dropZone.DragOver += (_, e) =>
+        {
+            var ok = DroppedFolders(e).Length > 0;
+            e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
+            dropZone.BorderBrush = (Brush)FindResource(ok ? "Accent" : "BorderBrush");
+            e.Handled = true;
+        };
+        dropZone.DragLeave += (_, _) => dropZone.BorderBrush = (Brush)FindResource("BorderBrush");
+        dropZone.Drop += (_, e) =>
+        {
+            dropZone.BorderBrush = (Brush)FindResource("BorderBrush");
+            foreach (var f in DroppedFolders(e))
+                if (!folders.Contains(f, StringComparer.OrdinalIgnoreCase)) folders.Add(f);
+            RefreshFolders();
+            e.Handled = true;
+        };
+        d.AddElement(dropZone);
         var addFolder = new Button { Content = L("フォルダを追加… (複数選べます)"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
         addFolder.Click += (_, _) =>
         {
@@ -801,7 +856,7 @@ public partial class MainWindow : Window
         var scope = d.AddRadios(new[]
         {
             (L("開いているすべてのタブ"), L("裏のタブも定期的にフェッチします。タブを切り替えたときには、すでに最新です")),
-            (L("表示中のタブだけ"), L("裏のタブはフェッチしません (通信と負荷を減らす)。タブを表示したとき、間隔を過ぎていればその場でフェッチします")),
+            (L("表示中のタブだけ (既定)"), L("裏のタブはフェッチしません (通信と負荷を減らす)。タブを表示したとき、間隔を過ぎていればその場でフェッチします")),
         }, _settings.AutoFetchAllTabs ? 0 : 1);
         d.AddText(L("プルリクエスト / Issue を表示中は、その一覧と内容も同じ間隔で更新します (Edamichi に戻ってきたときにも更新)。"), dim: true);
 
@@ -849,6 +904,16 @@ public partial class MainWindow : Window
         };
         setup.Click += (_, _) => Dialogs.SetupGuide.Show(d, _settings);
         d.AddElement(setup);
+        Heading(L("差分を表示するエディタ"));
+        d.AddText(L("選ぶと、差分の「統合 / 左右」の横に「～で Diff を表示」が出て、そのエディタで差分を開けます。ファイルの右クリックメニューには、見つかったエディタで開く項目が出ます。"), dim: true);
+        var editors = ExternalEditors.Installed;
+        var editorNames = new[] { L("使わない") }.Concat(editors.Select(e => e.Name)).ToList();
+        var editorCombo = d.AddCombo(L("エディタ"), editorNames, ExternalEditors.Find(_settings.DiffEditor)?.Name ?? editorNames[0]);
+        editorCombo.Margin = new Thickness(0, 0, 0, 6);
+        if (editors.Count == 0)
+            d.AddText(L("対応しているエディタ (VS Code) が見つかりません。インストールすると選べるようになります。"), dim: true);
+        var editorSpacer = d.AddText("");
+        editorSpacer.Margin = new Thickness(0, 0, 0, 6);
         Heading(L("設定の保存先"));
         var dir = d.AddText(Settings.Dir, dim: true, mono: true);
         Views.CopyMenu.AttachText(dir);
@@ -870,6 +935,14 @@ public partial class MainWindow : Window
             _settings.IntegrateAnimation = anim.IsChecked == true;
             Views.IntegratePreview.Animate = _settings.IntegrateAnimation;
             _settings.AutoFetchAllTabs = scope() == 0;
+            var editorIndex = editorCombo.SelectedIndex;
+            _settings.DiffEditor = editorIndex > 0 && editorIndex <= editors.Count ? editors[editorIndex - 1].Id : null;
+            var below = commitPos() == "diff";
+            if (below != _settings.CommitBoxBelowDiff)
+            {
+                _settings.CommitBoxBelowDiff = below;
+                foreach (var t in _tabs) t.View?.ApplyCommitBoxPlacement(below);
+            }
             var mode = pathMode();
             if (mode != _settings.FilePathMode) SetFilePathMode(mode);
             applyDefaults();

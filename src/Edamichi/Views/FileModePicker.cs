@@ -150,56 +150,9 @@ public static class FileModePicker
     /// 設定画面用: 3 つの表示方法をカード (アイコン・名前・説明・プレビュー) で横に並べる。
     /// 戻り値の関数で、選ばれている方法 (name / full / tree) を取り出す。
     /// </summary>
-    public static (FrameworkElement View, Func<string> Selected) Cards(string current, FrameworkElement owner)
-    {
-        var selected = Modes.Any(m => m.Key == current) ? current : "name";
-        var grid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = Modes.Count, Margin = new Thickness(0, 0, 0, 10) };
-        var frames = new List<(string Key, Border Frame)>();
-
-        void Refresh()
-        {
-            foreach (var (k, fr) in frames)
-            {
-                var on = k == selected;
-                fr.BorderBrush = on ? Res(owner, "Accent") : Res(owner, "BorderBrush");
-                fr.Background = on ? Res(owner, "Select") : Res(owner, "Bg0");
-            }
-        }
-
-        foreach (var m in Modes)
-        {
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 3) };
-            head.Children.Add(new Border { Child = Icon(m.Key, owner, 1.1), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            head.Children.Add(new TextBlock { Text = m.Title, FontWeight = FontWeights.SemiBold, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
-            var body = new StackPanel
-            {
-                Children =
-                {
-                    head,
-                    new TextBlock { Text = m.Description, FontSize = 11, Foreground = Res(owner, "TextDim"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), MinHeight = 28 },
-                    Preview(m.Key, owner),
-                },
-            };
-            var frame = new Border { BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 8, 10, 10), Child = body };
-            var card = new Button
-            {
-                Content = frame, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, m == Modes[^1] ? 0 : 8, 0),
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
-                ToolTip = m.Title + " — " + m.Description,
-                Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) },
-            };
-            var key = m.Key;
-            card.Click += (_, _) => { selected = key; Refresh(); };
-            AutomationPropertiesHelper(card, m.Title);
-            frames.Add((m.Key, frame));
-            grid.Children.Add(card);
-        }
-        Refresh();
-        return (grid, () => selected);
-    }
-
-    private static void AutomationPropertiesHelper(DependencyObject d, string name) =>
-        System.Windows.Automation.AutomationProperties.SetName(d, name);
+    public static (FrameworkElement View, Func<string> Selected) Cards(string current, FrameworkElement owner) =>
+        OptionCards.Create(Modes.Select(m => new OptionCards.Option(m.Key, m.Title, m.Description, Preview(m.Key, owner), Icon(m.Key, owner, 1.1))).ToList(),
+            current, owner);
 
     /// <summary>「表示 ▾」メニューの項目: アイコン・名前・説明と、右にプレビュー。</summary>
     public static MenuItem MenuItemFor(Mode m, bool isChecked, FrameworkElement owner)

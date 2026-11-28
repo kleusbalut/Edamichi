@@ -29,7 +29,7 @@ The name *Edamichi* (枝道) is Japanese for a side path that branches off a mai
 This dialog exists to answer the question *"When I follow main, which side do I merge (or rebase) from?"*.
 First choose the **goal** (bring the other branch's latest changes in / put the current branch into the other one), then the **method** (merge / rebase). Edamichi then plays an animation, built from your real commits, of what will happen when you press the button.
 
-- Only **the current branch moves**. The side that doesn't change is marked 🔒 "unchanged"
+- Only **the current branch moves**
 - For a rebase, you see your commits being re-created with **new SHAs**, and a warning when they were already pushed and **a force push will be needed**
 - Commit count changes, SHA changes and predicted conflicts (git merge-tree) are summarized as chips
 - Combinations that would rebase a shared branch (main) are blocked
@@ -113,7 +113,6 @@ To build from source or run the tests, see the [developer guide](docs/DEVELOPMEN
 ## Data and privacy
 
 - Settings are stored in `%APPDATA%\Edamichi\settings.json` (open tabs, recent repositories, window position, display options), unsent review comments in `%APPDATA%\Edamichi\pending-reviews.json`, and the WebView2 working folder in `%LOCALAPPDATA%\Edamichi\WebView2`
-- If a settings folder from the app's former name (`%APPDATA%\Sprig`) exists, its contents are copied to `%APPDATA%\Edamichi` on first launch
 - GitHub tokens are never stored (they are obtained from gh each time and kept in memory only). Git authentication is handled by Git Credential Manager as usual
 - Network access goes only to the remotes you operate on (git) and to GitHub (API, avatars, gitignore templates). External images embedded in PR / issue bodies are fetched to display them. Edamichi itself sends no usage data (no telemetry)
 - Passwords or tokens embedded in remote URLs are masked on screen
@@ -143,7 +142,7 @@ To build from source or run the tests, see the [developer guide](docs/DEVELOPMEN
 | New repositories | Opening a folder that is not a Git repository offers **git init**. **.gitignore is created from the official GitHub templates (github/gitignore) chosen by what the folder contains**. **Remote setup**: create a repository on GitHub with gh / pick an existing one / enter a URL. **Remote management**: change URLs (including a separate push URL), rename, remove. Passwords and tokens in URLs are masked |
 | Checkout | Double-click a commit to check out its branch (choose if there are several; create a tracking branch for remote-only ones). If local changes block switching, choose stash first / stash and re-apply after switching / discard |
 | Tabs | Integrated into the title bar. Drag empty space to move the window, right-click for the system menu. Reorder by dragging, 「+」 / Ctrl+T for a new tab. **Tab groups** (right-click a tab → add to a new group, name and 9 colors, click the label to collapse, drag tabs in and out; restored next time) |
-| Settings | Pages on the left (Appearance / Repository folders / Fetch and pull / Input / Merge and rebase / GitHub / Tools and more). Language (English / Japanese), theme (dark / light), how changed files are listed, whether the quick launch box is shown in the title bar, and more. In the Japanese UI you can also choose whether Git terms are shown in English or katakana |
+| Settings | Pages on the left (Appearance / Repository folders / Fetch and pull / Input / Merge and rebase / GitHub / Tools and more). Language (English / Japanese), theme (dark / light, with previews), where the commit box goes in Local changes (below the diff / below the file list), how changed files are listed, whether the quick launch box is shown in the title bar, and more. In the Japanese UI you can also choose whether Git terms are shown in English or katakana |
 | Repository folders | Register the folders where you keep repositories (several are fine; 「フォルダを追加…」 on the new tab or in settings). Edamichi looks for Git repositories up to 4 levels deep and **shows them as a folder tree on the new tab** (filter by name, double-click / Enter to open, right-click for Explorer, rescan and remove). The last results appear immediately while it rescans in the background |
 | Quick launch | Ctrl+P. Search and run branch switching, remote branches, merge / rebase, commands, commits, tags, tabs, recent repositories and repositories in your repository folders from one box. Start with `>` for commands only. The box in the title bar can be hidden in settings (Ctrl+P still works) |
 | Errors | Failures are shown in red in the status bar. Common ones are explained in plain words with details and a fix button (e.g. push rejected → pull; changes would be overwritten → stash) |

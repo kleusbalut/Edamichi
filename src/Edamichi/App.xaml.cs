@@ -82,6 +82,9 @@ public partial class App : Application
     /// <summary>テスト用: ローカル変更の差分で変更行を n 行選択してから撮影する。</summary>
     public static int ScreenshotSelectLines { get; private set; }
 
+    /// <summary>--diff-editor vscode (テスト用: 差分を表示するエディタ)。</summary>
+    public static string? DiffEditorOverride { get; private set; }
+
     /// <summary>--lang en|ja (テスト用、設定より優先)。</summary>
     public static string? LanguageOverride { get; private set; }
 
@@ -139,6 +142,7 @@ public partial class App : Application
             else if (a == "--try-merge" && i + 1 < e.Args.Length) ScreenshotTryMerge = e.Args[++i];
             else if (a == "--conflict-index" && i + 1 < e.Args.Length) ScreenshotConflictIndex = int.Parse(e.Args[++i]);
             else if (a == "--select-lines" && i + 1 < e.Args.Length) ScreenshotSelectLines = int.Parse(e.Args[++i]);
+            else if (a == "--diff-editor" && i + 1 < e.Args.Length) DiffEditorOverride = e.Args[++i];
             else if (a == "--lang" && i + 1 < e.Args.Length) LanguageOverride = e.Args[++i].ToLowerInvariant();
             else if (a == "--terms" && i + 1 < e.Args.Length) TermsOverride = e.Args[++i].ToLowerInvariant() != "ja";
             else if (a == "--dialog" && i + 1 < e.Args.Length) ScreenshotDialog = e.Args[++i];

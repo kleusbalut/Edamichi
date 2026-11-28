@@ -119,7 +119,7 @@ public static class MarkdownHtml
 html,body{{margin:0;background:{c.bg};color:{c.fg}}}
 body{{padding:16px 20px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans','Yu Gothic UI','Meiryo UI',Helvetica,Arial,sans-serif,'Apple Color Emoji','Segoe UI Emoji';font-size:14px;line-height:1.5;word-wrap:break-word}}
 a{{color:{c.accent};text-decoration:none}} a:hover{{text-decoration:underline}}
-.timeline{{max-width:980px}}
+.timeline{{max-width:none}}
 .comment{{border:1px solid {c.border};border-radius:6px;margin:0 0 16px;background:{c.canvas}}}
 .body-comment{{border-color:{(dark ? "#2F4A72" : "#B6CEF5")}}}
 .body-comment .comment-header{{background:{(dark ? "#1F2A3B" : "#DDF4FF")};border-bottom-color:{(dark ? "#2F4A72" : "#B6CEF5")}}}

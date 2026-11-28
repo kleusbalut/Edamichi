@@ -41,6 +41,7 @@ public partial class RepoView : UserControl
         Repo = repo;
         AppSettings = settings;
         InitializeComponent();
+        ApplyCommitBoxPlacement(settings.CommitBoxBelowDiff);
 
         RepoNameText.Text = repo.Name;
         RepoNameText.ToolTip = repo.Root;
@@ -1163,6 +1164,9 @@ public partial class RepoView : UserControl
         // プレビューはそのコミットの時点のファイル (削除されたファイルは削除前)
         var rev = f.Status == 'D' ? detail.Parents.FirstOrDefault() : detail.Sha;
         CommitDiff.SetPreviewSource(rev != null ? f.Path : null, async p => (await Repo.ReadFileAsync(rev, p, 32 * 1024 * 1024))?.Bytes);
+        var parent = detail.Parents.FirstOrDefault();
+        CommitDiff.SetExternalDiff(ExternalEditors.Find(AppSettings.DiffEditor)?.Name,
+            ExternalDiffFor(f.OrigPath ?? f.Path, parent, f.Path, detail.Sha, parent != null && f.Status != 'A', f.Status != 'D'));
         CommitDiff.Show(f, bytes, DiffMode.ReadOnly);
     }
 
@@ -1267,6 +1271,36 @@ public partial class RepoView : UserControl
             if (_github != null) Add(menu, L("GitHub で開く"), () => CopyGitHubFileUrlAsync(detail, f, open: true));
         }
         Add(menu, L("エクスプローラーで表示"), () => RevealInExplorer(f.Path), File.Exists(FullPath(f.Path)));
+        if (File.Exists(FullPath(f.Path))) EditorMenu.Add(menu, Repo.Root, FullPath(f.Path), ShowEditorError);
+    }
+
+    private void ShowEditorError(Exception ex) => MessageDialog.Show(Owner, L("エディタを起動できませんでした"), ex.Message);
+
+    /// <summary>
+    /// 設定した外部のエディタ (VS Code など) で差分を表示する処理。設定していなければ null。
+    /// leftRev / rightRev: "" = インデックス、null = 作業フォルダのファイル (右側だけ。エディタでそのまま編集できる)、それ以外はコミット。
+    /// ない側 (追加・削除されたファイル) は空のファイルと比べる。
+    /// </summary>
+    private Func<Task>? ExternalDiffFor(string leftPath, string? leftRev, string rightPath, string? rightRev, bool leftExists, bool rightExists)
+    {
+        if (ExternalEditors.Find(AppSettings.DiffEditor) is not { } ed) return null;
+        return async () =>
+        {
+            async Task<string> Side(string path, string? rev, bool exists, string label)
+            {
+                if (exists && rev == null) return FullPath(path);
+                var bytes = exists ? (await Repo.ReadFileAsync(rev, path, 64 * 1024 * 1024))?.Bytes ?? Array.Empty<byte>() : Array.Empty<byte>();
+                return ExternalEditors.WriteTemp(label, path, bytes);
+            }
+            string Label(string? rev) => rev == null ? "working" : rev == "" ? "index" : rev.Length > 8 ? rev[..8] : rev;
+            try
+            {
+                var left = await Side(leftPath, leftRev, leftExists, "a_" + Label(leftRev));
+                var right = await Side(rightPath, rightRev, rightExists, "b_" + Label(rightRev));
+                ed.Diff(left, right);
+            }
+            catch (Exception ex) { ShowEditorError(ex); }
+        };
     }
 
     /// <summary>コミット時点のファイルの GitHub URL (削除されたファイルは親コミットの内容)。</summary>
@@ -1510,6 +1544,11 @@ public partial class RepoView : UserControl
         if (req != _changeDiffReq) return;
         // プレビューは作業フォルダのファイル (削除したファイルはなし)
         ChangesDiff.SetPreviewSource(f.Status == 'D' ? null : f.Path, async p => (await Repo.ReadFileAsync(null, p, 32 * 1024 * 1024))?.Bytes);
+        // 外部のエディタでの差分: ステージ済みは HEAD ↔ インデックス、未ステージはインデックス ↔ 作業フォルダ
+        bool isNew = f.Untracked || f.Status == 'A';
+        ChangesDiff.SetExternalDiff(ExternalEditors.Find(AppSettings.DiffEditor)?.Name, f.Staged
+            ? ExternalDiffFor(f.OrigPath ?? f.Path, "HEAD", f.Path, "", !isNew, f.Status != 'D')
+            : ExternalDiffFor(f.Path, f.Untracked ? null : "", f.Path, null, !f.Untracked, f.Status != 'D'));
         ChangesDiff.Show(f, bytes, f.Staged ? DiffMode.Staged : DiffMode.Unstaged);
     }
 
@@ -1703,6 +1742,7 @@ public partial class RepoView : UserControl
         menu.Items.Add(new Separator());
         var f0 = files[0];
         Add(menu, L("ファイルを開く"), () => OpenFile(f0.Path), File.Exists(FullPath(f0.Path)));
+        if (File.Exists(FullPath(f0.Path))) EditorMenu.Add(menu, Repo.Root, FullPath(f0.Path), ShowEditorError);
         Add(menu, L("エクスプローラーで表示"), () => RevealInExplorer(f0.Path));
         Add(menu, L("パスをコピー"), () => Copy(string.Join(Environment.NewLine, files.Select(f => f.Path))));
     }
@@ -1781,6 +1821,23 @@ public partial class RepoView : UserControl
         return File.Exists(p) ? File.ReadAllText(p) : null;
     }
 
+    /// <summary>
+    /// コミット欄の位置: 差分の下 (既定) か、ファイル一覧 (ステージ済み) の下か。
+    /// 差分の下では横に広いので、説明欄は低めにする。
+    /// </summary>
+    public void ApplyCommitBoxPlacement(bool belowDiff)
+    {
+        if (CommitPanel.Parent is Panel old) old.Children.Remove(CommitPanel);
+        var target = belowDiff ? ChangesRight : ChangesLeft;
+        Grid.SetRow(CommitPanel, belowDiff ? 1 : 5);
+        target.Children.Add(CommitPanel);
+        CommitDescription.Height = belowDiff ? 64 : 84;
+    }
+
+    /// <summary>コミット欄 (概要・説明をまとめた枠) に入力中は、枠を強調色にする。</summary>
+    private void OnCommitBoxFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        CommitBoxFrame.BorderBrush = (Brush)FindResource(CommitSummary.IsKeyboardFocused || CommitDescription.IsKeyboardFocused ? "Accent" : "BorderBrush");
+
     /// <summary>概要は 72 文字までが目安 (git log や GitHub で 1 行に収まる長さ)。</summary>
     private void OnSummaryChanged(object sender, TextChangedEventArgs e)
     {
@@ -1829,6 +1886,7 @@ public partial class RepoView : UserControl
     {
         CommitButton.ToolTip = Terms.Tip(L("コミット")) is { Length: > 0 } tip ? $"{tip}\n({SubmitKey.Gesture})" : SubmitKey.Gesture;
         CommitDescription.Tag = Terms.T(L("詳細な説明 (任意)")) + (SubmitKey.EnterSends ? L(" ・ 改行は Shift+Enter") : "");
+        CommitKeyHint.Text = SubmitKey.Hint;   // プルリクエスト / Issue のコメント欄と同じ案内 (既定は Ctrl+Enter で送信)
         GitHubPanel.ApplySubmitKey();
     }
 

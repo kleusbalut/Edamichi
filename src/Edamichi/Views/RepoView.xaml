@@ -344,7 +344,8 @@
                     </Button>
                     <!-- プルリクエスト / Issue の検索欄と同じ: 入力で絞り込み、入力があるときだけ「×」、Esc でクリア -->
                     <Grid>
-                        <TextBox x:Name="FilterBox" Tag="{l:T 'フィルター'}" ToolTip="{l:T 'ブランチ・タグ・スタッシュ・ワークツリーを名前で絞り込み (Esc でクリア)'}" Padding="5,3,26,3"
+                        <TextBox x:Name="FilterBox" Tag="{l:T 'フィルター'}" ToolTip="{l:T 'ブランチ・タグ・スタッシュ・ワークツリーを名前で絞り込み (Esc でクリア)'}" Padding="5,0,26,0"
+                                 Height="26" VerticalContentAlignment="Center"
                                  TextChanged="OnFilterChanged" PreviewKeyDown="OnFilterKeyDown"/>
                         <Button x:Name="FilterClear" Style="{StaticResource LinkButton}" Padding="5,3" Margin="0,0,2,0" Cursor="Hand"
                                 HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" Click="OnFilterClear"
@@ -471,7 +472,8 @@
                                    Foreground="{StaticResource TextDim}" Margin="2,0,8,0"/>
                         <!-- プルリクエスト / Issue の検索欄と同じ: 入力で一覧を絞り込み、入力があるときだけ「×」、Esc でクリア -->
                         <Grid MaxWidth="520" HorizontalAlignment="Left" MinWidth="320">
-                            <TextBox x:Name="SearchBox" Tag="{l:T '検索 (メッセージ・作者・SHA・ブランチ / タグ名)'}" Padding="5,3,26,3"
+                            <TextBox x:Name="SearchBox" Tag="{l:T '検索 (メッセージ・作者・SHA・ブランチ / タグ名)'}" Padding="5,0,26,0"
+                                     Height="26" VerticalContentAlignment="Center"
                                      TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"/>
                             <Button x:Name="SearchClear" Style="{StaticResource LinkButton}" Padding="5,3" Margin="0,0,2,0" Cursor="Hand"
                                     HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" Click="OnSearchClear"
@@ -617,7 +619,7 @@
                     <ColumnDefinition Width="*" MinWidth="200"/>
                 </Grid.ColumnDefinitions>
 
-                <Grid Grid.Column="0" Background="{StaticResource Bg1}">
+                <Grid x:Name="ChangesLeft" Grid.Column="0" Background="{StaticResource Bg1}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*" MinHeight="60"/>
@@ -627,9 +629,14 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Border Grid.Row="0" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,4">
+                    <Border Grid.Row="0" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,3,6,3">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{l:T 'すべてステージ ↓'}" ToolTip="{l:Tip ステージ, Extra='すべての変更をステージします'}" Click="OnStageAll" FontSize="11.5"/>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" ToolTip="{l:Tip ステージ, Extra='すべての変更をステージします'}" Click="OnStageAll">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74B;" FontSize="10.5" Margin="0,0,5,0" Foreground="{StaticResource St.Added}"/>
+                                    <TextBlock Text="{l:T 'すべてステージ'}"/>
+                                </StackPanel>
+                            </Button>
                             <Button x:Name="PathModeButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{l:T '表示 ▾'}" FontSize="11.5" Margin="0,0,10,0"
                                     Click="OnPathModeMenu" ToolTip="{l:T 'ファイル名の表示方法 (ファイル名の後ろにフォルダ / リポジトリのルートからのパス)'}"/>
                             <TextBlock x:Name="UnstagedHeader" Style="{StaticResource SectionHeader}" Text="{l:T 未ステージ}"/>
@@ -643,9 +650,14 @@
 
                     <GridSplitter Grid.Row="2" Style="{StaticResource HSplit}"/>
 
-                    <Border Grid.Row="3" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Padding="10,4">
+                    <Border Grid.Row="3" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Padding="10,3,6,3">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{l:T 'すべて戻す ↑'}" ToolTip="{l:Tip ステージ解除, Extra='すべてのファイルをステージから外します'}" Click="OnUnstageAll" FontSize="11.5"/>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" ToolTip="{l:Tip ステージ解除, Extra='すべてのファイルをステージから外します'}" Click="OnUnstageAll">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74A;" FontSize="10.5" Margin="0,0,5,0" Foreground="{StaticResource St.Modified}"/>
+                                    <TextBlock Text="{l:T 'すべて戻す'}"/>
+                                </StackPanel>
+                            </Button>
                             <TextBlock x:Name="StagedHeader" Style="{StaticResource SectionHeader}" Text="{l:T ステージ済み}"/>
                         </DockPanel>
                     </Border>
@@ -655,36 +667,59 @@
                         <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
                     </ListBox>
 
-                    <Border Grid.Row="5" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,8,10,10">
+                    <!-- コミット欄 (Fork 風): 概要と説明を 1 つの枠にまとめ、下の行に アメンド / 作成者 と コミットボタン -->
+                    <!-- 設定で、差分の下 (ChangesRight) とここを行き来する (RepoView.ApplyCommitBoxPlacement) -->
+                    <Border x:Name="CommitPanel" Grid.Row="5" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,10,10,10">
                         <StackPanel>
-                            <Grid Margin="0,0,0,6">
-                                <TextBox x:Name="CommitSummary" Tag="{l:T 'コミットメッセージ (概要)'}" PreviewKeyDown="OnCommitBoxKeyDown"
-                                         TextChanged="OnSummaryChanged" Padding="5,3,56,3"/>
-                                <TextBlock x:Name="SummaryCount" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
-                                           FontSize="10.5" Foreground="{StaticResource TextDim}" IsHitTestVisible="False"
-                                           FontFamily="{StaticResource MonoFont}"/>
-                            </Grid>
-                            <TextBox x:Name="CommitDescription" Tag="{l:T '詳細な説明 (任意)'}" Height="72" AcceptsReturn="True" TextWrapping="Wrap"
-                                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" PreviewKeyDown="OnCommitBoxKeyDown"/>
-                            <!-- コミットの作成者 (このリポジトリで使うアカウント。アカウントが複数あれば、このコミットだけ別のアカウントにできる) -->
-                            <DockPanel x:Name="CommitAuthorRow" Margin="0,8,0,0" Visibility="Collapsed">
-                                <TextBlock Text="{l:T '作成者'}" Foreground="{StaticResource TextDim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <Button x:Name="CommitAuthorButton" Style="{StaticResource LinkButton}" Click="OnCommitAuthorClick" HorizontalAlignment="Left"
-                                        HorizontalContentAlignment="Left"/>
-                            </DockPanel>
+                            <Border x:Name="CommitBoxFrame" Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBox x:Name="CommitSummary" Tag="{l:T 'コミットメッセージ (概要)'}" PreviewKeyDown="OnCommitBoxKeyDown"
+                                                 TextChanged="OnSummaryChanged" Padding="8,4,56,4" BorderThickness="0" Background="Transparent"
+                                                 GotKeyboardFocus="OnCommitBoxFocus" LostKeyboardFocus="OnCommitBoxFocus"/>
+                                        <TextBlock x:Name="SummaryCount" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                   FontSize="10.5" Foreground="{StaticResource TextDim}" IsHitTestVisible="False"
+                                                   FontFamily="{StaticResource MonoFont}"/>
+                                    </Grid>
+                                    <Border Height="1" Background="{StaticResource BorderBrush}" Margin="8,0"/>
+                                    <TextBox x:Name="CommitDescription" Tag="{l:T '詳細な説明 (任意)'}" Height="84" AcceptsReturn="True" TextWrapping="Wrap"
+                                             VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" PreviewKeyDown="OnCommitBoxKeyDown"
+                                             Padding="8,6,8,6" BorderThickness="0" Background="Transparent"
+                                             GotKeyboardFocus="OnCommitBoxFocus" LostKeyboardFocus="OnCommitBoxFocus"/>
+                                </StackPanel>
+                            </Border>
+                            <!-- 下の行: 左に作成者、右に 送信キーの案内・アメンド・コミットボタン -->
                             <DockPanel Margin="0,8,0,0">
                                 <Button x:Name="CommitButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{l:T コミット}"
-                                        Click="OnCommit" MinWidth="120"/>
-                                <CheckBox x:Name="AmendCheck" Content="{l:T 'アメンド (直前のコミットを修正)'}" ToolTip="{l:Tip アメンド}" VerticalAlignment="Center"
-                                          Checked="OnAmendChecked"/>
+                                        Click="OnCommit" MinWidth="110" Padding="16,5" VerticalAlignment="Center"/>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                                    <CheckBox x:Name="AmendCheck" Content="{l:T アメンド}" ToolTip="{l:Tip アメンド}" VerticalAlignment="Center"
+                                              Checked="OnAmendChecked"/>
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="12" Foreground="{StaticResource TextDim}"
+                                               VerticalAlignment="Center" Margin="5,1,0,0" Cursor="Help" ToolTip="{l:Tip アメンド, Extra='直前のコミットを修正します'}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="CommitKeyHint" DockPanel.Dock="Right" Foreground="{StaticResource TextDim}" FontSize="11"
+                                           VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                <!-- コミットの作成者 (このリポジトリで使うアカウント。アカウントが複数あれば、このコミットだけ別のアカウントにできる) -->
+                                <DockPanel x:Name="CommitAuthorRow" Margin="2,0,0,0" Visibility="Collapsed" VerticalAlignment="Center">
+                                    <TextBlock Text="{l:T '作成者'}" Foreground="{StaticResource TextDim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <Button x:Name="CommitAuthorButton" Style="{StaticResource LinkButton}" Click="OnCommitAuthorClick" HorizontalAlignment="Left"
+                                            HorizontalContentAlignment="Left"/>
+                                </DockPanel>
                             </DockPanel>
                         </StackPanel>
                     </Border>
                 </Grid>
 
                 <GridSplitter Grid.Column="1" Style="{StaticResource VSplit}"/>
-                <v:DiffView x:Name="ChangesDiff" Grid.Column="2"/>
-                <v:ConflictView x:Name="ConflictPanel" Grid.Column="2" Visibility="Collapsed"/>
+                <Grid x:Name="ChangesRight" Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <v:DiffView x:Name="ChangesDiff"/>
+                    <v:ConflictView x:Name="ConflictPanel" Visibility="Collapsed"/>
+                </Grid>
             </Grid>
         </Grid>
 
