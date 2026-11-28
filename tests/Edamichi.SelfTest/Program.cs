@@ -1248,6 +1248,18 @@ Check(Edamichi.Views.MenuIcons.IconFor("Unpin") == Edamichi.Views.MenuIcons.Icon
       && Edamichi.Views.MenuIcons.IconFor("Discard changes…") == Edamichi.Views.MenuIcons.IconFor("変更を破棄…")
       && Edamichi.Views.MenuIcons.IconFor("Open in Explorer") == Edamichi.Views.MenuIcons.IconFor("エクスプローラーで開く"), "英語の画面の文言にも同じアイコン");
 
+Console.WriteLine("\n設定の保存");
+{
+    // 初期値のまま (ウィンドウの位置が NaN) でも保存・読み込みできる
+    var fresh = new Edamichi.Settings();
+    fresh.TabNames[@"C:\repo"] = "My tab";
+    string json = "";
+    try { json = System.Text.Json.JsonSerializer.Serialize(fresh, Edamichi.Settings.JsonOptions); } catch { }
+    var back = json.Length > 0 ? System.Text.Json.JsonSerializer.Deserialize<Edamichi.Settings>(json, Edamichi.Settings.JsonOptions) : null;
+    Check(back != null && double.IsNaN(back.WindowLeft) && back.TabNames.GetValueOrDefault(@"C:\repo") == "My tab",
+        "初期値の設定 (ウィンドウの位置が未定) を保存して読み戻せる");
+}
+
 Console.WriteLine("\n外部のエディタ");
 Check(Edamichi.ExternalEditors.VsCodeArgs.Diff("a.txt", "b.txt").SequenceEqual(new[] { "--diff", "a.txt", "b.txt" })
       && Edamichi.ExternalEditors.VsCodeArgs.OpenFolder(@"C:\r", @"C:\r\x.cs").SequenceEqual(new[] { @"C:\r", "-g", @"C:\r\x.cs" })

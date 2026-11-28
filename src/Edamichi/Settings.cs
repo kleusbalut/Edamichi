@@ -14,6 +14,12 @@ public sealed class Settings
     /// </summary>
     private static string PrepareDir()
     {
+        // テスト用: 設定の保存先を切り替える (UI テストで本物の設定を使わない)
+        if (Environment.GetEnvironmentVariable("EDAMICHI_SETTINGS_DIR") is { Length: > 0 } custom)
+        {
+            try { Directory.CreateDirectory(custom); } catch { }
+            return custom;
+        }
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         var dir = Path.Combine(appData, "Edamichi");
         var legacy = Path.Combine(appData, "Sprig");
@@ -112,19 +118,29 @@ public sealed class Settings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), JsonOptions) ?? new Settings();
         }
         catch { }
         return new Settings();
     }
 
+    /// <summary>
+    /// 保存の形式。ウィンドウの位置の初期値 (NaN = まだ決まっていない) も書けるようにする
+    /// (書けないと、初回の起動でウィンドウを閉じるまでの保存がすべて失敗する)。
+    /// </summary>
+    public static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    };
+
     public void Save()
     {
-        if (App.TestMode) return;
+        if (App.TestMode && !App.UiTest) return;   // UI テストでは、テスト用の保存先 (EDAMICHI_SETTINGS_DIR) に保存して確かめる
         try
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
         }
         catch { }
     }

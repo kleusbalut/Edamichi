@@ -1,0 +1,274 @@
+// 実際に Edamichi を起動して、マウスとキーボードで操作する UI テスト (FlaUI)。
+// スクリーンショットのテストでは通らない、本物のダイアログ表示やクリック操作を確かめる。
+//
+// 使い方: dotnet run --project tests/Edamichi.UiTests -- --exe <Edamichi.exe> [--work <作業フォルダ>]
+//   - テスト用のリポジトリを作業フォルダに作り、設定は作業フォルダの settings に保存する (本物の設定は使わない)
+//   - 画面の英語表示 (--lang en) で操作する。失敗したときは作業フォルダの failures にスクリーンショットを残す
+//   - 実行中はマウスとキーボードを使うので、触らないこと
+using System.Diagnostics;
+using FlaUI.Core;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
+using FlaUI.Core.Conditions;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
+using FlaUI.UIA3;
+
+string? exe = null;
+string work = Path.Combine(Path.GetTempPath(), "Edamichi-uitest");
+for (int i = 0; i < args.Length; i++)
+{
+    if (args[i] == "--exe" && i + 1 < args.Length) exe = Path.GetFullPath(args[++i]);
+    else if (args[i] == "--work" && i + 1 < args.Length) work = Path.GetFullPath(args[++i]);
+}
+if (exe == null || !File.Exists(exe))
+{
+    Console.Error.WriteLine("--exe <Edamichi.exe> を指定してください");
+    return 2;
+}
+
+if (Directory.Exists(work)) ForceDelete(work);
+Directory.CreateDirectory(work);
+var settingsDir = Path.Combine(work, "settings");
+var failuresDir = Path.Combine(work, "failures");
+
+int failures = 0, passed = 0;
+using var automation = new UIA3Automation();
+var cf = automation.ConditionFactory;
+
+// ---- テスト用のリポジトリ
+// main と feature (それぞれリモート origin にプッシュ済み。feature をチェックアウト)
+var repoA = MakeRepo("alpha", feature: true);
+var repoB = MakeRepo("bravo", feature: false);
+var repoC = MakeRepo("charlie", feature: false);
+
+await Test("プル: ダイアログを開くとプレビューが読み込まれる", repoA, async (app, main) =>
+{
+    Click(main, "PullButton");
+    var d = await WaitWindow(app, "Pull");
+    // 読み込みが終わると OK ボタンが「Pull (merge)」などに変わる (読み込まれないと「Pull」のまま)
+    var ok = await WaitElement(d, cf.ByAutomationId("OkButton"));
+    await WaitUntil(() => ok.Name.Contains('('), $"OK ボタンが読み込み後の表示にならない (\"{ok.Name}\")");
+    Click(d, "CancelButton");
+});
+
+await Test("取り込み: ダイアログを開くと分析の結果が出る", repoA, async (app, main) =>
+{
+    Click(main, "MergeButton");
+    var d = await WaitWindow(app, "Integrate branch");
+    // 開いたあとの分析 (コミット数・変更ファイル数) が終わると、下に要約の行が出る
+    await WaitUntil(() => d.FindAllDescendants(cf.ByControlType(ControlType.Text))
+                           .Any(t => SafeName(t).Contains("changed files")),
+        "分析の結果 (… changed files) が表示されない");
+    Click(d, "CancelButton");
+});
+
+await Test("タブ: Ctrl + クリックで 2 つ選んで閉じる (確認あり)", new[] { repoA, repoB, repoC }, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 3);
+    // 2 つ目を表示してから、Ctrl + クリックで 3 つ目を足す (表示中のタブも選択に入る)
+    tabs[1].Click();
+    await Task.Delay(300);
+    using (Keyboard.Pressing(VirtualKeyShort.CONTROL)) tabs[2].Click();
+    await Task.Delay(300);
+    tabs[2].RightClick();
+    var item = await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Close tab (2 tabs)")));
+    item.Click();
+    var confirm = await WaitWindow(app, "Close tab");
+    Click(confirm, "OkButton");
+    await WaitUntil(() => Tabs(main).Count == 1, $"タブが 1 つにならない ({Tabs(main).Count})");
+});
+
+await Test("タブ: Shift + クリックで範囲を選んでグループに入れる", new[] { repoA, repoB, repoC }, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 3);
+    tabs[0].Click();
+    await Task.Delay(300);
+    using (Keyboard.Pressing(VirtualKeyShort.SHIFT)) tabs[2].Click();
+    await Task.Delay(300);
+    tabs[1].RightClick();
+    var item = await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Add to new group (3 tabs)")));
+    item.Click();
+    var d = await WaitWindow(app, "Tab group");
+    Click(d, "OkButton");
+});
+
+await Test("タブ: 名前を変更すると表示と設定に残る", repoA, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 1);
+    tabs[0].RightClick();
+    (await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Rename tab…")))).Click();
+    var d = await WaitWindow(app, "Rename tab");
+    var box = (await WaitElement(d, cf.ByControlType(ControlType.Edit))).AsTextBox();
+    box.Text = "My tab";
+    Click(d, "OkButton");
+    await WaitUntil(() => Tabs(main).FirstOrDefault()?.Name == "My tab", "タブの名前が変わらない");
+    var json = File.ReadAllText(Path.Combine(settingsDir, "settings.json"));
+    if (!json.Contains("My tab")) throw new Exception("設定に名前が保存されていない");
+});
+
+await Test("タイトルバー: 空き領域のダブルクリックで新しいタブを開かない", repoA, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 1);
+    var r = tabs[^1].BoundingRectangle;
+    // 最後のタブの右の空き (「+」ボタンよりさらに右) をダブルクリック
+    var p = new System.Drawing.Point(r.Right + 200, r.Top + r.Height / 2);
+    Mouse.DoubleClick(p);
+    await Task.Delay(800);
+    if (Tabs(main).Count != 1) throw new Exception($"タブが増えた ({Tabs(main).Count})");
+});
+
+Console.WriteLine(failures == 0 ? $"\nすべて成功 ({passed} 件)" : $"\n{failures} 件失敗 / {passed} 件成功 (スクリーンショット: {failuresDir})");
+return failures == 0 ? 0 : 1;
+
+// ================================================================== 実行の仕組み
+
+async Task Test(string name, object repos, Func<Application, Window, Task> body)
+{
+    var list = repos as string[] ?? new[] { (string)repos };
+    Application? app = null;
+    try
+    {
+        app = Launch(list);
+        var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30))
+                   ?? throw new Exception("メインウィンドウが開かない");
+        main.SetForeground();
+        await Task.Delay(1500);   // リポジトリの読み込み
+        await body(app, main);
+        passed++;
+        Console.WriteLine($"  OK   {name}");
+    }
+    catch (Exception ex)
+    {
+        failures++;
+        Console.WriteLine($"  FAIL {name}\n       {ex.Message}");
+        try
+        {
+            Directory.CreateDirectory(failuresDir);
+            Capture.Screen().ToFile(Path.Combine(failuresDir, $"{failures:00}-{Safe(name)}.png"));
+        }
+        catch { }
+    }
+    finally
+    {
+        try { app?.Kill(); } catch { }
+        app?.Dispose();
+        await Task.Delay(500);
+    }
+}
+
+Application Launch(string[] repos)
+{
+    var psi = new ProcessStartInfo(exe!) { UseShellExecute = false };
+    foreach (var a in new[] { "--ui-test", "--lang", "en" }.Concat(repos)) psi.ArgumentList.Add(a);
+    psi.Environment["EDAMICHI_SETTINGS_DIR"] = settingsDir;
+    return Application.Launch(psi);
+}
+
+static void Click(AutomationElement parent, string automationId)
+{
+    var e = parent.FindFirstDescendant(c => c.ByAutomationId(automationId))
+            ?? throw new Exception($"{automationId} が見つからない");
+    e.Click();
+}
+
+async Task<Window> WaitWindow(Application app, string title)
+{
+    Window? w = null;
+    // ダイアログはメインウィンドウの子として見えることがあるので、最上位のウィンドウとその子孫を探す
+    var byTitle = cf.ByControlType(ControlType.Window).And(cf.ByName(title));
+    await WaitUntil(() =>
+    {
+        foreach (var top in app.GetAllTopLevelWindows(automation))
+        {
+            if (SafeName(top) == title) { w = top; return true; }
+            if (top.FindFirstDescendant(byTitle) is { } child) { w = child.AsWindow(); return true; }
+        }
+        return false;
+    }, $"ウィンドウ「{title}」が開かない");
+    return w!;
+}
+
+static async Task<AutomationElement> WaitElement(AutomationElement parent, ConditionBase condition)
+{
+    AutomationElement? e = null;
+    await WaitUntil(() => (e = parent.FindFirstDescendant(condition)) != null, $"見つからない: {condition}");
+    return e!;
+}
+
+List<AutomationElement> Tabs(Window main)
+{
+    // タブの名前の TextBlock (x:Name="name")。タブバーの中だけ (画面の上端の 40px) に限る
+    var top = main.BoundingRectangle.Top;
+    return main.FindAllDescendants(cf.ByAutomationId("name"))
+        .Where(e => { try { return e.BoundingRectangle.Top - top < 40 && !e.IsOffscreen; } catch { return false; } })
+        .OrderBy(e => e.BoundingRectangle.Left).ToList();
+}
+
+async Task<List<AutomationElement>> WaitTabs(Window main, int count)
+{
+    await WaitUntil(() => Tabs(main).Count == count, $"タブが {count} つにならない");
+    return Tabs(main);
+}
+
+static async Task WaitUntil(Func<bool> condition, string message, int timeoutMs = 20000)
+{
+    var sw = Stopwatch.StartNew();
+    while (sw.ElapsedMilliseconds < timeoutMs)
+    {
+        try { if (condition()) return; } catch { }
+        await Task.Delay(200);
+    }
+    throw new Exception(message);
+}
+
+static string SafeName(AutomationElement e)
+{
+    try { return e.Name ?? ""; } catch { return ""; }
+}
+
+static string Safe(string s) => string.Concat(s.Select(c => char.IsLetterOrDigit(c) ? c : '_'));
+
+// ================================================================== テスト用のリポジトリ
+
+string MakeRepo(string name, bool feature)
+{
+    var dir = Path.Combine(work, name);
+    var origin = Path.Combine(work, name + ".origin.git");
+    Git(work, "init", "-q", "--bare", "-b", "main", origin);
+    Git(work, "init", "-q", "-b", "main", dir);
+    Git(dir, "remote", "add", "origin", origin);
+    File.WriteAllText(Path.Combine(dir, "README.md"), $"# {name}\n");
+    Git(dir, "add", "-A");
+    Git(dir, "commit", "-q", "-m", "Initial commit");
+    Git(dir, "push", "-q", "-u", "origin", "main");
+    if (feature)
+    {
+        Git(dir, "checkout", "-q", "-b", "feature");
+        File.WriteAllText(Path.Combine(dir, "feature.txt"), "feature\n");
+        Git(dir, "add", "-A");
+        Git(dir, "commit", "-q", "-m", "Add feature");
+        Git(dir, "push", "-q", "-u", "origin", "feature");
+    }
+    return dir;
+}
+
+static void Git(string dir, params string[] args)
+{
+    var psi = new ProcessStartInfo("git") { WorkingDirectory = dir, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+    foreach (var a in new[] { "-c", "user.name=UI Test", "-c", "user.email=uitest@example.com", "-c", "core.autocrlf=false" }.Concat(args))
+        psi.ArgumentList.Add(a);
+    using var p = Process.Start(psi)!;
+    var err = p.StandardError.ReadToEnd();
+    p.StandardOutput.ReadToEnd();
+    p.WaitForExit();
+    if (p.ExitCode != 0) throw new Exception($"git {string.Join(' ', args)}: {err}");
+}
+
+static void ForceDelete(string dir)
+{
+    foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+        try { File.SetAttributes(f, FileAttributes.Normal); } catch { }
+    try { Directory.Delete(dir, true); } catch { }
+}

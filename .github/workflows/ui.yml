@@ -1,0 +1,68 @@
+# 画面のデグレード確認: プルリクエストと main へのプッシュで
+#   - screenshots: 主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影 (画像は成果物に。エラー・訳の抜けで失敗)
+#   - ui-tests: 実際に起動してマウス・キーボードで操作する UI テスト (FlaUI)。失敗したときの画面は成果物に
+name: UI checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: dotnet build Edamichi.sln -c Release -nologo
+
+      - name: Screenshots
+        shell: pwsh
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.com"
+          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: artifacts/screenshots
+          retention-days: 14
+
+  ui-tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: dotnet build Edamichi.sln -c Release -nologo
+
+      - name: UI tests
+        shell: pwsh
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.com"
+          dotnet tests/Edamichi.UiTests/bin/Release/net8.0-windows/Edamichi.UiTests.dll --exe src/Edamichi/bin/Release/net8.0-windows/Edamichi.exe --work artifacts/ui-tests
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-test-failures
+          path: artifacts/ui-tests/failures
+          retention-days: 14
