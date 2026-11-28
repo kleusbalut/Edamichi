@@ -66,11 +66,11 @@ await Test("取り込み: ダイアログを開くとコンフリクトの予測
 await Test("タブ: Ctrl + クリックで 2 つ選んで閉じる (確認あり)", new[] { repoA, repoB, repoC }, async (app, main) =>
 {
     var tabs = await WaitTabs(main, 3);
-    using (Keyboard.Pressing(VirtualKeyShort.CONTROL))
-    {
-        tabs[1].Click();
-        tabs[2].Click();
-    }
+    // 2 つ目を表示してから、Ctrl + クリックで 3 つ目を足す (表示中のタブも選択に入る)
+    tabs[1].Click();
+    await Task.Delay(300);
+    using (Keyboard.Pressing(VirtualKeyShort.CONTROL)) tabs[2].Click();
+    await Task.Delay(300);
     tabs[2].RightClick();
     var item = await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Close tab (2 tabs)")));
     item.Click();
@@ -83,7 +83,9 @@ await Test("タブ: Shift + クリックで範囲を選んでグループに入�
 {
     var tabs = await WaitTabs(main, 3);
     tabs[0].Click();
+    await Task.Delay(300);
     using (Keyboard.Pressing(VirtualKeyShort.SHIFT)) tabs[2].Click();
+    await Task.Delay(300);
     tabs[1].RightClick();
     var item = await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Add to new group (3 tabs)")));
     item.Click();
@@ -173,8 +175,17 @@ static void Click(AutomationElement parent, string automationId)
 async Task<Window> WaitWindow(Application app, string title)
 {
     Window? w = null;
-    await WaitUntil(() => (w = app.GetAllTopLevelWindows(automation).FirstOrDefault(x => SafeName(x) == title)) != null,
-        $"ウィンドウ「{title}」が開かない");
+    // ダイアログはメインウィンドウの子として見えることがあるので、最上位のウィンドウとその子孫を探す
+    var byTitle = cf.ByControlType(ControlType.Window).And(cf.ByName(title));
+    await WaitUntil(() =>
+    {
+        foreach (var top in app.GetAllTopLevelWindows(automation))
+        {
+            if (SafeName(top) == title) { w = top; return true; }
+            if (top.FindFirstDescendant(byTitle) is { } child) { w = child.AsWindow(); return true; }
+        }
+        return false;
+    }, $"ウィンドウ「{title}」が開かない");
     return w!;
 }
 
