@@ -17,21 +17,21 @@ public partial class GitHubView
 
     private static readonly (string Key, string Label, string Desc, string Gh)[] MergeMethods =
     {
-        ("merge", "マージコミットを作成", "コミットをすべてそのまま残し、マージコミットを 1 つ作ります (Create a merge commit)", "--merge"),
-        ("squash", "スカッシュしてマージ", "すべてのコミットを 1 つにまとめて取り込みます。履歴が 1 行になります (Squash and merge)", "--squash"),
-        ("rebase", "リベースしてマージ", "コミットを 1 つずつ取り込み先の先頭に付け直します。マージコミットは作りません (Rebase and merge)", "--rebase"),
+        ("merge", L("マージコミットを作成"), L("コミットをすべてそのまま残し、マージコミットを 1 つ作ります (Create a merge commit)"), "--merge"),
+        ("squash", L("スカッシュしてマージ"), L("すべてのコミットを 1 つにまとめて取り込みます。履歴が 1 行になります (Squash and merge)"), "--squash"),
+        ("rebase", L("リベースしてマージ"), L("コミットを 1 つずつ取り込み先の先頭に付け直します。マージコミットは作りません (Rebase and merge)"), "--rebase"),
     };
 
     /// <summary>マージできるかの説明 (GitHub の mergeable_state)。Block = マージできない。</summary>
     private static (string Text, string Kind, bool Block) MergeStatus(GhItem pr) => (pr.Draft, pr.Mergeable, pr.MergeableState) switch
     {
-        (true, _, _) or (_, _, "draft") => ("下書き (Draft) のため、マージできません。GitHub のページで「Ready for review」にしてください", "fail", true),
-        (_, false, _) or (_, _, "dirty") => ("✗ コンフリクトがあります。手元で取り込み先を取り込んで解決し、プッシュしてからマージしてください", "fail", true),
-        (_, _, "blocked") => ("⚠ ブランチの保護ルールを満たしていません (必要な承認や CI のチェックが足りない可能性があります)。管理者の権限があればマージできることがあります", "warn", false),
-        (_, _, "behind") => ("⚠ 取り込み先より古くなっています。保護ルールで最新化が必要な場合はマージできません", "warn", false),
-        (_, _, "unstable") => ("⚠ 失敗した、または実行中の CI のチェックがあります。マージはできます", "warn", false),
-        (_, true, _) => ("✓ コンフリクトはなく、マージできます", "ok", false),
-        _ => ("マージできるかは GitHub がまだ確認中です。このままマージを試すこともできます", "warn", false),
+        (true, _, _) or (_, _, "draft") => (L("下書き (Draft) のため、マージできません。GitHub のページで「Ready for review」にしてください"), "fail", true),
+        (_, false, _) or (_, _, "dirty") => (L("✗ コンフリクトがあります。手元で取り込み先を取り込んで解決し、プッシュしてからマージしてください"), "fail", true),
+        (_, _, "blocked") => (L("⚠ ブランチの保護ルールを満たしていません (必要な承認や CI のチェックが足りない可能性があります)。管理者の権限があればマージできることがあります"), "warn", false),
+        (_, _, "behind") => (L("⚠ 取り込み先より古くなっています。保護ルールで最新化が必要な場合はマージできません"), "warn", false),
+        (_, _, "unstable") => (L("⚠ 失敗した、または実行中の CI のチェックがあります。マージはできます"), "warn", false),
+        (_, true, _) => (L("✓ コンフリクトはなく、マージできます"), "ok", false),
+        _ => (L("マージできるかは GitHub がまだ確認中です。このままマージを試すこともできます"), "warn", false),
     };
 
     private void UpdateMergeButton(GhItem item)
@@ -40,7 +40,7 @@ public partial class GitHubView
         MergeButton.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (!open) return;
         var st = MergeStatus(item);
-        MergeButton.ToolTip = "プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)\n" + st.Text;
+        MergeButton.ToolTip = L("プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)\n") + st.Text;
         MergeButton.Opacity = st.Block ? 0.6 : 1;
     }
 
@@ -64,10 +64,10 @@ public partial class GitHubView
             }
             repo = await repoTask;
         }
-        catch (GitHubException ex) { _host.ReportGitHubError("マージの確認", ex); return; }
+        catch (GitHubException ex) { _host.ReportGitHubError(L("マージの確認"), ex); return; }
         if (pr.State != "open")
         {
-            MessageDialog.Show(Owner, "マージ", pr.IsMerged ? $"{pr.NumberText} はすでにマージされています。" : $"{pr.NumberText} はクローズされています。");
+            MessageDialog.Show(Owner, L("マージ"), pr.IsMerged ? L($"{pr.NumberText} はすでにマージされています。") : L($"{pr.NumberText} はクローズされています。"));
             await ReloadKeepingTabAsync();
             return;
         }
@@ -82,9 +82,9 @@ public partial class GitHubView
         if (initial < 0 || !allowed[initial]) initial = Array.FindIndex(allowed, a => a);
         if (initial < 0) initial = 0;
 
-        var d = new PromptDialog(Owner, $"プルリクエスト {pr.NumberText} をマージ", "マージ", width: 640);
+        var d = new PromptDialog(Owner, L($"プルリクエスト {pr.NumberText} をマージ"), L("マージ"), width: 640);
         d.AddElement(Plain($"{pr.Title}\n{head}  →  {@base}" +
-                           (pr.Commits is { } c ? $"   ({c} コミット, +{pr.Additions} −{pr.Deletions}, {pr.ChangedFiles} ファイル)" : ""), mono: false));
+                           (pr.Commits is { } c ? L($"   ({c} コミット, +{pr.Additions} −{pr.Deletions}, {pr.ChangedFiles} ファイル)") : ""), mono: false));
 
         // マージできるか・CI・レビュー
         var stText = d.AddText(status.Text);
@@ -94,7 +94,7 @@ public partial class GitHubView
         var reviewText = ReviewSummaryText();
         if (reviewText != null) d.AddText(reviewText, dim: true).Margin = new Thickness(0, 0, 0, 10);
 
-        d.AddText("マージの方法").FontWeight = FontWeights.SemiBold;
+        d.AddText(L("マージの方法")).FontWeight = FontWeights.SemiBold;
         TextBox? title = null, message = null;
         TextBlock? cmd = null;
         CheckBox? delete = null;
@@ -113,36 +113,36 @@ public partial class GitHubView
             }
             d.OkButton.Content = Terms.T(MergeMethods[m].Label);
             cmd.Text = $"$ gh pr merge {pr.Number} {MergeMethods[m].Gh}" + (delete?.IsChecked == true && delete.IsEnabled ? " --delete-branch" : "") +
-                       "   (同じ操作を GitHub CLI で行う場合)";
+                       L("   (同じ操作を GitHub CLI で行う場合)");
         }
-        var method = d.AddRadios(MergeMethods.Select((m, i) => (m.Label, allowed[i] ? m.Desc : "このリポジトリの設定で許可されていません")).ToList(), initial, Update);
+        var method = d.AddRadios(MergeMethods.Select((m, i) => (m.Label, allowed[i] ? m.Desc : L("このリポジトリの設定で許可されていません"))).ToList(), initial, Update);
         for (int i = 0; i < MergeMethods.Length; i++)
             if (!allowed[i])
             {
                 d.LastRadios[i].IsEnabled = false;
-                d.LastRadios[i].ToolTip = "このリポジトリの設定で許可されていません";
+                d.LastRadios[i].ToolTip = L("このリポジトリの設定で許可されていません");
             }
-        title = d.AddTextBox("コミットのタイトル", "", "空欄なら GitHub の既定");
+        title = d.AddTextBox(L("コミットのタイトル"), "", L("空欄なら GitHub の既定"));
         title.TextChanged += (_, _) => { if (!settingTitle) titleEdited = true; };
-        message = d.AddTextBox("コミットの説明", "", "空欄なら GitHub の既定", multiline: true);
+        message = d.AddTextBox(L("コミットの説明"), "", L("空欄なら GitHub の既定"), multiline: true);
         message.TextChanged += (_, _) => { if (!settingTitle) titleEdited = true; };
 
         if (sameRepo && head.Length > 0)
         {
             bool auto = repo.DeleteBranchOnMerge == true;
-            delete = d.AddCheckBox(auto ? $"マージ後にリモートのブランチ {head} を削除する (リポジトリの設定で自動的に削除されます)"
-                                        : $"マージ後にリモートのブランチ {head} を削除する (GitHub のページからあとで復元できます)",
+            delete = d.AddCheckBox(auto ? L($"マージ後にリモートのブランチ {head} を削除する (リポジトリの設定で自動的に削除されます)")
+                                        : L($"マージ後にリモートのブランチ {head} を削除する (GitHub のページからあとで復元できます)"),
                                    auto || settings.GitHubDeleteBranchAfterMerge);
             delete.IsEnabled = !auto;
             delete.Checked += (_, _) => Update(method());
             delete.Unchecked += (_, _) => Update(method());
         }
-        else if (head.Length > 0) d.AddText($"フォークからのプルリクエストのため、ブランチ {head} は削除しません。", dim: true);
+        else if (head.Length > 0) d.AddText(L($"フォークからのプルリクエストのため、ブランチ {head} は削除しません。"), dim: true);
 
         cmd = d.AddText("", dim: true, mono: true);
         cmd.Margin = new Thickness(0, 4, 0, 0);
         Update(method());
-        d.AddValidator(() => status.Block ? status.Text.TrimStart('✗', ' ') : !allowed[method()] ? "このマージの方法はリポジトリで許可されていません。" : null);
+        d.AddValidator(() => status.Block ? status.Text.TrimStart('✗', ' ') : !allowed[method()] ? L("このマージの方法はリポジトリで許可されていません。") : null);
         if (!await ShowDialogAsync(d)) return;
 
         var m = MergeMethods[method()];
@@ -157,17 +157,17 @@ public partial class GitHubView
         }
         catch (GitHubException ex)
         {
-            _host.ReportGitHubError("マージ", ex);
+            _host.ReportGitHubError(L("マージ"), ex);
             if (ex.Status == System.Net.HttpStatusCode.Conflict) await ReloadKeepingTabAsync();
             return;
         }
         string? deleteNote = null;
         if (deleteBranch)
         {
-            try { await client.DeleteBranchAsync(head); deleteNote = $"リモートの {head} を削除しました"; }
-            catch (GitHubException ex) { deleteNote = $"リモートの {head} は削除できませんでした ({ex.Message})"; }
+            try { await client.DeleteBranchAsync(head); deleteNote = L($"リモートの {head} を削除しました"); }
+            catch (GitHubException ex) { deleteNote = L($"リモートの {head} は削除できませんでした ({ex.Message})"); }
         }
-        else if (delete is { IsEnabled: false, IsChecked: true }) deleteNote = $"リモートの {head} は GitHub が自動で削除します";
+        else if (delete is { IsEnabled: false, IsChecked: true }) deleteNote = L($"リモートの {head} は GitHub が自動で削除します");
         await LoadListAsync(pr.Number);
         await LoadDetailAsync(pr.Number, true);
         await _host.AfterPullRequestMergedAsync(pr, m.Label, deleteNote);
@@ -182,11 +182,11 @@ public partial class GitHubView
             .ToList();
         var ok = latest.Where(r => r.State == "APPROVED").Select(r => r.User?.Login).ToList();
         var ng = latest.Where(r => r.State == "CHANGES_REQUESTED").Select(r => r.User?.Login).ToList();
-        if (ok.Count == 0 && ng.Count == 0) return _current?.RequestedReviewers.Count > 0 ? "レビュー: まだ承認されていません" : null;
-        return "レビュー: " + string.Join(" ・ ", new[]
+        if (ok.Count == 0 && ng.Count == 0) return _current?.RequestedReviewers.Count > 0 ? L("レビュー: まだ承認されていません") : null;
+        return L("レビュー: ") + string.Join(L(" ・ "), new[]
         {
-            ok.Count > 0 ? $"承認 {ok.Count} 人 ({string.Join(", ", ok)})" : null,
-            ng.Count > 0 ? $"変更を要求 {ng.Count} 人 ({string.Join(", ", ng)})" : null,
+            ok.Count > 0 ? L($"承認 {ok.Count} 人 ({string.Join(", ", ok)})") : null,
+            ng.Count > 0 ? L($"変更を要求 {ng.Count} 人 ({string.Join(", ", ng)})") : null,
         }.Where(s => s != null));
     }
 

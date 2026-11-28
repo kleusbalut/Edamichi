@@ -86,7 +86,7 @@ public sealed class MarkdownView : UserControl
             // WebView2 がない環境: 原文の表示にとどめる
             Content = new TextBlock
             {
-                Text = "表示に必要な Microsoft Edge WebView2 ランタイムが見つかりません。\n(Windows 11 には標準で入っています)",
+                Text = L("表示に必要な Microsoft Edge WebView2 ランタイムが見つかりません。\n(Windows 11 には標準で入っています)"),
                 Foreground = (Brush)FindResource("TextDim"),
                 Margin = new Thickness(16),
                 TextWrapping = TextWrapping.Wrap,

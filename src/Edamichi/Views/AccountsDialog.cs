@@ -23,9 +23,9 @@ public static class AccountsDialog
     public static async Task ShowAsync(Window owner, string workDir, string? preferHost, Func<Task> onChanged, Func<string, Task<string?>>? login = null,
         Func<string, string?>? defaultFor = null, Func<string, string, Task>? setDefault = null)
     {
-        var d = new PromptDialog(owner, "GitHub のアカウント", "閉じる", width: 640);
+        var d = new PromptDialog(owner, L("GitHub のアカウント"), L("閉じる"), width: 640);
         if (d.OkButton.Parent is StackPanel sp && sp.Children.Count > 1) sp.Children.RemoveAt(1);   // キャンセルは不要
-        d.AddText("gh にログイン中のアカウントです。リポジトリごとの指定がなければ「既定」を使います。", dim: true);
+        d.AddText(L("gh にログイン中のアカウントです。リポジトリごとの指定がなければ「既定」を使います。"), dim: true);
         var list = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
         d.AddElement(list);
         var status = d.AddText("", dim: true);
@@ -34,7 +34,7 @@ public static class AccountsDialog
 
         var guide = new Button
         {
-            Content = "GitHub CLI (gh) のインストール方法…",
+            Content = L("GitHub CLI (gh) のインストール方法…"),
             Style = (Style)Application.Current.FindResource("LinkButton"),
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(-4, -6, 0, 8),
@@ -43,31 +43,31 @@ public static class AccountsDialog
         guide.Click += (_, _) => SetupGuide.Show(d);
         d.AddElement(guide);
         var buttons = new WrapPanel { Margin = new Thickness(0, 4, 0, 6) };
-        var add = new Button { Content = "＋ アカウントを追加 (ブラウザでログイン)…", Style = (Style)Application.Current.FindResource("FlatButton"), Margin = new Thickness(0, 0, 8, 0) };
-        var reload = new Button { Content = "再読み込み", Style = (Style)Application.Current.FindResource("FlatButton") };
+        var add = new Button { Content = L("＋ アカウントを追加 (ブラウザでログイン)…"), Style = (Style)Application.Current.FindResource("FlatButton"), Margin = new Thickness(0, 0, 8, 0) };
+        var reload = new Button { Content = L("再読み込み"), Style = (Style)Application.Current.FindResource("FlatButton") };
         buttons.Children.Add(add);
         buttons.Children.Add(reload);
         d.AddElement(buttons);
         if (Environment.GetEnvironmentVariable("EDAMICHI_GITHUB_TOKEN") is { Length: > 0 })
-            d.AddText("※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、Edamichi のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。", dim: true);
+            d.AddText(L("※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、Edamichi のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。"), dim: true);
 
         var hosts = new List<string>();
 
         async Task LoadAsync()
         {
-            status.Text = "読み込んでいます…";
+            status.Text = L("読み込んでいます…");
             guide.Visibility = Visibility.Collapsed;
             list.Children.Clear();
             var (accounts, error) = await GhAuth.StatusAsync(workDir);
             hosts = accounts.Select(a => a.Host).Distinct().ToList();
             if (error != null && accounts.Count == 0)
             {
-                bool notInstalled = error.Contains("起動でき");
-                status.Text = notInstalled ? "GitHub CLI (gh) が見つかりません。インストールしてから「再読み込み」を押してください。" : error;
+                bool notInstalled = error.StartsWith(L("GitHub CLI (gh) を起動できませんでした: "));
+                status.Text = notInstalled ? L("GitHub CLI (gh) が見つかりません。インストールしてから「再読み込み」を押してください。") : error;
                 if (notInstalled) guide.Visibility = Visibility.Visible;
                 return;
             }
-            status.Text = accounts.Count == 0 ? "まだどのアカウントにもログインしていません。「アカウントを追加」からログインしてください。" : "";
+            status.Text = accounts.Count == 0 ? L("まだどのアカウントにもログインしていません。「アカウントを追加」からログインしてください。") : "";
             foreach (var g in accounts.GroupBy(a => a.Host))
             {
                 list.Children.Add(new TextBlock
@@ -88,24 +88,24 @@ public static class AccountsDialog
             row.Children.Add(actions);
             if (!isDefault && a.Ok && setDefault != null)
             {
-                var use = new Button { Content = "既定にする", Style = (Style)Application.Current.FindResource("FlatButton"), Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 2, 10, 2) };
-                use.ToolTip = $"リポジトリ用のアカウントを決めていないリポジトリで {a.User} を使います (Edamichi の設定。gh の設定は変えません)";
+                var use = new Button { Content = L("既定にする"), Style = (Style)Application.Current.FindResource("FlatButton"), Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 2, 10, 2) };
+                use.ToolTip = L($"リポジトリ用のアカウントを決めていないリポジトリで {a.User} を使います (Edamichi の設定。gh の設定は変えません)");
                 use.Click += async (_, _) =>
                 {
                     await setDefault(a.Host, a.User);
                     await LoadAsync();
-                    status.Text = $"✓ 既定のアカウントを {a.User} にしました ({a.Host})";
+                    status.Text = L($"✓ 既定のアカウントを {a.User} にしました ({a.Host})");
                 };
                 actions.Children.Add(use);
             }
-            var logout = new Button { Content = "ログアウト", Style = (Style)Application.Current.FindResource("LinkButton"), Padding = new Thickness(4, 2, 4, 2) };
+            var logout = new Button { Content = L("ログアウト"), Style = (Style)Application.Current.FindResource("LinkButton"), Padding = new Thickness(4, 2, 4, 2) };
             logout.ToolTip = "$ " + GhCli.Display(GhAuth.LogoutArgs(a.Host, a.User));
             logout.Click += async (_, _) =>
             {
-                var msg = $"{a.Host} のアカウント {a.User} から gh をログアウトします。\n(GitHub のアカウント自体はそのままです。もう一度使うときは「アカウントを追加」からログインします)" +
-                          (isDefault ? "\n\n既定のアカウントなので、既定はほかのアカウントに変わります。" : "");
-                if (!PromptDialog.Confirm(d, "ログアウト", msg, "ログアウト", danger: true)) return;
-                await RunAsync(() => GhAuth.LogoutAsync(workDir, a.Host, a.User), $"✓ {a.Host} の {a.User} からログアウトしました");
+                var msg = L($"{a.Host} のアカウント {a.User} から gh をログアウトします。\n(GitHub のアカウント自体はそのままです。もう一度使うときは「アカウントを追加」からログインします)") +
+                          (isDefault ? L("\n\n既定のアカウントなので、既定はほかのアカウントに変わります。") : "");
+                if (!PromptDialog.Confirm(d, L("ログアウト"), msg, L("ログアウト"), danger: true)) return;
+                await RunAsync(() => GhAuth.LogoutAsync(workDir, a.Host, a.User), L($"✓ {a.Host} の {a.User} からログアウトしました"));
             };
             actions.Children.Add(logout);
 
@@ -129,10 +129,10 @@ public static class AccountsDialog
                     Padding = new Thickness(8, 1, 8, 1),
                     Margin = new Thickness(8, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                    ToolTip = "リポジトリ用のアカウントを決めていないリポジトリで使います",
-                    Child = new TextBlock { Text = "既定", FontSize = 11, Foreground = Brushes.White },
+                    ToolTip = L("リポジトリ用のアカウントを決めていないリポジトリで使います"),
+                    Child = new TextBlock { Text = L("既定"), FontSize = 11, Foreground = Brushes.White },
                 });
-            var info = string.Join(" ・ ", new[] { SourceText(a.TokenSource), a.Protocol != null ? "git: " + a.Protocol : null }.Where(s => !string.IsNullOrEmpty(s)));
+            var info = string.Join(L(" ・ "), new[] { SourceText(a.TokenSource), a.Protocol != null ? "git: " + a.Protocol : null }.Where(s => !string.IsNullOrEmpty(s)));
             if (info.Length > 0)
                 name.Children.Add(new TextBlock
                 {
@@ -142,13 +142,13 @@ public static class AccountsDialog
             name.ToolTip = a.Error;
             if (a.Ok) { row.Children.Add(name); return row; }
             // 使えないアカウント (トークンの期限切れ・取り消しなど): 理由を 2 行目に出し、ログインし直せるようにする
-            var relogin = new Button { Content = "ログインし直す", Style = (Style)Application.Current.FindResource("FlatButton"), Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 2, 10, 2) };
+            var relogin = new Button { Content = L("ログインし直す"), Style = (Style)Application.Current.FindResource("FlatButton"), Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 2, 10, 2) };
             relogin.ToolTip = "$ " + GhCli.Display(GhAuth.LoginArgs(a.Host));
             relogin.Click += async (_, _) => await LoginAsync(a.Host);
             actions.Children.Insert(0, relogin);
             var why = new TextBlock
             {
-                Text = "このアカウントは使えません (ログインの期限切れ・トークンの取り消しなど)。「ログインし直す」でもう一度ログインしてください。" + (a.Error != null ? "\n" + a.Error : ""),
+                Text = L("このアカウントは使えません (ログインの期限切れ・トークンの取り消しなど)。「ログインし直す」でもう一度ログインしてください。") + (a.Error != null ? "\n" + a.Error : ""),
                 Foreground = (Brush)Application.Current.FindResource("St.Deleted"),
                 FontSize = 11.5,
                 TextWrapping = TextWrapping.Wrap,
@@ -161,9 +161,9 @@ public static class AccountsDialog
 
         async Task RunAsync(Func<Task<GitResult>> op, string done)
         {
-            status.Text = "実行しています…";
+            status.Text = L("実行しています…");
             var r = await op();
-            if (!r.Ok) { status.Text = "✗ " + (r.Message.Length > 0 ? r.Message : "失敗しました"); return; }
+            if (!r.Ok) { status.Text = "✗ " + (r.Message.Length > 0 ? r.Message : L("失敗しました")); return; }
             await onChanged();   // 既定がログアウトしたアカウントだったら、ここで残ったアカウントに変わる
             await LoadAsync();
             status.Text = done;
@@ -194,21 +194,21 @@ public static class AccountsDialog
     public static string? SourceText(string? source) => source switch
     {
         null or "" => null,
-        "keyring" => "Windows の資格情報マネージャー",
-        "GH_TOKEN" or "GITHUB_TOKEN" or "GH_ENTERPRISE_TOKEN" or "GITHUB_ENTERPRISE_TOKEN" => "環境変数 " + source,
-        _ when source.Contains('\\') || source.Contains('/') => "gh の設定ファイル (" + Path.GetFileName(source) + ")",
+        "keyring" => L("Windows の資格情報マネージャー"),
+        "GH_TOKEN" or "GITHUB_TOKEN" or "GH_ENTERPRISE_TOKEN" or "GITHUB_ENTERPRISE_TOKEN" => L("環境変数 ") + source,
+        _ when source.Contains('\\') || source.Contains('/') => L("gh の設定ファイル (") + Path.GetFileName(source) + ")",
         _ => source,
     };
 
     /// <summary>ログインするホスト (github.com か GitHub Enterprise のホスト名)。</summary>
     private static Task<string?> AskHostAsync(Window owner, string preferHost, List<string> known)
     {
-        var d = new PromptDialog(owner, "アカウントを追加", "ブラウザでログイン", width: 520);
-        d.AddText("ブラウザで GitHub にログインします (ワンタイムコードを貼り付けて承認)。" +
-                  "ログインしても既定のアカウントは変わりません (変えるときは「既定にする」)。", dim: true);
-        var hostBox = d.AddTextBox("ホスト", preferHost, "github.com または GitHub Enterprise のホスト名",
-            s => System.Text.RegularExpressions.Regex.IsMatch(s.Trim(), @"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:\d+)?$") ? null : "ホスト名を入力してください (例: github.com)");
-        if (known.Count > 0) d.AddText("ログイン済みのホスト: " + string.Join(", ", known), dim: true);
+        var d = new PromptDialog(owner, L("アカウントを追加"), L("ブラウザでログイン"), width: 520);
+        d.AddText(L("ブラウザで GitHub にログインします (ワンタイムコードを貼り付けて承認)。") +
+                  L("ログインしても既定のアカウントは変わりません (変えるときは「既定にする」)。"), dim: true);
+        var hostBox = d.AddTextBox(L("ホスト"), preferHost, L("github.com または GitHub Enterprise のホスト名"),
+            s => System.Text.RegularExpressions.Regex.IsMatch(s.Trim(), @"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:\d+)?$") ? null : L("ホスト名を入力してください (例: github.com)"));
+        if (known.Count > 0) d.AddText(L("ログイン済みのホスト: ") + string.Join(", ", known), dim: true);
         return Task.FromResult(d.ShowDialog() == true ? hostBox.Text.Trim() : null);
     }
 }

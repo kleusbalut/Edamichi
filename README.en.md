@@ -2,7 +2,7 @@
 
 <h1 align="center">Edamichi</h1>
 
-<p align="center">A lightweight Git client for Windows that lets you check the result of a merge or rebase before you run it.<br>Light, fast and easy to find your way around. The UI is in Japanese; Git terms can be shown in English.</p>
+<p align="center">A lightweight Git client for Windows that lets you check the result of a merge or rebase before you run it.<br>Light, fast and easy to find your way around. The UI is available in English and Japanese.</p>
 
 <p align="center">
   <a href="https://github.com/kleusbalut/Edamichi/releases"><img src="https://img.shields.io/github/v/release/kleusbalut/Edamichi?label=release" alt="release"></a>
@@ -14,13 +14,13 @@
 
 <p align="center"><a href="README.md">日本語</a> | <b>English</b></p>
 
-![All commits (dark theme)](docs/screenshots/history.png)
+![All commits (dark theme)](docs/screenshots/en/history.png)
 
 > All repositories, people and pull requests in the screenshots are fictional.
 
 The name *Edamichi* (枝道) is Japanese for a side path that branches off a main road — a reminder that choosing where your branch goes should never be confusing.
 
-> **Language:** the user interface is written in Japanese. In Settings → 表示 (Display) you can choose to show Git terms such as Commit, Push, Branch and Merge in English (this is the default), and hovering a term shows a short explanation.
+> **Language:** the user interface is available in English and Japanese. On first launch Edamichi uses Japanese if Windows is set to Japanese, and English otherwise. You can change it in Settings → Appearance → Language (takes effect after a restart).
 
 ## Highlights
 
@@ -36,32 +36,32 @@ First choose the **goal** (bring the other branch's latest changes in / put the 
 
 | Follow × rebase | Follow × merge |
 |---|---|
-| ![Rebase preview](docs/screenshots/rebase-preview.gif) | ![Merge preview](docs/screenshots/merge-preview.gif) |
+| ![Rebase preview](docs/screenshots/en/rebase-preview.gif) | ![Merge preview](docs/screenshots/en/merge-preview.gif) |
 
 **Pull** uses the same preview: pick merge / rebase and how to handle fast-forwards, and the result is shown.
 
-![Pull preview](docs/screenshots/pull.png)
+![Pull preview](docs/screenshots/en/pull.png)
 
 ### Compare ways to undo a commit
 
 Right-click a commit → 「このコミットを取り消す」 (Undo this commit) shows **revert** (add a commit that cancels the change; the original stays) and **reset** (move the branch back; the commit leaves the history) side by side, with an animation of how the history will look. Revert is recommended for pushed commits and reset for local-only ones, and resetting a pushed commit warns that a force push will be required.
 
-![Undo a commit](docs/screenshots/undo.png)
+![Undo a commit](docs/screenshots/en/undo.png)
 
 ### Local changes that are easy to read
 
 Changed files are grouped by folder (folders first), and you can choose how they are listed: **file name first / full path / folder tree**. Each option comes with an icon and a live preview of the actual layout, so you can see the difference before choosing. In the tree you can stage a whole folder at once.
 Diffs **draw a frame around each hunk**, and you can stage / unstage / discard by hunk or by line.
 
-![Local changes (tree view and hunk frames)](docs/screenshots/changes.png)
+![Local changes (tree view and hunk frames)](docs/screenshots/en/changes.png)
 
-<p><img src="docs/screenshots/file-modes.png" width="520" alt="Choosing how changed files are listed (icons and previews)"></p>
+<p><img src="docs/screenshots/en/file-modes.png" width="520" alt="Choosing how changed files are listed (icons and previews)"></p>
 
 ### GitHub pull requests and issues inside the app
 
 Lists, search, bodies rendered like on GitHub, comments, reviews (queue line comments and send them together), CI checks, and merging PRs. Sign-in uses the browser login of the GitHub CLI (gh); **Edamichi never stores your token**. You can use different accounts per repository.
 
-![Pull request](docs/screenshots/pull-request.png)
+![Pull request](docs/screenshots/en/pull-request.png)
 
 ### And more
 
@@ -73,19 +73,19 @@ Lists, search, bodies rendered like on GitHub, comments, reviews (queue line com
 - **Worktrees** — check out another branch in another folder at the same time and open it in a tab
 - **Divergence helper** — when a fast-forward is impossible or a push is rejected, it detects whether history was rewritten and suggests what to do
 - **Conflict resolution** — pick ours / theirs / both per block, with a plain explanation of what "ours" and "theirs" mean in the current operation
-- **Git terms in English or Japanese**, with a short explanation on hover
+- **English or Japanese UI**, with a short explanation when you hover over a Git term
 - **Dark / light** themes and two layouts (stacked / three columns)
 - If a required tool (git, gh, WebView2) is missing, Edamichi explains how to install it
 
-![Tab groups](docs/screenshots/tab-groups.png)
+![Tab groups](docs/screenshots/en/tab-groups.png)
 
 | Repository folders (new tab) | File browser |
 |---|---|
-| ![Repository folders](docs/screenshots/repo-folders.png) | ![File browser](docs/screenshots/files.png) |
+| ![Repository folders](docs/screenshots/en/repo-folders.png) | ![File browser](docs/screenshots/en/files.png) |
 
 | Quick launch | Light theme |
 |---|---|
-| ![Quick launch](docs/screenshots/quick-launch.png) | ![Light theme](docs/screenshots/history-light.png) |
+| ![Quick launch](docs/screenshots/en/quick-launch.png) | ![Light theme](docs/screenshots/en/history-light.png) |
 
 ## Requirements
 
@@ -143,7 +143,7 @@ To build from source or run the tests, see the [developer guide](docs/DEVELOPMEN
 | New repositories | Opening a folder that is not a Git repository offers **git init**. **.gitignore is created from the official GitHub templates (github/gitignore) chosen by what the folder contains**. **Remote setup**: create a repository on GitHub with gh / pick an existing one / enter a URL. **Remote management**: change URLs (including a separate push URL), rename, remove. Passwords and tokens in URLs are masked |
 | Checkout | Double-click a commit to check out its branch (choose if there are several; create a tracking branch for remote-only ones). If local changes block switching, choose stash first / stash and re-apply after switching / discard |
 | Tabs | Integrated into the title bar. Drag empty space to move the window, right-click for the system menu. Reorder by dragging, 「+」 / Ctrl+T for a new tab. **Tab groups** (right-click a tab → add to a new group, name and 9 colors, click the label to collapse, drag tabs in and out; restored next time) |
-| Settings | Pages on the left (表示 Display / リポジトリのフォルダ Repository folders / フェッチ・プル Fetch & pull / 入力 Input / マージ・リベース Merge & rebase / GitHub / ツール・その他 Tools & more). Theme (dark / light), Git terms (English / Japanese), how changed files are listed, whether the quick launch box is shown in the title bar, and more |
+| Settings | Pages on the left (Appearance / Repository folders / Fetch and pull / Input / Merge and rebase / GitHub / Tools and more). Language (English / Japanese), theme (dark / light), how changed files are listed, whether the quick launch box is shown in the title bar, and more. In the Japanese UI you can also choose whether Git terms are shown in English or katakana |
 | Repository folders | Register the folders where you keep repositories (several are fine; 「フォルダを追加…」 on the new tab or in settings). Edamichi looks for Git repositories up to 4 levels deep and **shows them as a folder tree on the new tab** (filter by name, double-click / Enter to open, right-click for Explorer, rescan and remove). The last results appear immediately while it rescans in the background |
 | Quick launch | Ctrl+P. Search and run branch switching, remote branches, merge / rebase, commands, commits, tags, tabs, recent repositories and repositories in your repository folders from one box. Start with `>` for commands only. The box in the title bar can be hidden in settings (Ctrl+P still works) |
 | Errors | Failures are shown in red in the status bar. Common ones are explained in plain words with details and a fix button (e.g. push rejected → pull; changes would be overwritten → stash) |

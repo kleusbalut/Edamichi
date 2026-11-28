@@ -214,7 +214,7 @@ public partial class DiffView : UserControl
         LineActions.Visibility = Visibility.Collapsed;
         var bytes = await load(path);
         if (req != _previewReq) return;
-        if (bytes == null) { Preview.Visibility = Visibility.Collapsed; Placeholder.Text = "ファイルを読み込めませんでした"; Placeholder.Visibility = Visibility.Visible; return; }
+        if (bytes == null) { Preview.Visibility = Visibility.Collapsed; Placeholder.Text = L("ファイルを読み込めませんでした"); Placeholder.Visibility = Visibility.Visible; return; }
         await Preview.ShowAsync(path, bytes, load);
     }
 
@@ -240,7 +240,7 @@ public partial class DiffView : UserControl
         DirText.Text = "";
         StatsText.Text = "";
         LineActions.Visibility = Visibility.Collapsed;
-        Placeholder.Text = message ?? "ファイルを選択すると差分が表示されます";
+        Placeholder.Text = message ?? L("ファイルを選択すると差分が表示されます");
         Placeholder.Visibility = Visibility.Visible;
     }
 
@@ -269,7 +269,7 @@ public partial class DiffView : UserControl
             _lines = new();
             Lines.ItemsSource = null;
             StatsText.Text = "";
-            Placeholder.Text = diffBytes.Length == 0 ? "差分はありません" : "差分を解析できませんでした";
+            Placeholder.Text = diffBytes.Length == 0 ? L("差分はありません") : L("差分を解析できませんでした");
             Placeholder.Visibility = Visibility.Visible;
             return;
         }
@@ -280,13 +280,13 @@ public partial class DiffView : UserControl
             if (l.Kind == DiffLineKind.Add) add++;
             else if (l.Kind == DiffLineKind.Delete) del++;
         }
-        StatsText.Text = _diff.IsBinary ? "バイナリ" : $"+{add}  −{del}";
+        StatsText.Text = _diff.IsBinary ? L("バイナリ") : $"+{add}  −{del}";
 
         _lines = _diff.Lines;
         if (_lines.Count > MaxLines)
         {
             _lines = _lines.Take(MaxLines).ToList();
-            _lines.Add(new DiffLine { Kind = DiffLineKind.Info, Text = $"… 差分が大きすぎるため先頭 {MaxLines:N0} 行のみ表示しています" });
+            _lines.Add(new DiffLine { Kind = DiffLineKind.Info, Text = L($"… 差分が大きすぎるため先頭 {MaxLines:N0} 行のみ表示しています") });
         }
         Placeholder.Visibility = Visibility.Collapsed;
         Render();
@@ -415,37 +415,37 @@ public partial class DiffView : UserControl
         int selected = SelectedDiffLines().Count;
         if (selected > 1)
         {
-            AddCopy(menu, $"選択した行をコピー ({selected} 行)", () => SelectedDiffLines()
+            AddCopy(menu, L($"選択した行をコピー ({selected} 行)"), () => SelectedDiffLines()
                 .Where(l => l.Kind is DiffLineKind.Add or DiffLineKind.Delete or DiffLineKind.Context).Select(l => l.Text));
             menu.Items.Add(new Separator());
         }
 
-        AddCopy(menu, "この行をコピー", () => new[] { line.Text });
+        AddCopy(menu, L("この行をコピー"), () => new[] { line.Text });
 
         var block = ChangeBlock(line);
         var blockMenu = new MenuItem
         {
-            Header = "この変更ブロックをコピー",
+            Header = L("この変更ブロックをコピー"),
             IsEnabled = block.Count > 0,
-            ToolTip = "前後の変更されていない行で区切られた、連続した変更行 (+ / −) のまとまりです。" +
-                      (block.Count == 0 ? "\n(変更された行の上で右クリックすると使えます)" : $"\n({block.Count} 行)"),
+            ToolTip = L("前後の変更されていない行で区切られた、連続した変更行 (+ / −) のまとまりです。") +
+                      (block.Count == 0 ? L("\n(変更された行の上で右クリックすると使えます)") : L($"\n({block.Count} 行)")),
         };
-        AddCopy(blockMenu, "変更後の内容 (+ の行)", () => block.Where(l => l.Kind == DiffLineKind.Add).Select(l => l.Text));
-        AddCopy(blockMenu, "変更前の内容 (− の行)", () => block.Where(l => l.Kind == DiffLineKind.Delete).Select(l => l.Text));
-        AddCopy(blockMenu, "差分として (+ / − 付き)", () => block.Select(l => l.Prefix + l.Text));
+        AddCopy(blockMenu, L("変更後の内容 (+ の行)"), () => block.Where(l => l.Kind == DiffLineKind.Add).Select(l => l.Text));
+        AddCopy(blockMenu, L("変更前の内容 (− の行)"), () => block.Where(l => l.Kind == DiffLineKind.Delete).Select(l => l.Text));
+        AddCopy(blockMenu, L("差分として (+ / − 付き)"), () => block.Select(l => l.Prefix + l.Text));
         menu.Items.Add(blockMenu);
 
         var hunk = line.HunkIndex >= 0 ? _lines.Where(l => l.HunkIndex == line.HunkIndex).ToList() : new List<DiffLine>();
         var hunkMenu = new MenuItem
         {
-            Header = Terms.T("このハンクをコピー"),
+            Header = Terms.T(L("このハンクをコピー")),
             IsEnabled = hunk.Count > 0,
-            ToolTip = Terms.Tip("ハンク", "@@ の見出しで区切られた単位で、前後の変更されていない行 (文脈) も含みます"),
+            ToolTip = Terms.Tip(L("ハンク"), L("@@ の見出しで区切られた単位で、前後の変更されていない行 (文脈) も含みます")),
         };
         var body = hunk.Where(l => l.Kind != DiffLineKind.Hunk).ToList();
-        AddCopy(hunkMenu, "変更後の内容", () => body.Where(l => l.Kind is DiffLineKind.Context or DiffLineKind.Add).Select(l => l.Text));
-        AddCopy(hunkMenu, "変更前の内容", () => body.Where(l => l.Kind is DiffLineKind.Context or DiffLineKind.Delete).Select(l => l.Text));
-        AddCopy(hunkMenu, "パッチとして (@@ 見出し付き)", () => hunk.Select(l => l.Kind switch
+        AddCopy(hunkMenu, L("変更後の内容"), () => body.Where(l => l.Kind is DiffLineKind.Context or DiffLineKind.Add).Select(l => l.Text));
+        AddCopy(hunkMenu, L("変更前の内容"), () => body.Where(l => l.Kind is DiffLineKind.Context or DiffLineKind.Delete).Select(l => l.Text));
+        AddCopy(hunkMenu, L("パッチとして (@@ 見出し付き)"), () => hunk.Select(l => l.Kind switch
         {
             DiffLineKind.Hunk => l.Text,
             DiffLineKind.Info => "\\ No newline at end of file",

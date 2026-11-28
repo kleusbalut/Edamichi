@@ -47,7 +47,7 @@ public sealed class RepoFolderNode : INotifyPropertyChanged
             // 登録したフォルダは同じ名前 (C:\Repos と D:\Repos など) がありうるのでフルパスで出す
             Name = rootIsRepo && System.IO.Path.GetFileName(root) is { Length: > 0 } n ? n : root,
             Path = root, IsRoot = true, IsRepo = rootIsRepo,
-            Desc = rootIsRepo ? root : $"{repos.Count} 件",
+            Desc = rootIsRepo ? root : L($"{repos.Count} 件"),
         };
         if (rootIsRepo) return node;
         foreach (var repo in repos)
@@ -116,18 +116,18 @@ public partial class MainWindow
         FolderEmpty.Visibility = none || roots.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         FolderEmptyAdd.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
         FolderEmptyText.Text = none
-            ? Terms.T("Git リポジトリをまとめて置いているフォルダ (例: C:\\Repos) を追加すると、その中のリポジトリをここから探して開けます。フォルダはいくつでも追加できます。")
-            : $"「{filter}」に一致するリポジトリはありません";
+            ? Terms.T(L("Git リポジトリをまとめて置いているフォルダ (例: C:\\Repos) を追加すると、その中のリポジトリをここから探して開けます。フォルダはいくつでも追加できます。"))
+            : L($"「{filter}」に一致するリポジトリはありません");
         if (_folderScan is { IsCompleted: false }) return;
         int count = _settings.RepoFolders.Sum(f => _settings.RepoFolderCache.TryGetValue(f, out var l) ? l.Count : 0);
-        FolderStatus.Text = none ? "" : Terms.T($"{_settings.RepoFolders.Count} 個のフォルダに {count} 個のリポジトリ ・ ダブルクリックか Enter で開く");
+        FolderStatus.Text = none ? "" : Terms.T(L($"{_settings.RepoFolders.Count} 個のフォルダに {count} 個のリポジトリ ・ ダブルクリックか Enter で開く"));
     }
 
     private async Task ScanRepoFoldersAsync()
     {
         _foldersScanned = true;
         if (_settings.RepoFolders.Count == 0) return;
-        FolderStatus.Text = "フォルダの中のリポジトリを探しています…";
+        FolderStatus.Text = L("フォルダの中のリポジトリを探しています…");
         foreach (var f in _settings.RepoFolders.ToList())
             _settings.RepoFolderCache[f] = await RepoScanner.ScanAsync(f);
         foreach (var k in _settings.RepoFolderCache.Keys.Where(k => !_settings.RepoFolders.Contains(k)).ToList())
@@ -141,7 +141,7 @@ public partial class MainWindow
 
     private async void OnAddRepoFolder(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Git リポジトリが入っているフォルダを選択 (複数選べます)", Multiselect = true };
+        var dlg = new OpenFolderDialog { Title = L("Git リポジトリが入っているフォルダを選択 (複数選べます)"), Multiselect = true };
         if (dlg.ShowDialog(this) != true) return;
         foreach (var f in dlg.FolderNames.Select(f => f.TrimEnd('\\')))
             if (!_settings.RepoFolders.Contains(f, StringComparer.OrdinalIgnoreCase)) _settings.RepoFolders.Add(f);
@@ -213,14 +213,14 @@ public partial class MainWindow
             mi.Click += (_, _) => run();
             menu.Items.Add(mi);
         }
-        if (n.IsRepo) Item("リポジトリを開く", () => _ = OpenRepoAsync(n.Path));
-        Item("エクスプローラーで開く", () => { try { System.Diagnostics.Process.Start("explorer.exe", n.Path); } catch { } });
-        Item("パスをコピー", () => Views.CopyMenu.Copy(n.Path));
+        if (n.IsRepo) Item(L("リポジトリを開く"), () => _ = OpenRepoAsync(n.Path));
+        Item(L("エクスプローラーで開く"), () => { try { System.Diagnostics.Process.Start("explorer.exe", n.Path); } catch { } });
+        Item(L("パスをコピー"), () => Views.CopyMenu.Copy(n.Path));
         if (n.IsRoot)
         {
             menu.Items.Add(new Separator());
-            Item("探し直す", () => _folderScan = ScanRepoFoldersAsync());
-            Item("このフォルダを一覧から外す (フォルダは消えません)", () => RemoveRepoFolder(n.Path));
+            Item(L("探し直す"), () => _folderScan = ScanRepoFoldersAsync());
+            Item(L("このフォルダを一覧から外す (フォルダは消えません)"), () => RemoveRepoFolder(n.Path));
         }
     }
 }

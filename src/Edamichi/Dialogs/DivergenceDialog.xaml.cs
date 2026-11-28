@@ -41,27 +41,27 @@ public partial class DivergenceDialog : Window
         _info = info;
         _dirtyFiles = dirtyFiles;
         NativeMethods.UseDarkTitleBar(this);
-        Title = Terms.T("分岐の解決");
+        Title = Terms.T(L("分岐の解決"));
 
         _recommended = Recommend(info, preferRebase);
 
-        TitleText.Text = Terms.T($"{info.LocalBranch} と {info.Upstream} が分岐しています (↑{info.LocalCommits.Count} ↓{info.RemoteCommits.Count})");
+        TitleText.Text = Terms.T(L($"{info.LocalBranch} と {info.Upstream} が分岐しています (↑{info.LocalCommits.Count} ↓{info.RemoteCommits.Count})"));
         DiagnosisText.Text = Terms.T(Diagnose(info));
         BaseText.Text = info.MergeBase != null
-            ? Terms.T($"分岐点: {info.MergeBase[..8]} 「{info.MergeBaseSubject}」 — ここから先が両側で別々になっています")
-            : Terms.T("共通の分岐点がありません (まったく別の履歴です)");
-        LocalHeader.Text = Terms.T($"手元だけにあるコミット ({info.LocalBranch} ↑{info.LocalCommits.Count})");
-        RemoteHeader.Text = Terms.T($"リモートだけにあるコミット ({info.Upstream} ↓{info.RemoteCommits.Count})");
+            ? Terms.T(L($"分岐点: {info.MergeBase[..8]} 「{info.MergeBaseSubject}」 — ここから先が両側で別々になっています"))
+            : Terms.T(L("共通の分岐点がありません (まったく別の履歴です)"));
+        LocalHeader.Text = Terms.T(L($"手元だけにあるコミット ({info.LocalBranch} ↑{info.LocalCommits.Count})"));
+        RemoteHeader.Text = Terms.T(L($"リモートだけにあるコミット ({info.Upstream} ↓{info.RemoteCommits.Count})"));
         LocalList.ItemsSource = info.LocalCommits;
         RemoteList.ItemsSource = info.RemoteCommits;
         foreach (var c in info.LocalCommits.Concat(info.RemoteCommits))
             c.PropertyChanged += (_, _) => UpdateAll();
 
-        BackupCheck.Content = Terms.T($"実行前に、今の状態 ({info.LocalSha[..8]}) をスタッシュに退避する (スタッシュ一覧に「{GitRepo.BackupPrefix} {info.LocalBranch} …」として残り、いつでも戻せます)");
+        BackupCheck.Content = Terms.T(L($"実行前に、今の状態 ({info.LocalSha[..8]}) をスタッシュに退避する (スタッシュ一覧に「{GitRepo.BackupPrefix} {info.LocalBranch} …」として残り、いつでも戻せます)"));
         if (dirtyFiles > 0)
         {
             StashCheck.Visibility = Visibility.Visible;
-            StashCheck.Content = Terms.T($"コミットしていない変更 ({dirtyFiles} ファイル) を一時的にスタッシュし、終わったら戻す");
+            StashCheck.Content = Terms.T(L($"コミットしていない変更 ({dirtyFiles} ファイル) を一時的にスタッシュし、終わったら戻す"));
         }
 
         BuildOptions();
@@ -77,18 +77,18 @@ public partial class DivergenceDialog : Window
     private static string Diagnose(DivergenceInfo i) => i.Kind switch
     {
         DivergenceKind.Normal =>
-            $"普通の分岐です。手元に {i.LocalCommits.Count} 件、リモートに {i.RemoteCommits.Count} 件、それぞれ別の新しいコミットがあります (歴史の書き換えではありません)。" +
-            "両方を残して取り込めば大丈夫です。",
+            L($"普通の分岐です。手元に {i.LocalCommits.Count} 件、リモートに {i.RemoteCommits.Count} 件、それぞれ別の新しいコミットがあります (歴史の書き換えではありません)。") +
+            L("両方を残して取り込めば大丈夫です。"),
         DivergenceKind.RemoteRewritten =>
-            $"リモート側で歴史が書き換えられています。誰かがリベースやアメンドをして強制プッシュしたと考えられます。" +
-            $"手元の {i.Matched} 件のコミットは、リモートでは作り直された別のコミットになっています。" +
-            (i.LocalUnique > 0 ? $"手元だけの新しいコミットが {i.LocalUnique} 件あるので、それを残すのがポイントです。"
-                               : "手元だけの新しいコミットはないので、リモートに合わせれば失うものはありません。"),
+            L("リモート側で歴史が書き換えられています。誰かがリベースやアメンドをして強制プッシュしたと考えられます。") +
+            L($"手元の {i.Matched} 件のコミットは、リモートでは作り直された別のコミットになっています。") +
+            (i.LocalUnique > 0 ? L($"手元だけの新しいコミットが {i.LocalUnique} 件あるので、それを残すのがポイントです。")
+                               : L("手元だけの新しいコミットはないので、リモートに合わせれば失うものはありません。")),
         _ =>
-            $"手元で歴史を書き換えています (アメンドやリベースをして、まだプッシュしていない状態です)。" +
-            $"リモートには書き換え前のコミットが {i.Matched} 件あります。" +
-            (i.RemoteUnique > 0 ? $"ただし、リモートには他の人が追加した新しいコミットが {i.RemoteUnique} 件あるので、上書きする前に取り込む必要があります。"
-                                : "リモートだけの新しいコミットはないので、手元の内容で上書きできます (このブランチを自分しか使っていない場合)。"),
+            L("手元で歴史を書き換えています (アメンドやリベースをして、まだプッシュしていない状態です)。") +
+            L($"リモートには書き換え前のコミットが {i.Matched} 件あります。") +
+            (i.RemoteUnique > 0 ? L($"ただし、リモートには他の人が追加した新しいコミットが {i.RemoteUnique} 件あるので、上書きする前に取り込む必要があります。")
+                                : L("リモートだけの新しいコミットはないので、手元の内容で上書きできます (このブランチを自分しか使っていない場合)。")),
     };
 
     private static DivergenceAction Recommend(DivergenceInfo i, bool preferRebase) => i.Kind switch
@@ -107,18 +107,18 @@ public partial class DivergenceDialog : Window
         int sameMsg = i.LocalCommits.Count(c => c.Relation == CommitRelation.SameMessage);
         var defs = new (DivergenceAction A, string Title, string Desc)[]
         {
-            (DivergenceAction.Merge, "1. マージで取り込む",
-                "両方のコミットをそのまま残して統合します。何も消えないので一番安全です。"),
-            (DivergenceAction.Rebase, "2. リベースで取り込む",
-                "手元のコミットをリモートの先頭に付け替えて、履歴を一直線にします。リモートと同じ変更のコミットは自動で取り除かれます。"),
-            (DivergenceAction.Replant, "3. 選んだコミットだけをリモートの上に載せ直す",
-                "ブランチをリモートと同じ状態にしてから、左で選んだ手元のコミットだけをチェリーピックします。"),
-            (DivergenceAction.MatchRemote, "4. リモートに合わせる",
-                "手元のブランチをリモートと同じ状態にします (git reset --hard)。手元だけのコミットはスタッシュの「Edamichi 退避」に残ります。"),
-            (DivergenceAction.ForcePush, "5. 手元の内容でリモートを上書き",
-                "リモートのブランチを手元と同じ状態にします (強制プッシュ)。確認した後に誰かがプッシュしていた場合は止まります。"),
-            (DivergenceAction.TakeRemoteThenForce, "6. リモートの新しいコミットを取り込んでから上書き",
-                "右で選んだリモートのコミットを手元にチェリーピックしてから、手元の内容でリモートを上書きします。"),
+            (DivergenceAction.Merge, L("1. マージで取り込む"),
+                L("両方のコミットをそのまま残して統合します。何も消えないので一番安全です。")),
+            (DivergenceAction.Rebase, L("2. リベースで取り込む"),
+                L("手元のコミットをリモートの先頭に付け替えて、履歴を一直線にします。リモートと同じ変更のコミットは自動で取り除かれます。")),
+            (DivergenceAction.Replant, L("3. 選んだコミットだけをリモートの上に載せ直す"),
+                L("ブランチをリモートと同じ状態にしてから、左で選んだ手元のコミットだけをチェリーピックします。")),
+            (DivergenceAction.MatchRemote, L("4. リモートに合わせる"),
+                L("手元のブランチをリモートと同じ状態にします (git reset --hard)。手元だけのコミットはスタッシュの「Edamichi 退避」に残ります。")),
+            (DivergenceAction.ForcePush, L("5. 手元の内容でリモートを上書き"),
+                L("リモートのブランチを手元と同じ状態にします (強制プッシュ)。確認した後に誰かがプッシュしていた場合は止まります。")),
+            (DivergenceAction.TakeRemoteThenForce, L("6. リモートの新しいコミットを取り込んでから上書き"),
+                L("右で選んだリモートのコミットを手元にチェリーピックしてから、手元の内容でリモートを上書きします。")),
         };
 
         foreach (var (a, title, desc) in defs)
@@ -133,7 +133,7 @@ public partial class DivergenceDialog : Window
                     CornerRadius = new CornerRadius(3),
                     Padding = new Thickness(6, 0, 6, 1),
                     Margin = new Thickness(8, 0, 0, 0),
-                    Child = new TextBlock { Text = "おすすめ", FontSize = 11, Foreground = Brushes.White },
+                    Child = new TextBlock { Text = L("おすすめ"), FontSize = 11, Foreground = Brushes.White },
                 });
             }
             var body = new StackPanel();
@@ -158,11 +158,11 @@ public partial class DivergenceDialog : Window
         }
 
         // 状況に応じた注意
-        if (rewritten) SetWarn(DivergenceAction.Merge, "⚠ 歴史の書き換えが原因なので、同じ内容のコミットが新旧 2 つずつ履歴に残ってしまいます。");
-        if (sameMsg > 0) SetWarn(DivergenceAction.Rebase, $"⚠ 内容が一部違う同名のコミットが {sameMsg} 件あり、コンフリクトになる可能性があります。");
-        if (i.LocalUnique > 0) SetWarn(DivergenceAction.MatchRemote, $"⚠ 手元だけの新しいコミット {i.LocalUnique} 件はブランチから外れます (スタッシュの「Edamichi 退避」からあとで戻せます)。");
-        if (i.RemoteUnique > 0) SetWarn(DivergenceAction.ForcePush, $"⚠ リモートだけの新しいコミット {i.RemoteUnique} 件が消えます。共有ブランチでは使わないでください。");
-        SetWarn(DivergenceAction.TakeRemoteThenForce, "⚠ リモートの履歴を書き換えます。同じブランチを使っている人には、取り込み直してもらう必要があります。");
+        if (rewritten) SetWarn(DivergenceAction.Merge, L("⚠ 歴史の書き換えが原因なので、同じ内容のコミットが新旧 2 つずつ履歴に残ってしまいます。"));
+        if (sameMsg > 0) SetWarn(DivergenceAction.Rebase, L($"⚠ 内容が一部違う同名のコミットが {sameMsg} 件あり、コンフリクトになる可能性があります。"));
+        if (i.LocalUnique > 0) SetWarn(DivergenceAction.MatchRemote, L($"⚠ 手元だけの新しいコミット {i.LocalUnique} 件はブランチから外れます (スタッシュの「Edamichi 退避」からあとで戻せます)。"));
+        if (i.RemoteUnique > 0) SetWarn(DivergenceAction.ForcePush, L($"⚠ リモートだけの新しいコミット {i.RemoteUnique} 件が消えます。共有ブランチでは使わないでください。"));
+        SetWarn(DivergenceAction.TakeRemoteThenForce, L("⚠ リモートの履歴を書き換えます。同じブランチを使っている人には、取り込み直してもらう必要があります。"));
     }
 
     private void SetWarn(DivergenceAction a, string text)
@@ -181,19 +181,19 @@ public partial class DivergenceDialog : Window
         RemoteList.Tag = Action == DivergenceAction.TakeRemoteThenForce;
         var lines = BuildCommands().Select(c => "$ " + GitRunner.Display(c)).ToList();
         if (Backup)
-            lines.Insert(0, $"# 今の状態 ({_info.LocalSha[..8]}) をスタッシュに退避 (git commit-tree で記録用のコミットを作り、git stash store で登録)");
+            lines.Insert(0, L($"# 今の状態 ({_info.LocalSha[..8]}) をスタッシュに退避 (git commit-tree で記録用のコミットを作り、git stash store で登録)"));
         CommandText.Text = string.Join("\n", lines);
         RunButton.Content = Terms.T(Action switch
         {
-            DivergenceAction.Merge => "マージする",
-            DivergenceAction.Rebase => "リベースする",
-            DivergenceAction.Replant => "載せ直す",
-            DivergenceAction.MatchRemote => "リモートに合わせる",
-            _ => "上書きプッシュする",
+            DivergenceAction.Merge => L("マージする"),
+            DivergenceAction.Rebase => L("リベースする"),
+            DivergenceAction.Replant => L("載せ直す"),
+            DivergenceAction.MatchRemote => L("リモートに合わせる"),
+            _ => L("上書きプッシュする"),
         });
         FooterNote.Text = Terms.T(Backup
-            ? "失敗しても、スタッシュの「Edamichi 退避」から今の状態に戻せます。"
-            : "⚠ 退避せずに実行します。");
+            ? L("失敗しても、スタッシュの「Edamichi 退避」から今の状態に戻せます。")
+            : L("⚠ 退避せずに実行します。"));
     }
 
     public IReadOnlyList<string> SelectedLocalOldestFirst =>
@@ -207,7 +207,7 @@ public partial class DivergenceDialog : Window
     {
         var i = _info;
         var list = new List<string[]>();
-        if (Stash) list.Add(new[] { "stash", "push", "-u", "-m", "分岐の解決の前に一時退避" });
+        if (Stash) list.Add(new[] { "stash", "push", "-u", "-m", L("分岐の解決の前に一時退避") });
         switch (Action)
         {
             case DivergenceAction.Merge:
@@ -241,10 +241,10 @@ public partial class DivergenceDialog : Window
     {
         bool destructive = Action is DivergenceAction.MatchRemote or DivergenceAction.Replant or DivergenceAction.ForcePush or DivergenceAction.TakeRemoteThenForce;
         if (destructive && !Backup &&
-            !PromptDialog.Confirm(this, "退避なしで実行", "今の状態を退避せずに、コミットを外したり上書きしたりします。元に戻せなくなる可能性があります。続けますか？", "続ける", danger: true))
+            !PromptDialog.Confirm(this, L("退避なしで実行"), L("今の状態を退避せずに、コミットを外したり上書きしたりします。元に戻せなくなる可能性があります。続けますか？"), L("続ける"), danger: true))
             return;
         if (Action is DivergenceAction.ForcePush or DivergenceAction.TakeRemoteThenForce &&
-            !PromptDialog.Confirm(this, "上書きプッシュ", $"リモートの {_info.Upstream} を手元の内容で上書きします。\nこのブランチを他の人も使っている場合は、事前に伝えてください。", "上書きする", danger: true))
+            !PromptDialog.Confirm(this, L("上書きプッシュ"), L($"リモートの {_info.Upstream} を手元の内容で上書きします。\nこのブランチを他の人も使っている場合は、事前に伝えてください。"), L("上書きする"), danger: true))
             return;
         DialogResult = true;
     }

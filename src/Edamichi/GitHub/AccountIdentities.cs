@@ -42,7 +42,7 @@ public static class AccountIdentities
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var n = await GitRunner.RunAsync(home, new[] { "config", "--global", "--get", "user.name" });
         var e = await GitRunner.RunAsync(home, new[] { "config", "--global", "--get", "user.email" });
-        var id = new CommitIdentity { Name = n.Ok ? n.Stdout.Trim() : "", Email = e.Ok ? e.Stdout.Trim() : "", Source = "git の設定" };
+        var id = new CommitIdentity { Name = n.Ok ? n.Stdout.Trim() : "", Email = e.Ok ? e.Stdout.Trim() : "", Source = L("git の設定") };
         return id.IsComplete ? id : null;
     }
 

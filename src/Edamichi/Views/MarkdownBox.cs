@@ -16,12 +16,13 @@ public sealed class MarkdownBox : UserControl
     private readonly RadioButton _write, _show;
     private readonly TextBlock _hint;
 
-    public MarkdownBox(Func<string, Task<string>> render, string text = "", double height = 160, string placeholder = "Markdown が使えます")
+    public MarkdownBox(Func<string, Task<string>> render, string text = "", double height = 160, string? placeholder = null)
     {
+        placeholder ??= L("Markdown が使えます");
         Render = render;
-        _write = new RadioButton { Content = new TextBlock { Text = "書く", FontSize = 11.5 }, Style = (Style)FindResource("SegItem"), IsChecked = true };
-        _show = new RadioButton { Content = new TextBlock { Text = "プレビュー", FontSize = 11.5 }, Style = (Style)FindResource("SegItem"),
-            ToolTip = "GitHub と同じ見た目で表示します" };
+        _write = new RadioButton { Content = new TextBlock { Text = L("書く"), FontSize = 11.5 }, Style = (Style)FindResource("SegItem"), IsChecked = true };
+        _show = new RadioButton { Content = new TextBlock { Text = L("プレビュー"), FontSize = 11.5 }, Style = (Style)FindResource("SegItem"),
+            ToolTip = L("GitHub と同じ見た目で表示します") };
         _write.Checked += async (_, _) => await SwitchAsync(preview: false);
         _show.Checked += async (_, _) => await SwitchAsync(preview: true);
         var tabs = new Border
@@ -86,7 +87,7 @@ public sealed class MarkdownBox : UserControl
 
     public Func<string, Task<string>> Render { get; }
 
-    private string HintText => "Markdown が使えます ・ " + (IsDocument ? "Ctrl+Enter で確定" : SubmitKey.Hint);
+    private string HintText => L("Markdown が使えます ・ ") + (IsDocument ? L("Ctrl+Enter で確定") : SubmitKey.Hint);
 
     /// <summary>本文など長い文章の欄: 「Enter で送信」の設定でも Enter は改行 (確定は Ctrl+Enter)。</summary>
     public bool IsDocument
@@ -125,9 +126,9 @@ public sealed class MarkdownBox : UserControl
         string? html = null;
         if (!string.IsNullOrWhiteSpace(_text.Text))
         {
-            _hint.Text = "変換しています…";
-            try { html = await Render(_text.Text); _hint.Text = "GitHub と同じ見た目のプレビューです"; }
-            catch (Exception ex) { _hint.Text = "プレビューできませんでした: " + ex.Message; }
+            _hint.Text = L("変換しています…");
+            try { html = await Render(_text.Text); _hint.Text = L("GitHub と同じ見た目のプレビューです"); }
+            catch (Exception ex) { _hint.Text = L("プレビューできませんでした: ") + ex.Message; }
         }
         await _preview.ShowAsync(MarkdownHtml.Fragment(html, html == null ? _text.Text : null, App.IsDark));
     }

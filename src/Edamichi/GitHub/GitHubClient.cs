@@ -207,7 +207,7 @@ public sealed class GitHubClient
         try { res = await _http.SendAsync(req); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new GitHubException("Markdown を表示用に変換できませんでした (接続エラー)", null, ex.Message);
+            throw new GitHubException(L("Markdown を表示用に変換できませんでした (接続エラー)"), null, ex.Message);
         }
         var html = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, html), res.StatusCode, html);
@@ -261,7 +261,7 @@ public sealed class GitHubClient
         {
             var text = await GetFileTextAsync(R, legacy);
             if (text != null && IssueTemplateParser.ParseMarkdown(legacy, text) is { } t)
-                return new IssueTemplateSet { Templates = { t }, Source = $"{Repo.FullName} の {legacy}" };
+                return new IssueTemplateSet { Templates = { t }, Source = L($"{Repo.FullName} の {legacy}") };
         }
         if (!string.Equals(Repo.Name, ".github", StringComparison.OrdinalIgnoreCase))
         {
@@ -292,7 +292,7 @@ public sealed class GitHubClient
                 else if (ext == ".md") { if (IssueTemplateParser.ParseMarkdown(f.Name, text) is { } t) templates.Add(t); }
                 else if (IssueTemplateParser.ParseForm(f.Name, text) is { } form) templates.Add(form);
             }
-            return new IssueTemplateSet { Templates = templates, BlankIssuesEnabled = blank, ContactLinks = links, Source = $"{repoName} の {dir}" };
+            return new IssueTemplateSet { Templates = templates, BlankIssuesEnabled = blank, ContactLinks = links, Source = L($"{repoName} の {dir}") };
         }
         return new IssueTemplateSet();
     }
@@ -384,16 +384,16 @@ public sealed class GitHubClient
         }
         catch (HttpRequestException ex)
         {
-            throw new GitHubException($"{Repo.Host} に接続できません。ネットワークやプロキシの設定を確認してください", null, ex.Message);
+            throw new GitHubException(L($"{Repo.Host} に接続できません。ネットワークやプロキシの設定を確認してください"), null, ex.Message);
         }
         catch (TaskCanceledException)
         {
-            throw new GitHubException($"{Repo.Host} からの応答がありません (タイムアウト)");
+            throw new GitHubException(L($"{Repo.Host} からの応答がありません (タイムアウト)"));
         }
         var text = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, text), res.StatusCode, text);
         if (string.IsNullOrWhiteSpace(text) && typeof(T) == typeof(object)) return default!;   // 204 No Content (削除など)
-        return JsonSerializer.Deserialize<T>(text, Json) ?? throw new GitHubException("GitHub の応答を読み取れませんでした", res.StatusCode, text);
+        return JsonSerializer.Deserialize<T>(text, Json) ?? throw new GitHubException(L("GitHub の応答を読み取れませんでした"), res.StatusCode, text);
     }
 
     /// <summary>API のエラーを日本語で説明する。</summary>
@@ -415,23 +415,23 @@ public sealed class GitHubClient
         catch { }
         return (int)status switch
         {
-            401 => "GitHub の認証に失敗しました。ターミナルで gh auth login を実行してログインし直してください",
-            403 when apiMessage.Contains("rate limit", StringComparison.OrdinalIgnoreCase) => "GitHub API の利用回数の上限に達しました。しばらく待ってから再度お試しください",
-            403 => "この操作をする権限がありません (リポジトリへの書き込み権限、または組織の SSO の承認が必要な可能性があります)",
-            404 => "リポジトリまたは項目が見つかりません (非公開リポジトリの場合は、権限のあるアカウントでログインしているか確認してください)",
-            422 when apiMessage.Contains("A pull request already exists", StringComparison.OrdinalIgnoreCase) => "このブランチのプルリクエストはすでにあります",
-            422 when apiMessage.Contains("No commits between", StringComparison.OrdinalIgnoreCase) => "比較するブランチの間にコミットがありません (プルリクエストにする変更がありません)",
-            422 when apiMessage.Contains("head", StringComparison.OrdinalIgnoreCase) && apiMessage.Contains("invalid", StringComparison.OrdinalIgnoreCase) => "ブランチがリモートにありません。先にプッシュしてください",
-            422 when apiMessage.Contains("approve your own", StringComparison.OrdinalIgnoreCase) => "自分のプルリクエストは承認できません (「コメント」として送信してください)",
-            422 when apiMessage.Contains("request changes on your own", StringComparison.OrdinalIgnoreCase) => "自分のプルリクエストには変更を要求できません (「コメント」として送信してください)",
-            422 when apiMessage.Contains("pending review", StringComparison.OrdinalIgnoreCase) => "GitHub のページに送信していないレビュー (下書き) が残っています。ブラウザでそのレビューを送信するか破棄してから、もう一度お試しください",
+            401 => L("GitHub の認証に失敗しました。ターミナルで gh auth login を実行してログインし直してください"),
+            403 when apiMessage.Contains("rate limit", StringComparison.OrdinalIgnoreCase) => L("GitHub API の利用回数の上限に達しました。しばらく待ってから再度お試しください"),
+            403 => L("この操作をする権限がありません (リポジトリへの書き込み権限、または組織の SSO の承認が必要な可能性があります)"),
+            404 => L("リポジトリまたは項目が見つかりません (非公開リポジトリの場合は、権限のあるアカウントでログインしているか確認してください)"),
+            422 when apiMessage.Contains("A pull request already exists", StringComparison.OrdinalIgnoreCase) => L("このブランチのプルリクエストはすでにあります"),
+            422 when apiMessage.Contains("No commits between", StringComparison.OrdinalIgnoreCase) => L("比較するブランチの間にコミットがありません (プルリクエストにする変更がありません)"),
+            422 when apiMessage.Contains("head", StringComparison.OrdinalIgnoreCase) && apiMessage.Contains("invalid", StringComparison.OrdinalIgnoreCase) => L("ブランチがリモートにありません。先にプッシュしてください"),
+            422 when apiMessage.Contains("approve your own", StringComparison.OrdinalIgnoreCase) => L("自分のプルリクエストは承認できません (「コメント」として送信してください)"),
+            422 when apiMessage.Contains("request changes on your own", StringComparison.OrdinalIgnoreCase) => L("自分のプルリクエストには変更を要求できません (「コメント」として送信してください)"),
+            422 when apiMessage.Contains("pending review", StringComparison.OrdinalIgnoreCase) => L("GitHub のページに送信していないレビュー (下書き) が残っています。ブラウザでそのレビューを送信するか破棄してから、もう一度お試しください"),
             422 when apiMessage.Contains("could not be resolved", StringComparison.OrdinalIgnoreCase) || apiMessage.Contains("must be part of the diff", StringComparison.OrdinalIgnoreCase)
-                => "コメントした行が、現在の差分にありません (プルリクエストが更新された可能性があります)。変更ファイルを開き直してから、もう一度コメントしてください",
-            422 when apiMessage.Contains("Reference does not exist", StringComparison.OrdinalIgnoreCase) => "ブランチはすでに削除されています",
-            422 => "入力内容が受け付けられませんでした: " + apiMessage,
-            405 => "マージできません: " + ExplainMerge(apiMessage),
-            409 => "プルリクエストのブランチが更新されています (表示したあとに新しいコミットが追加されました)。読み直して内容を確認してから、もう一度マージしてください",
-            _ => $"GitHub でエラーが発生しました ({(int)status}): {apiMessage}",
+                => L("コメントした行が、現在の差分にありません (プルリクエストが更新された可能性があります)。変更ファイルを開き直してから、もう一度コメントしてください"),
+            422 when apiMessage.Contains("Reference does not exist", StringComparison.OrdinalIgnoreCase) => L("ブランチはすでに削除されています"),
+            422 => L("入力内容が受け付けられませんでした: ") + apiMessage,
+            405 => L("マージできません: ") + ExplainMerge(apiMessage),
+            409 => L("プルリクエストのブランチが更新されています (表示したあとに新しいコミットが追加されました)。読み直して内容を確認してから、もう一度マージしてください"),
+            _ => L($"GitHub でエラーが発生しました ({(int)status}): {apiMessage}"),
         };
     }
 
@@ -439,14 +439,14 @@ public sealed class GitHubClient
     private static string ExplainMerge(string m)
     {
         bool Has(string s) => m.Contains(s, StringComparison.OrdinalIgnoreCase);
-        if (Has("approving review")) return "必要な承認 (Approve) が足りません (ブランチの保護ルール)";
-        if (Has("status check")) return "必須の CI のチェックが成功していません (ブランチの保護ルール)";
-        if (Has("Squash merges are not allowed")) return "このリポジトリではスカッシュマージが許可されていません";
-        if (Has("Rebase merges are not allowed")) return "このリポジトリではリベースマージが許可されていません";
-        if (Has("Merge commits are not allowed")) return "このリポジトリではマージコミットが許可されていません";
-        if (Has("draft")) return "下書き (Draft) のプルリクエストはマージできません";
-        if (Has("not mergeable")) return "コンフリクトがあるか、ブランチの保護ルールを満たしていません";
-        if (Has("Changes must be made through a pull request") || Has("protected branch")) return "ブランチの保護ルールで許可されていません";
+        if (Has("approving review")) return L("必要な承認 (Approve) が足りません (ブランチの保護ルール)");
+        if (Has("status check")) return L("必須の CI のチェックが成功していません (ブランチの保護ルール)");
+        if (Has("Squash merges are not allowed")) return L("このリポジトリではスカッシュマージが許可されていません");
+        if (Has("Rebase merges are not allowed")) return L("このリポジトリではリベースマージが許可されていません");
+        if (Has("Merge commits are not allowed")) return L("このリポジトリではマージコミットが許可されていません");
+        if (Has("draft")) return L("下書き (Draft) のプルリクエストはマージできません");
+        if (Has("not mergeable")) return L("コンフリクトがあるか、ブランチの保護ルールを満たしていません");
+        if (Has("Changes must be made through a pull request") || Has("protected branch")) return L("ブランチの保護ルールで許可されていません");
         return m;
     }
 
@@ -459,13 +459,13 @@ public sealed class GitHubClient
     public static async Task<(string? Token, string Source)> GetTokenAsync(string host, string repoRoot, string? user = null)
     {
         var env = Environment.GetEnvironmentVariable("EDAMICHI_GITHUB_TOKEN");
-        if (!string.IsNullOrWhiteSpace(env)) return (env.Trim(), "環境変数 EDAMICHI_GITHUB_TOKEN");
+        if (!string.IsNullOrWhiteSpace(env)) return (env.Trim(), L("環境変数 EDAMICHI_GITHUB_TOKEN"));
 
         // リポジトリごとに決めたアカウント (gh にログイン済みのもの)
         if (!string.IsNullOrEmpty(user))
         {
             var ut = await RunGhAsync("auth", "token", "--hostname", host, "--user", user);
-            if (ut != null && ut.Length > 0) return (ut, $"GitHub CLI (gh) の {user}");
+            if (ut != null && ut.Length > 0) return (ut, L($"GitHub CLI (gh) の {user}"));
         }
 
         var gh = await RunGhAsync("auth", "token", "--hostname", host);

@@ -1,6 +1,7 @@
 // GUI を使わずに Edamichi の git 操作層を検証する簡易テスト。
 // 使い方: dotnet run --project tests/Edamichi.SelfTest
 //        dotnet run --project tests/Edamichi.SelfTest -- --serve-mock 8765   (画面確認用の偽 GitHub API を起動したままにする)
+//        dotnet run --project tests/Edamichi.SelfTest -- --serve-mock 8765 --english   (中身を英語で)
 using System.IO;
 using System.Text;
 using Edamichi.Git;
@@ -11,6 +12,7 @@ Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
 if (args.Length >= 2 && args[0] == "--serve-mock")
 {
+    MockGitHub.English = args.Contains("--english");   // 中身を英語に (README.en.md のスクリーンショット用)
     var server = new MockGitHub(int.Parse(args[1]));
     server.Start();
     Console.WriteLine($"偽 GitHub API: http://localhost:{args[1]}  (Ctrl+C で終了)");
@@ -1241,5 +1243,86 @@ Check(Edamichi.Views.MenuIcons.IconFor("プルリクエスト #12 を開く") ==
       && Edamichi.Views.MenuIcons.IconFor("Pull…") == "", "プルリクエストとプル・プッシュを取り違えない");
 Check(Edamichi.Views.MenuIcons.IconFor("ステージ解除") == "" && Edamichi.Views.MenuIcons.IconFor("Unstage") == "", "ステージ解除");
 Check(Edamichi.Views.MenuIcons.IconFor("soft — 変更をステージに残す") != null && Edamichi.Views.MenuIcons.IconFor("あいうえお") == null, "当てはまらない文言は空ける");
+Check(Edamichi.Views.MenuIcons.IconFor("Unpin") == Edamichi.Views.MenuIcons.IconFor("ピン留めを外す")
+      && Edamichi.Views.MenuIcons.IconFor("Copy branch name") == Edamichi.Views.MenuIcons.IconFor("ブランチ名をコピー")
+      && Edamichi.Views.MenuIcons.IconFor("Discard changes…") == Edamichi.Views.MenuIcons.IconFor("変更を破棄…")
+      && Edamichi.Views.MenuIcons.IconFor("Open in Explorer") == Edamichi.Views.MenuIcons.IconFor("エクスプローラーで開く"), "英語の画面の文言にも同じアイコン");
+
+Console.WriteLine("\n英語の画面 (訳)");
+{
+    var en = Edamichi.Loc.LoadEnglish();
+    Check(en.Count > 1000, $"訳を読み込める ({en.Count} 件)");
+    // 訳の {0} {1} … が元の文言と同じで、値を埋められる
+    var holeRe = new System.Text.RegularExpressions.Regex(@"\{(\d+)[^{}]*\}");
+    string Holes(string s) => string.Join(",", holeRe.Matches(s.Replace("{{", "").Replace("}}", "")).Select(m => m.Value).Distinct().OrderBy(x => x));
+    var badHoles = en.Where(kv => Holes(kv.Key) != Holes(kv.Value)).Select(kv => kv.Key).ToList();
+    Check(badHoles.Count == 0, "訳の {0} などが元の文言とそろっている" + (badHoles.Count > 0 ? ": " + badHoles[0] : ""));
+    var badFormat = new List<string>();
+    foreach (var (k, v) in en)
+        if (holeRe.IsMatch(k))
+            try { string.Format(v, Enumerable.Range(0, 10).Select(i => (object)i).ToArray()); } catch (FormatException) { badFormat.Add(k); }
+    Check(badFormat.Count == 0, "訳に値を埋められる" + (badFormat.Count > 0 ? ": " + badFormat[0] : ""));
+
+    // ソースの L("…") / L($"…") (穴が単純なもの) と XAML の {l:T '…'} に訳がある
+    var root = AppContext.BaseDirectory;
+    while (root != null && !File.Exists(Path.Combine(root, "Edamichi.sln"))) root = Path.GetDirectoryName(root);
+    // ビルド先がリポジトリの外のとき (OutDir を変えたとき) は、カレントディレクトリがリポジトリのルートなら使う
+    if (root == null && File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "Edamichi.sln"))) root = Directory.GetCurrentDirectory();
+    root ??= "";
+    var srcDir = Path.Combine(root, "src", "Edamichi");
+    if (Directory.Exists(srcDir))
+    {
+        var plain = new System.Text.RegularExpressions.Regex(@"\bL\(""((?:[^""\\]|\\.)*)""\)");
+        var interp = new System.Text.RegularExpressions.Regex(@"\bL\(\$""((?:[^""\\{}]|\\.|\{\{|\}\}|\{[^{}""]*\})*)""\)");
+        var xamlT = new System.Text.RegularExpressions.Regex(@"\{l:T '([^']*)'\}");
+        var missing = new List<string>();
+        int checkedCount = 0;
+        IEnumerable<string> Files(string pattern) => Directory.EnumerateFiles(srcDir, pattern, SearchOption.AllDirectories)
+            .Where(f => !f.Contains("\\obj\\") && !f.Contains("\\bin\\"));
+        void Need(string file, string key)
+        {
+            checkedCount++;
+            if (!en.ContainsKey(key)) missing.Add($"{Path.GetFileName(file)}: {key}");
+        }
+        foreach (var f in Files("*.cs"))
+        {
+            // コメント (/// の説明など) の中の例は数えない
+            var text = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(f), @"^\s*//.*$", "", System.Text.RegularExpressions.RegexOptions.Multiline);
+            foreach (System.Text.RegularExpressions.Match m in plain.Matches(text))
+                Need(f, System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value));
+            foreach (System.Text.RegularExpressions.Match m in interp.Matches(text))
+            {
+                int n = 0;
+                var body = System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, @"\{\{|\}\}|\{([^{}""]*)\}", h =>
+                {
+                    if (h.Value is "{{" or "}}") return h.Value;
+                    // 書式 (:N0 など) と幅 (,5) はそのまま残す。かっこの外の最初の , か : から後ろ
+                    var expr = h.Groups[1].Value;
+                    int depth = 0, cut = expr.Length;
+                    for (int i = 0; i < expr.Length && cut == expr.Length; i++)
+                    {
+                        if (expr[i] is '(' or '[') depth++;
+                        else if (expr[i] is ')' or ']') depth--;
+                        else if (depth == 0 && expr[i] is ',' or ':') cut = i;
+                    }
+                    return "{" + n++ + expr[cut..] + "}";
+                });
+                Need(f, System.Text.RegularExpressions.Regex.Unescape(body));
+            }
+        }
+        foreach (var f in Files("*.xaml"))
+            foreach (System.Text.RegularExpressions.Match m in xamlT.Matches(File.ReadAllText(f)))
+                Need(f, System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Replace("\\\\", "\\"));
+        Check(checkedCount > 1000 && missing.Count == 0, $"画面の文言に英語の訳がある ({checkedCount} か所" + (missing.Count > 0 ? $"、訳なし {missing.Count}: {string.Join(" | ", missing.Take(5))}" : "") + ")");
+    }
+
+    Edamichi.Loc.Init("en");
+    Check(Edamichi.Loc.L("キャンセル") == "Cancel" && Edamichi.Loc.L("訳のない文言") == "訳のない文言", "英語: 訳があれば置き換え、なければそのまま");
+    int mins = 3;
+    Check(Edamichi.Loc.L($"{mins} 分前") == "3 min ago", "英語: 補間文字列も訳に値を埋める");
+    Check(Edamichi.Terms.Tip("Push")?.StartsWith("Push: ") == true, "英語: 用語の説明も英語");
+    Edamichi.Loc.Init("ja");
+    Check(Edamichi.Loc.L($"{mins} 分前") == "3 分前", "日本語: そのまま");
+}
 Console.WriteLine(failures == 0 ? "\nすべて成功" : $"\n{failures} 件失敗");
 return failures == 0 ? 0 : 1;

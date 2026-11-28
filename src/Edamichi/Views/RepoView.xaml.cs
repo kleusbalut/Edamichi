@@ -193,14 +193,14 @@ public partial class RepoView : UserControl
         {
             // ユーザーが見ていないエラー表示は、裏の自動フェッチで消さない
             bool keepStatus = StatusActions.Children.Count > 0;
-            if (!keepStatus) SetStatus($"自動フェッチ: {cur.Upstream} …", busy: true);
-            SetTool("fetch", ToolPhase.Busy, $"自動フェッチ: {cur.Upstream} を取得しています…");
+            if (!keepStatus) SetStatus(L($"自動フェッチ: {cur.Upstream} …"), busy: true);
+            SetTool("fetch", ToolPhase.Busy, L($"自動フェッチ: {cur.Upstream} を取得しています…"));
             var r = await Repo.FetchBranchQuietAsync(remote, remoteBranch);
-            SetTool("fetch", r.Ok ? ToolPhase.Idle : ToolPhase.Fail, r.Ok ? null : "自動フェッチに失敗しました — " + FirstLine(r.Message), autoReset: true);
+            SetTool("fetch", r.Ok ? ToolPhase.Idle : ToolPhase.Fail, r.Ok ? null : L("自動フェッチに失敗しました — ") + FirstLine(r.Message), autoReset: true);
             var time = DateTime.Now.ToString("HH:mm");
             if (!keepStatus)
-                SetStatus(r.Ok ? $"✓ 自動フェッチ {cur.Upstream} ({time})"
-                               : $"✗ 自動フェッチに失敗しました ({time}) — {FirstLine(r.Message)}", busy: false, error: !r.Ok);
+                SetStatus(r.Ok ? L($"✓ 自動フェッチ {cur.Upstream} ({time})")
+                               : L($"✗ 自動フェッチに失敗しました ({time}) — {FirstLine(r.Message)}"), busy: false, error: !r.Ok);
             if (!r.Ok) return;
             var refs = await Repo.GetRefsAsync();
             if (Signature(refs) != _refsSignature) await RefreshAllAsync();
@@ -286,14 +286,14 @@ public partial class RepoView : UserControl
             _suppressSelection = false;
             if (CommitList.SelectedIndex < 0 && selectedSha != null) ClearDetail();
 
-            BranchText.Text = (refs.CurrentBranch ?? (refs.HeadSha != null ? "HEAD (切り離し) " + refs.HeadSha[..8] : Terms.T("(コミットなし)")))
-                + (Repo.IsLinkedWorktree ? "  ・ " + Terms.T("ワークツリー") : "");
+            BranchText.Text = (refs.CurrentBranch ?? (refs.HeadSha != null ? L("HEAD (切り離し) ") + refs.HeadSha[..8] : Terms.T(L("(コミットなし)"))))
+                + (Repo.IsLinkedWorktree ? L("  ・ ") + Terms.T(L("ワークツリー")) : "");
             BranchText.ToolTip = Repo.IsLinkedWorktree
-                ? $"このフォルダはワークツリーです (メイン: {refs.Worktrees.FirstOrDefault(w => w.IsMain)?.Path})" : null;
+                ? L($"このフォルダはワークツリーです (メイン: {refs.Worktrees.FirstOrDefault(w => w.IsMain)?.Path})") : null;
             var cur = refs.Current;
             SetBadge(PullBadge, PullCount, cur?.Behind ?? 0);
             SetBadge(PushBadge, PushCount, cur?.Ahead ?? 0);
-            CountText.Text = Terms.T(commits.Count >= MaxCommits ? $"{commits.Count:N0}+ コミット" : $"{commits.Count:N0} コミット");
+            CountText.Text = Terms.T(commits.Count >= MaxCommits ? L($"{commits.Count:N0}+ コミット") : L($"{commits.Count:N0} コミット"));
 
             BuildSidebar();
             ApplyPrBadges();
@@ -381,9 +381,9 @@ public partial class RepoView : UserControl
         _unstaged = unstaged;
         _staged = staged;
 
-        UnstagedHeader.Text = Terms.T($"未ステージ ({unstaged.Count})");
-        StagedHeader.Text = Terms.T($"ステージ済み ({staged.Count})");
-        CommitButton.Content = Terms.T(staged.Count > 0 ? $"コミット ({staged.Count})" : "コミット");
+        UnstagedHeader.Text = Terms.T(L($"未ステージ ({unstaged.Count})"));
+        StagedHeader.Text = Terms.T(L($"ステージ済み ({staged.Count})"));
+        CommitButton.Content = Terms.T(staged.Count > 0 ? L($"コミット ({staged.Count})") : L("コミット"));
         var total = ChangeCount;
         ChangesCount.Text = total.ToString();
         ChangesCountBadge.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -525,7 +525,7 @@ public partial class RepoView : UserControl
         var roots = new List<SidebarNode>();
 
         // ブランチ
-        var branches = Section("ブランチ", "branches");
+        var branches = Section(Pick("ブランチ", "Branches"), "branches");
         // ピン留めしたブランチは一番上に (フォルダにはまとめず、名前全体で)
         var pinnedLocals = PinnedLocals();
         int pinAt = 0;
@@ -541,7 +541,7 @@ public partial class RepoView : UserControl
         roots.Add(branches);
 
         // リモート
-        var remotes = Section("リモート", "remotes");
+        var remotes = Section(L("リモート"), "remotes");
         foreach (var rn in _refs.RemoteNames)
         {
             var remoteNode = Node(rn, NodeKind.Remote, 1, "remotes/" + rn);
@@ -560,14 +560,14 @@ public partial class RepoView : UserControl
         roots.Add(remotes);
 
         // タグ
-        var tags = Section("タグ", "tags");
+        var tags = Section(Pick("タグ", "Tags"), "tags");
         foreach (var t in _refs.Tags.Where(t => Match(t.Name)))
             tags.Children.Add(Node(t.Name, NodeKind.Tag, 1, "tags/" + t.Name, branch: t));
         tags.Count = _refs.Tags.Count;
         roots.Add(tags);
 
         // スタッシュ
-        var stashes = Section("スタッシュ", "stashes");
+        var stashes = Section(Pick("スタッシュ", "Stashes"), "stashes");
         foreach (var s in _refs.Stashes.Where(s => Match(s.Message)))
         {
             var n = new SidebarNode(s.Message, NodeKind.Stash, 1, "stashes/" + s.Name) { Stash = s };
@@ -702,14 +702,14 @@ public partial class RepoView : UserControl
     {
         if (n != null && n.Children.Count > 0)
         {
-            Add(menu, n.IsExpanded ? "折りたたむ" : "展開する", () => n.IsExpanded = !n.IsExpanded);
-            Add(menu, "この下をすべて展開", () => SetExpandedRecursive(n, true));
-            Add(menu, "この下をすべて折りたたむ", () => SetExpandedRecursive(n, false));
+            Add(menu, n.IsExpanded ? L("折りたたむ") : L("展開する"), () => n.IsExpanded = !n.IsExpanded);
+            Add(menu, L("この下をすべて展開"), () => SetExpandedRecursive(n, true));
+            Add(menu, L("この下をすべて折りたたむ"), () => SetExpandedRecursive(n, false));
             menu.Items.Add(new Separator());
         }
         var roots = SideTree.ItemsSource as IEnumerable<SidebarNode> ?? Array.Empty<SidebarNode>();
-        Add(menu, "ツリーをすべて展開", () => { foreach (var r in roots) SetExpandedRecursive(r, true); });
-        Add(menu, "ツリーをすべて折りたたむ", () => { foreach (var r in roots) SetExpandedRecursive(r, false); });
+        Add(menu, L("ツリーをすべて展開"), () => { foreach (var r in roots) SetExpandedRecursive(r, true); });
+        Add(menu, L("ツリーをすべて折りたたむ"), () => { foreach (var r in roots) SetExpandedRecursive(r, false); });
     }
 
     private void OnTreeContextMenu(object sender, ContextMenuEventArgs e)
@@ -748,89 +748,89 @@ public partial class RepoView : UserControl
             {
                 var b = n.Branch!;
                 // ピン留めはよく使うので一番上に
-                Add(menu, IsPinned(b) ? "ピン留めを外す" : "上部にピン留め", () => TogglePin(b));
+                Add(menu, IsPinned(b) ? L("ピン留めを外す") : L("上部にピン留め"), () => TogglePin(b));
                 menu.Items.Add(new Separator());
                 if (WorktreeOf(b.Name) is { } wt)
-                    Add(menu, $"ワークツリー {wt.Name} を開く (ここでチェックアウト中)", () => OpenWorktree(wt));
+                    Add(menu, L($"ワークツリー {wt.Name} を開く (ここでチェックアウト中)"), () => OpenWorktree(wt));
                 else
                 {
-                    Add(menu, "チェックアウト", () => CheckoutWithConfirmAsync(b.Name, b.Name), !b.IsCurrent);
-                    Add(menu, "新しいワークツリーでチェックアウト…", () => AddWorktreeAsync(b.Name, null), !b.IsCurrent);
+                    Add(menu, L("チェックアウト"), () => CheckoutWithConfirmAsync(b.Name, b.Name), !b.IsCurrent);
+                    Add(menu, L("新しいワークツリーでチェックアウト…"), () => AddWorktreeAsync(b.Name, null), !b.IsCurrent);
                 }
                 menu.Items.Add(new Separator());
-                Add(menu, $"'{b.Name}' を '{cur}' にマージ…", () => MergeAsync(b.Name), !b.IsCurrent && cur != null);
-                Add(menu, $"'{cur}' を '{b.Name}' にリベース…", () => RebaseAsync(b.Name), !b.IsCurrent && cur != null);
+                Add(menu, L($"'{b.Name}' を '{cur}' にマージ…"), () => MergeAsync(b.Name), !b.IsCurrent && cur != null);
+                Add(menu, L($"'{cur}' を '{b.Name}' にリベース…"), () => RebaseAsync(b.Name), !b.IsCurrent && cur != null);
                 menu.Items.Add(new Separator());
                 if (b.IsCurrent && b.Upstream != null)
-                    Add(menu, $"分岐を解決… (↑{b.Ahead} ↓{b.Behind})", ResolveDivergenceAsync, b.Ahead > 0 && b.Behind > 0);
-                Add(menu, "プッシュ…", () => PushAsync(b.Name));
+                    Add(menu, L($"分岐を解決… (↑{b.Ahead} ↓{b.Behind})"), ResolveDivergenceAsync, b.Ahead > 0 && b.Behind > 0);
+                Add(menu, L("プッシュ…"), () => PushAsync(b.Name));
                 if (_github != null && PrForBranch(b) is { } ownPr)
-                    Add(menu, $"プルリクエスト {ownPr.NumberText} を開く", () => OpenPullRequestAsync(ownPr.Number));
-                else if (_github != null) Add(menu, "このブランチでプルリクエストを作成…", () => CreatePullRequestAsync(b.Name));
-                Add(menu, "ここから新しいブランチ…", () => NewBranchAsync(b.Sha, b.Name));
-                Add(menu, "名前を変更…", () => RenameBranchAsync(b));
-                Add(menu, "削除…", () => DeleteBranchAsync(b), !b.IsCurrent);
+                    Add(menu, L($"プルリクエスト {ownPr.NumberText} を開く"), () => OpenPullRequestAsync(ownPr.Number));
+                else if (_github != null) Add(menu, L("このブランチでプルリクエストを作成…"), () => CreatePullRequestAsync(b.Name));
+                Add(menu, L("ここから新しいブランチ…"), () => NewBranchAsync(b.Sha, b.Name));
+                Add(menu, L("名前を変更…"), () => RenameBranchAsync(b));
+                Add(menu, L("削除…"), () => DeleteBranchAsync(b), !b.IsCurrent);
                 menu.Items.Add(new Separator());
-                Add(menu, "ブランチ名をコピー", () => Copy(b.Name));
+                Add(menu, L("ブランチ名をコピー"), () => Copy(b.Name));
                 break;
             }
             case NodeKind.RemoteBranch:
             {
                 var b = n.Branch!;
                 // ピン留めはよく使うので一番上に
-                Add(menu, IsPinned(b) ? "ピン留めを外す" : "上部にピン留め", () => TogglePin(b));
+                Add(menu, IsPinned(b) ? L("ピン留めを外す") : L("上部にピン留め"), () => TogglePin(b));
                 menu.Items.Add(new Separator());
-                Add(menu, "チェックアウト (ローカルブランチを作成)", () => CheckoutRemoteAsync(b));
+                Add(menu, L("チェックアウト (ローカルブランチを作成)"), () => CheckoutRemoteAsync(b));
                 menu.Items.Add(new Separator());
-                Add(menu, $"'{b.Name}' を '{cur}' にマージ…", () => MergeAsync(b.Name), cur != null);
-                Add(menu, $"'{cur}' を '{b.Name}' にリベース…", () => RebaseAsync(b.Name), cur != null);
+                Add(menu, L($"'{b.Name}' を '{cur}' にマージ…"), () => MergeAsync(b.Name), cur != null);
+                Add(menu, L($"'{cur}' を '{b.Name}' にリベース…"), () => RebaseAsync(b.Name), cur != null);
                 menu.Items.Add(new Separator());
-                Add(menu, "ここから新しいブランチ…", () => NewBranchAsync(b.Sha, b.ShortName));
-                Add(menu, "リモートから削除…", () => DeleteRemoteBranchAsync(b));
+                Add(menu, L("ここから新しいブランチ…"), () => NewBranchAsync(b.Sha, b.ShortName));
+                Add(menu, L("リモートから削除…"), () => DeleteRemoteBranchAsync(b));
                 menu.Items.Add(new Separator());
-                Add(menu, "ブランチ名をコピー", () => Copy(b.Name));
+                Add(menu, L("ブランチ名をコピー"), () => Copy(b.Name));
                 break;
             }
             case NodeKind.Tag:
             {
                 var t = n.Branch!;
-                Add(menu, "このタグをチェックアウト…", () => CheckoutDetachedAsync(t.Name));
-                Add(menu, "リモートへプッシュ", () => RunOp("タグをプッシュ", () => Repo.PushTagAsync(DefaultRemote(), t.Name)), _refs.RemoteNames.Count > 0);
-                Add(menu, "削除…", () => DeleteTagAsync(t.Name));
+                Add(menu, L("このタグをチェックアウト…"), () => CheckoutDetachedAsync(t.Name));
+                Add(menu, L("リモートへプッシュ"), () => RunOp(L("タグをプッシュ"), () => Repo.PushTagAsync(DefaultRemote(), t.Name)), _refs.RemoteNames.Count > 0);
+                Add(menu, L("削除…"), () => DeleteTagAsync(t.Name));
                 menu.Items.Add(new Separator());
-                Add(menu, "タグ名をコピー", () => Copy(t.Name));
+                Add(menu, L("タグ名をコピー"), () => Copy(t.Name));
                 break;
             }
             case NodeKind.Stash when n.Stash!.IsBackup:
             {
                 var s = n.Stash!;
-                Add(menu, $"この状態にブランチを戻す… ({_refs.CurrentBranch ?? "HEAD"})", () => UndoToBackupAsync(s.Sha), s.BaseSha != null);
-                Add(menu, "記録したコミットを表示", () => { if (s.BaseSha != null) JumpTo(s.BaseSha); }, s.BaseSha != null);
+                Add(menu, L($"この状態にブランチを戻す… ({_refs.CurrentBranch ?? "HEAD"})"), () => UndoToBackupAsync(s.Sha), s.BaseSha != null);
+                Add(menu, L("記録したコミットを表示"), () => { if (s.BaseSha != null) JumpTo(s.BaseSha); }, s.BaseSha != null);
                 menu.Items.Add(new Separator());
-                Add(menu, "削除…", () => DropStashAsync(s));
+                Add(menu, L("削除…"), () => DropStashAsync(s));
                 break;
             }
             case NodeKind.Stash:
             {
                 var s = n.Stash!;
-                Add(menu, "適用", () => ApplyStashAsync(s, pop: false));
-                Add(menu, "適用して削除 (ポップ)", () => ApplyStashAsync(s, pop: true));
-                Add(menu, "削除…", () => DropStashAsync(s));
+                Add(menu, L("適用"), () => ApplyStashAsync(s, pop: false));
+                Add(menu, L("適用して削除 (ポップ)"), () => ApplyStashAsync(s, pop: true));
+                Add(menu, L("削除…"), () => DropStashAsync(s));
                 break;
             }
             case NodeKind.Worktree:
                 AddWorktreeMenu(menu, n);
                 break;
             case NodeKind.Remote:
-                Add(menu, "フェッチ", () => RunOp("フェッチ", () => Repo.ExecAsync("fetch", "--prune", n.Name)));
-                Add(menu, "編集 (URL・名前)…", async () =>
+                Add(menu, L("フェッチ"), () => RunOp(L("フェッチ"), () => Repo.ExecAsync("fetch", "--prune", n.Name)));
+                Add(menu, L("編集 (URL・名前)…"), async () =>
                 {
                     var r = (await Repo.RemoteUrlsAsync()).FirstOrDefault(x => x.Name == n.Name);
                     if (r.Name != null) await EditRemoteAsync(Owner!, r.Name, r.FetchUrl, r.PushUrl);
                 });
-                Add(menu, "GitHub から選び直す…", () => SetupRemoteAsync(n.Name));
-                Add(menu, "削除…", () => RemoveRemoteAsync(Owner!, n.Name));
-                Add(menu, "リモートの管理…", ManageRemotesAsync);
+                Add(menu, L("GitHub から選び直す…"), () => SetupRemoteAsync(n.Name));
+                Add(menu, L("削除…"), () => RemoveRemoteAsync(Owner!, n.Name));
+                Add(menu, L("リモートの管理…"), ManageRemotesAsync);
                 menu.Items.Add(new Separator());
                 AddTreeExpandItems(menu, n);
                 break;
@@ -843,8 +843,8 @@ public partial class RepoView : UserControl
                 }
                 if (n.Kind == NodeKind.Section && n.Key == "remotes")
                 {
-                    Add(menu, "リモートを追加 (GitHub に作成 / 既存を選ぶ / URL)…", () => SetupRemoteAsync());
-                    Add(menu, "リモートの管理 (URL の変更・名前の変更・削除)…", ManageRemotesAsync);
+                    Add(menu, L("リモートを追加 (GitHub に作成 / 既存を選ぶ / URL)…"), () => SetupRemoteAsync());
+                    Add(menu, L("リモートの管理 (URL の変更・名前の変更・削除)…"), ManageRemotesAsync);
                     menu.Items.Add(new Separator());
                 }
                 AddTreeExpandItems(menu, n);
@@ -989,46 +989,46 @@ public partial class RepoView : UserControl
     {
         QuickItem Cmd(string title, string keywords, string glyph, Func<Task> run, string shortcut = "") => new()
         {
-            Group = "コマンド", Title = Terms.T(title), Keywords = title + " " + keywords, Glyph = glyph,
+            Group = L("コマンド"), Title = Terms.T(title), Keywords = title + " " + keywords, Glyph = glyph,
             Shortcut = shortcut, IsCommand = true, Run = run,
         };
 
-        yield return Cmd("フェッチ", "fetch", "", FetchAsync, "Ctrl+Shift+F");
-        yield return Cmd("プル…", "pull", "", PullAsync, "Ctrl+Shift+L");
-        yield return Cmd("プッシュ…", "push", "", () => PushAsync(null), "Ctrl+Shift+P");
-        yield return Cmd("コミット (メッセージを入力)", "commit", "", () => { FocusCommitMessage(); return Task.CompletedTask; });
-        yield return Cmd("スタッシュ…", "stash save", "", StashAsync, "Ctrl+Shift+S");
-        yield return Cmd("最新のスタッシュを適用…", "stash pop apply", "", PopLatestStashAsync);
-        yield return Cmd("ブランチを作成…", "branch create new", "", NewBranchFromSelectionAsync, "Ctrl+Shift+B");
-        yield return Cmd("マージ…", "merge", "", MergeWithDialogAsync);
-        yield return Cmd("ワークツリーを追加…", "worktree add new folder", "\uE8C8", () => AddWorktreeAsync(null, null));
-        yield return Cmd("リモートの管理… (URL の変更・名前の変更・削除)", "remote url origin settings change rename remove", "", ManageRemotesAsync);
+        yield return Cmd(L("フェッチ"), "fetch", "", FetchAsync, "Ctrl+Shift+F");
+        yield return Cmd(L("プル…"), "pull", "", PullAsync, "Ctrl+Shift+L");
+        yield return Cmd(L("プッシュ…"), "push", "", () => PushAsync(null), "Ctrl+Shift+P");
+        yield return Cmd(L("コミット (メッセージを入力)"), "commit", "", () => { FocusCommitMessage(); return Task.CompletedTask; });
+        yield return Cmd(L("スタッシュ…"), "stash save", "", StashAsync, "Ctrl+Shift+S");
+        yield return Cmd(L("最新のスタッシュを適用…"), "stash pop apply", "", PopLatestStashAsync);
+        yield return Cmd(L("ブランチを作成…"), "branch create new", "", NewBranchFromSelectionAsync, "Ctrl+Shift+B");
+        yield return Cmd(L("マージ…"), "merge", "", MergeWithDialogAsync);
+        yield return Cmd(L("ワークツリーを追加…"), "worktree add new folder", "\uE8C8", () => AddWorktreeAsync(null, null));
+        yield return Cmd(L("リモートの管理… (URL の変更・名前の変更・削除)"), "remote url origin settings change rename remove", "", ManageRemotesAsync);
         if (_github != null)
         {
-            yield return Cmd("プルリクエストを作成…", "pull request pr create github", "\uE8AB", () => CreatePullRequestAsync(null));
-            yield return Cmd("Issue を作成…", "issue create github", "\uE946", CreateIssueAsync);
-            yield return Cmd("プルリクエスト一覧", "pull requests pr list github", "\uE8AB", () => { ShowPullRequests(); return Task.CompletedTask; }, "Ctrl+3");
-            yield return Cmd("Issue 一覧", "issues list github", "\uE946", () => { ShowIssues(); return Task.CompletedTask; }, "Ctrl+4");
+            yield return Cmd(L("プルリクエストを作成…"), "pull request pr create github", "\uE8AB", () => CreatePullRequestAsync(null));
+            yield return Cmd(L("Issue を作成…"), "issue create github", "\uE946", CreateIssueAsync);
+            yield return Cmd(L("プルリクエスト一覧"), "pull requests pr list github", "\uE8AB", () => { ShowPullRequests(); return Task.CompletedTask; }, "Ctrl+3");
+            yield return Cmd(L("Issue 一覧"), "issues list github", "\uE946", () => { ShowIssues(); return Task.CompletedTask; }, "Ctrl+4");
         }
-        yield return Cmd("分岐を解決… (fast-forward できないとき)", "diverge diverged rewrite force fast-forward reset", "\uE8AB", ResolveDivergenceAsync);
-        yield return Cmd("ローカル変更を表示", "changes local status", "", () => { ShowChanges(); return Task.CompletedTask; }, "Ctrl+1");
-        yield return Cmd("すべてのコミットを表示", "history log commits", "", () => { ShowHistory(); return Task.CompletedTask; }, "Ctrl+2");
-        yield return Cmd("ファイルを表示 (フォルダのツリー)", "files browse tree explorer file browser", "", () => { ShowFiles(); return Task.CompletedTask; }, "Ctrl+5");
-        yield return Cmd("コミットを検索", "search find", "", () => { FocusSearch(); return Task.CompletedTask; }, "Ctrl+F");
-        yield return Cmd("更新", "refresh reload", "", RefreshEverythingAsync, "F5");
-        yield return Cmd(AppSettings.DiffSideBySide ? "差分を統合表示にする" : "差分を左右表示にする", "diff side by side unified", "",
+        yield return Cmd(L("分岐を解決… (fast-forward できないとき)"), "diverge diverged rewrite force fast-forward reset", "\uE8AB", ResolveDivergenceAsync);
+        yield return Cmd(L("ローカル変更を表示"), "changes local status", "", () => { ShowChanges(); return Task.CompletedTask; }, "Ctrl+1");
+        yield return Cmd(L("すべてのコミットを表示"), "history log commits", "", () => { ShowHistory(); return Task.CompletedTask; }, "Ctrl+2");
+        yield return Cmd(L("ファイルを表示 (フォルダのツリー)"), "files browse tree explorer file browser", "", () => { ShowFiles(); return Task.CompletedTask; }, "Ctrl+5");
+        yield return Cmd(L("コミットを検索"), "search find", "", () => { FocusSearch(); return Task.CompletedTask; }, "Ctrl+F");
+        yield return Cmd(L("更新"), "refresh reload", "", RefreshEverythingAsync, "F5");
+        yield return Cmd(AppSettings.DiffSideBySide ? L("差分を統合表示にする") : L("差分を左右表示にする"), "diff side by side unified", "",
             () => { OnDiffViewModeChanged(!AppSettings.DiffSideBySide); return Task.CompletedTask; });
-        yield return Cmd("エクスプローラーで開く", "explorer folder", "", () => { OnExplorer(this, new RoutedEventArgs()); return Task.CompletedTask; });
-        yield return Cmd("ターミナルを開く", "terminal console shell", "", () => { OnTerminal(this, new RoutedEventArgs()); return Task.CompletedTask; });
-        yield return Cmd("リポジトリのページをブラウザで開く", "browser web github remote url page", "\uE774", OpenRemoteWebAsync);
+        yield return Cmd(L("エクスプローラーで開く"), "explorer folder", "", () => { OnExplorer(this, new RoutedEventArgs()); return Task.CompletedTask; });
+        yield return Cmd(L("ターミナルを開く"), "terminal console shell", "", () => { OnTerminal(this, new RoutedEventArgs()); return Task.CompletedTask; });
+        yield return Cmd(L("リポジトリのページをブラウザで開く"), "browser web github remote url page", "\uE774", OpenRemoteWebAsync);
         if (CommitAccountUser is { } cu)
-            yield return Cmd($"コミットの名前とメールを変更 ({cu})", "commit author name email identity", "\uE77B", () => EditIdentityAsync(cu));
+            yield return Cmd(L($"コミットの名前とメールを変更 ({cu})"), "commit author name email identity", "\uE77B", () => EditIdentityAsync(cu));
 
         foreach (var w in _refs.Worktrees.Where(w => !w.IsCurrent && !w.IsPrunable))
             yield return new QuickItem
             {
-                Group = "ワークツリー", Title = w.Name, Glyph = "\uE8C8",
-                Desc = (w.Branch ?? "切り離し") + " ・ タブで開く", Keywords = w.Path + " worktree",
+                Group = L("ワークツリー"), Title = w.Name, Glyph = "\uE8C8",
+                Desc = (w.Branch ?? L("切り離し")) + L(" ・ タブで開く"), Keywords = w.Path + " worktree",
                 Run = () => { OpenWorktree(w); return Task.CompletedTask; },
             };
 
@@ -1038,8 +1038,8 @@ public partial class RepoView : UserControl
         {
             yield return new QuickItem
             {
-                Group = "ブランチ", Title = b.Name, BranchIcon = true,
-                Desc = (pinFirst.Contains(b) ? "📌 " : "") + Terms.T(b.IsCurrent ? "現在のブランチ" : "チェックアウト"),
+                Group = L("ブランチ"), Title = b.Name, BranchIcon = true,
+                Desc = (pinFirst.Contains(b) ? "📌 " : "") + Terms.T(b.IsCurrent ? L("現在のブランチ") : L("チェックアウト")),
                 Run = b.IsCurrent ? () => { JumpTo(b.Sha); return Task.CompletedTask; }
                                   : WorktreeOf(b.Name) is { } bw ? () => { OpenWorktree(bw); return Task.CompletedTask; }
                                   : () => CheckoutWithConfirmAsync(b.Name, b.Name),
@@ -1050,8 +1050,8 @@ public partial class RepoView : UserControl
             var local = _refs.Locals.FirstOrDefault(l => l.Upstream == b.Name);
             yield return new QuickItem
             {
-                Group = "リモートブランチ", Title = b.Name, Glyph = "",
-                Desc = Terms.T(local != null ? $"'{local.Name}' をチェックアウト" : "追跡ブランチを作ってチェックアウト"),
+                Group = L("リモートブランチ"), Title = b.Name, Glyph = "",
+                Desc = Terms.T(local != null ? L($"'{local.Name}' をチェックアウト") : L("追跡ブランチを作ってチェックアウト")),
                 Run = () => CheckoutRemoteAsync(b),
             };
         }
@@ -1059,18 +1059,18 @@ public partial class RepoView : UserControl
         {
             foreach (var name in _refs.Locals.Where(b => !b.IsCurrent).Select(b => b.Name).Concat(_refs.Remotes.Select(b => b.Name)))
             {
-                yield return new QuickItem { Group = "操作", Title = Terms.T($"{name} を {cur} にマージ…"), Glyph = "", Run = () => MergeAsync(name) };
-                yield return new QuickItem { Group = "操作", Title = Terms.T($"{cur} を {name} にリベース…"), Glyph = "", Run = () => RebaseAsync(name) };
+                yield return new QuickItem { Group = L("操作"), Title = Terms.T(L($"{name} を {cur} にマージ…")), Glyph = "", Run = () => MergeAsync(name) };
+                yield return new QuickItem { Group = L("操作"), Title = Terms.T(L($"{cur} を {name} にリベース…")), Glyph = "", Run = () => RebaseAsync(name) };
             }
         }
         foreach (var s in _refs.Stashes)
-            yield return new QuickItem { Group = "操作", Title = Terms.T($"スタッシュを適用: {s.Message}"), Glyph = "", Keywords = "stash", Run = () => ApplyStashAsync(s, pop: false) };
+            yield return new QuickItem { Group = L("操作"), Title = Terms.T(L($"スタッシュを適用: {s.Message}")), Glyph = "", Keywords = "stash", Run = () => ApplyStashAsync(s, pop: false) };
         foreach (var t in _refs.Tags)
-            yield return new QuickItem { Group = "タグ", Title = t.Name, Glyph = "", Desc = Terms.T("このタグのコミットへ移動"), Run = () => { JumpTo(t.Sha); return Task.CompletedTask; } };
+            yield return new QuickItem { Group = L("タグ"), Title = t.Name, Glyph = "", Desc = Terms.T(L("このタグのコミットへ移動")), Run = () => { JumpTo(t.Sha); return Task.CompletedTask; } };
         foreach (var c in _commits)
             yield return new QuickItem
             {
-                Group = "コミット", Title = c.Subject, Glyph = "", Desc = $"{c.ShortSha} ・ {c.Author}", Keywords = c.Sha,
+                Group = L("コミット"), Title = c.Subject, Glyph = "", Desc = L($"{c.ShortSha} ・ {c.Author}"), Keywords = c.Sha,
                 Run = () => { JumpTo(c.Sha); return Task.CompletedTask; },
             };
     }
@@ -1111,8 +1111,8 @@ public partial class RepoView : UserControl
         _detail = null;
         DetailPanel.Visibility = Visibility.Collapsed;
         CommitFiles.ItemsSource = null;
-        DetailFilesHeader.Text = "変更されたファイル";
-        CommitDiff.Clear("コミットを選択してください");
+        DetailFilesHeader.Text = L("変更されたファイル");
+        CommitDiff.Clear(L("コミットを選択してください"));
     }
 
     private async Task LoadDetailAsync(string sha)
@@ -1134,7 +1134,7 @@ public partial class RepoView : UserControl
         DetailAuthorEmail.Text = $"<{d.AuthorEmail}>";
         DetailEmailToggle.Visibility = d.AuthorEmail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowDetailEmail(false);   // メールアドレスは既定で隠す
-        DetailCommitter.Text = d.Committer != d.Author ? $"(コミッター: {d.Committer})" : "";
+        DetailCommitter.Text = d.Committer != d.Author ? L($"(コミッター: {d.Committer})") : "";
         DetailCommitter.Visibility = d.Committer != d.Author ? Visibility.Visible : Visibility.Collapsed;
         UpdateDetailDate();
         DetailParents.ItemsSource = d.Parents;
@@ -1142,10 +1142,10 @@ public partial class RepoView : UserControl
         DetailScroll.ScrollToTop();
 
         DetailFilesHeader.Text = d.Parents.Length > 1
-            ? $"変更されたファイル ({d.Files.Count}) — 第1親との差分"
-            : $"変更されたファイル ({d.Files.Count})";
+            ? L($"変更されたファイル ({d.Files.Count}) — 第1親との差分")
+            : L($"変更されたファイル ({d.Files.Count})");
         SetCommitFiles(d.Files, keepSelection: false);
-        if (d.Files.Count == 0) CommitDiff.Clear("変更されたファイルはありません");
+        if (d.Files.Count == 0) CommitDiff.Clear(L("変更されたファイルはありません"));
     }
 
     private async void OnCommitFileSelected(object sender, SelectionChangedEventArgs e)
@@ -1153,7 +1153,7 @@ public partial class RepoView : UserControl
         if (_suppressCommitFileSelection) return;
         if (_detail == null || CommitFiles.SelectedItem is not FileItem f)
         {
-            if (CommitFiles.SelectedItem is FolderRow r) CommitDiff.Clear($"{r.Path}/ ({r.Files.Count} ファイル)");
+            if (CommitFiles.SelectedItem is FolderRow r) CommitDiff.Clear(L($"{r.Path}/ ({r.Files.Count} ファイル)"));
             return;
         }
         var req = ++_diffReq;
@@ -1181,7 +1181,7 @@ public partial class RepoView : UserControl
         var rel = RelativeTime.Format(_detail.AuthorDate);
         bool relative = AppSettings.DetailRelativeDate;
         DetailDate.Text = relative ? rel : abs;
-        DetailDate.ToolTip = (relative ? abs : rel) + "\nクリックで相対表示 / 絶対表示を切り替え";
+        DetailDate.ToolTip = (relative ? abs : rel) + L("\nクリックで相対表示 / 絶対表示を切り替え");
     }
 
     private void OnParentClick(object sender, RoutedEventArgs e)
@@ -1212,36 +1212,36 @@ public partial class RepoView : UserControl
         var remotes = c.Refs.Where(r => r.Kind == RefKind.RemoteBranch).ToList();
 
         foreach (var l in locals.Where(l => !l.IsCurrent))
-            Add(menu, $"'{l.Name}' をチェックアウト", () => CheckoutWithConfirmAsync(l.Name, l.Name));
+            Add(menu, L($"'{l.Name}' をチェックアウト"), () => CheckoutWithConfirmAsync(l.Name, l.Name));
         foreach (var r in remotes)
         {
             var b = _refs.Remotes.FirstOrDefault(x => x.Name == r.Name);
-            if (b != null) Add(menu, $"'{r.Name}' をチェックアウト", () => CheckoutRemoteAsync(b));
+            if (b != null) Add(menu, L($"'{r.Name}' をチェックアウト"), () => CheckoutRemoteAsync(b));
         }
-        Add(menu, "このコミットをチェックアウト (切り離し)…", () => CheckoutDetachedAsync(c.Sha));
+        Add(menu, L("このコミットをチェックアウト (切り離し)…"), () => CheckoutDetachedAsync(c.Sha));
         menu.Items.Add(new Separator());
-        Add(menu, "ここから新しいブランチ…", () => NewBranchAsync(c.Sha, null), null, "Ctrl+Shift+B");
-        Add(menu, "ここから新しいワークツリー (新しいブランチ)…", () => AddWorktreeAsync(null, c.Sha));
-        Add(menu, "タグを作成…", () => NewTagAsync(c.Sha));
-        Add(menu, "この時点のファイルを表示", () => ShowFilesAtAsync(c));
+        Add(menu, L("ここから新しいブランチ…"), () => NewBranchAsync(c.Sha, null), null, "Ctrl+Shift+B");
+        Add(menu, L("ここから新しいワークツリー (新しいブランチ)…"), () => AddWorktreeAsync(null, c.Sha));
+        Add(menu, L("タグを作成…"), () => NewTagAsync(c.Sha));
+        Add(menu, L("この時点のファイルを表示"), () => ShowFilesAtAsync(c));
         menu.Items.Add(new Separator());
 
         var target = locals.FirstOrDefault(l => !l.IsCurrent)?.Name ?? remotes.FirstOrDefault()?.Name ?? c.Sha;
         var targetLabel = target == c.Sha ? c.ShortSha : target;
         bool notHead = !c.IsHead;
-        Add(menu, $"'{targetLabel}' を '{cur}' にマージ…", () => MergeAsync(target), notHead && cur != null);
-        Add(menu, $"'{cur}' を '{targetLabel}' にリベース…", () => RebaseAsync(target), notHead && cur != null);
-        Add(menu, "チェリーピック", () => CherryPickAsync(c), notHead);
-        Add(menu, "このコミットを取り消す… (リバート / リセットを比べて選ぶ)", () => UndoCommitAsync(c, preferRevert: false));
-        Add(menu, "リバート (打ち消しコミットを作成)…", () => UndoCommitAsync(c, preferRevert: true));
-        var reset = new MenuItem { Header = Terms.T($"'{cur ?? "HEAD"}' をここまでリセット"), ToolTip = Terms.Tip("リセット") };
-        Add(reset, "soft — 変更をステージに残す", () => ResetAsync(c, "soft"));
-        Add(reset, "mixed — 変更を作業ツリーに残す", () => ResetAsync(c, "mixed"));
-        Add(reset, "hard — 変更をすべて破棄", () => ResetAsync(c, "hard"));
+        Add(menu, L($"'{targetLabel}' を '{cur}' にマージ…"), () => MergeAsync(target), notHead && cur != null);
+        Add(menu, L($"'{cur}' を '{targetLabel}' にリベース…"), () => RebaseAsync(target), notHead && cur != null);
+        Add(menu, L("チェリーピック"), () => CherryPickAsync(c), notHead);
+        Add(menu, L("このコミットを取り消す… (リバート / リセットを比べて選ぶ)"), () => UndoCommitAsync(c, preferRevert: false));
+        Add(menu, L("リバート (打ち消しコミットを作成)…"), () => UndoCommitAsync(c, preferRevert: true));
+        var reset = new MenuItem { Header = Terms.T(L($"'{cur ?? "HEAD"}' をここまでリセット")), ToolTip = Terms.Tip(L("リセット")) };
+        Add(reset, L("soft — 変更をステージに残す"), () => ResetAsync(c, "soft"));
+        Add(reset, L("mixed — 変更を作業ツリーに残す"), () => ResetAsync(c, "mixed"));
+        Add(reset, L("hard — 変更をすべて破棄"), () => ResetAsync(c, "hard"));
         menu.Items.Add(reset);
         menu.Items.Add(new Separator());
-        Add(menu, "SHA をコピー", () => Copy(c.Sha));
-        Add(menu, "メッセージをコピー", () => Copy(c.Subject));
+        Add(menu, L("SHA をコピー"), () => Copy(c.Sha));
+        Add(menu, L("メッセージをコピー"), () => Copy(c.Subject));
     }
 
     private void OnCommitFileContextMenu(object sender, ContextMenuEventArgs e)
@@ -1249,24 +1249,24 @@ public partial class RepoView : UserControl
         var menu = CommitFiles.ContextMenu!;
         menu.Items.Clear();
         if (CommitFiles.SelectedItem is not FileItem f) { e.Handled = true; return; }
-        Add(menu, "パスをコピー", () => Copy(f.Path));
+        Add(menu, L("パスをコピー"), () => Copy(f.Path));
         var detail = _detail;
         if (detail != null)
         {
             var gh = new MenuItem
             {
-                Header = "GitHub の URL をコピー",
+                Header = L("GitHub の URL をコピー"),
                 IsEnabled = _github != null,
                 ToolTip = _github != null
-                    ? "このコミット時点のファイルを GitHub で開く URL (例: …/blob/<SHA>/<パス>) をコピーします" + (f.Status == 'D' ? "\n(削除されたファイルなので、1 つ前のコミットの内容を指します)" : "")
-                    : "origin が GitHub のリポジトリのときに使えます",
+                    ? L("このコミット時点のファイルを GitHub で開く URL (例: …/blob/<SHA>/<パス>) をコピーします") + (f.Status == 'D' ? L("\n(削除されたファイルなので、1 つ前のコミットの内容を指します)") : "")
+                    : L("origin が GitHub のリポジトリのときに使えます"),
             };
             ToolTipService.SetShowOnDisabled(gh, true);
             gh.Click += async (_, _) => await CopyGitHubFileUrlAsync(detail, f, open: false);
             menu.Items.Add(gh);
-            if (_github != null) Add(menu, "GitHub で開く", () => CopyGitHubFileUrlAsync(detail, f, open: true));
+            if (_github != null) Add(menu, L("GitHub で開く"), () => CopyGitHubFileUrlAsync(detail, f, open: true));
         }
-        Add(menu, "エクスプローラーで表示", () => RevealInExplorer(f.Path), File.Exists(FullPath(f.Path)));
+        Add(menu, L("エクスプローラーで表示"), () => RevealInExplorer(f.Path), File.Exists(FullPath(f.Path)));
     }
 
     /// <summary>コミット時点のファイルの GitHub URL (削除されたファイルは親コミットの内容)。</summary>
@@ -1283,9 +1283,9 @@ public partial class RepoView : UserControl
         // まだプッシュしていないコミットは GitHub に存在しない
         bool pushed = await Repo.IsOnRemoteAsync(sha);
         if (!pushed)
-            ShowNotice("このコミットはまだプッシュされていないため、GitHub では表示できません (プッシュ後に開けます)" + (open ? "" : "。URL はコピーしました"), new());
+            ShowNotice(L("このコミットはまだプッシュされていないため、GitHub では表示できません (プッシュ後に開けます)") + (open ? "" : L("。URL はコピーしました")), new());
         else if (!open)
-            ShowNotice("✓ GitHub の URL をコピーしました: " + url, new());
+            ShowNotice(L("✓ GitHub の URL をコピーしました: ") + url, new());
     }
 
     // ---- 検索 (プルリクエスト / Issue の検索欄と同じ: 入力すると一覧を絞り込み、空にすると元の一覧に戻る)
@@ -1338,7 +1338,7 @@ public partial class RepoView : UserControl
                 var hits = _commits.Where(c => MatchesSearch(c, q)).ToList();
                 GraphVisibility = Visibility.Collapsed;
                 CommitList.ItemsSource = hits;
-                SearchInfo.Text = hits.Count == 0 ? "見つかりません" : $"{hits.Count:N0} 件";
+                SearchInfo.Text = hits.Count == 0 ? L("見つかりません") : L($"{hits.Count:N0} 件");
             }
             if (selected != null && VisibleCommits.Contains(selected)) CommitList.SelectedItem = selected;
         }
@@ -1366,7 +1366,7 @@ public partial class RepoView : UserControl
             int cur = CommitList.SelectedIndex;
             int next = cur < 0 ? 0 : back ? (cur - 1 + list.Count) % list.Count : (cur + 1) % list.Count;
             SelectVisibleIndex(next);
-            if (SearchBox.Text.Trim().Length > 0) SearchInfo.Text = $"{next + 1} / {list.Count:N0} 件";
+            if (SearchBox.Text.Trim().Length > 0) SearchInfo.Text = L($"{next + 1} / {list.Count:N0} 件");
         }
     }
 
@@ -1392,8 +1392,8 @@ public partial class RepoView : UserControl
     private void ShowDetailEmail(bool show)
     {
         DetailAuthorEmail.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        DetailEmailToggleText.Text = show ? "隠す" : "<…>";
-        DetailEmailToggle.ToolTip = show ? "メールアドレスを隠す" : "メールアドレスを表示";
+        DetailEmailToggleText.Text = show ? L("隠す") : "<…>";
+        DetailEmailToggle.ToolTip = show ? L("メールアドレスを隠す") : L("メールアドレスを表示");
     }
 
     public void SetSearchForTest(string q) { ShowHistory(); SearchBox.Text = q; }
@@ -1421,7 +1421,7 @@ public partial class RepoView : UserControl
         bool history = HistoryPanel.Visibility == Visibility.Visible;
         LayoutSwitch.IsEnabled = history;
         LayoutSwitch.Opacity = history ? 1 : 0.45;
-        LayoutSwitch.ToolTip = history ? null : Terms.T("レイアウトは「すべてのコミット」画面で切り替えられます");
+        LayoutSwitch.ToolTip = history ? null : Terms.T(L("レイアウトは「すべてのコミット」画面で切り替えられます"));
         if (pulls || issues)
         {
             _ = GitHubPanel.ShowKindAsync(pulls);
@@ -1495,8 +1495,8 @@ public partial class RepoView : UserControl
         if (list.SelectedItems.Count != 1 || list.SelectedItem is not FileItem f)
         {
             var n = FileTree.Expand(list.SelectedItems).Count;
-            ChangesDiff.Clear(n > 1 || list.SelectedItem is FolderRow ? $"{n} 個のファイルを選択中"
-                : ChangeCount == 0 ? "変更はありません" : null);
+            ChangesDiff.Clear(n > 1 || list.SelectedItem is FolderRow ? L($"{n} 個のファイルを選択中")
+                : ChangeCount == 0 ? L("変更はありません") : null);
             return;
         }
         if (f.IsConflict)
@@ -1532,12 +1532,12 @@ public partial class RepoView : UserControl
         var incoming = Repo.GetIncomingName();
         return _state switch
         {
-            RepoState.Merging => new($"現在のブランチ ({cur})", $"マージするブランチ ({incoming ?? "MERGE_HEAD"})", null),
-            RepoState.Rebasing => new("リベース先 (付け替え先の最新の内容)", $"あなたのコミット ({incoming ?? "リベース中のブランチ"})",
-                "※ リベース中は git の ours / theirs が入れ替わります。ここでは「自分」= 付け替え先、「相手」= いま付け替えている自分のコミットです。"),
-            RepoState.CherryPicking => new($"現在のブランチ ({cur})", "取り込むコミット (チェリーピック)", null),
-            RepoState.Reverting => new($"現在のブランチ ({cur})", "打ち消すための変更 (リバート)", null),
-            _ => new("作業ツリーの内容", "取り込んだ変更 (スタッシュなど)", null),
+            RepoState.Merging => new(L($"現在のブランチ ({cur})"), L($"マージするブランチ ({incoming ?? "MERGE_HEAD"})"), null),
+            RepoState.Rebasing => new(L("リベース先 (付け替え先の最新の内容)"), L($"あなたのコミット ({incoming ?? L("リベース中のブランチ")})"),
+                L("※ リベース中は git の ours / theirs が入れ替わります。ここでは「自分」= 付け替え先、「相手」= いま付け替えている自分のコミットです。")),
+            RepoState.CherryPicking => new(L($"現在のブランチ ({cur})"), L("取り込むコミット (チェリーピック)"), null),
+            RepoState.Reverting => new(L($"現在のブランチ ({cur})"), L("打ち消すための変更 (リバート)"), null),
+            _ => new(L("作業ツリーの内容"), L("取り込んだ変更 (スタッシュなど)"), null),
         };
     }
 
@@ -1555,7 +1555,7 @@ public partial class RepoView : UserControl
             }
             catch (Exception ex)
             {
-                ShowError("コンフリクトの解決", ex.Message, ex.ToString(), new());
+                ShowError(L("コンフリクトの解決"), ex.Message, ex.ToString(), new());
                 return;
             }
             ShowConflict(_conflictFile);
@@ -1565,32 +1565,32 @@ public partial class RepoView : UserControl
         {
             if (_conflictFile == null) return;
             var p = _conflictFile.Path;
-            await RunOp("コンフリクトの解決", () => Repo.TakeSideAsync(p, ours), full: false);
+            await RunOp(L("コンフリクトの解決"), () => Repo.TakeSideAsync(p, ours), full: false);
             AfterConflictResolved();
         };
         ConflictPanel.KeepFileRequested += async () =>
         {
             if (_conflictFile == null) return;
             var p = _conflictFile.Path;
-            await RunOp("コンフリクトの解決", () => Repo.KeepFileAsync(p), full: false);
+            await RunOp(L("コンフリクトの解決"), () => Repo.KeepFileAsync(p), full: false);
             AfterConflictResolved();
         };
         ConflictPanel.DeleteFileRequested += async () =>
         {
             if (_conflictFile == null) return;
             var p = _conflictFile.Path;
-            if (!PromptDialog.Confirm(Owner, "ファイルを削除", $"{p} を削除してコンフリクトを解決します。", "削除する", danger: true)) return;
-            await RunOp("コンフリクトの解決", () => Repo.RemoveFileAsync(p), full: false);
+            if (!PromptDialog.Confirm(Owner, L("ファイルを削除"), L($"{p} を削除してコンフリクトを解決します。"), L("削除する"), danger: true)) return;
+            await RunOp(L("コンフリクトの解決"), () => Repo.RemoveFileAsync(p), full: false);
             AfterConflictResolved();
         };
         ConflictPanel.MarkResolvedRequested += async remaining =>
         {
             if (_conflictFile == null) return;
-            if (remaining > 0 && !PromptDialog.Confirm(Owner, "解決済みにする",
-                    $"まだ {remaining} か所にコンフリクトの印 (<<<<<<< など) が残っています。\nこのままステージすると、印がファイルに残ったままコミットされます。続けますか？", "このままステージ", danger: true))
+            if (remaining > 0 && !PromptDialog.Confirm(Owner, L("解決済みにする"),
+                    L($"まだ {remaining} か所にコンフリクトの印 (<<<<<<< など) が残っています。\nこのままステージすると、印がファイルに残ったままコミットされます。続けますか？"), L("このままステージ"), danger: true))
                 return;
             var p = _conflictFile.Path;
-            await RunOp("コンフリクトの解決", () => Repo.StageAsync(new[] { p }), full: false);
+            await RunOp(L("コンフリクトの解決"), () => Repo.StageAsync(new[] { p }), full: false);
             AfterConflictResolved();
         };
         ConflictPanel.OpenEditorRequested += () =>
@@ -1613,8 +1613,8 @@ public partial class RepoView : UserControl
             ConflictPanel.Visibility = Visibility.Collapsed;
             ChangesDiff.Visibility = Visibility.Visible;
             if (_state != RepoState.Normal)
-                SetStatus(_state == RepoState.Merging ? "すべてのコンフリクトを解決しました。「マージをコミット」で完了します"
-                                                      : "すべてのコンフリクトを解決しました。「続行」で次へ進みます", busy: false);
+                SetStatus(_state == RepoState.Merging ? L("すべてのコンフリクトを解決しました。「マージをコミット」で完了します")
+                                                      : L("すべてのコンフリクトを解決しました。「続行」で次へ進みます"), busy: false);
         }
     }
 
@@ -1638,14 +1638,14 @@ public partial class RepoView : UserControl
     private async Task StageAsync(List<FileItem> files)
     {
         if (files.Count == 0) return;
-        await RunOp("ステージ", () => Repo.StageAsync(files.Select(f => f.Path)), full: false);
+        await RunOp(L("ステージ"), () => Repo.StageAsync(files.Select(f => f.Path)), full: false);
     }
 
     private async Task UnstageAsync(List<FileItem> files)
     {
         if (files.Count == 0) return;
         var paths = files.SelectMany(f => f.OrigPath != null ? new[] { f.Path, f.OrigPath } : new[] { f.Path });
-        await RunOp("ステージ解除", () => Repo.UnstageAsync(paths), full: false);
+        await RunOp(L("ステージ解除"), () => Repo.UnstageAsync(paths), full: false);
     }
 
     private async void OnUnstagedDoubleClick(object sender, MouseButtonEventArgs e)
@@ -1673,12 +1673,12 @@ public partial class RepoView : UserControl
 
     private async void OnStageAll(object sender, RoutedEventArgs e)
     {
-        if (_unstaged.Count > 0) await RunOp("すべてステージ", () => Repo.StageAllAsync(), full: false);
+        if (_unstaged.Count > 0) await RunOp(L("すべてステージ"), () => Repo.StageAllAsync(), full: false);
     }
 
     private async void OnUnstageAll(object sender, RoutedEventArgs e)
     {
-        if (_staged.Count > 0) await RunOp("すべてのステージを解除", () => Repo.UnstageAllAsync(), full: false);
+        if (_staged.Count > 0) await RunOp(L("すべてのステージを解除"), () => Repo.UnstageAllAsync(), full: false);
     }
 
     private void OnChangeContextMenu(object sender, ContextMenuEventArgs e)
@@ -1691,31 +1691,31 @@ public partial class RepoView : UserControl
         bool staged = lb == StagedList;
         if (staged)
         {
-            Add(menu, "ステージを解除", () => UnstageAsync(files));
+            Add(menu, L("ステージを解除"), () => UnstageAsync(files));
         }
         else
         {
-            Add(menu, "ステージ", () => StageAsync(files));
-            Add(menu, "変更を破棄…", () => DiscardAsync(files));
+            Add(menu, L("ステージ"), () => StageAsync(files));
+            Add(menu, L("変更を破棄…"), () => DiscardAsync(files));
             if (files.Count == 1 && files[0].Untracked)
-                Add(menu, ".gitignore に追加", () => IgnoreAsync(files[0].Path));
+                Add(menu, L(".gitignore に追加"), () => IgnoreAsync(files[0].Path));
         }
         menu.Items.Add(new Separator());
         var f0 = files[0];
-        Add(menu, "ファイルを開く", () => OpenFile(f0.Path), File.Exists(FullPath(f0.Path)));
-        Add(menu, "エクスプローラーで表示", () => RevealInExplorer(f0.Path));
-        Add(menu, "パスをコピー", () => Copy(string.Join(Environment.NewLine, files.Select(f => f.Path))));
+        Add(menu, L("ファイルを開く"), () => OpenFile(f0.Path), File.Exists(FullPath(f0.Path)));
+        Add(menu, L("エクスプローラーで表示"), () => RevealInExplorer(f0.Path));
+        Add(menu, L("パスをコピー"), () => Copy(string.Join(Environment.NewLine, files.Select(f => f.Path))));
     }
 
     private async Task DiscardAsync(List<FileItem> files)
     {
         if (files.Count == 0) return;
-        var names = string.Join("\n", files.Take(8).Select(f => "・" + f.Path)) + (files.Count > 8 ? $"\n… ほか {files.Count - 8} 件" : "");
+        var names = string.Join("\n", files.Take(8).Select(f => L("・") + f.Path)) + (files.Count > 8 ? L($"\n… ほか {files.Count - 8} 件") : "");
         var hasNew = files.Any(f => f.Untracked);
-        var msg = $"次のファイルの変更を破棄します。この操作は元に戻せません。\n\n{names}"
-                  + (hasNew ? "\n\n※ 未追跡 (新規) ファイルは削除されます。" : "");
-        if (!PromptDialog.Confirm(Owner, "変更を破棄", msg, "破棄する", danger: true)) return;
-        await RunOp("変更を破棄", () => Repo.DiscardAsync(files), full: false);
+        var msg = L($"次のファイルの変更を破棄します。この操作は元に戻せません。\n\n{names}")
+                  + (hasNew ? L("\n\n※ 未追跡 (新規) ファイルは削除されます。") : "");
+        if (!PromptDialog.Confirm(Owner, L("変更を破棄"), msg, L("破棄する"), danger: true)) return;
+        await RunOp(L("変更を破棄"), () => Repo.DiscardAsync(files), full: false);
     }
 
     private async Task IgnoreAsync(string path)
@@ -1731,10 +1731,10 @@ public partial class RepoView : UserControl
     private async void OnHunkRequested(FileDiff diff, int hunk, HunkAction action)
     {
         if (action == HunkAction.Discard &&
-            !PromptDialog.Confirm(Owner, "ハンクを破棄", "このハンクの変更を作業ツリーから破棄します。元に戻せません。", "破棄する", danger: true))
+            !PromptDialog.Confirm(Owner, L("ハンクを破棄"), L("このハンクの変更を作業ツリーから破棄します。元に戻せません。"), L("破棄する"), danger: true))
             return;
         var patch = diff.BuildHunkPatch(hunk);
-        var label = action switch { HunkAction.Stage => "ハンクをステージ", HunkAction.Unstage => "ハンクのステージを解除", _ => "ハンクを破棄" };
+        var label = action switch { HunkAction.Stage => L("ハンクをステージ"), HunkAction.Unstage => L("ハンクのステージを解除"), _ => L("ハンクを破棄") };
         await RunOp(label, () => Repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage), full: false);
     }
 
@@ -1742,11 +1742,11 @@ public partial class RepoView : UserControl
     private async void OnLinesRequested(FileDiff diff, IReadOnlyList<DiffLine> lines, HunkAction action)
     {
         if (action == HunkAction.Discard &&
-            !PromptDialog.Confirm(Owner, "選択行を破棄", $"選択した {lines.Count} 行の変更を作業ツリーから取り消します。元に戻せません。", "破棄する", danger: true))
+            !PromptDialog.Confirm(Owner, L("選択行を破棄"), L($"選択した {lines.Count} 行の変更を作業ツリーから取り消します。元に戻せません。"), L("破棄する"), danger: true))
             return;
         var patch = diff.BuildLinesPatch(lines, reverse: action != HunkAction.Stage);
         if (patch == null) return;
-        var label = action switch { HunkAction.Stage => "選択行をステージ", HunkAction.Unstage => "選択行のステージを解除", _ => "選択行を破棄" };
+        var label = action switch { HunkAction.Stage => L("選択行をステージ"), HunkAction.Unstage => L("選択行のステージを解除"), _ => L("選択行を破棄") };
         await RunOp(label, () => Repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage, recount: true), full: false);
     }
 
@@ -1787,7 +1787,7 @@ public partial class RepoView : UserControl
         int n = CommitSummary.Text.Length;
         SummaryCount.Text = n == 0 ? "" : $"{n} / 72";
         SummaryCount.Foreground = (Brush)FindResource(n > 72 ? "St.Modified" : "TextDim");
-        SummaryCount.ToolTip = n > 72 ? "概要が長すぎます。72 文字以内にして、詳しい説明は下の欄に書くのがおすすめです" : null;
+        SummaryCount.ToolTip = n > 72 ? L("概要が長すぎます。72 文字以内にして、詳しい説明は下の欄に書くのがおすすめです") : null;
     }
 
     /// <summary>コミット一覧: J / K で下 / 上へ (Vim 風)。</summary>
@@ -1827,8 +1827,8 @@ public partial class RepoView : UserControl
     /// <summary>送信キーの設定を表示に反映する (ツールチップ・説明)。</summary>
     public void ApplySubmitKey()
     {
-        CommitButton.ToolTip = Terms.Tip("コミット") is { Length: > 0 } tip ? $"{tip}\n({SubmitKey.Gesture})" : SubmitKey.Gesture;
-        CommitDescription.Tag = Terms.T("詳細な説明 (任意)") + (SubmitKey.EnterSends ? " ・ 改行は Shift+Enter" : "");
+        CommitButton.ToolTip = Terms.Tip(L("コミット")) is { Length: > 0 } tip ? $"{tip}\n({SubmitKey.Gesture})" : SubmitKey.Gesture;
+        CommitDescription.Tag = Terms.T(L("詳細な説明 (任意)")) + (SubmitKey.EnterSends ? L(" ・ 改行は Shift+Enter") : "");
         GitHubPanel.ApplySubmitKey();
     }
 
@@ -1840,7 +1840,7 @@ public partial class RepoView : UserControl
         var summary = CommitSummary.Text.Trim();
         if (summary.Length == 0)
         {
-            MessageDialog.Show(Owner, "コミット", "コミットメッセージ (概要) を入力してください。");
+            MessageDialog.Show(Owner, L("コミット"), L("コミットメッセージ (概要) を入力してください。"));
             CommitSummary.Focus();
             return;
         }
@@ -1848,12 +1848,12 @@ public partial class RepoView : UserControl
         {
             if (_unstaged.Count == 0)
             {
-                MessageDialog.Show(Owner, "コミット", "コミットする変更がありません。");
+                MessageDialog.Show(Owner, L("コミット"), L("コミットする変更がありません。"));
                 return;
             }
-            if (!PromptDialog.Confirm(Owner, "コミット", $"ステージされた変更がありません。\nすべての変更 ({_unstaged.Count} ファイル) をステージしてコミットしますか？", "すべてステージしてコミット"))
+            if (!PromptDialog.Confirm(Owner, L("コミット"), L($"ステージされた変更がありません。\nすべての変更 ({_unstaged.Count} ファイル) をステージしてコミットしますか？"), L("すべてステージしてコミット")))
                 return;
-            if (!await RunOp("すべてステージ", () => Repo.StageAllAsync(), full: false)) return;
+            if (!await RunOp(L("すべてステージ"), () => Repo.StageAllAsync(), full: false)) return;
         }
         // このコミットだけ別のアカウントを選んでいれば、その名前とメールで作る
         CommitIdentity? author = null;
@@ -1863,13 +1863,13 @@ public partial class RepoView : UserControl
             author = await AccountIdentities.ResolveAsync(AppSettings, RepoAccountHost, asUser);
             if (author is not { IsComplete: true })
             {
-                MessageDialog.Show(Owner, "コミット", $"{asUser} のコミットの名前とメールアドレスを決められませんでした。\nコミット欄の「作成者」から「名前とメールを変更…」で入力してください。");
+                MessageDialog.Show(Owner, L("コミット"), L($"{asUser} のコミットの名前とメールアドレスを決められませんでした。\nコミット欄の「作成者」から「名前とメールを変更…」で入力してください。"));
                 return;
             }
         }
         var desc = CommitDescription.Text.Trim();
         var message = desc.Length > 0 ? summary + "\n\n" + desc : summary;
-        if (await RunOp(amend ? "アメンド" : "コミット", () => Repo.CommitAsync(message, amend, author)))
+        if (await RunOp(amend ? L("アメンド") : L("コミット"), () => Repo.CommitAsync(message, amend, author)))
         {
             CommitSummary.Text = "";
             CommitDescription.Text = "";
@@ -1879,7 +1879,7 @@ public partial class RepoView : UserControl
                 // 選んだアカウントはこのコミットだけ。次はまたこのリポジトリのアカウントに戻す
                 _commitAccount = null;
                 await UpdateCommitAuthorAsync();
-                Notify($"✓ {asUser} ({author!.Display}) としてコミットしました。次のコミットはまた {AccountUser ?? "いつもの設定"} です");
+                Notify(L($"✓ {asUser} ({author!.Display}) としてコミットしました。次のコミットはまた {AccountUser ?? L("いつもの設定")} です"));
             }
         }
     }
@@ -1899,7 +1899,7 @@ public partial class RepoView : UserControl
     /// </summary>
     public async Task RefreshEverythingAsync()
     {
-        SetTool("refresh", ToolPhase.Busy, "読み直しています…");
+        SetTool("refresh", ToolPhase.Busy, L("読み直しています…"));
         try
         {
             var gh = GitHubPanel.Visibility == Visibility.Visible ? GitHubPanel.RefreshAsync() : Task.CompletedTask;
@@ -1910,18 +1910,18 @@ public partial class RepoView : UserControl
         finally { SetTool("refresh", ToolPhase.Idle); }
     }
 
-    public Task FetchAsync() => RunOp("フェッチ", () => Repo.FetchAsync());
+    public Task FetchAsync() => RunOp(L("フェッチ"), () => Repo.FetchAsync());
 
     public async Task PushAsync(string? branchName)
     {
         if (_refs.RemoteNames.Count == 0)
         {
-            if (PromptDialog.Confirm(Owner, "プッシュ", "リモートが登録されていません。\nGitHub にリポジトリを作成するか、既存のリポジトリ・URL を指定してリモートを設定しますか？", "リモートを設定…"))
+            if (PromptDialog.Confirm(Owner, L("プッシュ"), L("リモートが登録されていません。\nGitHub にリポジトリを作成するか、既存のリポジトリ・URL を指定してリモートを設定しますか？"), L("リモートを設定…")))
                 await SetupRemoteAsync();
             return;
         }
         var b = branchName != null ? _refs.Locals.FirstOrDefault(x => x.Name == branchName) : _refs.Current;
-        if (b == null) { MessageDialog.Show(Owner, "プッシュ", "プッシュするブランチがありません (HEAD が切り離されています)。"); return; }
+        if (b == null) { MessageDialog.Show(Owner, L("プッシュ"), L("プッシュするブランチがありません (HEAD が切り離されています)。")); return; }
 
         string remote = DefaultRemote();
         if (b.Upstream != null)
@@ -1933,15 +1933,15 @@ public partial class RepoView : UserControl
         var remoteBranchDefault = b.Upstream != null && b.Upstream.StartsWith(remote + "/") ? b.Upstream[(remote.Length + 1)..] : b.Name;
         bool isNew = !_refs.Remotes.Any(r => r.Name == $"{remote}/{remoteBranchDefault}");
 
-        var d = new PromptDialog(Owner, "プッシュ", "プッシュ", width: 540);
-        d.AddText($"ローカルブランチ: {b.Name}" + (b.Upstream == null ? "" : $"   (追跡先: {b.Upstream})"));
-        var count = d.AddText(b.Ahead > 0 ? $"{b.Ahead} 件のコミットをプッシュします" : isNew ? "新しいブランチとしてリモートに作成します" : "プッシュするコミットはありません", dim: true);
-        var remoteBox = d.AddCombo("リモート", _refs.RemoteNames, remote);
-        var remoteBranch = d.AddTextBox("リモートのブランチ名", remoteBranchDefault, null, ValidateRefName);
-        var upstream = d.AddCheckBox("上流ブランチとして追跡する (-u)", b.Upstream == null);
-        var tags = d.AddCheckBox("タグもプッシュする (--follow-tags: プッシュするコミットに付いた注釈付きタグ)", false);
-        var force = d.AddCheckBox("強制プッシュ (--force-with-lease)", false);
-        var forceWarn = d.AddText("⚠ 強制プッシュはリモートの履歴を上書きします。共有ブランチでは使わないでください。", dim: false);
+        var d = new PromptDialog(Owner, L("プッシュ"), L("プッシュ"), width: 540);
+        d.AddText(L($"ローカルブランチ: {b.Name}") + (b.Upstream == null ? "" : L($"   (追跡先: {b.Upstream})")));
+        var count = d.AddText(b.Ahead > 0 ? L($"{b.Ahead} 件のコミットをプッシュします") : isNew ? L("新しいブランチとしてリモートに作成します") : L("プッシュするコミットはありません"), dim: true);
+        var remoteBox = d.AddCombo(L("リモート"), _refs.RemoteNames, remote);
+        var remoteBranch = d.AddTextBox(L("リモートのブランチ名"), remoteBranchDefault, null, ValidateRefName);
+        var upstream = d.AddCheckBox(L("上流ブランチとして追跡する (-u)"), b.Upstream == null);
+        var tags = d.AddCheckBox(L("タグもプッシュする (--follow-tags: プッシュするコミットに付いた注釈付きタグ)"), false);
+        var force = d.AddCheckBox(L("強制プッシュ (--force-with-lease)"), false);
+        var forceWarn = d.AddText(L("⚠ 強制プッシュはリモートの履歴を上書きします。共有ブランチでは使わないでください。"), dim: false);
         forceWarn.Foreground = (Brush)FindResource("St.Modified");
         forceWarn.Visibility = Visibility.Collapsed;
         var cmd = d.AddCommandPreview();
@@ -1961,20 +1961,20 @@ public partial class RepoView : UserControl
         var rn2 = (string)remoteBox.SelectedItem;
         var rb2 = remoteBranch.Text.Trim().Length == 0 ? b.Name : remoteBranch.Text.Trim();
         if (force.IsChecked == true &&
-            !PromptDialog.Confirm(Owner, "強制プッシュ", $"'{rn2}/{rb2}' を強制的に上書きします。よろしいですか？", "強制プッシュ", danger: true))
+            !PromptDialog.Confirm(Owner, L("強制プッシュ"), L($"'{rn2}/{rb2}' を強制的に上書きします。よろしいですか？"), L("強制プッシュ"), danger: true))
             return;
         bool u = upstream.IsChecked == true, f = force.IsChecked == true, t = tags.IsChecked == true;
-        await RunOp("プッシュ", () => Repo.PushAsync(rn2, b.Name, rb2, u, f, t));
+        await RunOp(L("プッシュ"), () => Repo.PushAsync(rn2, b.Name, rb2, u, f, t));
     }
 
     public async Task StashAsync()
     {
-        if (ChangeCount == 0) { MessageDialog.Show(Owner, "スタッシュ", "スタッシュする変更がありません。"); return; }
-        var d = new PromptDialog(Owner, "スタッシュ", "スタッシュ");
-        var msg = d.AddTextBox("メッセージ (任意)", "", "例: 作業途中の変更");
-        var untracked = d.AddCheckBox("未追跡ファイルも含める", true);
+        if (ChangeCount == 0) { MessageDialog.Show(Owner, L("スタッシュ"), L("スタッシュする変更がありません。")); return; }
+        var d = new PromptDialog(Owner, L("スタッシュ"), L("スタッシュ"));
+        var msg = d.AddTextBox(L("メッセージ (任意)"), "", L("例: 作業途中の変更"));
+        var untracked = d.AddCheckBox(L("未追跡ファイルも含める"), true);
         if (d.ShowDialog() != true) return;
-        await RunOp("スタッシュ", () => Repo.StashAsync(msg.Text.Trim(), untracked.IsChecked == true));
+        await RunOp(L("スタッシュ"), () => Repo.StashAsync(msg.Text.Trim(), untracked.IsChecked == true));
     }
 
     private async void OnPopStash(object sender, RoutedEventArgs e) => await PopLatestStashAsync();
@@ -1982,24 +1982,24 @@ public partial class RepoView : UserControl
     public async Task PopLatestStashAsync()
     {
         var s = _refs.Stashes.FirstOrDefault();
-        if (s == null) { MessageDialog.Show(Owner, "スタッシュ適用", "スタッシュはありません。"); return; }
+        if (s == null) { MessageDialog.Show(Owner, L("スタッシュ適用"), L("スタッシュはありません。")); return; }
         await ApplyStashAsync(s, pop: true);
     }
 
     private async Task ApplyStashAsync(StashInfo s, bool pop)
     {
-        var d = new PromptDialog(Owner, pop ? "スタッシュをポップ" : "スタッシュを適用", pop ? "ポップ" : "適用");
+        var d = new PromptDialog(Owner, pop ? L("スタッシュをポップ") : L("スタッシュを適用"), pop ? L("ポップ") : L("適用"));
         d.AddText($"{s.Name}: {s.Message}");
-        var drop = d.AddCheckBox("適用後にスタッシュを削除する", pop);
+        var drop = d.AddCheckBox(L("適用後にスタッシュを削除する"), pop);
         if (d.ShowDialog() != true) return;
-        if (drop.IsChecked == true) await RunOp("スタッシュをポップ", () => Repo.StashPopAsync(s.Name));
-        else await RunOp("スタッシュを適用", () => Repo.StashApplyAsync(s.Name));
+        if (drop.IsChecked == true) await RunOp(L("スタッシュをポップ"), () => Repo.StashPopAsync(s.Name));
+        else await RunOp(L("スタッシュを適用"), () => Repo.StashApplyAsync(s.Name));
     }
 
     private async Task DropStashAsync(StashInfo s)
     {
-        if (!PromptDialog.Confirm(Owner, "スタッシュを削除", $"{s.Name}: {s.Message}\n\nこのスタッシュを削除します。元に戻せません。", "削除", danger: true)) return;
-        await RunOp("スタッシュを削除", () => Repo.StashDropAsync(s.Name));
+        if (!PromptDialog.Confirm(Owner, L("スタッシュを削除"), L($"{s.Name}: {s.Message}\n\nこのスタッシュを削除します。元に戻せません。"), L("削除"), danger: true)) return;
+        await RunOp(L("スタッシュを削除"), () => Repo.StashDropAsync(s.Name));
     }
 
     public Task NewBranchFromSelectionAsync()
@@ -2011,14 +2011,14 @@ public partial class RepoView : UserControl
     private async Task NewBranchAsync(string startPoint, string? startLabel)
     {
         var label = startLabel ?? (startPoint == "HEAD" ? (_refs.CurrentBranch ?? "HEAD") : startPoint[..Math.Min(8, startPoint.Length)]);
-        var d = new PromptDialog(Owner, "ブランチを作成", "作成");
-        d.AddText($"起点: {label}", dim: true);
-        var name = d.AddTextBox("ブランチ名", "", "例: feature/login", ValidateRefName);
-        var checkout = d.AddCheckBox("作成後にチェックアウトする", true);
+        var d = new PromptDialog(Owner, L("ブランチを作成"), L("作成"));
+        d.AddText(L($"起点: {label}"), dim: true);
+        var name = d.AddTextBox(L("ブランチ名"), "", L("例: feature/login"), ValidateRefName);
+        var checkout = d.AddCheckBox(L("作成後にチェックアウトする"), true);
         var cmd = d.AddCommandPreview();
         void Upd()
         {
-            var n0 = name.Text.Trim().Length == 0 ? "<名前>" : name.Text.Trim();
+            var n0 = name.Text.Trim().Length == 0 ? L("<名前>") : name.Text.Trim();
             cmd(checkout.IsChecked == true ? new[] { "checkout", "-b", n0, startPoint } : new[] { "branch", n0, startPoint });
         }
         name.TextChanged += (_, _) => Upd();
@@ -2027,36 +2027,36 @@ public partial class RepoView : UserControl
         Upd();
         if (d.ShowDialog() != true) return;
         var n = name.Text.Trim();
-        await RunOp("ブランチを作成", () => Repo.CreateBranchAsync(n, startPoint, checkout.IsChecked == true));
+        await RunOp(L("ブランチを作成"), () => Repo.CreateBranchAsync(n, startPoint, checkout.IsChecked == true));
     }
 
     private async Task NewTagAsync(string sha)
     {
-        var d = new PromptDialog(Owner, "タグを作成", "作成");
-        d.AddText($"コミット: {sha[..8]}", dim: true);
-        var name = d.AddTextBox("タグ名", "", "例: v1.0.0", ValidateRefName);
-        var msg = d.AddTextBox("メッセージ (指定すると注釈付きタグ)", "", null, null, multiline: true);
-        var push = d.AddCheckBox("作成後にリモートへプッシュする", false);
+        var d = new PromptDialog(Owner, L("タグを作成"), L("作成"));
+        d.AddText(L($"コミット: {sha[..8]}"), dim: true);
+        var name = d.AddTextBox(L("タグ名"), "", L("例: v1.0.0"), ValidateRefName);
+        var msg = d.AddTextBox(L("メッセージ (指定すると注釈付きタグ)"), "", null, null, multiline: true);
+        var push = d.AddCheckBox(L("作成後にリモートへプッシュする"), false);
         push.IsEnabled = _refs.RemoteNames.Count > 0;
         if (d.ShowDialog() != true) return;
         var n = name.Text.Trim();
-        if (await RunOp("タグを作成", () => Repo.CreateTagAsync(n, sha, msg.Text.Trim())) && push.IsChecked == true)
-            await RunOp("タグをプッシュ", () => Repo.PushTagAsync(DefaultRemote(), n));
+        if (await RunOp(L("タグを作成"), () => Repo.CreateTagAsync(n, sha, msg.Text.Trim())) && push.IsChecked == true)
+            await RunOp(L("タグをプッシュ"), () => Repo.PushTagAsync(DefaultRemote(), n));
     }
 
     private async Task DeleteTagAsync(string name)
     {
-        if (!PromptDialog.Confirm(Owner, "タグを削除", $"ローカルのタグ '{name}' を削除します。", "削除", danger: true)) return;
-        await RunOp("タグを削除", () => Repo.DeleteTagAsync(name));
+        if (!PromptDialog.Confirm(Owner, L("タグを削除"), L($"ローカルのタグ '{name}' を削除します。"), L("削除"), danger: true)) return;
+        await RunOp(L("タグを削除"), () => Repo.DeleteTagAsync(name));
     }
 
     private static string? ValidateRefName(string s)
     {
         s = s.Trim();
-        if (s.Length == 0) return "名前を入力してください。";
+        if (s.Length == 0) return L("名前を入力してください。");
         if (s.Any(char.IsWhiteSpace) || s.IndexOfAny(new[] { '~', '^', ':', '?', '*', '[', '\\' }) >= 0 || s.Contains("..")
             || s.StartsWith('-') || s.StartsWith('/') || s.EndsWith('/') || s.EndsWith(".lock") || s.EndsWith('.'))
-            return "名前に使用できない文字が含まれています (空白, ~ ^ : ? * [ \\ .. など)。";
+            return L("名前に使用できない文字が含まれています (空白, ~ ^ : ? * [ \\ .. など)。");
         return null;
     }
 
@@ -2149,9 +2149,9 @@ public partial class RepoView : UserControl
         else await GitRunner.RunAsync(Repo.Root, new[] { "config", "--local", "--unset", CredentialKey });
         await UpdateGitCredentialArgsAsync();
         await OnGitHubAccountChangedAsync();
-        Notify(user != null ? $"✓ {Repo.Name} では GitHub のアカウント {user} を使います (git の認証も {user})"
-            : DefaultAccountUser is { } d ? $"✓ {Repo.Name} 用のアカウントの設定を解除しました (既定のアカウント {d} を使います)"
-            : $"✓ {Repo.Name} 用のアカウントの設定を解除しました (既定のアカウントを使います)");
+        Notify(user != null ? L($"✓ {Repo.Name} では GitHub のアカウント {user} を使います (git の認証も {user})")
+            : DefaultAccountUser is { } d ? L($"✓ {Repo.Name} 用のアカウントの設定を解除しました (既定のアカウント {d} を使います)")
+            : L($"✓ {Repo.Name} 用のアカウントの設定を解除しました (既定のアカウントを使います)"));
     }
 
     /// <summary>Edamichi の既定のアカウントが変わった: リポジトリごとの設定がなければ、新しい既定で読み直す。</summary>
@@ -2193,7 +2193,7 @@ public partial class RepoView : UserControl
     {
         var fixes = new List<(string, Func<Task>)>();
         if (ex.Status == System.Net.HttpStatusCode.Unauthorized)
-            fixes.Add(("ターミナルを開く (gh auth login)", () => { OpenTerminal(); return Task.CompletedTask; }));
+            fixes.Add((L("ターミナルを開く (gh auth login)"), () => { OpenTerminal(); return Task.CompletedTask; }));
         ShowError(label, ex.Message, ex.Details, fixes);
     }
 
@@ -2201,8 +2201,8 @@ public partial class RepoView : UserControl
 
     /// <summary>git init した直後: 次にやること (リモートの設定) を案内する。</summary>
     public void NotifyInitialized(int templates) =>
-        ShowNotice("✓ Git リポジトリとして初期化しました" + (templates > 0 ? " (.gitignore を作成)" : "") + "。ローカル変更からコミットできます",
-            new() { ("リモートを設定…", () => SetupRemoteAsync()) });
+        ShowNotice(L("✓ Git リポジトリとして初期化しました") + (templates > 0 ? L(" (.gitignore を作成)") : "") + L("。ローカル変更からコミットできます"),
+            new() { (L("リモートを設定…"), () => SetupRemoteAsync()) });
 
     /// <summary>
     /// プルリクエストをマージしたあと: リモートの状態を取り込み (fetch --prune)、手元の後片付けを提案する
@@ -2211,17 +2211,17 @@ public partial class RepoView : UserControl
     public async Task AfterPullRequestMergedAsync(GhItem pr, string methodLabel, string? deleteNote)
     {
         var remote = DefaultRemote();
-        await RunOp("フェッチ", () => Repo.ExecAsync("fetch", "--prune", remote));
+        await RunOp(L("フェッチ"), () => Repo.ExecAsync("fetch", "--prune", remote));
         _ = LoadPullBadgesAsync();
         var head = pr.Head?.Ref;
         var @base = pr.Base?.Ref;
         bool sameRepo = string.Equals(pr.Head?.Repo?.FullName, _github?.Repo.FullName, StringComparison.OrdinalIgnoreCase);
         var actions = new List<(string Label, Func<Task> Action)>();
         if (sameRepo && head != null && @base != null && _refs.CurrentBranch == head)
-            actions.Add(($"{@base} に切り替えて最新にする", () => SwitchToMergedBaseAsync(pr, remote)));
+            actions.Add((L($"{@base} に切り替えて最新にする"), () => SwitchToMergedBaseAsync(pr, remote)));
         else if (sameRepo && head != null && CanDeleteMergedLocal(pr))
-            actions.Add(($"手元の {head} を削除", () => RunOp("ブランチを削除", () => Repo.DeleteBranchAsync(head, force: true))));
-        ShowNotice($"✓ {pr.NumberText} を {@base} にマージしました ({methodLabel})" + (deleteNote != null ? " ・ " + deleteNote : ""), actions);
+            actions.Add((L($"手元の {head} を削除"), () => RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(head, force: true))));
+        ShowNotice(L($"✓ {pr.NumberText} を {@base} にマージしました ({methodLabel})") + (deleteNote != null ? L(" ・ ") + deleteNote : ""), actions);
     }
 
     /// <summary>手元のブランチが PR の最後のコミットと同じなら、消しても失うものはない (スカッシュでは -d が通らないので -D で消す)。</summary>
@@ -2235,11 +2235,11 @@ public partial class RepoView : UserControl
             ? await CheckoutWithConfirmAsync(@base, @base)
             : await CheckoutWithConfirmAsync(@base, "-b", @base, "--track", $"{remote}/{@base}");
         if (!ok) return;
-        if (_refs.Current?.Upstream != null && !await RunOp("プル", () => Repo.PullAsync(false, PullFastForward.Only))) return;
+        if (_refs.Current?.Upstream != null && !await RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Only))) return;
         var actions = new List<(string Label, Func<Task> Action)>();
         if (pr.Head?.Ref is { } h && CanDeleteMergedLocal(pr))
-            actions.Add(($"手元の {h} を削除", () => RunOp("ブランチを削除", () => Repo.DeleteBranchAsync(h, force: true))));
-        ShowNotice($"✓ {@base} に切り替えて最新にしました", actions);
+            actions.Add((L($"手元の {h} を削除"), () => RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(h, force: true))));
+        ShowNotice(L($"✓ {@base} に切り替えて最新にしました"), actions);
     }
     public void OpenTerminal() => OnTerminal(this, new RoutedEventArgs());
 
@@ -2254,10 +2254,10 @@ public partial class RepoView : UserControl
             client = await _github.GetClientAsync();
             info = await client.GetRepoAsync();
         }
-        catch (GitHubException ex) { ReportGitHubError("プルリクエストの作成", ex); return; }
+        catch (GitHubException ex) { ReportGitHubError(L("プルリクエストの作成"), ex); return; }
 
         var head = headBranch ?? _refs.CurrentBranch;
-        if (head == null) { MessageDialog.Show(Owner, "プルリクエストの作成", "ブランチがチェックアウトされていません。"); return; }
+        if (head == null) { MessageDialog.Show(Owner, L("プルリクエストの作成"), L("ブランチがチェックアウトされていません。")); return; }
         var remote = DefaultRemote();
         var baseCandidates = _refs.Remotes.Where(r => r.Remote == remote).Select(r => r.ShortName).Distinct().ToList();
         if (!baseCandidates.Contains(info.DefaultBranch)) baseCandidates.Insert(0, info.DefaultBranch);
@@ -2268,18 +2268,18 @@ public partial class RepoView : UserControl
         var log = await GitRunner.RunAsync(Repo.Root, new[] { "log", "--reverse", "--format=%s", $"{remote}/{baseDefault}..{head}" });
         var subjects = log.Ok ? log.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList() : new List<string>();
 
-        var d = new PromptDialog(Owner, "プルリクエストを作成", "作成", width: 660);
+        var d = new PromptDialog(Owner, L("プルリクエストを作成"), L("作成"), width: 660);
         d.AddText($"{_github.Repo.FullName}  ({_github.Repo.Host})", dim: true);
-        var headBox = d.AddCombo("この変更を (head)", _refs.Locals.Select(l => l.Name), head);
-        var baseBox = d.AddCombo("このブランチへ取り込む (base)", baseCandidates, baseDefault);
-        d.AddText(subjects.Count > 0 ? $"{subjects.Count} 件のコミットが含まれます" : "⚠ 取り込み先との間にコミットがありません (変更がないとプルリクエストは作れません)", dim: true);
-        var title = d.AddTextBox("タイトル", subjects.Count > 0 ? subjects[^1] : head, null, s => string.IsNullOrWhiteSpace(s) ? "タイトルを入力してください。" : null);
-        d.AddText("説明", dim: true).Margin = new Thickness(0, 0, 0, 4);
+        var headBox = d.AddCombo(L("この変更を (head)"), _refs.Locals.Select(l => l.Name), head);
+        var baseBox = d.AddCombo(L("このブランチへ取り込む (base)"), baseCandidates, baseDefault);
+        d.AddText(subjects.Count > 0 ? L($"{subjects.Count} 件のコミットが含まれます") : L("⚠ 取り込み先との間にコミットがありません (変更がないとプルリクエストは作れません)"), dim: true);
+        var title = d.AddTextBox(L("タイトル"), subjects.Count > 0 ? subjects[^1] : head, null, s => string.IsNullOrWhiteSpace(s) ? L("タイトルを入力してください。") : null);
+        d.AddText(L("説明"), dim: true).Margin = new Thickness(0, 0, 0, 4);
         var body = new MarkdownBox(async t => await client.RenderMarkdownAsync(t),
-            subjects.Count > 1 ? "## 変更内容\n" + string.Join("\n", subjects.Select(s => "- " + s)) : "", height: 180) { IsDocument = true };
+            subjects.Count > 1 ? L("## 変更内容\n") + string.Join("\n", subjects.Select(s => "- " + s)) : "", height: 180) { IsDocument = true };
         d.AddElement(body);
-        var draft = d.AddCheckBox("下書き (Draft) として作成する — レビュー依頼はまだ出さない", false);
-        var push = d.AddCheckBox($"作成する前に {remote} へプッシュする (-u)", NeedPush(head));
+        var draft = d.AddCheckBox(L("下書き (Draft) として作成する — レビュー依頼はまだ出さない"), false);
+        var push = d.AddCheckBox(L($"作成する前に {remote} へプッシュする (-u)"), NeedPush(head));
         void UpdatePush()
         {
             var h = headBox.SelectedItem as string ?? head;
@@ -2294,7 +2294,7 @@ public partial class RepoView : UserControl
         var hsel = headBox.SelectedItem as string ?? head;
         var bsel = baseBox.SelectedItem as string ?? baseDefault;
         if (push.Visibility == Visibility.Visible && push.IsChecked == true &&
-            !await RunOp("プッシュ", () => Repo.PushAsync(remote, hsel, true, false)))
+            !await RunOp(L("プッシュ"), () => Repo.PushAsync(remote, hsel, true, false)))
             return;
         try
         {
@@ -2302,10 +2302,10 @@ public partial class RepoView : UserControl
             NavPulls.IsChecked = true;
             await GitHubPanel.ShowCreatedAsync(created);
             _ = LoadPullBadgesAsync();
-            ShowNotice($"✓ プルリクエスト {created.NumberText} を作成しました",
-                new() { ("ブラウザで開く", () => { GitHubView.OpenUrl(created.HtmlUrl); return Task.CompletedTask; }) });
+            ShowNotice(L($"✓ プルリクエスト {created.NumberText} を作成しました"),
+                new() { (L("ブラウザで開く"), () => { GitHubView.OpenUrl(created.HtmlUrl); return Task.CompletedTask; }) });
         }
-        catch (GitHubException ex) { ReportGitHubError("プルリクエストの作成", ex); }
+        catch (GitHubException ex) { ReportGitHubError(L("プルリクエストの作成"), ex); }
     }
 
     public async Task CreateIssueAsync()
@@ -2313,18 +2313,18 @@ public partial class RepoView : UserControl
         if (_github == null) return;
         GitHubClient client;
         try { client = await _github.GetClientAsync(); }
-        catch (GitHubException ex) { ReportGitHubError("Issue の作成", ex); return; }
+        catch (GitHubException ex) { ReportGitHubError(L("Issue の作成"), ex); return; }
 
         // Issue テンプレート (.github/ISSUE_TEMPLATE) があれば、GitHub のページと同じく先に選ぶ
         IssueTemplateSet templates;
-        ShowNotice("Issue テンプレートを確認しています…", new());
+        ShowNotice(L("Issue テンプレートを確認しています…"), new());
         try { templates = await client.GetIssueTemplatesAsync(); }
         catch (GitHubException ex)
         {
             templates = new IssueTemplateSet();
-            ShowNotice("Issue テンプレートを読み込めませんでした (テンプレートなしで作成します): " + ex.Message, new());
+            ShowNotice(L("Issue テンプレートを読み込めませんでした (テンプレートなしで作成します): ") + ex.Message, new());
         }
-        if (StatusText.Text.StartsWith("Issue テンプレートを確認")) ClearError();
+        if (StatusText.Text == L("Issue テンプレートを確認しています…")) ClearError();
         IssueTemplate? template = null;
         if (App.TestIssueTemplate is { } ti && ti < templates.Templates.Count) template = templates.Templates[ti];   // テスト用
         else if (!templates.IsEmpty)
@@ -2335,11 +2335,11 @@ public partial class RepoView : UserControl
         }
         Func<string, Task<string>> render = async t => await client.RenderMarkdownAsync(t);
 
-        var d = new PromptDialog(Owner, template != null ? $"Issue を作成 — {template.Name}" : "Issue を作成", "作成", width: template?.IsForm == true ? 720 : 660);
-        d.AddText($"{_github.Repo.FullName}  ({_github.Repo.Host})" + (template != null ? $"   テンプレート: {template.FileName}" : ""), dim: true);
-        var title = d.AddTextBox("タイトル", template?.Title ?? "", "例: ログイン画面でエラーが出る", s =>
-            string.IsNullOrWhiteSpace(s) ? "タイトルを入力してください。"
-            : template != null && template.Title.Length > 0 && s.Trim() == template.Title.Trim() ? "タイトルの続きを入力してください。" : null);
+        var d = new PromptDialog(Owner, template != null ? L($"Issue を作成 — {template.Name}") : L("Issue を作成"), L("作成"), width: template?.IsForm == true ? 720 : 660);
+        d.AddText($"{_github.Repo.FullName}  ({_github.Repo.Host})" + (template != null ? L($"   テンプレート: {template.FileName}") : ""), dim: true);
+        var title = d.AddTextBox(L("タイトル"), template?.Title ?? "", L("例: ログイン画面でエラーが出る"), s =>
+            string.IsNullOrWhiteSpace(s) ? L("タイトルを入力してください。")
+            : template != null && template.Title.Length > 0 && s.Trim() == template.Title.Trim() ? L("タイトルの続きを入力してください。") : null);
         MarkdownBox? body = null;
         IssueFormEditor? form = null;
         if (template?.Form is { } fields)
@@ -2353,8 +2353,8 @@ public partial class RepoView : UserControl
             });
             var preview = new Button
             {
-                Content = "本文をプレビュー", Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 12), ToolTip = "入力から組み立てた本文を GitHub と同じ形式で表示します",
+                Content = L("本文をプレビュー"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 0, 12), ToolTip = L("入力から組み立てた本文を GitHub と同じ形式で表示します"),
             };
             preview.Click += async (_, _) => await IssueTemplateUi.ShowPreviewAsync(d, form.ComposeBody(), render);
             d.AddElement(preview);
@@ -2362,12 +2362,12 @@ public partial class RepoView : UserControl
         }
         else
         {
-            d.AddText("説明", dim: true).Margin = new Thickness(0, 0, 0, 4);
-            body = new MarkdownBox(render, template?.Body ?? "", height: template != null ? 300 : 220, placeholder: "再現手順・期待する動作など (Markdown が使えます)") { IsDocument = true };
+            d.AddText(L("説明"), dim: true).Margin = new Thickness(0, 0, 0, 4);
+            body = new MarkdownBox(render, template?.Body ?? "", height: template != null ? 300 : 220, placeholder: L("再現手順・期待する動作など (Markdown が使えます)")) { IsDocument = true };
             d.AddElement(body);
         }
-        var labels = d.AddTextBox("ラベル (カンマ区切り・任意)", string.Join(", ", template?.Labels ?? new()), "例: bug, enhancement");
-        var assignees = d.AddTextBox("担当者 (GitHub のユーザー名、カンマ区切り・任意)", string.Join(", ", template?.Assignees ?? new()), "例: hanako");
+        var labels = d.AddTextBox(L("ラベル (カンマ区切り・任意)"), string.Join(", ", template?.Labels ?? new()), L("例: bug, enhancement"));
+        var assignees = d.AddTextBox(L("担当者 (GitHub のユーザー名、カンマ区切り・任意)"), string.Join(", ", template?.Assignees ?? new()), L("例: hanako"));
         if (!await ShowDialogAsync(d)) return;
         static List<string> Split(string s) => s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.TrimStart('@')).ToList();
         try
@@ -2376,10 +2376,10 @@ public partial class RepoView : UserControl
                 Split(labels.Text), Split(assignees.Text));
             NavIssues.IsChecked = true;
             await GitHubPanel.ShowCreatedAsync(created);
-            ShowNotice($"✓ Issue {created.NumberText} を作成しました",
-                new() { ("ブラウザで開く", () => { GitHubView.OpenUrl(created.HtmlUrl); return Task.CompletedTask; }) });
+            ShowNotice(L($"✓ Issue {created.NumberText} を作成しました"),
+                new() { (L("ブラウザで開く"), () => { GitHubView.OpenUrl(created.HtmlUrl); return Task.CompletedTask; }) });
         }
-        catch (GitHubException ex) { ReportGitHubError("Issue の作成", ex); }
+        catch (GitHubException ex) { ReportGitHubError(L("Issue の作成"), ex); }
     }
 
     /// <summary>プルリクエストのブランチを手元に取り出す (同じリポジトリならそのブランチ、フォークなら pr-番号)。</summary>
@@ -2394,7 +2394,7 @@ public partial class RepoView : UserControl
             if (_refs.Locals.Any(l => l.Name == branch))
                 await CheckoutWithConfirmAsync(branch, branch);
             else
-                await RunOp("チェックアウト", async () =>
+                await RunOp(L("チェックアウト"), async () =>
                 {
                     await Repo.ExecAsync("fetch", remote, branch);
                     await Repo.CheckoutTrackingAsync($"{remote}/{branch}", branch);
@@ -2403,13 +2403,13 @@ public partial class RepoView : UserControl
         else
         {
             var local = $"pr-{pr.Number}";
-            await RunOp("チェックアウト", async () =>
+            await RunOp(L("チェックアウト"), async () =>
             {
                 await Repo.ExecAsync("fetch", remote, $"+pull/{pr.Number}/head:{local}");
                 await Repo.CheckoutAsync(local);
             });
         }
-        if (_refs.CurrentBranch != null) Notify($"✓ {pr.NumberText} のブランチ {_refs.CurrentBranch} をチェックアウトしました");
+        if (_refs.CurrentBranch != null) Notify(L($"✓ {pr.NumberText} のブランチ {_refs.CurrentBranch} をチェックアウトしました"));
     }
 
     /// <summary>テスト用: kind = pulls / issues / history (G1 のバッジ確認)。</summary>
@@ -2504,7 +2504,7 @@ public partial class RepoView : UserControl
                 c.Refs.Insert(++i, new RefBadge(pr.NumberText, RefKind.PullRequest)
                 {
                     Number = pr.Number,
-                    ToolTipText = Terms.T($"プルリクエスト {pr.NumberText} {pr.Title}\nクリックで開く"),
+                    ToolTipText = Terms.T(L($"プルリクエスト {pr.NumberText} {pr.Title}\nクリックで開く")),
                 });
                 changed = true;
             }
@@ -2563,41 +2563,41 @@ public partial class RepoView : UserControl
         var cur = _refs.Current;
         if (cur?.Upstream == null)
         {
-            MessageDialog.Show(Owner, "分岐の解決", "現在のブランチに追跡先 (上流ブランチ) が設定されていません。");
+            MessageDialog.Show(Owner, L("分岐の解決"), L("現在のブランチに追跡先 (上流ブランチ) が設定されていません。"));
             return;
         }
         var upstream = cur.Upstream;
         var remote = RemoteOfUpstream(upstream);
         if (_state != RepoState.Normal)
         {
-            MessageDialog.Show(Owner, "分岐の解決", "マージやリベースの途中です。先に完了するか中止してください。");
+            MessageDialog.Show(Owner, L("分岐の解決"), L("マージやリベースの途中です。先に完了するか中止してください。"));
             return;
         }
 
-        SetStatus($"{upstream} の最新の状態を確認しています…", busy: true);
+        SetStatus(L($"{upstream} の最新の状態を確認しています…"), busy: true);
         var fr = await Repo.FetchBranchQuietAsync(remote, upstream[(remote.Length + 1)..]);
-        SetStatus(fr.Ok ? $"✓ {upstream} の最新の状態を確認しました" : "⚠ フェッチできなかったため、前回フェッチした時点の情報で調べます",
+        SetStatus(fr.Ok ? L($"✓ {upstream} の最新の状態を確認しました") : L("⚠ フェッチできなかったため、前回フェッチした時点の情報で調べます"),
             busy: false, error: !fr.Ok);
         await RefreshAllAsync();
 
         var info = await Repo.AnalyzeDivergenceAsync(cur.Name, upstream, remote);
-        if (info == null) { MessageDialog.Show(Owner, "分岐の解決", "ブランチの状態を調べられませんでした。"); return; }
+        if (info == null) { MessageDialog.Show(Owner, L("分岐の解決"), L("ブランチの状態を調べられませんでした。")); return; }
 
         if (!info.IsDiverged)
         {
             if (info.RemoteCommits.Count > 0)
             {
-                if (PromptDialog.Confirm(Owner, "分岐の解決",
-                        $"分岐はしていません。リモートが {info.RemoteCommits.Count} 件進んでいるだけなので、そのままプルで取り込めます (fast-forward)。", "プルする"))
-                    await RunOp("プル", () => Repo.PullAsync(false, PullFastForward.Only));
+                if (PromptDialog.Confirm(Owner, L("分岐の解決"),
+                        L($"分岐はしていません。リモートが {info.RemoteCommits.Count} 件進んでいるだけなので、そのままプルで取り込めます (fast-forward)。"), L("プルする")))
+                    await RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Only));
             }
             else if (info.LocalCommits.Count > 0)
             {
-                if (PromptDialog.Confirm(Owner, "分岐の解決",
-                        $"分岐はしていません。手元の {info.LocalCommits.Count} 件のコミットを、そのままプッシュできます。", "プッシュへ"))
+                if (PromptDialog.Confirm(Owner, L("分岐の解決"),
+                        L($"分岐はしていません。手元の {info.LocalCommits.Count} 件のコミットを、そのままプッシュできます。"), L("プッシュへ")))
                     await PushAsync(null);
             }
-            else MessageDialog.Show(Owner, "分岐の解決", $"手元の {cur.Name} と {upstream} は同じ状態です。");
+            else MessageDialog.Show(Owner, L("分岐の解決"), L($"手元の {cur.Name} と {upstream} は同じ状態です。"));
             return;
         }
 
@@ -2609,9 +2609,9 @@ public partial class RepoView : UserControl
         bool makeBackup = d.Backup;
         string? backup = null; // 退避 (スタッシュ) の SHA
         bool stashed = false, pushed = false;
-        bool ok = await RunOp("分岐の解決", async () =>
+        bool ok = await RunOp(L("分岐の解決"), async () =>
         {
-            if (makeBackup) backup = await Repo.CreateBackupStashAsync(cur.Name, info.LocalSha, "分岐の解決の前");
+            if (makeBackup) backup = await Repo.CreateBackupStashAsync(cur.Name, info.LocalSha, L("分岐の解決の前"));
             foreach (var c in commands)
             {
                 await Repo.ExecAsync(c);
@@ -2623,33 +2623,33 @@ public partial class RepoView : UserControl
 
         var undo = new List<(string, Func<Task>)>();
         if (backup != null && !pushed)
-            undo.Add(("元に戻す", () => UndoToBackupAsync(backup)));
+            undo.Add((L("元に戻す"), () => UndoToBackupAsync(backup)));
 
         if (ok)
         {
             var msg = action switch
             {
-                DivergenceAction.Merge => $"{upstream} をマージで取り込みました。プッシュできます",
-                DivergenceAction.Rebase => $"{upstream} の先頭に付け替えました。プッシュできます",
-                DivergenceAction.Replant => $"{upstream} の上に {d.SelectedLocalOldestFirst.Count} 件のコミットを載せ直しました" +
-                                            (d.SelectedLocalOldestFirst.Count > 0 ? "。通常のプッシュで送れます" : ""),
-                DivergenceAction.MatchRemote => $"{upstream} と同じ状態にしました",
-                _ => $"{upstream} を手元の内容で上書きしました",
+                DivergenceAction.Merge => L($"{upstream} をマージで取り込みました。プッシュできます"),
+                DivergenceAction.Rebase => L($"{upstream} の先頭に付け替えました。プッシュできます"),
+                DivergenceAction.Replant => L($"{upstream} の上に {d.SelectedLocalOldestFirst.Count} 件のコミットを載せ直しました") +
+                                            (d.SelectedLocalOldestFirst.Count > 0 ? L("。通常のプッシュで送れます") : ""),
+                DivergenceAction.MatchRemote => L($"{upstream} と同じ状態にしました"),
+                _ => L($"{upstream} を手元の内容で上書きしました"),
             };
-            if (backup != null) msg += $" (今までの状態はスタッシュの「{GitRepo.BackupPrefix} {cur.Name} @ {info.LocalSha[..8]}」に退避しています)";
+            if (backup != null) msg += L($" (今までの状態はスタッシュの「{GitRepo.BackupPrefix} {cur.Name} @ {info.LocalSha[..8]}」に退避しています)");
             var actions = new List<(string, Func<Task>)>();
             if (action is DivergenceAction.Merge or DivergenceAction.Rebase || (action == DivergenceAction.Replant && d.SelectedLocalOldestFirst.Count > 0))
-                actions.Add(("プッシュ", () => PushAsync(null)));
+                actions.Add((L("プッシュ"), () => PushAsync(null)));
             actions.AddRange(undo);
             ShowNotice("✓ " + msg, actions);
         }
         else
         {
             // 途中で止まった: 状況に応じて「コンフリクトを解決 / 退避した変更を戻す / 元に戻す」を足す
-            if (stashed) AddStatusAction("退避した変更を戻す", async () => { ClearError(); await PopLatestStashAsync(); }, primary: true,
-                tip: "実行前に一時退避 (スタッシュ) した、コミットしていない変更を戻します");
-            if (backup != null && !pushed) AddStatusAction("元に戻す", async () => { ClearError(); await UndoToBackupAsync(backup); }, primary: true,
-                tip: "途中の操作を中止して、実行前の状態 (スタッシュの「Edamichi 退避」) に戻します");
+            if (stashed) AddStatusAction(L("退避した変更を戻す"), async () => { ClearError(); await PopLatestStashAsync(); }, primary: true,
+                tip: L("実行前に一時退避 (スタッシュ) した、コミットしていない変更を戻します"));
+            if (backup != null && !pushed) AddStatusAction(L("元に戻す"), async () => { ClearError(); await UndoToBackupAsync(backup); }, primary: true,
+                tip: L("途中の操作を中止して、実行前の状態 (スタッシュの「Edamichi 退避」) に戻します"));
         }
     }
 
@@ -2660,16 +2660,16 @@ public partial class RepoView : UserControl
     private async Task UndoToBackupAsync(string backupStashSha)
     {
         var tip = backupStashSha + "^1";
-        if (!PromptDialog.Confirm(Owner, "元に戻す",
-                $"現在のブランチ ({_refs.CurrentBranch ?? "HEAD"}) を、退避したときの状態に戻します。\nこの操作のあとに行った、コミットしていない変更は失われます。", "元に戻す", danger: true))
+        if (!PromptDialog.Confirm(Owner, L("元に戻す"),
+                L($"現在のブランチ ({_refs.CurrentBranch ?? "HEAD"}) を、退避したときの状態に戻します。\nこの操作のあとに行った、コミットしていない変更は失われます。"), L("元に戻す"), danger: true))
             return;
         var st = Repo.GetState();
-        await RunOp("元に戻す", async () =>
+        await RunOp(L("元に戻す"), async () =>
         {
             if (st != RepoState.Normal) await Repo.AbortAsync(st);
             await Repo.ExecAsync("reset", "--hard", tip);
         });
-        if (Repo.GetState() == RepoState.Normal) ShowNotice("✓ 退避したときの状態に戻しました (スタッシュの「Edamichi 退避」はそのまま残しています)", new());
+        if (Repo.GetState() == RepoState.Normal) ShowNotice(L("✓ 退避したときの状態に戻しました (スタッシュの「Edamichi 退避」はそのまま残しています)"), new());
     }
 
     /// <summary>ステータスバーにお知らせ (成功・案内) とボタンを出す。次の操作で消える。</summary>
@@ -2687,7 +2687,7 @@ public partial class RepoView : UserControl
         StatusActions.Children.Clear();
         foreach (var (text, action) in actions)
             AddStatusAction(text, async () => { ClearError(); await action(); }, primary: true);
-        AddStatusAction("×", () => { ClearError(); return Task.CompletedTask; }, primary: false, tip: "閉じる");
+        AddStatusAction("×", () => { ClearError(); return Task.CompletedTask; }, primary: false, tip: L("閉じる"));
     }
 
     public Task OpenDivergenceForTestAsync() => ResolveDivergenceAsync();
@@ -2713,30 +2713,30 @@ public partial class RepoView : UserControl
 
 
     private Task CherryPickAsync(CommitInfo c) =>
-        RunOp("チェリーピック", () => Repo.CherryPickAsync(c.Sha));
+        RunOp(L("チェリーピック"), () => Repo.CherryPickAsync(c.Sha));
 
     private async Task ResetAsync(CommitInfo c, string mode)
     {
-        var d = new PromptDialog(Owner, "リセット", "リセット", danger: mode == "hard");
-        d.AddText($"'{_refs.CurrentBranch ?? "HEAD"}' を {c.ShortSha} 「{c.Subject}」 までリセットします。");
+        var d = new PromptDialog(Owner, L("リセット"), L("リセット"), danger: mode == "hard");
+        d.AddText(L($"'{_refs.CurrentBranch ?? "HEAD"}' を {c.ShortSha} 「{c.Subject}」 までリセットします。"));
         var sel = d.AddRadios(new[]
         {
-            ("soft", "コミットだけを取り消し、変更はステージに残します"),
-            ("mixed", "コミットとステージを取り消し、変更は作業ツリーに残します"),
-            ("hard", "コミット・ステージ・作業ツリーの変更をすべて破棄します (元に戻せません)"),
+            ("soft", L("コミットだけを取り消し、変更はステージに残します")),
+            ("mixed", L("コミットとステージを取り消し、変更は作業ツリーに残します")),
+            ("hard", L("コミット・ステージ・作業ツリーの変更をすべて破棄します (元に戻せません)")),
         }, mode switch { "soft" => 0, "hard" => 2, _ => 1 });
         if (d.ShowDialog() != true) return;
         var m = sel() switch { 0 => "soft", 2 => "hard", _ => "mixed" };
         if (m == "hard" && ChangeCount > 0 &&
-            !PromptDialog.Confirm(Owner, "リセット (hard)", "コミットされていない変更がすべて失われます。続行しますか？", "破棄してリセット", danger: true))
+            !PromptDialog.Confirm(Owner, L("リセット (hard)"), L("コミットされていない変更がすべて失われます。続行しますか？"), L("破棄してリセット"), danger: true))
             return;
-        await RunOp("リセット", () => Repo.ResetAsync(c.Sha, m));
+        await RunOp(L("リセット"), () => Repo.ResetAsync(c.Sha, m));
     }
 
     private async Task CheckoutDetachedAsync(string rev)
     {
         var label = rev.Length == 40 ? rev[..8] : rev;
-        if (!PromptDialog.Confirm(Owner, "チェックアウト", $"'{label}' をチェックアウトします。\nHEAD がブランチから切り離された状態になります。", "チェックアウト")) return;
+        if (!PromptDialog.Confirm(Owner, L("チェックアウト"), L($"'{label}' をチェックアウトします。\nHEAD がブランチから切り離された状態になります。"), L("チェックアウト"))) return;
         await CheckoutWithConfirmAsync(rev, rev);
     }
 
@@ -2749,9 +2749,9 @@ public partial class RepoView : UserControl
             await CheckoutWithConfirmAsync(local.Name, local.Name);
             return;
         }
-        var d = new PromptDialog(Owner, "リモートブランチをチェックアウト", "チェックアウト");
-        d.AddText($"'{remote.Name}' を追跡するローカルブランチを作成します。");
-        var name = d.AddTextBox("ローカルブランチ名", remote.ShortName, null, ValidateRefName);
+        var d = new PromptDialog(Owner, L("リモートブランチをチェックアウト"), L("チェックアウト"));
+        d.AddText(L($"'{remote.Name}' を追跡するローカルブランチを作成します。"));
+        var name = d.AddTextBox(L("ローカルブランチ名"), remote.ShortName, null, ValidateRefName);
         if (d.ShowDialog() != true) return;
         var n = name.Text.Trim();
         await CheckoutWithConfirmAsync(n, "-b", n, "--track", remote.Name);
@@ -2759,38 +2759,38 @@ public partial class RepoView : UserControl
 
     private async Task RenameBranchAsync(BranchInfo b)
     {
-        var d = new PromptDialog(Owner, "ブランチ名を変更", "変更");
-        var name = d.AddTextBox("新しい名前", b.Name, null, ValidateRefName);
+        var d = new PromptDialog(Owner, L("ブランチ名を変更"), L("変更"));
+        var name = d.AddTextBox(L("新しい名前"), b.Name, null, ValidateRefName);
         if (d.ShowDialog() != true) return;
         var n = name.Text.Trim();
-        if (n != b.Name) await RunOp("ブランチ名を変更", () => Repo.RenameBranchAsync(b.Name, n));
+        if (n != b.Name) await RunOp(L("ブランチ名を変更"), () => Repo.RenameBranchAsync(b.Name, n));
     }
 
     private async Task DeleteBranchAsync(BranchInfo b)
     {
-        var d = new PromptDialog(Owner, "ブランチを削除", "削除", danger: true);
-        d.AddText($"ローカルブランチ '{b.Name}' を削除します。");
-        var force = d.AddCheckBox("マージされていなくても削除する (-D)", false);
+        var d = new PromptDialog(Owner, L("ブランチを削除"), L("削除"), danger: true);
+        d.AddText(L($"ローカルブランチ '{b.Name}' を削除します。"));
+        var force = d.AddCheckBox(L("マージされていなくても削除する (-D)"), false);
         string? remoteName = null;
         CheckBox? alsoRemote = null;
         if (b.Upstream != null && _refs.Remotes.Any(r => r.Name == b.Upstream))
         {
             remoteName = b.Upstream;
-            alsoRemote = d.AddCheckBox($"リモートブランチ '{b.Upstream}' も削除する", false);
+            alsoRemote = d.AddCheckBox(L($"リモートブランチ '{b.Upstream}' も削除する"), false);
         }
         if (d.ShowDialog() != true) return;
-        if (await RunOp("ブランチを削除", () => Repo.DeleteBranchAsync(b.Name, force.IsChecked == true)) && alsoRemote?.IsChecked == true)
+        if (await RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(b.Name, force.IsChecked == true)) && alsoRemote?.IsChecked == true)
         {
             var rb = _refs.Remotes.First(r => r.Name == remoteName);
-            await RunOp("リモートブランチを削除", () => Repo.DeleteRemoteBranchAsync(rb.Remote!, rb.ShortName));
+            await RunOp(L("リモートブランチを削除"), () => Repo.DeleteRemoteBranchAsync(rb.Remote!, rb.ShortName));
         }
     }
 
     private async Task DeleteRemoteBranchAsync(BranchInfo b)
     {
-        if (!PromptDialog.Confirm(Owner, "リモートブランチを削除", $"リモート '{b.Remote}' からブランチ '{b.ShortName}' を削除します。\n他の人にも影響します。", "削除", danger: true))
+        if (!PromptDialog.Confirm(Owner, L("リモートブランチを削除"), L($"リモート '{b.Remote}' からブランチ '{b.ShortName}' を削除します。\n他の人にも影響します。"), L("削除"), danger: true))
             return;
-        await RunOp("リモートブランチを削除", () => Repo.DeleteRemoteBranchAsync(b.Remote!, b.ShortName));
+        await RunOp(L("リモートブランチを削除"), () => Repo.DeleteRemoteBranchAsync(b.Remote!, b.ShortName));
     }
 
     private void OnExplorer(object sender, RoutedEventArgs e) => StartProcess("explorer.exe", Repo.Root);
@@ -2807,7 +2807,7 @@ public partial class RepoView : UserControl
         {
             Process.Start(new ProcessStartInfo("powershell.exe", "-NoExit") { WorkingDirectory = Repo.Root, UseShellExecute = true });
         }
-        catch (Exception ex) { MessageDialog.Show(Owner, "ターミナル", ex.Message); }
+        catch (Exception ex) { MessageDialog.Show(Owner, L("ターミナル"), ex.Message); }
     }
 
     // ---- 状態バナー
@@ -2818,42 +2818,42 @@ public partial class RepoView : UserControl
         Banner.Visibility = Visibility.Visible;
         var what = _state switch
         {
-            RepoState.Merging => $"マージ中です ({Repo.GetIncomingName() ?? "MERGE_HEAD"} → {_refs.CurrentBranch ?? "HEAD"})。",
-            RepoState.Rebasing => $"リベース中です ({Repo.GetIncomingName() ?? "ブランチ"} を付け替え中)。",
-            RepoState.CherryPicking => "チェリーピック中です。",
-            RepoState.Reverting => "リバート中です。",
-            _ => "変更を取り込んだときにコンフリクトが発生しました。",
+            RepoState.Merging => L($"マージ中です ({Repo.GetIncomingName() ?? "MERGE_HEAD"} → {_refs.CurrentBranch ?? "HEAD"})。"),
+            RepoState.Rebasing => L($"リベース中です ({Repo.GetIncomingName() ?? L("ブランチ")} を付け替え中)。"),
+            RepoState.CherryPicking => L("チェリーピック中です。"),
+            RepoState.Reverting => L("リバート中です。"),
+            _ => L("変更を取り込んだときにコンフリクトが発生しました。"),
         };
         var next = conflicts > 0
-            ? $"コンフリクトが {conflicts} ファイルあります。ファイルごとに使う内容を選んで解決してください。"
-            : _state == RepoState.Merging ? "すべてのコンフリクトを解決しました。「マージをコミット」で完了します。"
-            : "すべてのコンフリクトを解決しました。「続行」で次へ進みます。";
+            ? L($"コンフリクトが {conflicts} ファイルあります。ファイルごとに使う内容を選んで解決してください。")
+            : _state == RepoState.Merging ? L("すべてのコンフリクトを解決しました。「マージをコミット」で完了します。")
+            : L("すべてのコンフリクトを解決しました。「続行」で次へ進みます。");
         BannerText.Text = Terms.T(what + " " + next);
         BannerShowConflicts.Visibility = conflicts > 0 ? Visibility.Visible : Visibility.Collapsed;
         BannerContinue.Visibility = _state == RepoState.Normal ? Visibility.Collapsed : Visibility.Visible;
         BannerAbort.Visibility = _state == RepoState.Normal ? Visibility.Collapsed : Visibility.Visible;
         BannerContinue.IsEnabled = conflicts == 0;
-        BannerContinue.Content = Terms.T(_state == RepoState.Merging ? "マージをコミット" : "続行");
-        BannerContinue.ToolTip = conflicts > 0 ? Terms.T("先にすべてのコンフリクトを解決してください") : null;
+        BannerContinue.Content = Terms.T(_state == RepoState.Merging ? L("マージをコミット") : L("続行"));
+        BannerContinue.ToolTip = conflicts > 0 ? Terms.T(L("先にすべてのコンフリクトを解決してください")) : null;
     }
 
     private async void OnContinueOp(object sender, RoutedEventArgs e)
     {
         if (_unstaged.Any(f => f.Status == 'U'))
         {
-            MessageDialog.Show(Owner, "続行", "未解決のコンフリクトがあります。解決してからステージしてください。");
+            MessageDialog.Show(Owner, L("続行"), L("未解決のコンフリクトがあります。解決してからステージしてください。"));
             ShowChanges();
             return;
         }
         var st = _state;
-        await RunOp("続行", () => Repo.ContinueAsync(st));
+        await RunOp(L("続行"), () => Repo.ContinueAsync(st));
     }
 
     private async void OnAbortOp(object sender, RoutedEventArgs e)
     {
         var st = _state;
-        if (!PromptDialog.Confirm(Owner, "中止", "進行中の操作を中止して、開始前の状態に戻します。", "中止する", danger: true)) return;
-        await RunOp("中止", () => Repo.AbortAsync(st));
+        if (!PromptDialog.Confirm(Owner, L("中止"), L("進行中の操作を中止して、開始前の状態に戻します。"), L("中止する"), danger: true)) return;
+        await RunOp(L("中止"), () => Repo.AbortAsync(st));
     }
 
     // ================================================================== 共通
@@ -2865,7 +2865,7 @@ public partial class RepoView : UserControl
         _busy = true;
         bool ok = false;
         var tool = ToolFor(label);
-        SetTool(tool, ToolPhase.Busy, Terms.T($"{label}しています…"));
+        SetTool(tool, ToolPhase.Busy, Terms.T(L($"{label}しています…")));
         string? fail = null;
         try
         {
@@ -2887,7 +2887,7 @@ public partial class RepoView : UserControl
         {
             _busy = false;
         }
-        SetTool(tool, ok ? ToolPhase.Done : ToolPhase.Fail, ok ? Terms.T($"✓ {label}しました") : Terms.T($"✗ {label}に失敗しました — {fail}"));
+        SetTool(tool, ok ? ToolPhase.Done : ToolPhase.Fail, ok ? Terms.T(L($"✓ {label}しました")) : Terms.T(L($"✗ {label}に失敗しました — {fail}")));
         if (full) await RefreshAllAsync();
         else await RefreshStatusAsync();
         if (!ok && _unstaged.Any(f => f.IsConflict)) OpenFirstConflict();
@@ -2912,9 +2912,9 @@ public partial class RepoView : UserControl
             mi.Click += (_, _) => CopyMenu.Copy(value ?? "");
             menu.Items.Add(mi);
         }
-        Item("実行したコマンドをコピー", _statusCmd, _statusCmd);
-        Item("メッセージをコピー", message.Trim().Length > 0 ? message : null);
-        Item("コマンドとメッセージをコピー", _statusCmd != null && text.Length > 0 ? "$ " + _statusCmd + Environment.NewLine + message : null);
+        Item(L("実行したコマンドをコピー"), _statusCmd, _statusCmd);
+        Item(L("メッセージをコピー"), message.Trim().Length > 0 ? message : null);
+        Item(L("コマンドとメッセージをコピー"), _statusCmd != null && text.Length > 0 ? "$ " + _statusCmd + Environment.NewLine + message : null);
         if (menu.Items.Cast<MenuItem>().All(m => !m.IsEnabled)) e.Handled = true;
     }
 
@@ -2926,7 +2926,7 @@ public partial class RepoView : UserControl
         _statusCmd = command;
         _statusDetail = details?.Trim();
         StatusBar.Background = (Brush)FindResource("Banner.Error");
-        StatusText.Text = Terms.T($"✗ {label}に失敗しました — {message}");
+        StatusText.Text = Terms.T(L($"✗ {label}に失敗しました — {message}"));
         StatusText.Foreground = (Brush)FindResource("St.Deleted");
         StatusText.FontFamily = (FontFamily)FindResource("UiFont");
         StatusText.ToolTip = details;
@@ -2935,10 +2935,10 @@ public partial class RepoView : UserControl
 
         StatusActions.Children.Clear();
         if (!string.IsNullOrWhiteSpace(details))
-            AddStatusAction("詳細", () => { MessageDialog.Show(Owner, label + "に失敗しました", message, details); return Task.CompletedTask; }, primary: false);
+            AddStatusAction(L("詳細"), () => { MessageDialog.Show(Owner, label + L("に失敗しました"), message, details); return Task.CompletedTask; }, primary: false);
         foreach (var (text, action) in fixes)
             AddStatusAction(text, async () => { ClearError(); await action(); }, primary: true);
-        AddStatusAction("×", () => { ClearError(); return Task.CompletedTask; }, primary: false, tip: "閉じる");
+        AddStatusAction("×", () => { ClearError(); return Task.CompletedTask; }, primary: false, tip: L("閉じる"));
     }
 
     private void AddStatusAction(string text, Func<Task> action, bool primary, string? tip = null)
@@ -2973,31 +2973,31 @@ public partial class RepoView : UserControl
     {
         bool Has(string s) => output.Contains(s, StringComparison.OrdinalIgnoreCase);
         if (Has("rejected") && (Has("fetch first") || Has("non-fast-forward") || Has("Updates were rejected")))
-            return "リモートに手元にないコミットがあるため拒否されました。先にプルしてください";
+            return L("リモートに手元にないコミットがあるため拒否されました。先にプルしてください");
         if (Has("Not possible to fast-forward") || Has("Diverging branches") || Has("divergent branches"))
-            return "ブランチが分岐しているため fast-forward できません。「分岐を解決」で原因と対応を確認できます";
+            return L("ブランチが分岐しているため fast-forward できません。「分岐を解決」で原因と対応を確認できます");
         if (Has("would be overwritten"))
-            return "コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください";
+            return L("コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください");
         if (Has("has no upstream branch") || Has("no tracking information"))
-            return "上流ブランチが設定されていません";
+            return L("上流ブランチが設定されていません");
         if (Has("CONFLICT") || Has("could not apply"))
         {
             int n = System.Text.RegularExpressions.Regex.Matches(output, @"CONFLICT \(").Count;
-            return (n > 0 ? $"{n} 個のファイルで" : "") + "コンフリクトが発生しました。下のローカル変更で、ファイルごとに使う内容を選んで解決してください";
+            return (n > 0 ? L($"{n} 個のファイルで") : "") + L("コンフリクトが発生しました。下のローカル変更で、ファイルごとに使う内容を選んで解決してください");
         }
         if (Has("Authentication failed") || Has("could not read Username"))
-            return "認証に失敗しました。資格情報を確認してください";
+            return L("認証に失敗しました。資格情報を確認してください");
         if (Has("Permission denied (publickey)"))
-            return "SSH 鍵での認証に失敗しました";
+            return L("SSH 鍵での認証に失敗しました");
         // GitHub CLI (gh) のエラー
         if (Has("Name already exists"))
-            return "同じ名前のリポジトリが GitHub にすでにあります。別の名前にするか、「GitHub の既存のリポジトリを使う」を選んでください";
+            return L("同じ名前のリポジトリが GitHub にすでにあります。別の名前にするか、「GitHub の既存のリポジトリを使う」を選んでください");
         if (Has("gh auth login") || Has("not logged into"))
-            return "GitHub CLI (gh) にログインしていません。ターミナルで gh auth login を実行してください";
+            return L("GitHub CLI (gh) にログインしていません。ターミナルで gh auth login を実行してください");
         if (Has("Resource not accessible") || Has("must have admin rights"))
-            return "この所有者 (組織) にリポジトリを作る権限がありません";
+            return L("この所有者 (組織) にリポジトリを作る権限がありません");
         if (Has("Could not resolve host") || Has("unable to access"))
-            return "リモートに接続できません。ネットワークを確認してください";
+            return L("リモートに接続できません。ネットワークを確認してください");
         return null;
     }
 
@@ -3007,22 +3007,22 @@ public partial class RepoView : UserControl
         bool Has(string s) => output.Contains(s, StringComparison.OrdinalIgnoreCase);
         if (Has("rejected") && (Has("fetch first") || Has("non-fast-forward") || Has("Updates were rejected")))
         {
-            yield return ("プルする", PullAsync);
-            yield return ("分岐を解決…", ResolveDivergenceAsync);
+            yield return (L("プルする"), PullAsync);
+            yield return (L("分岐を解決…"), ResolveDivergenceAsync);
         }
         if (Has("Not possible to fast-forward") || Has("Diverging branches") || Has("divergent branches"))
         {
-            yield return ("分岐を解決…", ResolveDivergenceAsync);
-            yield return ("マージでプル", () => RunOp("プル", () => Repo.PullAsync(false, PullFastForward.Allow)));
+            yield return (L("分岐を解決…"), ResolveDivergenceAsync);
+            yield return (L("マージでプル"), () => RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Allow)));
         }
         if (Has("would be overwritten") || Has("commit your changes or stash them"))
-            yield return ("スタッシュする", StashAsync);
+            yield return (L("スタッシュする"), StashAsync);
         if (Has("has no upstream branch") || Has("no tracking information"))
-            yield return ("上流を設定してプッシュ", () => PushAsync(null));
+            yield return (L("上流を設定してプッシュ"), () => PushAsync(null));
         if (Has("CONFLICT") || Has("could not apply") || Has("Merge conflict"))
-            yield return ("コンフリクトを解決", () => { OpenFirstConflict(); return Task.CompletedTask; });
+            yield return (L("コンフリクトを解決"), () => { OpenFirstConflict(); return Task.CompletedTask; });
         if (Has("Authentication failed") || Has("could not read Username") || Has("Permission denied"))
-            yield return ("ターミナルで確認", () => { OnTerminal(this, new RoutedEventArgs()); return Task.CompletedTask; });
+            yield return (L("ターミナルで確認"), () => { OnTerminal(this, new RoutedEventArgs()); return Task.CompletedTask; });
     }
 
     private void SetStatus(string text, bool busy, bool error = false)
@@ -3058,13 +3058,13 @@ public partial class RepoView : UserControl
     private void OpenFile(string rel)
     {
         try { Process.Start(new ProcessStartInfo(FullPath(rel)) { UseShellExecute = true }); }
-        catch (Exception ex) { MessageDialog.Show(Owner, "ファイルを開く", ex.Message); }
+        catch (Exception ex) { MessageDialog.Show(Owner, L("ファイルを開く"), ex.Message); }
     }
 
     private void StartProcess(string exe, string args)
     {
         try { Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true }); }
-        catch (Exception ex) { MessageDialog.Show(Owner, "起動に失敗しました", ex.Message); }
+        catch (Exception ex) { MessageDialog.Show(Owner, L("起動に失敗しました"), ex.Message); }
     }
 
     private static void Copy(string text)
@@ -3114,13 +3114,13 @@ public partial class RepoView : UserControl
     }
 
     /// <summary>テスト用: ダイアログなしでマージする (コンフリクト時の表示の確認)。</summary>
-    public Task TryMergeForTestAsync(string rev) => RunOp("マージ", () => Repo.MergeAsync(rev, MergeMode.Default));
+    public Task TryMergeForTestAsync(string rev) => RunOp(L("マージ"), () => Repo.MergeAsync(rev, MergeMode.Default));
 
     /// <summary>テスト用: ダイアログなしで現在のブランチをプッシュする (拒否時のエラー表示の確認)。</summary>
     public Task TryPushForTestAsync()
     {
         var b = _refs.Current;
-        return b == null ? Task.CompletedTask : RunOp("プッシュ", () => Repo.PushAsync(DefaultRemote(), b.Name, false, false));
+        return b == null ? Task.CompletedTask : RunOp(L("プッシュ"), () => Repo.PushAsync(DefaultRemote(), b.Name, false, false));
     }
 
     public void SelectFirstChangeForTest()

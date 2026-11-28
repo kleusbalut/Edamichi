@@ -7,8 +7,9 @@ namespace Edamichi.Views;
 public static class CopyMenu
 {
     /// <summary>右クリックに「コピー」を付ける。text は開いたときの内容を返す (空なら項目を無効に)。</summary>
-    public static void Attach(FrameworkElement target, Func<string?> text, string header = "メッセージをコピー")
+    public static void Attach(FrameworkElement target, Func<string?> text, string? header = null)
     {
+        header ??= L("メッセージをコピー");
         var menu = new ContextMenu();
         target.ContextMenu = menu;
         target.ContextMenuOpening += (_, e) =>

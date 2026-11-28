@@ -85,7 +85,7 @@
         <DataTemplate x:Key="CheckTemplate">
             <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,8">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="詳細を開く" Click="OnCheckDetails"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{l:T '詳細を開く'}" Click="OnCheckDetails"
                             VerticalAlignment="Center" ToolTip="{Binding Url}"/>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Duration}" Foreground="{StaticResource TextDim}" FontSize="11.5"
                                VerticalAlignment="Center" Margin="12,0"/>
@@ -127,8 +127,8 @@
             <StackPanel>
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Style="{StaticResource SmallButton}" Click="OnOpenRepoInBrowser" ToolTip="GitHub のページをブラウザで開く">
-                            <TextBlock Text="ブラウザで開く"/>
+                        <Button Style="{StaticResource SmallButton}" Click="OnOpenRepoInBrowser" ToolTip="{l:T 'GitHub のページをブラウザで開く'}">
+                            <TextBlock Text="{l:T 'ブラウザで開く'}"/>
                         </Button>
                         <Button x:Name="NewButton" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Click="OnNew"/>
                     </StackPanel>
@@ -143,43 +143,43 @@
                                 <TextBlock Text="Closed" FontSize="11.5"/>
                             </RadioButton>
                             <RadioButton x:Name="StateAll" Style="{StaticResource SegItem}" Checked="OnStateChanged" Tag="all">
-                                <TextBlock Text="すべて" FontSize="11.5"/>
+                                <TextBlock Text="{l:T 'すべて'}" FontSize="11.5"/>
                             </RadioButton>
                         </StackPanel>
                     </Border>
                     <ComboBox x:Name="SortBox" DockPanel.Dock="Left" Width="150" VerticalAlignment="Center" Margin="0,0,10,0"
                               SelectedValuePath="Id" SelectionChanged="OnSortChanged"
-                              ToolTip="並び順 (作成日時・更新日時・番号)。選んだ順番は保存されます"/>
+                              ToolTip="{l:T '並び順 (作成日時・更新日時・番号)。選んだ順番は保存されます'}"/>
                     <Grid MaxWidth="320" HorizontalAlignment="Left" MinWidth="200" VerticalAlignment="Center">
-                        <TextBox x:Name="SearchBox" Tag="検索 (番号・タイトル・本文・作成者・ラベル)" Padding="5,3,26,3"
+                        <TextBox x:Name="SearchBox" Tag="{l:T '検索 (番号・タイトル・本文・作成者・ラベル)'}" Padding="5,3,26,3"
                                  TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"/>
                         <!-- 入力があるときだけ出す「×」(検索をやめて一覧に戻る。Esc でも同じ) -->
                         <Button x:Name="SearchClear" Style="{StaticResource LinkButton}" Padding="5,3" Margin="0,0,2,0" Cursor="Hand"
                                 HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" Click="OnSearchClear"
-                                ToolTip="検索をクリア (Esc)" Focusable="False">
+                                ToolTip="{l:T '検索をクリア (Esc)'}" Focusable="False">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource TextDim}"/>
                         </Button>
                     </Grid>
                 </DockPanel>
                 <!-- 自分の作業 (G5) -->
                 <StackPanel Orientation="Horizontal" Margin="2,6,0,0">
-                    <TextBlock Text="自分の作業:" Foreground="{StaticResource TextDim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="{l:T '自分の作業:'}" Foreground="{StaticResource TextDim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <Border CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}" Padding="1">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="MineAll" Style="{StaticResource SegItem}" IsChecked="True" Checked="OnMineChanged" Tag="">
-                                <TextBlock Text="すべて" FontSize="11.5"/>
+                                <TextBlock Text="{l:T 'すべて'}" FontSize="11.5"/>
                             </RadioButton>
                             <RadioButton x:Name="MineAuthor" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="author:@me"
-                                         ToolTip="自分が作成したもの">
-                                <TextBlock x:Name="MineAuthorText" Text="自分が作成" FontSize="11.5"/>
+                                         ToolTip="{l:T '自分が作成したもの'}">
+                                <TextBlock x:Name="MineAuthorText" Text="{l:T '自分が作成'}" FontSize="11.5"/>
                             </RadioButton>
                             <RadioButton x:Name="MineReview" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="review-requested:@me"
-                                         ToolTip="自分にレビューが依頼されているプルリクエスト">
-                                <TextBlock x:Name="MineReviewText" Text="レビュー依頼" FontSize="11.5"/>
+                                         ToolTip="{l:T '自分にレビューが依頼されているプルリクエスト'}">
+                                <TextBlock x:Name="MineReviewText" Text="{l:T 'レビュー依頼'}" FontSize="11.5"/>
                             </RadioButton>
                             <RadioButton x:Name="MineAssignee" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="assignee:@me"
-                                         ToolTip="自分が担当者になっているもの">
-                                <TextBlock x:Name="MineAssigneeText" Text="担当" FontSize="11.5"/>
+                                         ToolTip="{l:T '自分が担当者になっているもの'}">
+                                <TextBlock x:Name="MineAssigneeText" Text="{l:T '担当'}" FontSize="11.5"/>
                             </RadioButton>
                         </StackPanel>
                     </Border>
@@ -201,7 +201,7 @@
                     <Border x:Name="ListFooterBar" DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
                             Padding="12,4,8,4" Visibility="Collapsed">
                         <DockPanel>
-                            <Button x:Name="MoreButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="さらに読み込む"
+                            <Button x:Name="MoreButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{l:T 'さらに読み込む'}"
                                     FontSize="11" Click="OnLoadMore" Visibility="Collapsed"/>
                             <TextBlock x:Name="ListFooter" FontSize="11" Foreground="{StaticResource TextDim}" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis"/>
@@ -214,7 +214,7 @@
                 </DockPanel>
                 <StackPanel x:Name="ListMessagePanel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24" Visibility="Collapsed">
                     <TextBlock x:Name="ListMessage" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource TextDim}" LineHeight="20"/>
-                    <Button x:Name="LoginButton" Style="{StaticResource FlatButton}" Content="ターミナルを開く (gh auth login)" Margin="0,12,0,0"
+                    <Button x:Name="LoginButton" Style="{StaticResource FlatButton}" Content="{l:T 'ターミナルを開く (gh auth login)'}" Margin="0,12,0,0"
                             HorizontalAlignment="Center" Click="OnOpenTerminal" Visibility="Collapsed"/>
                 </StackPanel>
             </Grid>
@@ -223,7 +223,7 @@
 
             <!-- 詳細 -->
             <Grid Grid.Column="2">
-                <TextBlock x:Name="DetailPlaceholder" Text="左の一覧から選んでください" Foreground="{StaticResource TextDim}"
+                <TextBlock x:Name="DetailPlaceholder" Text="{l:T '左の一覧から選んでください'}" Foreground="{StaticResource TextDim}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <DockPanel x:Name="DetailPanel" Visibility="Collapsed">
                     <Border DockPanel.Dock="Top" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
@@ -239,7 +239,7 @@
                                 </Border>
                                 <!-- CI の要約 (G3) -->
                                 <Border x:Name="ChecksChip" CornerRadius="10" Padding="9,2,9,3" Margin="0,0,10,0" Visibility="Collapsed" Cursor="Hand"
-                                        MouseLeftButtonUp="OnChecksChipClick" ToolTip="クリックでチェックの一覧を表示">
+                                        MouseLeftButtonUp="OnChecksChipClick" ToolTip="{l:T 'クリックでチェックの一覧を表示'}">
                                     <TextBlock x:Name="ChecksChipText" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
                                 </Border>
                                 <TextBlock x:Name="DetailMeta" Foreground="{StaticResource TextDim}" VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -251,28 +251,28 @@
                                         Background="{StaticResource Bg0}" Padding="1" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="TabConversation" Style="{StaticResource SegItem}" IsChecked="True" Checked="OnTabChanged">
-                                            <TextBlock Text="会話" FontSize="11.5"/>
+                                            <TextBlock Text="{l:T '会話'}" FontSize="11.5"/>
                                         </RadioButton>
                                         <RadioButton x:Name="TabChecks" Style="{StaticResource SegItem}" Checked="OnTabChanged">
-                                            <TextBlock x:Name="TabChecksText" Text="チェック" FontSize="11.5"/>
+                                            <TextBlock x:Name="TabChecksText" Text="{l:T 'チェック'}" FontSize="11.5"/>
                                         </RadioButton>
                                         <RadioButton x:Name="TabFiles" Style="{StaticResource SegItem}" Checked="OnTabChanged">
-                                            <TextBlock x:Name="TabFilesText" Text="変更ファイル" FontSize="11.5"/>
+                                            <TextBlock x:Name="TabFilesText" Text="{l:T '変更ファイル'}" FontSize="11.5"/>
                                         </RadioButton>
                                     </StackPanel>
                                 </Border>
                                 <WrapPanel>
                                     <Button x:Name="ReviewButton" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Margin="0,0,6,0"
-                                            Content="レビュー" Click="OnReview" Focusable="False" Visibility="Collapsed"
-                                            ToolTip="承認 / 変更を要求 / コメント を選んでレビューを送信します。&#10;行へのコメントは「変更ファイル」で行を右クリック →「この行にコメント」"/>
+                                            Content="{l:T 'レビュー'}" Click="OnReview" Focusable="False" Visibility="Collapsed"
+                                            ToolTip="{l:T '承認 / 変更を要求 / コメント を選んでレビューを送信します。&#10;行へのコメントは「変更ファイル」で行を右クリック →「この行にコメント」'}"/>
                                     <Button x:Name="MergeButton" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Margin="0,0,6,0"
                                             Background="{StaticResource Badge.Current}" BorderBrush="{StaticResource Badge.Current}"
                                             Content="{l:T 'マージ…'}" Click="OnMerge" Focusable="False" Visibility="Collapsed"/>
-                                    <Button Style="{StaticResource SmallButton}" Content="編集" Click="OnEdit" ToolTip="タイトル・説明・ラベルを編集"/>
+                                    <Button Style="{StaticResource SmallButton}" Content="{l:T '編集'}" Click="OnEdit" ToolTip="{l:T 'タイトル・説明・ラベルを編集'}"/>
                                     <Button x:Name="CloseButton" Style="{StaticResource SmallButton}" Click="OnCloseReopen"/>
                                     <Button x:Name="CheckoutButton" Style="{StaticResource SmallButton}" Content="{l:T 'ブランチをチェックアウト'}" Click="OnCheckout"
                                             ToolTip="{l:Tip チェックアウト, Extra='このプルリクエストのブランチを手元に取り出して切り替えます'}"/>
-                                    <Button Style="{StaticResource SmallButton}" Content="ブラウザで開く" Click="OnOpenInBrowser"/>
+                                    <Button Style="{StaticResource SmallButton}" Content="{l:T 'ブラウザで開く'}" Click="OnOpenInBrowser"/>
                                 </WrapPanel>
                             </DockPanel>
                         </StackPanel>
@@ -290,7 +290,7 @@
                             <Border Grid.Row="1" x:Name="CommentArea" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}"
                                     BorderThickness="0,1,0,0" Padding="16,10,16,4">
                                 <DockPanel>
-                                    <Button x:Name="CommentButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="コメントする"
+                                    <Button x:Name="CommentButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{l:T 'コメントする'}"
                                             VerticalAlignment="Bottom" Margin="10,0,0,10" Click="OnComment" ToolTip="Ctrl+Enter"/>
                                     <ContentControl x:Name="CommentHost" Focusable="False"/>
                                 </DockPanel>
@@ -323,11 +323,11 @@
                                     BorderThickness="0,0,0,1" Padding="12,5">
                                 <DockPanel>
                                     <StackPanel x:Name="PendingActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
-                                        <Button Style="{StaticResource SmallButton}" Content="未送信のコメントを破棄" Click="OnDiscardPending"/>
-                                        <Button Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Content="レビューを送信" Click="OnReview" Focusable="False"/>
+                                        <Button Style="{StaticResource SmallButton}" Content="{l:T '未送信のコメントを破棄'}" Click="OnDiscardPending"/>
+                                        <Button Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Content="{l:T 'レビューを送信'}" Click="OnReview" Focusable="False"/>
                                     </StackPanel>
                                     <TextBlock x:Name="ReviewBarText" VerticalAlignment="Center" Foreground="{StaticResource TextDim}" TextWrapping="Wrap"
-                                               Text="行を右クリック →「この行にコメント」でレビューのコメントを書けます (Shift / Ctrl + クリックで複数行を選ぶと範囲に)"/>
+                                               Text="{l:T '行を右クリック →「この行にコメント」でレビューのコメントを書けます (Shift / Ctrl + クリックで複数行を選ぶと範囲に)'}"/>
                                 </DockPanel>
                             </Border>
                             <Grid>

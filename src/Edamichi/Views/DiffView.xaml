@@ -258,17 +258,17 @@
                         Background="{StaticResource Bg0}" Padding="1" VerticalAlignment="Center" Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="UnifiedBtn" Style="{StaticResource SegItem}" Checked="OnViewModeChecked" IsChecked="True"
-                                     ToolTip="統合表示 — 変更前と変更後を 1 列にまとめて表示">
-                            <TextBlock Text="統合" FontSize="11"/>
+                                     ToolTip="{l:T '統合表示 — 変更前と変更後を 1 列にまとめて表示'}">
+                            <TextBlock Text="{l:T '統合'}" FontSize="11"/>
                         </RadioButton>
                         <RadioButton x:Name="SideBtn" Style="{StaticResource SegItem}" Checked="OnViewModeChecked"
-                                     ToolTip="左右表示 — 左に変更前、右に変更後を並べて表示">
-                            <TextBlock Text="左右" FontSize="11"/>
+                                     ToolTip="{l:T '左右表示 — 左に変更前、右に変更後を並べて表示'}">
+                            <TextBlock Text="{l:T '左右'}" FontSize="11"/>
                         </RadioButton>
                         <!-- Markdown・HTML・SVG・画像のときだけ: 差分ではなく、ファイルそのものの見た目を表示 -->
                         <RadioButton x:Name="PreviewBtn" Style="{StaticResource SegItem}" Checked="OnViewModeChecked" Visibility="Collapsed"
-                                     ToolTip="プレビュー — 差分ではなく、このファイルを表示したときの見た目 (この時点の内容)">
-                            <TextBlock Text="プレビュー" FontSize="11"/>
+                                     ToolTip="{l:T 'プレビュー — 差分ではなく、このファイルを表示したときの見た目 (この時点の内容)'}">
+                            <TextBlock Text="{l:T 'プレビュー'}" FontSize="11"/>
                         </RadioButton>
                     </StackPanel>
                 </Border>
@@ -278,7 +278,7 @@
                             ToolTip="{l:Tip ステージ, Extra='選択した行だけをステージします (Shift / Ctrl + クリックで複数選択)'}"/>
                     <Button x:Name="UnstageLinesBtn" Style="{StaticResource HunkButton}" Content="{l:T 選択行を戻す}" Click="OnLineButton" Tag="unstage"
                             ToolTip="{l:Tip ステージ解除, Extra='選択した行だけをステージから外します'}"/>
-                    <Button x:Name="DiscardLinesBtn" Style="{StaticResource HunkButton}" Content="選択行を破棄" Click="OnLineButton" Tag="discard"
+                    <Button x:Name="DiscardLinesBtn" Style="{StaticResource HunkButton}" Content="{l:T '選択行を破棄'}" Click="OnLineButton" Tag="discard"
                             ToolTip="{l:Tip 作業ツリー, Extra='選択した行の変更を作業ツリーから取り消します (元に戻せません)'}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -296,7 +296,7 @@
                      ContextMenuOpening="OnLinesContextMenu">
                 <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
             </ListBox>
-            <TextBlock x:Name="Placeholder" Text="ファイルを選択すると差分が表示されます" Foreground="{StaticResource TextDim}"
+            <TextBlock x:Name="Placeholder" Text="{l:T 'ファイルを選択すると差分が表示されます'}" Foreground="{StaticResource TextDim}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <v:FilePreview x:Name="Preview" Visibility="Collapsed"/>
         </Grid>

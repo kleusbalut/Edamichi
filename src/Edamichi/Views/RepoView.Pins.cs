@@ -27,7 +27,7 @@ public partial class RepoView
         else AppSettings.PinnedBranches[PinKey] = list;
         AppSettings.Save();
         BuildSidebar();
-        SetStatus(list.Contains(name) ? $"📌 {b.Name} をピン留めしました (サイドバーの一番上に表示)" : $"{b.Name} のピン留めを外しました", busy: false);
+        SetStatus(list.Contains(name) ? L($"📌 {b.Name} をピン留めしました (サイドバーの一番上に表示)") : L($"{b.Name} のピン留めを外しました"), busy: false);
     }
 
     /// <summary>ピン留めしたローカルブランチ (ピン留めした順)。</summary>

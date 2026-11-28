@@ -227,23 +227,23 @@
                 <!-- レイアウト切替 (A: 上下分割 / B: 3カラム)。「すべての Commit」画面でだけ使える -->
                 <StackPanel x:Name="LayoutSwitch" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,4,0"
                             ToolTipService.ShowOnDisabled="True">
-                    <TextBlock Text="レイアウト" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="{l:T 'レイアウト'}" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <Border CornerRadius="5" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg1}" Padding="2">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="LayoutStackedBtn" Style="{StaticResource SegItem}" Checked="OnLayoutToggle"
-                                         ToolTip="上下分割 — 一覧の下に詳細と差分 (Ctrl+L で切替)">
+                                         ToolTip="{l:T '上下分割 — 一覧の下に詳細と差分 (Ctrl+L で切替)'}">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource Icon.LayoutStacked}" Stroke="{StaticResource Text}" StrokeThickness="1.2"
                                           Width="15" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <TextBlock Text="上下" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{l:T '上下'}" FontSize="11.5" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="LayoutColumnsBtn" Style="{StaticResource SegItem}" Checked="OnLayoutToggle"
-                                         ToolTip="3カラム — 一覧の右に詳細と差分 (Ctrl+L で切替)">
+                                         ToolTip="{l:T '3カラム — 一覧の右に詳細と差分 (Ctrl+L で切替)'}">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource Icon.LayoutColumns}" Stroke="{StaticResource Text}" StrokeThickness="1.2"
                                           Width="15" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <TextBlock Text="3カラム" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{l:T '3カラム'}" FontSize="11.5" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>
@@ -295,19 +295,19 @@
                         </StackPanel>
                     </Button>
                     <Border Width="1" Background="{StaticResource BorderBrush}" Margin="8,4"/>
-                    <Button Style="{StaticResource ToolButton}" Click="OnExplorer" ToolTip="エクスプローラーで開く">
-                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE838;"/><TextBlock Style="{StaticResource TbLabel}" Text="エクスプローラー"/></StackPanel>
+                    <Button Style="{StaticResource ToolButton}" Click="OnExplorer" ToolTip="{l:T 'エクスプローラーで開く'}">
+                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE838;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'エクスプローラー'}"/></StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolButton}" Click="OnTerminal" ToolTip="ターミナルを開く">
-                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE756;"/><TextBlock Style="{StaticResource TbLabel}" Text="ターミナル"/></StackPanel>
+                    <Button Style="{StaticResource ToolButton}" Click="OnTerminal" ToolTip="{l:T 'ターミナルを開く'}">
+                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE756;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'ターミナル'}"/></StackPanel>
                     </Button>
                     <Button x:Name="WebButton" Style="{StaticResource ToolButton}" Click="OnOpenRemoteWeb"
-                            ToolTip="リポジトリのページ (リモートの URL) をブラウザで開く">
-                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE774;"/><TextBlock Style="{StaticResource TbLabel}" Text="ブラウザ"/></StackPanel>
+                            ToolTip="{l:T 'リポジトリのページ (リモートの URL) をブラウザで開く'}">
+                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE774;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'ブラウザ'}"/></StackPanel>
                     </Button>
                     <Button x:Name="RefreshButton" Style="{StaticResource ToolButton}" Click="OnRefresh"
-                            ToolTip="最新の状態に更新 (F5) — コミット一覧・ローカル変更に加えて、プルリクエスト / Issue を表示中ならその一覧と内容も読み直します">
-                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72C;"/><TextBlock Style="{StaticResource TbLabel}" Text="更新"/></StackPanel>
+                            ToolTip="{l:T '最新の状態に更新 (F5) — コミット一覧・ローカル変更に加えて、プルリクエスト / Issue を表示中ならその一覧と内容も読み直します'}">
+                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72C;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T '更新'}"/></StackPanel>
                     </Button>
                 </StackPanel>
             </DockPanel>
@@ -319,9 +319,9 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="BannerShowConflicts" Style="{StaticResource AccentButton}" Content="{l:T コンフリクトを解決}" Click="OnShowConflicts" Margin="0,0,6,0"
                             ToolTip="{l:Tip コンフリクト}"/>
-                    <Button x:Name="BannerContinue" Style="{StaticResource FlatButton}" Content="続行" Click="OnContinueOp" Margin="0,0,6,0"/>
-                    <Button x:Name="BannerAbort" Style="{StaticResource FlatButton}" Content="中止" Click="OnAbortOp"
-                            ToolTip="進行中の操作をやめて、始める前の状態に戻します"/>
+                    <Button x:Name="BannerContinue" Style="{StaticResource FlatButton}" Content="{l:T '続行'}" Click="OnContinueOp" Margin="0,0,6,0"/>
+                    <Button x:Name="BannerAbort" Style="{StaticResource FlatButton}" Content="{l:T '中止'}" Click="OnAbortOp"
+                            ToolTip="{l:T '進行中の操作をやめて、始める前の状態に戻します'}"/>
                 </StackPanel>
                 <TextBlock x:Name="BannerText" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </DockPanel>
@@ -339,16 +339,16 @@
             <DockPanel x:Name="SidebarPanel" Grid.Column="0" Background="{StaticResource Bg1}">
                 <DockPanel DockPanel.Dock="Top" Margin="8,8,4,6">
                     <Button DockPanel.Dock="Right" Style="{StaticResource RailButton}" Width="26" Height="26" Margin="2,0,0,0"
-                            Click="OnCollapseSidebar" ToolTip="サイドバーを折りたたむ (Ctrl+B)">
+                            Click="OnCollapseSidebar" ToolTip="{l:T 'サイドバーを折りたたむ (Ctrl+B)'}">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE76B;" FontSize="10" Foreground="{StaticResource TextDim}"/>
                     </Button>
                     <!-- プルリクエスト / Issue の検索欄と同じ: 入力で絞り込み、入力があるときだけ「×」、Esc でクリア -->
                     <Grid>
-                        <TextBox x:Name="FilterBox" Tag="フィルター" ToolTip="ブランチ・タグ・スタッシュ・ワークツリーを名前で絞り込み (Esc でクリア)" Padding="5,3,26,3"
+                        <TextBox x:Name="FilterBox" Tag="{l:T 'フィルター'}" ToolTip="{l:T 'ブランチ・タグ・スタッシュ・ワークツリーを名前で絞り込み (Esc でクリア)'}" Padding="5,3,26,3"
                                  TextChanged="OnFilterChanged" PreviewKeyDown="OnFilterKeyDown"/>
                         <Button x:Name="FilterClear" Style="{StaticResource LinkButton}" Padding="5,3" Margin="0,0,2,0" Cursor="Hand"
                                 HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" Click="OnFilterClear"
-                                ToolTip="フィルターをクリア (Esc)" Focusable="False">
+                                ToolTip="{l:T 'フィルターをクリア (Esc)'}" Focusable="False">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource TextDim}"/>
                         </Button>
                     </Grid>
@@ -361,7 +361,7 @@
                                 <TextBlock x:Name="ChangesCount" FontSize="11" Foreground="White" HorizontalAlignment="Center"/>
                             </Border>
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" FontSize="13" Margin="0,0,8,0"/>
-                            <TextBlock Text="ローカル変更" VerticalAlignment="Center" ToolTip="{l:Tip ステージ, Extra='まだコミットしていない変更 (Ctrl+1)'}"/>
+                            <TextBlock Text="{l:T 'ローカル変更'}" VerticalAlignment="Center" ToolTip="{l:Tip ステージ, Extra='まだコミットしていない変更 (Ctrl+1)'}"/>
                         </DockPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavHistory" Style="{StaticResource NavItem}" Checked="OnNavChanged" IsChecked="True">
@@ -375,19 +375,19 @@
                         <DockPanel>
                             <Path Data="{StaticResource Icon.Merge}" Stroke="{StaticResource Text}" StrokeThickness="1.3" Width="13" Height="13"
                                   Stretch="Uniform" Margin="1,0,9,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="{l:T プルリクエスト}" VerticalAlignment="Center" ToolTip="{l:Tip プルリクエスト, Extra='GitHub のプルリクエスト (Ctrl+3)'}"/>
+                            <TextBlock Text="{l:T プルリクエスト, En='Pull requests'}" VerticalAlignment="Center" ToolTip="{l:Tip プルリクエスト, Extra='GitHub のプルリクエスト (Ctrl+3)'}"/>
                         </DockPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavIssues" Style="{StaticResource NavItem}" Checked="OnNavChanged" Visibility="Collapsed">
                         <DockPanel>
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="13" Margin="0,0,8,0"/>
-                            <TextBlock Text="Issue" VerticalAlignment="Center" ToolTip="{l:Tip Issue, Extra='GitHub の Issue (Ctrl+4)'}"/>
+                            <TextBlock Text="{l:T Issue, En='Issues'}" VerticalAlignment="Center" ToolTip="{l:Tip Issue, Extra='GitHub の Issue (Ctrl+4)'}"/>
                         </DockPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavFiles" Style="{StaticResource NavItem}" Checked="OnNavChanged">
                         <DockPanel>
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="13" Margin="0,0,8,0"/>
-                            <TextBlock Text="ファイル" VerticalAlignment="Center" ToolTip="リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)"/>
+                            <TextBlock Text="{l:T 'ファイル'}" VerticalAlignment="Center" ToolTip="{l:T 'リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)'}"/>
                         </DockPanel>
                     </RadioButton>
                 </StackPanel>
@@ -403,7 +403,7 @@
             <DockPanel x:Name="SideRail" Grid.Column="0" Background="{StaticResource Bg1}" Visibility="Collapsed">
                 <Border DockPanel.Dock="Right" Width="1" Background="{StaticResource BorderBrush}"/>
                 <StackPanel Margin="0,6,0,0">
-                    <Button Style="{StaticResource RailButton}" Click="OnExpandSidebar" ToolTip="サイドバーを開く (Ctrl+B)">
+                    <Button Style="{StaticResource RailButton}" Click="OnExpandSidebar" ToolTip="{l:T 'サイドバーを開く (Ctrl+B)'}">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="11" Foreground="{StaticResource TextDim}"/>
                     </Button>
                     <Button Style="{StaticResource RailButton}" Click="OnRailQuickLaunch" ToolTip="{l:T 'クイック起動 (Ctrl+P)'}">
@@ -434,7 +434,7 @@
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="14"/>
                         </RadioButton>
                         <RadioButton Style="{StaticResource RailRadio}" IsChecked="{Binding IsChecked, ElementName=NavFiles}"
-                                     ToolTip="ファイル — リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)">
+                                     ToolTip="{l:T 'ファイル — リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)'}">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="14"/>
                         </RadioButton>
                     </StackPanel>
@@ -475,7 +475,7 @@
                                      TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"/>
                             <Button x:Name="SearchClear" Style="{StaticResource LinkButton}" Padding="5,3" Margin="0,0,2,0" Cursor="Hand"
                                     HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" Click="OnSearchClear"
-                                    ToolTip="検索をクリア (Esc)" Focusable="False">
+                                    ToolTip="{l:T '検索をクリア (Esc)'}" Focusable="False">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource TextDim}"/>
                             </Button>
                         </Grid>
@@ -488,7 +488,7 @@
                     <ListView.ContextMenu><ContextMenu/></ListView.ContextMenu>
                     <ListView.View>
                         <GridView AllowsColumnReorder="False">
-                            <GridViewColumn x:Name="MessageColumn" Header="グラフ / メッセージ" Width="720">
+                            <GridViewColumn x:Name="MessageColumn" Header="{l:T 'グラフ / メッセージ'}" Width="720">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel Height="24" Margin="-6,0,0,0">
@@ -511,14 +511,14 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn x:Name="AuthorColumn" Header="作者" Width="140">
+                            <GridViewColumn x:Name="AuthorColumn" Header="{l:T '作者'}" Width="140">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Author}" Foreground="{StaticResource TextDim}" ToolTip="{Binding Author}"/>
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn x:Name="DateColumn" Header="日時" Width="122">
+                            <GridViewColumn x:Name="DateColumn" Header="{l:T '日時'}" Width="122">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding DateText}" Foreground="{StaticResource TextDim}"/>
@@ -556,24 +556,24 @@
                                     </Grid.RowDefinitions>
                                     <TextBlock Grid.Row="0" Text="SHA" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="0,1"/>
                                     <TextBox Grid.Row="0" Grid.Column="1" x:Name="DetailSha" Style="{StaticResource ReadOnlyText}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Margin="0,1"/>
-                                    <TextBlock Grid.Row="1" Text="作者" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="0,1"/>
+                                    <TextBlock Grid.Row="1" Text="{l:T '作者'}" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="0,1"/>
                                     <!-- 作者: 名前のクリックでその作者で絞り込み。メールアドレスは「…」のクリックで表示 -->
                                     <WrapPanel Grid.Row="1" Grid.Column="1" Margin="0,1" VerticalAlignment="Center">
                                         <Button x:Name="DetailAuthorName" Style="{StaticResource LinkButton}" Padding="0" FontSize="12"
-                                                Click="OnDetailAuthorClick" ToolTip="この作者のコミットで絞り込む"/>
+                                                Click="OnDetailAuthorClick" ToolTip="{l:T 'この作者のコミットで絞り込む'}"/>
                                         <TextBox x:Name="DetailAuthorEmail" Style="{StaticResource ReadOnlyText}" FontSize="12" Foreground="{StaticResource TextDim}"
                                                  Visibility="Collapsed" VerticalAlignment="Center" Margin="6,0,0,0"/>
                                         <Button x:Name="DetailEmailToggle" Style="{StaticResource LinkButton}" Padding="4,0" Margin="4,0,0,0" FontSize="11"
-                                                Click="OnDetailEmailToggle" ToolTip="メールアドレスを表示">
+                                                Click="OnDetailEmailToggle" ToolTip="{l:T 'メールアドレスを表示'}">
                                             <TextBlock x:Name="DetailEmailToggleText" Text="&lt;…&gt;" Foreground="{StaticResource TextDim}"/>
                                         </Button>
                                         <TextBlock x:Name="DetailCommitter" FontSize="12" Foreground="{StaticResource TextDim}" Margin="8,0,0,0"
                                                    VerticalAlignment="Center" Visibility="Collapsed"/>
                                     </WrapPanel>
-                                    <TextBlock Grid.Row="2" Text="日時" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="0,1"/>
+                                    <TextBlock Grid.Row="2" Text="{l:T '日時'}" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="0,1"/>
                                     <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DetailDate" FontSize="12" Margin="0,1" Cursor="Hand" Background="Transparent"
                                                HorizontalAlignment="Left" MouseLeftButtonUp="OnDetailDateClick"/>
-                                    <TextBlock Grid.Row="3" Text="親" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="0,1"/>
+                                    <TextBlock Grid.Row="3" Text="{l:T '親'}" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="0,1"/>
                                     <ItemsControl Grid.Row="3" Grid.Column="1" x:Name="DetailParents" Margin="-4,0,0,0">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
@@ -590,7 +590,7 @@
                             </StackPanel>
                         </ScrollViewer>
                         <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Padding="12,4" Background="{StaticResource Bg2}">
-                            <TextBlock x:Name="DetailFilesHeader" Style="{StaticResource SectionHeader}" Text="変更されたファイル"/>
+                            <TextBlock x:Name="DetailFilesHeader" Style="{StaticResource SectionHeader}" Text="{l:T '変更されたファイル'}"/>
                         </Border>
                         <ListBox x:Name="CommitFiles" ItemTemplateSelector="{StaticResource FileRowSelector}" SelectionChanged="OnCommitFileSelected" KeyDown="OnCommitFilesKeyDown"
                                  ContextMenuOpening="OnCommitFileContextMenu">
@@ -630,8 +630,8 @@
                     <Border Grid.Row="0" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,4">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{l:T 'すべてステージ ↓'}" ToolTip="{l:Tip ステージ, Extra='すべての変更をステージします'}" Click="OnStageAll" FontSize="11.5"/>
-                            <Button x:Name="PathModeButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="表示 ▾" FontSize="11.5" Margin="0,0,10,0"
-                                    Click="OnPathModeMenu" ToolTip="ファイル名の表示方法 (ファイル名の後ろにフォルダ / リポジトリのルートからのパス)"/>
+                            <Button x:Name="PathModeButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{l:T '表示 ▾'}" FontSize="11.5" Margin="0,0,10,0"
+                                    Click="OnPathModeMenu" ToolTip="{l:T 'ファイル名の表示方法 (ファイル名の後ろにフォルダ / リポジトリのルートからのパス)'}"/>
                             <TextBlock x:Name="UnstagedHeader" Style="{StaticResource SectionHeader}" Text="{l:T 未ステージ}"/>
                         </DockPanel>
                     </Border>
@@ -645,7 +645,7 @@
 
                     <Border Grid.Row="3" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Padding="10,4">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="すべて戻す ↑" ToolTip="{l:Tip ステージ解除, Extra='すべてのファイルをステージから外します'}" Click="OnUnstageAll" FontSize="11.5"/>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{l:T 'すべて戻す ↑'}" ToolTip="{l:Tip ステージ解除, Extra='すべてのファイルをステージから外します'}" Click="OnUnstageAll" FontSize="11.5"/>
                             <TextBlock x:Name="StagedHeader" Style="{StaticResource SectionHeader}" Text="{l:T ステージ済み}"/>
                         </DockPanel>
                     </Border>
@@ -664,11 +664,11 @@
                                            FontSize="10.5" Foreground="{StaticResource TextDim}" IsHitTestVisible="False"
                                            FontFamily="{StaticResource MonoFont}"/>
                             </Grid>
-                            <TextBox x:Name="CommitDescription" Tag="詳細な説明 (任意)" Height="72" AcceptsReturn="True" TextWrapping="Wrap"
+                            <TextBox x:Name="CommitDescription" Tag="{l:T '詳細な説明 (任意)'}" Height="72" AcceptsReturn="True" TextWrapping="Wrap"
                                      VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" PreviewKeyDown="OnCommitBoxKeyDown"/>
                             <!-- コミットの作成者 (このリポジトリで使うアカウント。アカウントが複数あれば、このコミットだけ別のアカウントにできる) -->
                             <DockPanel x:Name="CommitAuthorRow" Margin="0,8,0,0" Visibility="Collapsed">
-                                <TextBlock Text="作成者" Foreground="{StaticResource TextDim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="{l:T '作成者'}" Foreground="{StaticResource TextDim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <Button x:Name="CommitAuthorButton" Style="{StaticResource LinkButton}" Click="OnCommitAuthorClick" HorizontalAlignment="Left"
                                         HorizontalContentAlignment="Left"/>
                             </DockPanel>

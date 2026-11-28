@@ -17,9 +17,9 @@ public static class FileModePicker
 
     public static readonly IReadOnlyList<Mode> Modes = new[]
     {
-        new Mode("name", "ファイル名を先に", "ファイル名の後ろに、薄い色でフォルダを表示"),
-        new Mode("full", "パスで表示", "リポジトリのルートからのパスをそのまま表示"),
-        new Mode("tree", "フォルダのツリー", "フォルダごとにまとめ、フォルダ単位でステージ"),
+        new Mode("name", L("ファイル名を先に"), L("ファイル名の後ろに、薄い色でフォルダを表示")),
+        new Mode("full", L("パスで表示"), L("リポジトリのルートからのパスをそのまま表示")),
+        new Mode("tree", L("フォルダのツリー"), L("フォルダごとにまとめ、フォルダ単位でステージ")),
     };
 
     /// <summary>プレビューに並べるファイル (同じ 3 つを、表示方法ごとに並べ替えて見せる)。</summary>

@@ -28,7 +28,7 @@ public sealed partial class RepoTab : INotifyPropertyChanged
 
     public RepoView? View { get; }
     public bool IsEmpty => View == null;
-    public string Name => View?.Repo.Name ?? "新しいタブ";
+    public string Name => View?.Repo.Name ?? L("新しいタブ");
     public string Path => View?.Repo.Root ?? "";
     public string Glyph => IsEmpty ? "" : "";
 
@@ -143,7 +143,7 @@ public partial class MainWindow : Window
                 await OfferInitAsync(paths[i]);
                 if (App.ScreenshotDialog == "init" && !App.TestRunDialog) { Close(); return; }
             }
-            else if (fromArgs) MessageDialog.Show(this, "リポジトリを開く", $"フォルダが見つかりません:\n{paths[i]}");
+            else if (fromArgs) MessageDialog.Show(this, L("リポジトリを開く"), L($"フォルダが見つかりません:\n{paths[i]}"));
         }
         if (!fromArgs || App.TestMode) RestoreGroups();
         if (_tabs.Count > 0)
@@ -176,7 +176,7 @@ public partial class MainWindow : Window
         {
             // Git リポジトリではないフォルダ: その場で初期化できるようにする
             if (showErrors && Directory.Exists(path)) return await OfferInitAsync(path);
-            if (showErrors) MessageDialog.Show(this, "リポジトリを開く", $"フォルダが見つかりません:\n{path}");
+            if (showErrors) MessageDialog.Show(this, L("リポジトリを開く"), L($"フォルダが見つかりません:\n{path}"));
             return false;
         }
         existing = _tabs.FirstOrDefault(t => !t.IsEmpty && string.Equals(t.Path, repo.Root, StringComparison.OrdinalIgnoreCase));
@@ -398,7 +398,7 @@ public partial class MainWindow : Window
     {
         bool max = WindowState == WindowState.Maximized;
         MaxGlyph.Text = max ? "" : "";
-        MaxButton.ToolTip = max ? "元に戻す" : "最大化";
+        MaxButton.ToolTip = max ? L("元に戻す") : L("最大化");
         var o = max ? NativeMethods.MaximizedOverhang(this) : 0;
         RootFrame.Margin = new Thickness(o);
         RootFrame.BorderThickness = new Thickness(max ? 0 : 1);
@@ -519,26 +519,26 @@ public partial class MainWindow : Window
     {
         var rows = new (string Key, string What)[]
         {
-            ("Ctrl+P", "クイック起動 (ブランチ・コマンド・コミットを検索して実行)"),
-            ("Ctrl+O / Ctrl+T / Ctrl+W", "リポジトリを開く / 新しいタブ / タブを閉じる"),
-            ("Ctrl+Tab / Ctrl+Shift+Tab", "次 / 前のタブ"),
-            ("Ctrl+1 / Ctrl+2", "ローカル変更 / すべてのコミット"),
-            ("Ctrl+3 / Ctrl+4 / Ctrl+5", "プルリクエスト / Issue / ファイル"),
-            ("Ctrl+L / Ctrl+B", "レイアウト切替 / サイドバーの折りたたみ"),
-            ("Ctrl+F", "コミットを検索 (Enter: 次、Shift+Enter: 前)"),
-            ("J / K", "コミット一覧で下 / 上へ"),
-            ("Alt+↓ / Alt+↑", "差分で次 / 前のハンクへ"),
-            ("Ctrl+Shift+F / L / P", "フェッチ / プル / プッシュ"),
-            ("Ctrl+Shift+S / B", "スタッシュ / ブランチ作成"),
-            ("Enter / Space", "ファイル一覧でステージ・ステージ解除"),
-            ("Delete", "未ステージのファイルの変更を破棄"),
-            (Views.SubmitKey.Gesture, "コミット・コメントの送信 (入力中。設定で Ctrl+Enter / Enter を選べます)"),
-            ("Ctrl+Enter", "ダイアログの OK (複数行の入力欄でも)"),
-            ("Ctrl+C", "差分で選択した行をコピー"),
-            ("F5 / Ctrl+R", "更新 (プルリクエスト / Issue の一覧と表示中の内容も)"),
-            ("F1", "この一覧"),
+            ("Ctrl+P", L("クイック起動 (ブランチ・コマンド・コミットを検索して実行)")),
+            ("Ctrl+O / Ctrl+T / Ctrl+W", L("リポジトリを開く / 新しいタブ / タブを閉じる")),
+            ("Ctrl+Tab / Ctrl+Shift+Tab", L("次 / 前のタブ")),
+            ("Ctrl+1 / Ctrl+2", L("ローカル変更 / すべてのコミット")),
+            ("Ctrl+3 / Ctrl+4 / Ctrl+5", L("プルリクエスト / Issue / ファイル")),
+            ("Ctrl+L / Ctrl+B", L("レイアウト切替 / サイドバーの折りたたみ")),
+            ("Ctrl+F", L("コミットを検索 (Enter: 次、Shift+Enter: 前)")),
+            ("J / K", L("コミット一覧で下 / 上へ")),
+            ("Alt+↓ / Alt+↑", L("差分で次 / 前のハンクへ")),
+            ("Ctrl+Shift+F / L / P", L("フェッチ / プル / プッシュ")),
+            ("Ctrl+Shift+S / B", L("スタッシュ / ブランチ作成")),
+            ("Enter / Space", L("ファイル一覧でステージ・ステージ解除")),
+            ("Delete", L("未ステージのファイルの変更を破棄")),
+            (Views.SubmitKey.Gesture, L("コミット・コメントの送信 (入力中。設定で Ctrl+Enter / Enter を選べます)")),
+            ("Ctrl+Enter", L("ダイアログの OK (複数行の入力欄でも)")),
+            ("Ctrl+C", L("差分で選択した行をコピー")),
+            ("F5 / Ctrl+R", L("更新 (プルリクエスト / Issue の一覧と表示中の内容も)")),
+            ("F1", L("この一覧")),
         };
-        var d = new PromptDialog(this, "キーボードショートカット", "閉じる", width: 560);
+        var d = new PromptDialog(this, L("キーボードショートカット"), L("閉じる"), width: 560);
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -569,42 +569,42 @@ public partial class MainWindow : Window
 
         QuickItem Cmd(string title, string keywords, string glyph, Func<Task> run, string shortcut = "") => new()
         {
-            Group = "コマンド", Title = Terms.T(title), Keywords = title + " " + keywords, Glyph = glyph,
+            Group = L("コマンド"), Title = Terms.T(title), Keywords = title + " " + keywords, Glyph = glyph,
             Shortcut = shortcut, IsCommand = true, Run = run,
         };
-        items.Add(Cmd("レイアウトを切り替え (上下 / 3カラム)", "layout columns", "", () => { ToggleLayout(); return Task.CompletedTask; }, "Ctrl+L"));
-        items.Add(Cmd("サイドバーの表示を切り替え", "sidebar collapse", "", () => { ToggleSidebar(); return Task.CompletedTask; }, "Ctrl+B"));
+        items.Add(Cmd(L("レイアウトを切り替え (上下 / 3カラム)"), "layout columns", "", () => { ToggleLayout(); return Task.CompletedTask; }, "Ctrl+L"));
+        items.Add(Cmd(L("サイドバーの表示を切り替え"), "sidebar collapse", "", () => { ToggleSidebar(); return Task.CompletedTask; }, "Ctrl+B"));
         if (NotificationsEnabled)
-            items.Add(Cmd($"通知を開く (GitHub の返信・メンション{(_notif.UnreadCount > 0 ? $"、未読 {_notif.UnreadCount} 件" : "")})", "notifications mention reply bell tsuuchi",
+            items.Add(Cmd(L($"通知を開く (GitHub の返信・メンション{(_notif.UnreadCount > 0 ? L($"、未読 {_notif.UnreadCount} 件") : "")})"), "notifications mention reply bell tsuuchi",
                 "\uEA8F", async () => { ShowNotifPanel(); await RefreshNotificationsAsync(); await LoadNotifCommentsAsync(); }));
-        items.Add(Cmd("新しいタブ", "new tab", "", () => { NewTab(); return Task.CompletedTask; }, "Ctrl+T"));
-        items.Add(Cmd("キーボードショートカット一覧", "keyboard shortcuts help keys", "", () => { ShowShortcuts(); return Task.CompletedTask; }, "F1"));
-        items.Add(Cmd("リポジトリを開く…", "open repository folder", "", BrowseAndOpenAsync, "Ctrl+O"));
-        items.Add(Cmd("GitHub のアカウント: 既定の変更・追加・ログアウト…", "github account gh auth login switch user", "", () => ManageGitHubAccountsAsync()));
-        items.Add(Cmd(_settings.FilePathMode == "full" ? "ファイルの表示: ファイル名の後ろにフォルダ" : "ファイルの表示: リポジトリのルートからのパス",
+        items.Add(Cmd(L("新しいタブ"), "new tab", "", () => { NewTab(); return Task.CompletedTask; }, "Ctrl+T"));
+        items.Add(Cmd(L("キーボードショートカット一覧"), "keyboard shortcuts help keys", "", () => { ShowShortcuts(); return Task.CompletedTask; }, "F1"));
+        items.Add(Cmd(L("リポジトリを開く…"), "open repository folder", "", BrowseAndOpenAsync, "Ctrl+O"));
+        items.Add(Cmd(L("GitHub のアカウント: 既定の変更・追加・ログアウト…"), "github account gh auth login switch user", "", () => ManageGitHubAccountsAsync()));
+        items.Add(Cmd(_settings.FilePathMode == "full" ? L("ファイルの表示: ファイル名の後ろにフォルダ") : L("ファイルの表示: リポジトリのルートからのパス"),
             "file path name folder display", "", () => { SetFilePathMode(_settings.FilePathMode == "full" ? "name" : "full"); return Task.CompletedTask; }));
         if (_active?.View is { } av)
-            items.Add(Cmd("リモートを設定 (GitHub に作成 / 既存を選ぶ / URL)…", "remote github gh repo create add origin", "", () => av.SetupRemoteAsync()));
-        items.Add(Cmd("リポジトリをクローン…", "clone", "", () => { OnCloneClick(this, new RoutedEventArgs()); return Task.CompletedTask; }));
-        items.Add(Cmd("設定 (テーマ・Git 用語・自動フェッチ・送信キー)…", "settings theme dark light terms enter submit", "", () => { OnSettingsClick(this, new RoutedEventArgs()); return Task.CompletedTask; }));
+            items.Add(Cmd(L("リモートを設定 (GitHub に作成 / 既存を選ぶ / URL)…"), "remote github gh repo create add origin", "", () => av.SetupRemoteAsync()));
+        items.Add(Cmd(L("リポジトリをクローン…"), "clone", "", () => { OnCloneClick(this, new RoutedEventArgs()); return Task.CompletedTask; }));
+        items.Add(Cmd(L("設定 (テーマ・Git 用語・自動フェッチ・送信キー)…"), "settings theme dark light terms enter submit", "", () => { OnSettingsClick(this, new RoutedEventArgs()); return Task.CompletedTask; }));
         if (_active != null)
-            items.Add(Cmd("タブを閉じる", "close tab", "", () => { if (_active != null) CloseTab(_active); return Task.CompletedTask; }, "Ctrl+W"));
+            items.Add(Cmd(L("タブを閉じる"), "close tab", "", () => { if (_active != null) CloseTab(_active); return Task.CompletedTask; }, "Ctrl+W"));
 
         foreach (var t in _tabs.Where(t => t != _active && !t.IsEmpty))
         {
             var tab = t;
-            items.Add(new QuickItem { Group = "タブ", Title = tab.Name, Desc = tab.Path, Glyph = "", Run = () => { Activate(tab); return Task.CompletedTask; } });
+            items.Add(new QuickItem { Group = L("タブ"), Title = tab.Name, Desc = tab.Path, Glyph = "", Run = () => { Activate(tab); return Task.CompletedTask; } });
         }
         foreach (var p in _settings.RecentRepos.Where(p => Directory.Exists(p) && !_tabs.Any(t => string.Equals(t.Path, p, StringComparison.OrdinalIgnoreCase))))
         {
             var path = p;
-            items.Add(new QuickItem { Group = "最近使ったリポジトリ", Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
+            items.Add(new QuickItem { Group = L("最近使ったリポジトリ"), Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
         }
         foreach (var p in FolderRepos().Where(p => !_settings.RecentRepos.Contains(p, StringComparer.OrdinalIgnoreCase)
                      && !_tabs.Any(t => string.Equals(t.Path, p, StringComparison.OrdinalIgnoreCase))))
         {
             var path = p;
-            items.Add(new QuickItem { Group = "フォルダのリポジトリ", Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
+            items.Add(new QuickItem { Group = L("フォルダのリポジトリ"), Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
         }
         _active?.View?.SetWebHidden(true);
         Quick.Open(items, query);
@@ -612,15 +612,18 @@ public partial class MainWindow : Window
 
     private static readonly (int Minutes, string Label)[] AutoFetchOptions =
     {
-        (0, "オフ"), (1, "1 分ごと"), (5, "5 分ごと"), (10, "10 分ごと"), (30, "30 分ごと"),
+        (0, L("オフ")), (1, L("1 分ごと")), (5, L("5 分ごと")), (10, L("10 分ごと")), (30, L("30 分ごと")),
     };
 
     private void OnSettingsClick(object sender, RoutedEventArgs e)
     {
-        var d = CreateSettingsDialog(out var theme, out var terms, out var combo, out var submit, out var applyAccounts);
+        var d = CreateSettingsDialog(out var language, out var theme, out var terms, out var combo, out var submit, out var applyAccounts);
         if (d.ShowDialog() != true) return;
 
         applyAccounts();
+        var newLanguage = language() == 1 ? "en" : "ja";
+        bool languageChanged = newLanguage != (Loc.English ? "en" : "ja");
+        _settings.Language = newLanguage;
 
         _settings.AutoFetchMinutes = AutoFetchOptions[Math.Max(0, combo.SelectedIndex)].Minutes;
         foreach (var t in _tabs) t.View?.SetAutoFetch(_settings.AutoFetchMinutes);
@@ -630,6 +633,16 @@ public partial class MainWindow : Window
 
         var newTheme = theme() == 1 ? "Light" : "Dark";
         var newEnglish = terms() == 0;
+        if (languageChanged)
+        {
+            // 文言は起動時に決まるので、言語の変更は再起動して反映する
+            _settings.Theme = newTheme;
+            _settings.GitTermsEnglish = newEnglish;
+            _settings.Save();
+            if (PromptDialog.Confirm(this, L("言語を変更"), L("言語の変更は、Edamichi を再起動すると反映されます。今すぐ再起動しますか？"), L("再起動")))
+                Restart();
+            return;
+        }
         if (newTheme != _settings.Theme || newEnglish != _settings.GitTermsEnglish)
         {
             _settings.Theme = newTheme;
@@ -647,9 +660,9 @@ public partial class MainWindow : Window
     /// 設定画面。左のページ (表示 / フェッチ・プル / 入力 / マージ・リベース / GitHub / ツール) を選んで、右に中身を出す。
     /// applyAccounts は「保存」のときに呼ぶ (テーマ・用語・送信キー・自動フェッチの間隔以外の設定をまとめて反映)。
     /// </summary>
-    private PromptDialog CreateSettingsDialog(out Func<int> theme, out Func<int> terms, out ComboBox combo, out Func<int> submit, out Action applyAccounts)
+    private PromptDialog CreateSettingsDialog(out Func<int> language, out Func<int> theme, out Func<int> terms, out ComboBox combo, out Func<int> submit, out Action applyAccounts)
     {
-        var d = new PromptDialog(this, "設定", "保存", width: 780);
+        var d = new PromptDialog(this, L("設定"), L("保存"), width: 780);
         d.Body.Margin = new Thickness(0);
 
         var layout = new Grid { Height = 560 };
@@ -697,44 +710,61 @@ public partial class MainWindow : Window
         void Heading(string text) => d.AddText(text).FontWeight = FontWeights.SemiBold;
 
         // ---- 表示
-        Page("表示", "\uE790");
-        Heading("テーマ");
+        Page(L("表示"), "\uE790");
+        // 言語の名前は、どちらの言語の画面でもそのまま見せる (translate: false)
+        Heading("言語 / Language");
+        language = d.AddRadios(new[]
+        {
+            ("日本語", "Japanese"),
+            ("English", "英語"),
+        }, Loc.English ? 1 : 0, translate: false);
+        d.AddText(L("変更は再起動すると反映されます。"), dim: true);
+        Heading(L("テーマ"));
         theme = d.AddRadios(new[]
         {
-            ("ダーク", "既定のテーマ"),
-            ("ライト", "明るい背景のテーマ"),
+            (L("ダーク"), L("既定のテーマ")),
+            (L("ライト"), L("明るい背景のテーマ")),
         }, _settings.Theme == "Light" ? 1 : 0);
-        Heading("Git 用語の表示");
-        // ここは表示言語に関係なく両方の表記をそのまま見せる (translate: false)
-        terms = d.AddRadios(new[]
+        if (Loc.English)
         {
-            ("英語", "Commit, Push, Branch, Merge … (それ以外の文言は日本語)"),
-            ("日本語", "コミット, プッシュ, ブランチ, マージ …"),
-        }, _settings.GitTermsEnglish ? 0 : 1, translate: false);
-        d.AddText("どちらの表示でも、Git 用語にマウスを合わせると簡単な説明が出ます。", dim: true);
-        Heading("変更ファイルの表示");
-        d.AddText("ローカル変更とコミットの変更ファイルの一覧で、ファイルをどう並べるか。ファイル一覧の「表示 ▾」からも切り替えられます。", dim: true);
+            // 英語の画面では Git 用語も英語 (カタカナ表記は日本語の画面だけ)
+            var keep = _settings.GitTermsEnglish ? 0 : 1;
+            terms = () => keep;
+        }
+        else
+        {
+            Heading(L("Git 用語の表示"));
+            // ここは表示言語に関係なく両方の表記をそのまま見せる (translate: false)
+            terms = d.AddRadios(new[]
+            {
+                (L("英語"), L("Commit, Push, Branch, Merge … (それ以外の文言は日本語)")),
+                (L("日本語"), L("コミット, プッシュ, ブランチ, マージ …")),
+            }, _settings.GitTermsEnglish ? 0 : 1, translate: false);
+            d.AddText(L("どちらの表示でも、Git 用語にマウスを合わせると簡単な説明が出ます。"), dim: true);
+        }
+        Heading(L("変更ファイルの表示"));
+        d.AddText(L("ローカル変更とコミットの変更ファイルの一覧で、ファイルをどう並べるか。ファイル一覧の「表示 ▾」からも切り替えられます。"), dim: true);
         var (pathCards, pathMode) = Views.FileModePicker.Cards(_settings.FilePathMode, this);
         d.AddElement(pathCards);
-        Heading("タイトルバー");
-        var quickBar = d.AddCheckBox("クイック起動の入力欄を表示する", _settings.ShowQuickLaunchBar,
-            "タイトルバーの「クイック起動」の欄です。表示しないときも Ctrl+P (サイドバーを折りたたんでいるときはアイコン) で開けます。");
+        Heading(L("タイトルバー"));
+        var quickBar = d.AddCheckBox(L("クイック起動の入力欄を表示する"), _settings.ShowQuickLaunchBar,
+            L("タイトルバーの「クイック起動」の欄です。表示しないときも Ctrl+P (サイドバーを折りたたんでいるときはアイコン) で開けます。"));
 
         // ---- リポジトリのフォルダ
-        Page("リポジトリのフォルダ", "");
-        d.AddText("Git リポジトリをまとめて置いているフォルダです。新しいタブ (Ctrl+T) とクイック起動 (Ctrl+P) で、この中のリポジトリを一覧から開けます。"
-                  + $"フォルダの中は {Git.RepoScanner.DefaultDepth} 階層まで探します。", dim: true);
+        Page(L("リポジトリのフォルダ"), "");
+        d.AddText(L("Git リポジトリをまとめて置いているフォルダです。新しいタブ (Ctrl+T) とクイック起動 (Ctrl+P) で、この中のリポジトリを一覧から開けます。")
+                  + L($"フォルダの中は {Git.RepoScanner.DefaultDepth} 階層まで探します。"), dim: true);
         var folders = _settings.RepoFolders.ToList();
         var folderList = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
         void RefreshFolders()
         {
             folderList.Children.Clear();
             if (folders.Count == 0)
-                folderList.Children.Add(new TextBlock { Text = "まだありません", Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(2, 4, 0, 4) });
+                folderList.Children.Add(new TextBlock { Text = L("まだありません"), Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(2, 4, 0, 4) });
             foreach (var f in folders.ToList())
             {
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-                var remove = new Button { Content = "外す", Style = (Style)FindResource("LinkButton"), Cursor = Cursors.Hand, Margin = new Thickness(10, 0, 0, 0), ToolTip = "一覧から外します (フォルダは消えません)" };
+                var remove = new Button { Content = L("外す"), Style = (Style)FindResource("LinkButton"), Cursor = Cursors.Hand, Margin = new Thickness(10, 0, 0, 0), ToolTip = L("一覧から外します (フォルダは消えません)") };
                 remove.Click += (_, _) => { folders.Remove(f); RefreshFolders(); };
                 DockPanel.SetDock(remove, Dock.Right);
                 row.Children.Add(remove);
@@ -749,10 +779,10 @@ public partial class MainWindow : Window
         }
         RefreshFolders();
         d.AddElement(folderList);
-        var addFolder = new Button { Content = "フォルダを追加… (複数選べます)", Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
+        var addFolder = new Button { Content = L("フォルダを追加… (複数選べます)"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
         addFolder.Click += (_, _) =>
         {
-            var dlg = new OpenFolderDialog { Title = "Git リポジトリが入っているフォルダを選択 (複数選べます)", Multiselect = true };
+            var dlg = new OpenFolderDialog { Title = L("Git リポジトリが入っているフォルダを選択 (複数選べます)"), Multiselect = true };
             if (dlg.ShowDialog(d) != true) return;
             foreach (var f in dlg.FolderNames.Select(f => f.TrimEnd('\\')))
                 if (!folders.Contains(f, StringComparer.OrdinalIgnoreCase)) folders.Add(f);
@@ -761,44 +791,44 @@ public partial class MainWindow : Window
         d.AddElement(addFolder);
 
         // ---- フェッチ・プル
-        Page("フェッチ・プル", "\uE895");
-        var current = AutoFetchOptions.FirstOrDefault(o => o.Minutes == _settings.AutoFetchMinutes).Label ?? "5 分ごと";
-        combo = d.AddCombo("自動フェッチの間隔", AutoFetchOptions.Select(o => o.Label), current);
+        Page(L("フェッチ・プル"), "\uE895");
+        var current = AutoFetchOptions.FirstOrDefault(o => o.Minutes == _settings.AutoFetchMinutes).Label ?? L("5 分ごと");
+        combo = d.AddCombo(L("自動フェッチの間隔"), AutoFetchOptions.Select(o => o.Label), current);
         combo.Margin = new Thickness(0, 0, 0, 6);
-        d.AddText("チェックアウト中のブランチの追跡先 (例: origin/main) を定期的にフェッチし、"
-                  + "プルできるコミット数 (↓) とグラフを最新に保ちます。資格情報の入力画面は出さず、失敗したときはステータスバーに表示します。", dim: true);
-        Heading("自動フェッチの対象");
+        d.AddText(L("チェックアウト中のブランチの追跡先 (例: origin/main) を定期的にフェッチし、")
+                  + L("プルできるコミット数 (↓) とグラフを最新に保ちます。資格情報の入力画面は出さず、失敗したときはステータスバーに表示します。"), dim: true);
+        Heading(L("自動フェッチの対象"));
         var scope = d.AddRadios(new[]
         {
-            ("開いているすべてのタブ", "裏のタブも定期的にフェッチします。タブを切り替えたときには、すでに最新です"),
-            ("表示中のタブだけ", "裏のタブはフェッチしません (通信と負荷を減らす)。タブを表示したとき、間隔を過ぎていればその場でフェッチします"),
+            (L("開いているすべてのタブ"), L("裏のタブも定期的にフェッチします。タブを切り替えたときには、すでに最新です")),
+            (L("表示中のタブだけ"), L("裏のタブはフェッチしません (通信と負荷を減らす)。タブを表示したとき、間隔を過ぎていればその場でフェッチします")),
         }, _settings.AutoFetchAllTabs ? 0 : 1);
-        d.AddText("プルリクエスト / Issue を表示中は、その一覧と内容も同じ間隔で更新します (Edamichi に戻ってきたときにも更新)。", dim: true);
+        d.AddText(L("プルリクエスト / Issue を表示中は、その一覧と内容も同じ間隔で更新します (Edamichi に戻ってきたときにも更新)。"), dim: true);
 
         // ---- 入力
-        Page("入力", "\uE765");
-        Heading("コミット・コメントの送信キー");
+        Page(L("入力"), "\uE765");
+        Heading(L("コミット・コメントの送信キー"));
         submit = d.AddRadios(new[]
         {
-            ("Ctrl+Enter で送信 (既定)", "Enter は改行。コミットメッセージの概要欄で Enter を押すと説明欄へ移ります"),
-            ("Enter で送信", "改行は Shift+Enter。日本語入力の変換確定の Enter では送信しません"),
+            (L("Ctrl+Enter で送信 (既定)"), L("Enter は改行。コミットメッセージの概要欄で Enter を押すと説明欄へ移ります")),
+            (L("Enter で送信"), L("改行は Shift+Enter。日本語入力の変換確定の Enter では送信しません")),
         }, _settings.EnterToSend ? 1 : 0, translate: false);
-        d.AddText("コミットメッセージ、プルリクエスト / Issue のコメント欄、レビューのコメントで使います。ダイアログはどの欄でも Ctrl+Enter で OK です。", dim: true);
+        d.AddText(L("コミットメッセージ、プルリクエスト / Issue のコメント欄、レビューのコメントで使います。ダイアログはどの欄でも Ctrl+Enter で OK です。"), dim: true);
 
         // ---- マージ・リベース
-        Page("マージ・リベース", "\uE8AB");
-        var anim = d.AddCheckBox("結果のプレビューをアニメーションで再生する", _settings.IntegrateAnimation,
-            "取り込み・プル・リバートのダイアログで、押すと履歴がどう変わるか (どのブランチが動き、どれが変わらないか) を動きで見せます。オフにすると結果の状態だけを表示します。");
+        Page(L("マージ・リベース"), "\uE8AB");
+        var anim = d.AddCheckBox(L("結果のプレビューをアニメーションで再生する"), _settings.IntegrateAnimation,
+            L("取り込み・プル・リバートのダイアログで、押すと履歴がどう変わるか (どのブランチが動き、どれが変わらないか) を動きで見せます。オフにすると結果の状態だけを表示します。"));
 
         // ---- GitHub
         Page("GitHub", "\uE77B");
-        Heading("既定のアカウント");
+        Heading(L("既定のアカウント"));
         var applyDefaults = AddDefaultAccountCombos(d);
-        var notif = d.AddCheckBox("GitHub の通知を確認する (タイトルバーのベル)", _settings.GitHubNotifications,
-            "ログインしているアカウントごとに、自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼を GitHub の通知から確認し、未読の数をベルに出します。");
+        var notif = d.AddCheckBox(L("GitHub の通知を確認する (タイトルバーのベル)"), _settings.GitHubNotifications,
+            L("ログインしているアカウントごとに、自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼を GitHub の通知から確認し、未読の数をベルに出します。"));
         var accounts = new Button
         {
-            Content = "アカウントの管理… (既定の変更・追加・ログアウト)",
+            Content = L("アカウントの管理… (既定の変更・追加・ログアウト)"),
             Style = (Style)FindResource("FlatButton"),
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 4, 0, 10),
@@ -807,22 +837,22 @@ public partial class MainWindow : Window
         d.AddElement(accounts);
 
         // ---- ツール
-        Page("ツール・その他", "\uE90F");
-        Heading("必要なツール");
-        d.AddText("Git・GitHub CLI (gh)・WebView2 ランタイムがインストールされているかを確認し、足りなければインストールの方法を表示します。", dim: true);
+        Page(L("ツール・その他"), "\uE90F");
+        Heading(L("必要なツール"));
+        d.AddText(L("Git・GitHub CLI (gh)・WebView2 ランタイムがインストールされているかを確認し、足りなければインストールの方法を表示します。"), dim: true);
         var setup = new Button
         {
-            Content = "必要なツールを確認…",
+            Content = L("必要なツールを確認…"),
             Style = (Style)FindResource("FlatButton"),
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 14),
         };
         setup.Click += (_, _) => Dialogs.SetupGuide.Show(d, _settings);
         d.AddElement(setup);
-        Heading("設定の保存先");
+        Heading(L("設定の保存先"));
         var dir = d.AddText(Settings.Dir, dim: true, mono: true);
         Views.CopyMenu.AttachText(dir);
-        var open = new Button { Content = "フォルダを開く", Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
+        var open = new Button { Content = L("フォルダを開く"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
         open.Click += (_, _) => { try { Directory.CreateDirectory(Settings.Dir); System.Diagnostics.Process.Start("explorer.exe", Settings.Dir); } catch { } };
         d.AddElement(open);
 
@@ -854,6 +884,14 @@ public partial class MainWindow : Window
         QuickBar.Visibility = _settings.ShowQuickLaunchBar ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>テーマ・用語表示の変更: 配色を差し替えてウィンドウを作り直す (開いているタブは設定から復元)。</summary>
+    /// <summary>Edamichi を再起動する (開いているタブは保存して、次の起動で開き直す)。</summary>
+    private void Restart()
+    {
+        Close();
+        if (Environment.ProcessPath is { } exe)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+    }
+
     private void RecreateWindow(string theme)
     {
         SaveWindowState();
@@ -871,7 +909,7 @@ public partial class MainWindow : Window
 
     private async Task BrowseAndOpenAsync()
     {
-        var dlg = new OpenFolderDialog { Title = "Git リポジトリのフォルダを選択 (Git リポジトリでなければ初期化できます)" };
+        var dlg = new OpenFolderDialog { Title = L("Git リポジトリのフォルダを選択 (Git リポジトリでなければ初期化できます)") };
         if (dlg.ShowDialog(this) == true) await OpenRepoAsync(dlg.FolderName);
     }
 
@@ -879,12 +917,12 @@ public partial class MainWindow : Window
     {
         var baseDir = _settings.CloneDirectory ?? System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos");
-        var d = new PromptDialog(this, "リポジトリをクローン", "クローン", width: 560);
-        var url = d.AddTextBox("リポジトリの URL", "", "https://github.com/user/repo.git",
-            s => string.IsNullOrWhiteSpace(s) ? "URL を入力してください。" : null);
-        var parent = d.AddTextBox("保存先の親フォルダ", baseDir, null,
-            s => string.IsNullOrWhiteSpace(s) ? "保存先を入力してください。" : null);
-        var name = d.AddTextBox("フォルダ名", "", "URL から自動で決まります");
+        var d = new PromptDialog(this, L("リポジトリをクローン"), L("クローン"), width: 560);
+        var url = d.AddTextBox(L("リポジトリの URL"), "", "https://github.com/user/repo.git",
+            s => string.IsNullOrWhiteSpace(s) ? L("URL を入力してください。") : null);
+        var parent = d.AddTextBox(L("保存先の親フォルダ"), baseDir, null,
+            s => string.IsNullOrWhiteSpace(s) ? L("保存先を入力してください。") : null);
+        var name = d.AddTextBox(L("フォルダ名"), "", L("URL から自動で決まります"));
         url.TextChanged += (_, _) =>
         {
             var n = url.Text.Trim().TrimEnd('/');
@@ -897,7 +935,7 @@ public partial class MainWindow : Window
         var dest = System.IO.Path.Combine(parent.Text.Trim(), name.Text.Trim());
         if (Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any())
         {
-            MessageDialog.Show(this, "クローン", $"保存先のフォルダが空ではありません:\n{dest}");
+            MessageDialog.Show(this, L("クローン"), L($"保存先のフォルダが空ではありません:\n{dest}"));
             return;
         }
         _settings.CloneDirectory = parent.Text.Trim();
@@ -905,14 +943,14 @@ public partial class MainWindow : Window
 
         Cursor = Cursors.Wait;
         var old = Title;
-        Title = $"クローン中… {url.Text.Trim()}";
+        Title = L($"クローン中… {url.Text.Trim()}");
         // Edamichi の既定のアカウントがあれば、その資格情報でクローンする
         var r = await GitRepo.CloneAsync(url.Text.Trim(), dest, GitRunner.CredentialArgs(_settings.DefaultAccounts));
         Cursor = null;
         Title = old;
         if (!r.Ok)
         {
-            MessageDialog.Show(this, "クローンに失敗しました", "git clone が失敗しました。", r.Stderr);
+            MessageDialog.Show(this, L("クローンに失敗しました"), L("git clone が失敗しました。"), r.Stderr);
             return;
         }
         await OpenRepoAsync(dest);
@@ -1387,7 +1425,7 @@ public partial class MainWindow : Window
                 }
                 PromptDialog? dlg = spec switch
                 {
-                    "settings" => CreateSettingsDialog(out _, out _, out _, out _, out _),
+                    "settings" => CreateSettingsDialog(out _, out _, out _, out _, out _, out _),
                     _ => null, // diverge --run-dialog などは、そのままメイン画面を撮る
                 };
                 if (dlg != null) { SaveDialogImage(dlg, App.ScreenshotPath!); return; }

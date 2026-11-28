@@ -46,9 +46,9 @@ public sealed class DivergenceCommit : INotifyPropertyChanged
     public string DateText => AuthorDate.LocalDateTime.ToString("MM/dd HH:mm");
     public string RelationText => Edamichi.Terms.T(Relation switch
     {
-        CommitRelation.SamePatch => $"反対側と同じ変更 ({MatchSha?[..8]})",
-        CommitRelation.SameMessage => $"反対側に同じメッセージ ({MatchSha?[..8]}) — 内容は一部違う",
-        _ => IsMerge ? "マージコミット" : "こちらだけの新しいコミット",
+        CommitRelation.SamePatch => L($"反対側と同じ変更 ({MatchSha?[..8]})"),
+        CommitRelation.SameMessage => L($"反対側に同じメッセージ ({MatchSha?[..8]}) — 内容は一部違う"),
+        _ => IsMerge ? L("マージコミット") : L("こちらだけの新しいコミット"),
     });
     public bool IsUnique => Relation == CommitRelation.Unique;
 

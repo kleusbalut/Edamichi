@@ -56,7 +56,7 @@ public class PromptDialog : Window
         _ok.Click += (_, _) => Accept();
         var cancel = new Button
         {
-            Content = "キャンセル",
+            Content = L("キャンセル"),
             IsCancel = true,
             MinWidth = 88,
             Margin = new Thickness(8, 0, 0, 0),
@@ -270,7 +270,7 @@ public class PromptDialog : Window
         if (!ShowCommandPreview) return _ => { };
         _target.Children.Add(new TextBlock
         {
-            Text = "実行するコマンド",
+            Text = L("実行するコマンド"),
             Margin = new Thickness(0, 2, 0, 4),
             Foreground = (Brush)Application.Current.FindResource("TextDim"),
             FontSize = 11,
@@ -292,7 +292,7 @@ public class PromptDialog : Window
             Padding = new Thickness(8, 5, 8, 5),
             Margin = new Thickness(0, 0, 0, 10),
             Child = tb,
-            ToolTip = "困ったときは、ターミナルで同じコマンドを実行して確認できます",
+            ToolTip = L("困ったときは、ターミナルで同じコマンドを実行して確認できます"),
         });
         return args => tb.Text = "$ " + Git.GitRunner.Display(args);
     }
@@ -329,7 +329,7 @@ public static class MessageDialog
 {
     public static void Show(Window? owner, string title, string message, string? details = null)
     {
-        var d = new PromptDialog(owner, title, "閉じる", width: details != null ? 640 : 460);
+        var d = new PromptDialog(owner, title, L("閉じる"), width: details != null ? 640 : 460);
         var msg = d.AddText(message);
         string All() => title + Environment.NewLine + message +
                         (!string.IsNullOrWhiteSpace(details) && details.Trim() != message.Trim() ? Environment.NewLine + Environment.NewLine + details.TrimEnd() : "");
@@ -356,13 +356,13 @@ public static class MessageDialog
             sp.Children.RemoveAt(1);
             var copy = new Button
             {
-                Content = "コピー",
+                Content = L("コピー"),
                 MinWidth = 88,
                 Margin = new Thickness(0, 0, 8, 0),
                 Style = (Style)Application.Current.FindResource("FlatButton"),
-                ToolTip = "タイトル・メッセージ・詳細をクリップボードにコピーします",
+                ToolTip = L("タイトル・メッセージ・詳細をクリップボードにコピーします"),
             };
-            copy.Click += (_, _) => { Views.CopyMenu.Copy(All()); copy.Content = "✓ コピーしました"; };
+            copy.Click += (_, _) => { Views.CopyMenu.Copy(All()); copy.Content = L("✓ コピーしました"); };
             sp.Children.Insert(0, copy);
         }
         d.ShowDialog();

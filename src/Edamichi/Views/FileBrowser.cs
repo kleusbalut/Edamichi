@@ -43,7 +43,7 @@ public sealed class FileNode : INotifyPropertyChanged
 
     public string Glyph => IsDir ? (IsExpanded ? "" : "") : FileBrowser.IsImage(Path) ? "" : "";
     public string StatusText => Status switch { "M" => "M", "A" => "A", "?" => "U", _ => "" };
-    public string StatusTip => Status switch { "M" => "変更あり (まだコミットしていない)", "A" => "追加 (まだコミットしていない)", "?" => "未追跡 (Git にまだ追加していない)", _ => "" };
+    public string StatusTip => Status switch { "M" => L("変更あり (まだコミットしていない)"), "A" => L("追加 (まだコミットしていない)"), "?" => L("未追跡 (Git にまだ追加していない)"), _ => "" };
     public Visibility StatusVisibility => Status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     public int FileCount => IsDir ? Children.Sum(c => c.IsDir ? c.FileCount : 1) : 1;
 
@@ -98,7 +98,7 @@ public sealed class FileBrowser : UserControl
         header.SetResourceReference(Border.BackgroundProperty, "Bg2");
         header.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         var headerRow = new DockPanel();
-        _backToWorking = new Button { Content = "作業フォルダに戻る", FontSize = 11.5, Cursor = Cursors.Hand, Visibility = Visibility.Collapsed, ToolTip = "いまの作業フォルダのファイルを表示します" };
+        _backToWorking = new Button { Content = L("作業フォルダに戻る"), FontSize = 11.5, Cursor = Cursors.Hand, Visibility = Visibility.Collapsed, ToolTip = L("いまの作業フォルダのファイルを表示します") };
         _backToWorking.SetResourceReference(StyleProperty, "LinkButton");
         _backToWorking.Click += async (_, _) => await ShowAsync(null, null);
         DockPanel.SetDock(_backToWorking, Dock.Right);
@@ -111,9 +111,9 @@ public sealed class FileBrowser : UserControl
         left.Children.Add(header);
 
         var filterHost = new Grid { Margin = new Thickness(8, 6, 8, 6) };
-        _filter.Tag = "ファイル名で絞り込み";
+        _filter.Tag = L("ファイル名で絞り込み");
         _filter.Padding = new Thickness(24, 3, 6, 3);
-        _filter.ToolTip = "ファイル名・パスの一部で絞り込み (Esc でクリア、↓ で一覧へ)";
+        _filter.ToolTip = L("ファイル名・パスの一部で絞り込み (Esc でクリア、↓ で一覧へ)");
         _filter.TextChanged += (_, _) => Rebuild();
         _filter.PreviewKeyDown += OnFilterKey;
         filterHost.Children.Add(_filter);
@@ -194,7 +194,7 @@ public sealed class FileBrowser : UserControl
             if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { CopySelectedLines(); e.Handled = true; }
         };
         var linesMenu = new ContextMenu();
-        var copyLines = new MenuItem { Header = "選択した行をコピー", InputGestureText = "Ctrl+C" };
+        var copyLines = new MenuItem { Header = L("選択した行をコピー"), InputGestureText = "Ctrl+C" };
         copyLines.Click += (_, _) => CopySelectedLines();
         linesMenu.Items.Add(copyLines);
         _lines.ContextMenu = linesMenu;
@@ -209,7 +209,7 @@ public sealed class FileBrowser : UserControl
         _message.Margin = new Thickness(24);
         _message.SetResourceReference(TextBlock.ForegroundProperty, "TextDim");
         body.Children.Add(_message);
-        ShowMessage("左のツリーからファイルを選ぶと、ここに中身を表示します");
+        ShowMessage(L("左のツリーからファイルを選ぶと、ここに中身を表示します"));
     }
 
     public static bool IsImage(string path) =>
@@ -232,8 +232,8 @@ public sealed class FileBrowser : UserControl
         var expanded = sameSource ? ExpandedPaths(_roots) : new HashSet<string>();
         _rev = rev;
         _revLabel = label ?? "";
-        _source.Text = rev == null ? Terms.T("作業フォルダのファイル") : Terms.T($"コミット {_revLabel} の時点のファイル");
-        _source.ToolTip = rev == null ? Terms.T("いまの作業フォルダ (Git が追跡しているファイルと、無視されていない未追跡のファイル)") : rev;
+        _source.Text = rev == null ? Terms.T(L("作業フォルダのファイル")) : Terms.T(L($"コミット {_revLabel} の時点のファイル"));
+        _source.ToolTip = rev == null ? Terms.T(L("いまの作業フォルダ (Git が追跡しているファイルと、無視されていない未追跡のファイル)")) : rev;
         _backToWorking.Visibility = rev == null ? Visibility.Collapsed : Visibility.Visible;
         var files = await _repo.ListFilesAsync(rev);
         if (version != _loadVersion) return;
@@ -242,7 +242,7 @@ public sealed class FileBrowser : UserControl
         Rebuild(expanded);
         if (!sameSource) _selectedPath = null;
         if (_selectedPath != null && _files.Contains(_selectedPath)) { Select(_selectedPath); await ShowFileAsync(_selectedPath); }
-        else ShowMessage(_files.Count == 0 ? "ファイルがありません" : "左のツリーからファイルを選ぶと、ここに中身を表示します");
+        else ShowMessage(_files.Count == 0 ? L("ファイルがありません") : L("左のツリーからファイルを選ぶと、ここに中身を表示します"));
     }
 
     private static HashSet<string> ExpandedPaths(IEnumerable<FileNode> nodes)
@@ -262,8 +262,8 @@ public sealed class FileBrowser : UserControl
         _tree.ItemsSource = _roots;
         int shown = filter.Length > 0 ? _roots.Count : _files.Count;
         _count.Text = filter.Length > 0
-            ? $"{_files.Count} ファイルのうち {shown} 件が一致" + (shown >= FilterLimit ? $" (最初の {FilterLimit} 件)" : "")
-            : $"{_files.Count} ファイル" + (_status.Count > 0 ? $" ・ 変更あり {_status.Count}" : "");
+            ? L($"{_files.Count} ファイルのうち {shown} 件が一致") + (shown >= FilterLimit ? L($" (最初の {FilterLimit} 件)") : "")
+            : L($"{_files.Count} ファイル") + (_status.Count > 0 ? L($" ・ 変更あり {_status.Count}") : "");
     }
 
     public const int FilterLimit = 500;
@@ -366,7 +366,7 @@ public sealed class FileBrowser : UserControl
         BuildFileActions(path);
         var data = await _repo.ReadFileAsync(_rev, path);
         if (version != _loadVersion) return;
-        if (data is not { } d) { ShowMessage("ファイルを読み込めませんでした"); return; }
+        if (data is not { } d) { ShowMessage(L("ファイルを読み込めませんでした")); return; }
         _info.Text = FormatSize(d.Size);
 
         var kind = FilePreview.KindOf(path);
@@ -378,17 +378,17 @@ public sealed class FileBrowser : UserControl
             var rev = _rev;
             await _preview.ShowAsync(path, d.Bytes, async p => (await _repo.ReadFileAsync(rev, p, 32 * 1024 * 1024))?.Bytes);
             if (version != _loadVersion) return;
-            _info.Text = (_preview.Info.Length > 0 ? _preview.Info + " ・ " : "") + FormatSize(d.Size);
+            _info.Text = (_preview.Info.Length > 0 ? _preview.Info + L(" ・ ") : "") + FormatSize(d.Size);
             return;
         }
-        if (LooksBinary(d.Bytes)) { ShowMessage($"バイナリファイルのため表示できません ({FormatSize(d.Size)})"); return; }
+        if (LooksBinary(d.Bytes)) { ShowMessage(L($"バイナリファイルのため表示できません ({FormatSize(d.Size)})")); return; }
 
         var (text, encoding) = Decode(d.Bytes);
         var lines = text.Replace("\r\n", "\n").Split('\n');
         if (lines.Length > 1 && lines[^1].Length == 0) lines = lines[..^1];
         int width = lines.Length.ToString().Length;
         _lines.ItemsSource = lines.Select((l, i) => new FileLine((i + 1).ToString().PadLeft(width), l.Replace("\t", "    "))).ToList();
-        _info.Text = $"{lines.Length} 行 ・ {encoding} ・ {FormatSize(d.Size)}" + (d.Size > d.Bytes.Length ? " (先頭だけ表示)" : "");
+        _info.Text = L($"{lines.Length} 行 ・ {encoding} ・ {FormatSize(d.Size)}") + (d.Size > d.Bytes.Length ? L(" (先頭だけ表示)") : "");
         HidePreview();
         _message.Visibility = Visibility.Collapsed;
         _lines.Visibility = Visibility.Visible;
@@ -440,8 +440,8 @@ public sealed class FileBrowser : UserControl
                 seg.Children.Add(r);
                 return r;
             }
-            Seg("プレビュー", "表示したときの見た目 (差分ではなく、このファイルそのもの)", false);
-            Seg("ソース", "ファイルの中身をそのまま (行番号付き)", true);
+            Seg(L("プレビュー"), L("表示したときの見た目 (差分ではなく、このファイルそのもの)"), false);
+            Seg(L("ソース"), L("ファイルの中身をそのまま (行番号付き)"), true);
             _fileActions.Children.Add(frame);
         }
         Button Action(string glyph, string tip, Action run)
@@ -456,11 +456,11 @@ public sealed class FileBrowser : UserControl
             _fileActions.Children.Add(b);
             return b;
         }
-        Action("", "パスをコピー", () => CopyMenu.Copy(path));
+        Action("", L("パスをコピー"), () => CopyMenu.Copy(path));
         if (_rev == null)
         {
-            Action("", "エクスプローラーで表示", () => RevealInExplorer(path));
-            Action("", "既定のアプリで開く", () => OpenWithDefault(path));
+            Action("", L("エクスプローラーで表示"), () => RevealInExplorer(path));
+            Action("", L("既定のアプリで開く"), () => OpenWithDefault(path));
         }
     }
 
@@ -487,19 +487,19 @@ public sealed class FileBrowser : UserControl
             mi.Click += (_, _) => run();
             menu.Items.Add(mi);
         }
-        Item("パスをコピー", () => CopyMenu.Copy(n.Path));
-        Item("ファイル名をコピー", () => CopyMenu.Copy(n.Name));
+        Item(L("パスをコピー"), () => CopyMenu.Copy(n.Path));
+        Item(L("ファイル名をコピー"), () => CopyMenu.Copy(n.Name));
         if (_rev == null)
         {
             menu.Items.Add(new Separator());
-            Item("エクスプローラーで表示", () => RevealInExplorer(n.Path));
-            if (!n.IsDir) Item("既定のアプリで開く", () => OpenWithDefault(n.Path));
+            Item(L("エクスプローラーで表示"), () => RevealInExplorer(n.Path));
+            if (!n.IsDir) Item(L("既定のアプリで開く"), () => OpenWithDefault(n.Path));
         }
         if (n.IsDir)
         {
             menu.Items.Add(new Separator());
-            Item("すべて展開", () => SetExpanded(n, true));
-            Item("すべて折りたたむ", () => SetExpanded(n, false));
+            Item(L("すべて展開"), () => SetExpanded(n, true));
+            Item(L("すべて折りたたむ"), () => SetExpanded(n, false));
         }
     }
 

@@ -71,11 +71,11 @@ public partial class MainWindow
         var (host, user, perRepo) = CurrentAccount();
         AccountButton.Content = Avatar.Create(user, host, 22, perRepo ? (Brush)FindResource("Accent") : null);
         var repoName = _active?.View?.Repo.Name;
-        var how = perRepo ? $"{repoName} 用に設定したアカウント"
-            : repoName != null ? $"{repoName} 用には未設定 — 既定のアカウントを使用" : "既定のアカウント";
+        var how = perRepo ? L($"{repoName} 用に設定したアカウント")
+            : repoName != null ? L($"{repoName} 用には未設定 — 既定のアカウントを使用") : L("既定のアカウント");
         AccountButton.ToolTip = user == null
-            ? "GitHub にログインしていません — クリックでブラウザでログイン"
-            : $"GitHub ({host}): {user}\n{how}\nクリックで切り替え・追加";
+            ? L("GitHub にログインしていません — クリックでブラウザでログイン")
+            : L($"GitHub ({host}): {user}\n{how}\nクリックで切り替え・追加");
     }
 
     private async void OnAccountButton(object sender, RoutedEventArgs e)
@@ -97,15 +97,15 @@ public partial class MainWindow
         var menu = NewMenu();
         var (host, current, perRepo) = CurrentAccount();
         var def = DefaultUser(host);
-        menu.Items.Add(new MenuItem { Header = $"{v.Repo.Name} で使う GitHub のアカウント" + (host != "github.com" ? $" ({host})" : ""), IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = L($"{v.Repo.Name} で使う GitHub のアカウント") + (host != "github.com" ? $" ({host})" : ""), IsEnabled = false });
         // いまの状態: このリポジトリ用に決めてあるか、決めていないので既定を使っているか
         menu.Items.Add(new MenuItem
         {
             Header = new TextBlock
             {
-                Text = perRepo ? "このリポジトリ用に設定しています"
-                    : current != null ? $"このリポジトリ用には未設定 — 既定のアカウント ({current}) を使用中"
-                    : "このリポジトリ用には未設定",
+                Text = perRepo ? L("このリポジトリ用に設定しています")
+                    : current != null ? L($"このリポジトリ用には未設定 — 既定のアカウント ({current}) を使用中")
+                    : L("このリポジトリ用には未設定"),
                 FontSize = 11,
             },
             IsEnabled = false,
@@ -116,23 +116,23 @@ public partial class MainWindow
         {
             var mi = new MenuItem
             {
-                Header = AccountRow(a, null, selected: a.User == current, note: perRepo && a.User == current ? "このリポジトリ用" : null),
-                ToolTip = $"{v.Repo.Name} で使うアカウントを {a.User} にします (このリポジトリだけ。既定は変わりません)",
+                Header = AccountRow(a, null, selected: a.User == current, note: perRepo && a.User == current ? L("このリポジトリ用") : null),
+                ToolTip = L($"{v.Repo.Name} で使うアカウントを {a.User} にします (このリポジトリだけ。既定は変わりません)"),
             };
             var acc = a;
             mi.Click += async (_, _) => await SetRepoAccountAsync(v, acc.User);
             menu.Items.Add(mi);
         }
         if (accounts.Count == 0)
-            menu.Items.Add(new MenuItem { Header = $"{host} にログインしているアカウントはありません", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = L($"{host} にログインしているアカウントはありません"), IsEnabled = false });
 
         if (perRepo)
         {
             // このリポジトリ用の設定をやめる (既定に戻す)
             var reset = new MenuItem
             {
-                Header = "このリポジトリ用の設定を解除" + (def != null ? $" (既定の {def} を使う)" : ""),
-                ToolTip = "このリポジトリだけの設定をやめ、既定のアカウントを使います",
+                Header = L("このリポジトリ用の設定を解除") + (def != null ? L($" (既定の {def} を使う)") : ""),
+                ToolTip = L("このリポジトリだけの設定をやめ、既定のアカウントを使います"),
             };
             reset.Click += async (_, _) => await SetRepoAccountAsync(v, null);
             menu.Items.Add(reset);
@@ -146,10 +146,10 @@ public partial class MainWindow
     private ContextMenu BuildDefaultMenu()
     {
         var menu = NewMenu();
-        menu.Items.Add(new MenuItem { Header = "既定の GitHub のアカウント", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = L("既定の GitHub のアカウント"), IsEnabled = false });
         menu.Items.Add(new MenuItem
         {
-            Header = new TextBlock { Text = "リポジトリ用に決めていないリポジトリで使います (選ぶと既定が変わります)", FontSize = 11 },
+            Header = new TextBlock { Text = L("リポジトリ用に決めていないリポジトリで使います (選ぶと既定が変わります)"), FontSize = 11 },
             IsEnabled = false,
         });
         var hosts = _ghAccounts.Select(a => a.Host).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -161,7 +161,7 @@ public partial class MainWindow
             menu.Items.Add(mi);
         }
         if (_ghAccounts.Count == 0)
-            menu.Items.Add(new MenuItem { Header = "ログインしているアカウントはありません", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = L("ログインしているアカウントはありません"), IsEnabled = false });
         AddCommonItems(menu, "github.com");
         return menu;
     }
@@ -171,10 +171,10 @@ public partial class MainWindow
     private void AddCommonItems(ContextMenu menu, string host)
     {
         menu.Items.Add(new Separator());
-        var add = new MenuItem { Header = "＋ アカウントを追加 (ブラウザでログイン)…" };
+        var add = new MenuItem { Header = L("＋ アカウントを追加 (ブラウザでログイン)…") };
         add.Click += async (_, _) => await LoginInBrowserAsync(host);
         menu.Items.Add(add);
-        var manage = new MenuItem { Header = "アカウントの管理 (既定の変更・ログアウト)…" };
+        var manage = new MenuItem { Header = L("アカウントの管理 (既定の変更・ログアウト)…") };
         manage.Click += async (_, _) => await ManageGitHubAccountsAsync();
         menu.Items.Add(manage);
     }
@@ -205,12 +205,12 @@ public partial class MainWindow
         row.Children.Add(av);
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(new TextBlock { Text = a.User, FontWeight = FontWeights.SemiBold });
-        var sub = string.Join(" ・ ", new[]
+        var sub = string.Join(L(" ・ "), new[]
         {
             showHost,
             note,
-            a.User == DefaultUser(a.Host) ? "既定" : null,
-            a.Ok ? null : "使えません (ログインし直してください)",
+            a.User == DefaultUser(a.Host) ? L("既定") : null,
+            a.Ok ? null : L("使えません (ログインし直してください)"),
         }.Where(s => s != null));
         if (sub.Length > 0)
             texts.Children.Add(new TextBlock { Text = sub, FontSize = 11, Foreground = (Brush)FindResource(a.Ok ? "TextDim" : "St.Deleted") });
@@ -237,7 +237,7 @@ public partial class MainWindow
         UpdateAccountButton();
         foreach (var t in _tabs.ToList())
             if (t.View != null) await t.View.ApplyDefaultAccountAsync();
-        _active?.View?.Notify($"✓ 既定の GitHub のアカウントを {user} にしました ({host}。リポジトリ用に決めていないリポジトリで使います)");
+        _active?.View?.Notify(L($"✓ 既定の GitHub のアカウントを {user} にしました ({host}。リポジトリ用に決めていないリポジトリで使います)"));
     }
 
     /// <summary>設定画面の「既定のアカウント」(ホストごとのコンボボックス)。戻り値は「保存」で反映する処理。</summary>
@@ -245,20 +245,20 @@ public partial class MainWindow
     {
         var groups = _ghAccounts.GroupBy(a => a.Host, StringComparer.OrdinalIgnoreCase).ToList();
         var applies = new List<Func<Task>>();
-        if (groups.Count == 0) d.AddText("ログインしているアカウントはありません。下の「アカウントの管理」から追加してください。", dim: true);
+        if (groups.Count == 0) d.AddText(L("ログインしているアカウントはありません。下の「アカウントの管理」から追加してください。"), dim: true);
         foreach (var g in groups)
         {
             var host = g.Key;
             var users = g.Select(a => a.User).ToList();
-            var combo = d.AddCombo(groups.Count > 1 ? $"既定のアカウント ({host})" : "既定のアカウント", users, DefaultUser(host));
+            var combo = d.AddCombo(groups.Count > 1 ? L($"既定のアカウント ({host})") : L("既定のアカウント"), users, DefaultUser(host));
             combo.Margin = new Thickness(0, 0, 0, 6);
             applies.Add(async () =>
             {
                 if (combo.SelectedItem is string chosen && chosen != DefaultUser(host)) await SetDefaultAccountAsync(host, chosen);
             });
         }
-        d.AddText("リポジトリ用のアカウントを決めていないリポジトリと、クローンで使います (PR / Issue、gh でのリポジトリの作成、git の認証)。"
-                  + "リポジトリ用のアカウントは、そのリポジトリを開いてタイトルバーのアカウントのアイコンから選びます。", dim: true);
+        d.AddText(L("リポジトリ用のアカウントを決めていないリポジトリと、クローンで使います (PR / Issue、gh でのリポジトリの作成、git の認証)。")
+                  + L("リポジトリ用のアカウントは、そのリポジトリを開いてタイトルバーのアカウントのアイコンから選びます。"), dim: true);
         return () => { foreach (var a in applies) _ = a(); };
     }
 

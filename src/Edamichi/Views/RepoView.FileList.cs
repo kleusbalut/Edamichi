@@ -33,9 +33,9 @@ public partial class RepoView
         PathModeButton.Content = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { new Border { Child = FileModePicker.Icon(_fileMode, this, 0.75), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = "表示 ▾", VerticalAlignment = VerticalAlignment.Center } },
+            Children = { new Border { Child = FileModePicker.Icon(_fileMode, this, 0.75), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = L("表示 ▾"), VerticalAlignment = VerticalAlignment.Center } },
         };
-        PathModeButton.ToolTip = $"変更ファイルの表示方法: {m.Title} ({m.Description})。クリックで切り替え";
+        PathModeButton.ToolTip = L($"変更ファイルの表示方法: {m.Title} ({m.Description})。クリックで切り替え");
     }
 
     private void OnPathModeMenu(object sender, RoutedEventArgs e) => BuildPathModeMenu().IsOpen = true;
@@ -54,8 +54,8 @@ public partial class RepoView
         if (_fileMode == "tree")
         {
             menu.Items.Add(new Separator());
-            Add(menu, "フォルダをすべて開く", () => { _collapsedFolders.Clear(); SetChangeLists(); });
-            Add(menu, "フォルダをすべて閉じる", () =>
+            Add(menu, L("フォルダをすべて開く"), () => { _collapsedFolders.Clear(); SetChangeLists(); });
+            Add(menu, L("フォルダをすべて閉じる"), () =>
             {
                 foreach (var r in (UnstagedList.ItemsSource as IEnumerable<object> ?? Array.Empty<object>()).Concat(StagedList.ItemsSource as IEnumerable<object> ?? Array.Empty<object>()).OfType<FolderRow>())
                     _collapsedFolders.Add(r.Key);

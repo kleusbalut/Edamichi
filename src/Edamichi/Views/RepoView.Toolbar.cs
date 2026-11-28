@@ -75,15 +75,18 @@ public partial class RepoView
     }
 
     /// <summary>操作名 (RunOp のラベル) → ツールバーのボタン。</summary>
-    private static string? ToolFor(string label) => label switch
+    private static string? ToolFor(string label)
     {
-        "フェッチ" => "fetch",
-        "プル" => "pull",
-        "プッシュ" or "タグをプッシュ" => "push",
-        "スタッシュ" => "stash",
-        "スタッシュをポップ" or "スタッシュを適用" => "stashpop",
-        "マージ" or "リベース" => "merge",
-        _ => null,
+        // 操作名は表示言語に合わせて L() で作られているので、同じく L() で比べる
+        foreach (var (ja, key) in s_toolLabels)
+            if (label == L(ja)) return key;
+        return null;
+    }
+
+    private static readonly (string Ja, string Key)[] s_toolLabels =
+    {
+        ("フェッチ", "fetch"), ("プル", "pull"), ("プッシュ", "push"), ("タグをプッシュ", "push"), ("スタッシュ", "stash"),
+        ("スタッシュをポップ", "stashpop"), ("スタッシュを適用", "stashpop"), ("マージ", "merge"), ("リベース", "merge"),
     };
 
     /// <param name="text">ボタンのツールチップに出す説明 (実行中・結果)。</param>

@@ -77,7 +77,7 @@
                     <TextBlock x:Name="name" Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="200" Foreground="{StaticResource TextDim}"/>
                     <Border x:Name="dot" Width="6" Height="6" CornerRadius="3" Background="{StaticResource Accent}" Margin="6,0,0,0"
                             VerticalAlignment="Center" Visibility="{Binding DirtyVisibility}"/>
-                    <Button Style="{StaticResource LinkButton}" Margin="6,0,0,0" Click="OnTabClose" ToolTip="閉じる (Ctrl+W)" VerticalAlignment="Center">
+                    <Button Style="{StaticResource LinkButton}" Margin="6,0,0,0" Click="OnTabClose" ToolTip="{l:T '閉じる (Ctrl+W)'}" VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="9" Foreground="{StaticResource TextDim}" Margin="2"/>
                     </Button>
                 </StackPanel>
@@ -107,13 +107,13 @@
         <Border Grid.Row="0" Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" MinHeight="36">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button Style="{StaticResource CaptionButton}" Click="OnMinimize" ToolTip="最小化">
+                    <Button Style="{StaticResource CaptionButton}" Click="OnMinimize" ToolTip="{l:T '最小化'}">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE921;" FontSize="10" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                     </Button>
-                    <Button Style="{StaticResource CaptionButton}" Click="OnMaximizeRestore" x:Name="MaxButton" ToolTip="最大化">
+                    <Button Style="{StaticResource CaptionButton}" Click="OnMaximizeRestore" x:Name="MaxButton" ToolTip="{l:T '最大化'}">
                         <TextBlock x:Name="MaxGlyph" Style="{StaticResource Icon}" Text="&#xE922;" FontSize="10" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                     </Button>
-                    <Button Style="{StaticResource CloseButton}" Click="OnCloseWindow" ToolTip="閉じる">
+                    <Button Style="{StaticResource CloseButton}" Click="OnCloseWindow" ToolTip="{l:T '閉じる'}">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8BB;" FontSize="10" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                     </Button>
                 </StackPanel>
@@ -128,12 +128,12 @@
                                 <TextBlock Text="Ctrl+P" FontSize="10" Foreground="{StaticResource TextDim}" FontFamily="{StaticResource MonoFont}"/>
                             </Border>
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="11" Foreground="{StaticResource TextDim}" Margin="0,0,6,0"/>
-                            <TextBlock Text="クイック起動" Foreground="{StaticResource TextDim}" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="{l:T 'クイック起動'}" Foreground="{StaticResource TextDim}" FontSize="12" VerticalAlignment="Center"/>
                         </DockPanel>
                     </Border>
                     <!-- 通知センター: 自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼 (未読の数をバッジで表示) -->
                     <Button x:Name="NotifButton" Style="{StaticResource LinkButton}" Click="OnNotifButton" VerticalAlignment="Center" Margin="0,0,2,0"
-                            Padding="4" Cursor="Hand" ToolTip="通知">
+                            Padding="4" Cursor="Hand" ToolTip="{l:T '通知'}">
                         <Grid Width="26" Height="24">
                             <TextBlock x:Name="NotifGlyph" Style="{StaticResource Icon}" Text="&#xEA8F;" FontSize="15" Foreground="{StaticResource TextDim}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -147,7 +147,7 @@
                     </Button>
                     <!-- GitHub のアカウント (開いているリポジトリで使うもの)。クリックで切り替え・ログイン -->
                     <Button x:Name="AccountButton" Style="{StaticResource LinkButton}" Click="OnAccountButton" VerticalAlignment="Center" Margin="0,0,2,0"
-                            Padding="4" Cursor="Hand" ToolTip="GitHub のアカウント"/>
+                            Padding="4" Cursor="Hand" ToolTip="{l:T 'GitHub のアカウント'}"/>
                     <Button Style="{StaticResource LinkButton}" Click="OnSettingsClick" ToolTip="{l:T '設定 (テーマ・Git 用語の表示・自動フェッチ)'}" VerticalAlignment="Center" Margin="2,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="13" Foreground="{StaticResource TextDim}" Margin="4"/>
                     </Button>
@@ -161,14 +161,14 @@
                             <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
-                    <Button Style="{StaticResource LinkButton}" Click="OnNewTabClick" ToolTip="新しいタブ (Ctrl+T)" VerticalAlignment="Center" Margin="4,0">
+                    <Button Style="{StaticResource LinkButton}" Click="OnNewTabClick" ToolTip="{l:T '新しいタブ (Ctrl+T)'}" VerticalAlignment="Center" Margin="4,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Foreground="{StaticResource TextDim}" Margin="4"/>
                     </Button>
                 </StackPanel>
                 <!-- 空き領域: ダブルクリックで新しいタブ -->
                 <Border Background="Transparent" MouseLeftButtonDown="OnTabBarEmptyMouseDown" MouseMove="OnTabBarEmptyMouseMove"
                         MouseRightButtonUp="OnTabBarEmptyRightUp"
-                        ToolTip="ドラッグでウィンドウを移動 ・ ダブルクリックで新しいタブ"/>
+                        ToolTip="{l:T 'ドラッグでウィンドウを移動 ・ ダブルクリックで新しいタブ'}"/>
             </DockPanel>
         </Border>
 
@@ -187,7 +187,7 @@
                         <Image Source="/Assets/Edamichi.png" Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center"/>
                         <TextBlock Text="Edamichi" FontSize="30" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock Text="軽量な Git クライアント" Foreground="{StaticResource TextDim}" Margin="0,0,0,22"/>
+                    <TextBlock Text="{l:T '軽量な Git クライアント'}" Foreground="{StaticResource TextDim}" Margin="0,0,0,22"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,24">
                         <Button Style="{StaticResource AccentButton}" Content="{l:T 'リポジトリを開く…  (Ctrl+O)'}" Click="OnOpenClick" Padding="16,7"/>
                         <Button Style="{StaticResource FlatButton}" Content="{l:T クローン…}" ToolTip="{l:Tip クローン}" Click="OnCloneClick" Padding="16,7" Margin="8,0,0,0"/>
@@ -203,23 +203,23 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBlock Text="フォルダをウィンドウにドラッグ＆ドロップしても開けます" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="2,10,0,0"/>
+                    <TextBlock Text="{l:T 'フォルダをウィンドウにドラッグ＆ドロップしても開けます'}" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="2,10,0,0"/>
                 </StackPanel>
 
                 <!-- リポジトリのフォルダ: 登録したフォルダの中の Git リポジトリをツリーで見て開く -->
                 <DockPanel Grid.Column="2" VerticalAlignment="Top">
                     <DockPanel DockPanel.Dock="Top" Margin="2,0,0,6">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Style="{StaticResource LinkButton}" Click="OnRescanFolders" ToolTip="フォルダの中をもう一度探す" Margin="0,0,12,0" Cursor="Hand">
+                            <Button Style="{StaticResource LinkButton}" Click="OnRescanFolders" ToolTip="{l:T 'フォルダの中をもう一度探す'}" Margin="0,0,12,0" Cursor="Hand">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="11" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="探し直す" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{l:T '探し直す'}" FontSize="11.5" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource LinkButton}" Click="OnAddRepoFolder" ToolTip="Git リポジトリが入っているフォルダ (例: C:\Repos) を追加" Cursor="Hand">
+                            <Button Style="{StaticResource LinkButton}" Click="OnAddRepoFolder" ToolTip="{l:T 'Git リポジトリが入っているフォルダ (例: C:\Repos) を追加'}" Cursor="Hand">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="11" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="フォルダを追加…" FontSize="11.5" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{l:T 'フォルダを追加…'}" FontSize="11.5" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -261,7 +261,7 @@
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="330">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="30" Foreground="{StaticResource TextDim}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                                 <TextBlock x:Name="FolderEmptyText" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource TextDim}"/>
-                                <Button x:Name="FolderEmptyAdd" Style="{StaticResource FlatButton}" Content="フォルダを追加…" Click="OnAddRepoFolder" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="14,5"/>
+                                <Button x:Name="FolderEmptyAdd" Style="{StaticResource FlatButton}" Content="{l:T 'フォルダを追加…'}" Click="OnAddRepoFolder" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="14,5"/>
                             </StackPanel>
                         </Border>
                     </Grid>

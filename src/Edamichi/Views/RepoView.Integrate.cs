@@ -45,9 +45,9 @@ public partial class RepoView
         var local = _refs.Locals.FirstOrDefault(b => b.Name == other)
                     ?? _refs.Locals.FirstOrDefault(b => b.Upstream == other)
                     ?? _refs.Locals.FirstOrDefault(b => other.EndsWith("/" + b.Name) && _refs.Remotes.Any(r => r.Name == other));
-        if (local == null) return (null, $"{other} のローカルブランチがないため、切り替えて取り込めません");
-        if (local.Name == cur.Name) return (null, "相手がいまのブランチと同じです");
-        if (WorktreeOf(local.Name) is { } wt) return (null, $"{local.Name} はワークツリー {wt.Name} でチェックアウト中です (そちらで取り込んでください)");
+        if (local == null) return (null, L($"{other} のローカルブランチがないため、切り替えて取り込めません"));
+        if (local.Name == cur.Name) return (null, L("相手がいまのブランチと同じです"));
+        if (WorktreeOf(local.Name) is { } wt) return (null, L($"{local.Name} はワークツリー {wt.Name} でチェックアウト中です (そちらで取り込んでください)"));
         return (local.Name, null);
     }
 
@@ -84,15 +84,15 @@ public partial class RepoView
     private async Task IntegrateAsync(string? target, bool rebase, bool deliver = false)
     {
         var cur = _refs.Current;
-        if (cur == null) { MessageDialog.Show(Owner, "マージ", "ブランチがチェックアウトされていません (HEAD が切り離されています)。"); return; }
+        if (cur == null) { MessageDialog.Show(Owner, L("マージ"), L("ブランチがチェックアウトされていません (HEAD が切り離されています)。")); return; }
         var candidates = _refs.Locals.Where(b => !b.IsCurrent).Select(b => b.Name).Concat(_refs.Remotes.Select(b => b.Name)).ToList();
-        if (target == null && candidates.Count == 0) { MessageDialog.Show(Owner, "マージ", "取り込めるブランチがありません。"); return; }
+        if (target == null && candidates.Count == 0) { MessageDialog.Show(Owner, L("マージ"), L("取り込めるブランチがありません。")); return; }
 
-        var d = new PromptDialog(Owner, "ブランチを取り込む", "実行", width: 780);
+        var d = new PromptDialog(Owner, L("ブランチを取り込む"), L("実行"), width: 780);
         ComboBox? combo = null;
         if (target == null)
         {
-            combo = d.AddCombo("相手のブランチ", candidates, DefaultIntegrateTarget(candidates));
+            combo = d.AddCombo(L("相手のブランチ"), candidates, DefaultIntegrateTarget(candidates));
             combo.IsEditable = true;
         }
         string Other() => (combo?.Text ?? target ?? "").Trim();
@@ -114,24 +114,24 @@ public partial class RepoView
 
         // ---- やり方 (マージ / リベース) と、マージの方法
         var methodRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var replay = new Button { Content = "↻ もう一度", Style = (Style)FindResource("LinkButton"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, ToolTip = "プレビューを最初から再生します" };
+        var replay = new Button { Content = L("↻ もう一度"), Style = (Style)FindResource("LinkButton"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, ToolTip = L("プレビューを最初から再生します") };
         DockPanel.SetDock(replay, Dock.Right);
         methodRow.Children.Add(replay);
-        var methodLabel = new TextBlock { Text = "やり方", Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        var methodLabel = new TextBlock { Text = L("やり方"), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         methodRow.Children.Add(methodLabel);
         var segBorder = new Border { CornerRadius = new CornerRadius(5), BorderBrush = (Brush)FindResource("BorderBrush"), BorderThickness = new Thickness(1), Background = (Brush)FindResource("Bg0"), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center };
         var seg = new StackPanel { Orientation = Orientation.Horizontal };
         var group = "m" + Guid.NewGuid().ToString("N");
-        var mergeRb = new RadioButton { Style = (Style)FindResource("SegItem"), GroupName = group, IsChecked = !rebase, Content = new TextBlock { Text = Terms.T("マージ"), FontSize = 12 }, ToolTip = Terms.Tip("マージ") };
-        var rebaseRb = new RadioButton { Style = (Style)FindResource("SegItem"), GroupName = group, IsChecked = rebase, Content = new TextBlock { Text = Terms.T("リベース"), FontSize = 12 }, ToolTip = Terms.Tip("リベース") };
+        var mergeRb = new RadioButton { Style = (Style)FindResource("SegItem"), GroupName = group, IsChecked = !rebase, Content = new TextBlock { Text = Terms.T(L("マージ")), FontSize = 12 }, ToolTip = Terms.Tip(L("マージ")) };
+        var rebaseRb = new RadioButton { Style = (Style)FindResource("SegItem"), GroupName = group, IsChecked = rebase, Content = new TextBlock { Text = Terms.T(L("リベース")), FontSize = 12 }, ToolTip = Terms.Tip(L("リベース")) };
         seg.Children.Add(mergeRb);
         seg.Children.Add(rebaseRb);
         segBorder.Child = seg;
         methodRow.Children.Add(segBorder);
-        var modeBox = new ComboBox { Width = 270, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Terms.T("マージの方法") };
-        modeBox.Items.Add(Terms.T("標準 (できれば fast-forward)"));
-        modeBox.Items.Add(Terms.T("常にマージコミットを作る (--no-ff)"));
-        modeBox.Items.Add(Terms.T("スカッシュ (1 つにまとめてステージ)"));
+        var modeBox = new ComboBox { Width = 270, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Terms.T(L("マージの方法")) };
+        modeBox.Items.Add(Terms.T(L("標準 (できれば fast-forward)")));
+        modeBox.Items.Add(Terms.T(L("常にマージコミットを作る (--no-ff)")));
+        modeBox.Items.Add(Terms.T(L("スカッシュ (1 つにまとめてステージ)")));
         modeBox.SelectedIndex = 0;
         methodRow.Children.Add(new Border { Child = modeBox, HorizontalAlignment = HorizontalAlignment.Left });
         d.AddElement(methodRow);
@@ -141,7 +141,7 @@ public partial class RepoView
         d.AddElement(preview);
         var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
         d.AddElement(chips);
-        var info = d.AddText("確認しています…", dim: true);
+        var info = d.AddText(L("確認しています…"), dim: true);
         info.FontSize = 11.5;
 
         IntegrateData? data = null;
@@ -162,12 +162,12 @@ public partial class RepoView
         void UpdateCards()
         {
             var other = Other();
-            var otherShort = other.Length == 0 ? "相手" : other;
-            followTitle.Text = Terms.T($"{otherShort} の最新を取り込む");
-            followDesc.Text = Terms.T($"{cur.Name} を {otherShort} に追従させます。{otherShort} は変わりません");
-            deliverTitle.Text = Terms.T($"{cur.Name} を {deliverLocal ?? otherShort} に入れる");
+            var otherShort = other.Length == 0 ? L("相手") : other;
+            followTitle.Text = Terms.T(L($"{otherShort} の最新を取り込む"));
+            followDesc.Text = Terms.T(L($"{cur.Name} を {otherShort} に追従させます。{otherShort} は変わりません"));
+            deliverTitle.Text = Terms.T(L($"{cur.Name} を {deliverLocal ?? otherShort} に入れる"));
             deliverDesc.Text = deliverReason != null ? Terms.T(deliverReason)
-                : Terms.T($"作業が終わったとき。{deliverLocal} に切り替えてから取り込みます。{cur.Name} は変わりません");
+                : Terms.T(L($"作業が終わったとき。{deliverLocal} に切り替えてから取り込みます。{cur.Name} は変わりません"));
             deliverCard.IsEnabled = deliverReason == null;
             SetCard(followBorder, goal == IntegrateGoal.Follow, true);
             SetCard(deliverBorder, goal == IntegrateGoal.Deliver, deliverReason == null);
@@ -201,15 +201,15 @@ public partial class RepoView
             chips.Children.Clear();
             foreach (var (text, kind) in sc.Chips) AddChip(text, kind);
             if (goal == IntegrateGoal.Deliver && deliverLocal != null && _refs.Locals.FirstOrDefault(b => b.Name == deliverLocal) is { Behind: > 0 } lb)
-                AddChip($"{lb.Name} はリモートより {lb.Behind} 件古い (先にプルがおすすめ)", "warn");
-            if (conflictSupported && conflicts.Count > 0) AddChip($"コンフリクト {conflicts.Count} ファイル (予測)", "bad");
-            else if (conflictSupported && !sc.Disabled) AddChip("コンフリクトなし (予測)", "ok");
+                AddChip(L($"{lb.Name} はリモートより {lb.Behind} 件古い (先にプルがおすすめ)"), "warn");
+            if (conflictSupported && conflicts.Count > 0) AddChip(L($"コンフリクト {conflicts.Count} ファイル (予測)"), "bad");
+            else if (conflictSupported && !sc.Disabled) AddChip(L("コンフリクトなし (予測)"), "ok");
             d.OkButton.Content = Terms.T(sc.OkText);
             d.OkButton.IsEnabled = !sc.Disabled;
 
-            var conflictText = !conflictSupported ? "コンフリクトの予測: この git では使えません (git 2.38 以降で対応)"
-                : conflicts.Count == 0 ? "" : $"コンフリクトしそうなファイル: {string.Join(", ", conflicts.Take(5))}{(conflicts.Count > 5 ? " …" : "")}";
-            info.Text = Terms.T($"{data.Other} だけのコミット {data.IncomingCount} 件 ・ {data.Cur} だけのコミット {data.MineCount} 件 ・ 変更ファイル {changedFiles} 件"
+            var conflictText = !conflictSupported ? L("コンフリクトの予測: この git では使えません (git 2.38 以降で対応)")
+                : conflicts.Count == 0 ? "" : L($"コンフリクトしそうなファイル: {string.Join(", ", conflicts.Take(5))}{(conflicts.Count > 5 ? " …" : "")}");
+            info.Text = Terms.T(L($"{data.Other} だけのコミット {data.IncomingCount} 件 ・ {data.Cur} だけのコミット {data.MineCount} 件 ・ 変更ファイル {changedFiles} 件")
                 + (conflictText.Length > 0 ? "\n" + conflictText : ""));
             info.Foreground = (Brush)FindResource(conflicts.Count > 0 ? "St.Modified" : "TextDim");
         }
@@ -223,7 +223,7 @@ public partial class RepoView
             (deliverLocal, deliverReason) = DeliverTarget(other, cur);
             if (goal == IntegrateGoal.Deliver && deliverLocal == null) goal = IntegrateGoal.Follow;
             UpdateCards();
-            info.Text = "確認しています…";
+            info.Text = L("確認しています…");
             var effective = goal == IntegrateGoal.Deliver ? deliverLocal! : other;
             var loaded = await LoadIntegrateDataAsync(cur, effective);
             var (supported, files) = await Repo.PredictConflictsAsync("HEAD", effective);
@@ -266,7 +266,7 @@ public partial class RepoView
         }
         if (isRebase)
         {
-            await RunOp("リベース", () => Repo.RebaseAsync(tgt));
+            await RunOp(L("リベース"), () => Repo.RebaseAsync(tgt));
             return;
         }
         await MergeAndFinishAsync(tgt, mm);
@@ -275,13 +275,13 @@ public partial class RepoView
     /// <summary>マージを実行する。スカッシュは変更がステージされるだけなので、メッセージを用意してローカル変更を開く。</summary>
     private async Task MergeAndFinishAsync(string rev, MergeMode mm)
     {
-        if (await RunOp("マージ", () => Repo.MergeAsync(rev, mm)) && mm == MergeMode.Squash)
+        if (await RunOp(L("マージ"), () => Repo.MergeAsync(rev, mm)) && mm == MergeMode.Squash)
         {
             ShowChanges();
             var squashMsg = System.IO.Path.Combine(Repo.GitDir, "SQUASH_MSG");
             FillMessage($"Merge {Short(rev)} (squash)");
             if (File.Exists(squashMsg)) CommitDescription.Text = "";
-            SetStatus($"{Short(rev)} の変更を 1 つにまとめてステージしました。メッセージを確認してコミットしてください", busy: false);
+            SetStatus(L($"{Short(rev)} の変更を 1 つにまとめてステージしました。メッセージを確認してコミットしてください"), busy: false);
         }
     }
 
@@ -316,7 +316,7 @@ public partial class RepoView
         var card = new Button
         {
             Content = frame, Template = template, Cursor = Cursors.Hand, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            ToolTip = follow ? "いまのブランチに相手の変更を取り込みます (master / main への追従)" : "相手のブランチに切り替えて、いまのブランチの変更を取り込みます",
+            ToolTip = follow ? L("いまのブランチに相手の変更を取り込みます (master / main への追従)") : L("相手のブランチに切り替えて、いまのブランチの変更を取り込みます"),
         };
         return (card, title, desc, frame);
     }

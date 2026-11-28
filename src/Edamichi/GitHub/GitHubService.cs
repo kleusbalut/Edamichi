@@ -49,14 +49,14 @@ public sealed class GitHubService
         if (_client != null) return _client;
         if (App.GitHubApiOverride is { } api)
         {
-            TokenSource = "テスト用サーバー";
+            TokenSource = L("テスト用サーバー");
             return _client = new GitHubClient(Repo, "test-token", api);
         }
         var (token, source) = await GitHubClient.GetTokenAsync(Repo.Host, _root, PreferredUser);
         if (token == null)
             throw new GitHubException(
-                $"{Repo.Host} にログインしていません。ターミナルで「gh auth login" + (Repo.IsGitHubCom ? "" : $" --hostname {Repo.Host}") +
-                "」を実行してから「更新」を押してください (Edamichi はトークンを保存しません)", System.Net.HttpStatusCode.Unauthorized);
+                L($"{Repo.Host} にログインしていません。ターミナルで「gh auth login") + (Repo.IsGitHubCom ? "" : $" --hostname {Repo.Host}") +
+                L("」を実行してから「更新」を押してください (Edamichi はトークンを保存しません)"), System.Net.HttpStatusCode.Unauthorized);
         TokenSource = source;
         return _client = new GitHubClient(Repo, token);
     }

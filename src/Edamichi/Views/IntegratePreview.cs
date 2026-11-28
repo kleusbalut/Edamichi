@@ -406,13 +406,13 @@ public sealed class IntegratePreview : Border
                     {
                         var lk = Text("", icon, 10, Res("TextDim"));
                         dc.DrawText(lk, new Point(tx, y - lk.Height / 2));
-                        var lt = Text("変わりません", ui, 11, Res("TextDim"));
+                        var lt = Text(L("変わりません"), ui, 11, Res("TextDim"));
                         dc.DrawText(lt, new Point(tx + 13, y - lt.Height / 2));
                         tx += 13 + lt.Width + 8;
                     }
                     if (b.Warn)
                     {
-                        var wt = Text("⚠ 強制プッシュが必要", ui, 11, Res("St.Modified"));
+                        var wt = Text(L("⚠ 強制プッシュが必要"), ui, 11, Res("St.Modified"));
                         dc.DrawText(wt, new Point(tx, y - wt.Height / 2));
                         tx += wt.Width + 8;
                     }

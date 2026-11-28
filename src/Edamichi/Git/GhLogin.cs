@@ -55,7 +55,7 @@ public sealed class GhLogin
 
         using var p = new Process { StartInfo = psi };
         try { p.Start(); }
-        catch (Exception ex) { return (false, null, "GitHub CLI (gh) を起動できませんでした: " + ex.Message); }
+        catch (Exception ex) { return (false, null, L("GitHub CLI (gh) を起動できませんでした: ") + ex.Message); }
 
         var all = new StringBuilder();
         bool notified = false, pressed = false;
@@ -86,7 +86,7 @@ public sealed class GhLogin
         catch (OperationCanceledException)
         {
             try { p.Kill(true); } catch { }
-            return (false, null, "キャンセルしました");
+            return (false, null, L("キャンセルしました"));
         }
         var output = all.ToString();
         return (p.ExitCode == 0, ParseUser(output), output);
@@ -100,7 +100,7 @@ public sealed class GhLogin
         {
             var task = GhCli.RunAsync(workDir, Args(host));
             var done = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, ct));
-            if (done != task) return (false, null, "キャンセルしました");
+            if (done != task) return (false, null, L("キャンセルしました"));
             var r = await task;
             return (r.Ok, ParseUser(r.Stderr), r.Stderr);
         }

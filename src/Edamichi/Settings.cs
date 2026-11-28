@@ -52,6 +52,8 @@ public sealed class Settings
     public bool WindowMaximized { get; set; }
     public bool PullRebase { get; set; }
     public Git.PullFastForward PullFastForward { get; set; } = Git.PullFastForward.Allow;
+    /// <summary>画面の言語 "ja" / "en"。null は未設定 (初回起動時に OS の表示言語から決める: 日本語以外は英語)。</summary>
+    public string? Language { get; set; }
     /// <summary>"Dark" / "Light"</summary>
     public string Theme { get; set; } = "Dark";
     /// <summary>Git 用語を英語で表示する (false = カタカナ)。</summary>

@@ -215,10 +215,10 @@ public static class IssueTemplateParser
                 var states = v as IReadOnlyList<bool> ?? Array.Empty<bool>();
                 for (int k = 0; k < f.Checks.Count; k++)
                     if (f.Checks[k].Required && !(k < states.Count && states[k]))
-                        return $"「{f.Label}」の「{f.Checks[k].Label}」にチェックを入れてください。";
+                        return L($"「{f.Label}」の「{f.Checks[k].Label}」にチェックを入れてください。");
             }
             else if (f.Required && f.Type != "markdown" && string.IsNullOrWhiteSpace(v as string))
-                return $"「{f.Label}」は必須です。";
+                return L($"「{f.Label}」は必須です。");
         }
         return null;
     }

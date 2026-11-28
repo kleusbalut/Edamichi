@@ -17,21 +17,21 @@ public static class IssueTemplateUi
     /// </summary>
     public static async Task<(bool Ok, IssueTemplate? Template)> ChooseAsync(Window? owner, IssueTemplateSet set, Func<Window, Task<bool>> show)
     {
-        var d = new PromptDialog(owner, "Issue を作成 — テンプレートを選択", "次へ", width: 640);
-        d.AddText($"テンプレート: {set.Source}", dim: true);
-        var options = set.Templates.Select(t => (t.Name, (t.About.Length > 0 ? t.About : "") + (t.IsForm ? "  (入力フォーム)" : ""))).ToList();
-        if (set.BlankIssuesEnabled) options.Add(("空の Issue", "テンプレートを使わずに書きます"));
+        var d = new PromptDialog(owner, L("Issue を作成 — テンプレートを選択"), L("次へ"), width: 640);
+        d.AddText(L($"テンプレート: {set.Source}"), dim: true);
+        var options = set.Templates.Select(t => (t.Name, (t.About.Length > 0 ? t.About : "") + (t.IsForm ? L("  (入力フォーム)") : ""))).ToList();
+        if (set.BlankIssuesEnabled) options.Add((L("空の Issue"), L("テンプレートを使わずに書きます")));
         Func<int>? choice = null;
         if (options.Count > 0) choice = d.AddRadios(options, 0, translate: false);
         else
         {
-            d.AddText("このリポジトリでは、下の窓口から問い合わせるように設定されています (テンプレートを使わない Issue は作成できません)。");
+            d.AddText(L("このリポジトリでは、下の窓口から問い合わせるように設定されています (テンプレートを使わない Issue は作成できません)。"));
             d.OkButton.IsEnabled = false;
         }
 
         if (set.ContactLinks.Count > 0)
         {
-            d.AddText("そのほかの窓口 (ブラウザで開きます)", dim: true).Margin = new Thickness(0, 8, 0, 4);
+            d.AddText(L("そのほかの窓口 (ブラウザで開きます)"), dim: true).Margin = new Thickness(0, 8, 0, 4);
             foreach (var link in set.ContactLinks)
             {
                 var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
@@ -57,7 +57,7 @@ public static class IssueTemplateUi
     /// <summary>本文のプレビュー (GitHub と同じ表示)。</summary>
     public static async Task ShowPreviewAsync(Window? owner, string markdown, Func<string, Task<string>> render)
     {
-        var d = new PromptDialog(owner, "本文のプレビュー", "閉じる", width: 760);
+        var d = new PromptDialog(owner, L("本文のプレビュー"), L("閉じる"), width: 760);
         var view = new MarkdownView { Height = 440 };
         d.AddElement(view);
         d.Loaded += async (_, _) =>
@@ -96,7 +96,7 @@ public sealed class IssueFormEditor
     {
         var tb = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 2) };
         tb.Inlines.Add(new System.Windows.Documents.Run(f.Label));
-        if (f.Required) tb.Inlines.Add(new System.Windows.Documents.Run(" *") { Foreground = Res("St.Deleted"), ToolTip = "必須" });
+        if (f.Required) tb.Inlines.Add(new System.Windows.Documents.Run(" *") { Foreground = Res("St.Deleted"), ToolTip = L("必須") });
         Panel.Children.Add(tb);
         if (f.Description != null)
             Panel.Children.Add(new TextBlock { Text = f.Description, Foreground = Res("TextDim"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
@@ -135,7 +135,7 @@ public sealed class IssueFormEditor
                     if (f.Render != null)
                     {
                         box.FontFamily = (FontFamily)Application.Current.FindResource("MonoFont");
-                        box.ToolTip = $"入力はコードブロック ({f.Render}) として送られます。Markdown の記号は不要です";
+                        box.ToolTip = L($"入力はコードブロック ({f.Render}) として送られます。Markdown の記号は不要です");
                     }
                 }
                 Panel.Children.Add(box);
@@ -167,7 +167,7 @@ public sealed class IssueFormEditor
                 var boxes = new List<CheckBox>();
                 foreach (var (label, required) in f.Checks)
                 {
-                    var cb = new CheckBox { Content = label + (required ? " *" : ""), Margin = new Thickness(0, 2, 0, 4), ToolTip = required ? "必須 — チェックしないと作成できません" : null };
+                    var cb = new CheckBox { Content = label + (required ? " *" : ""), Margin = new Thickness(0, 2, 0, 4), ToolTip = required ? L("必須 — チェックしないと作成できません") : null };
                     boxes.Add(cb);
                     Panel.Children.Add(cb);
                 }
