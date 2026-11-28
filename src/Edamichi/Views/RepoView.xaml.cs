@@ -2523,10 +2523,11 @@ public partial class RepoView : UserControl
 
     private Dictionary<string, GhItem> _prByBranch = new();
 
-    /// <summary>オープンな PR を取得し、ブランチ名 → PR を覚える (同じリポジトリのブランチのみ)。</summary>
+    /// <summary>オープンな PR を取得し、ブランチ名 → PR を覚える (同じリポジトリのブランチのみ)。サイドバーのオープンな PR / Issue の数も更新する。</summary>
     public async Task LoadPullBadgesAsync()
     {
         if (_github == null) return;
+        _ = LoadOpenCountsAsync();
         try
         {
             var prs = await (await _github.GetClientAsync()).ListPullsAsync("open");
@@ -2537,6 +2538,34 @@ public partial class RepoView : UserControl
         catch (GitHubException) { return; } // 未ログインなど: バッジは出さない
         BuildSidebar();
         ApplyPrBadges();
+    }
+
+    /// <summary>サイドバーの「プルリクエスト」「Issue」に、オープンなものの数を出す (ローカル変更の数と同じ形)。</summary>
+    private async Task LoadOpenCountsAsync()
+    {
+        if (_github == null) return;
+        int? pulls = null, issues = null;
+        try
+        {
+            var client = await _github.GetClientAsync();
+            var p = client.SearchCountAsync(pulls: true, "", "open");
+            var i = client.SearchCountAsync(pulls: false, "", "open");
+            pulls = await p;
+            issues = await i;
+        }
+        catch (GitHubException) { }   // 未ログインなど: 数は出さない
+        catch (System.Net.Http.HttpRequestException) { }
+        SetCountBadge(PullsBadge, PullsCount, RailPullsBadge, RailPullsCount, pulls);
+        SetCountBadge(IssuesBadge, IssuesCount, RailIssuesBadge, RailIssuesCount, issues);
+    }
+
+    private static void SetCountBadge(Border badge, TextBlock text, Border rail, TextBlock railText, int? n)
+    {
+        var vis = n is > 0 ? Visibility.Visible : Visibility.Collapsed;
+        text.Text = n?.ToString() ?? "";
+        railText.Text = n is > 99 ? "99+" : n?.ToString() ?? "";
+        badge.Visibility = vis;
+        rail.Visibility = vis;
     }
 
     private GhItem? PrForBranch(BranchInfo b) =>

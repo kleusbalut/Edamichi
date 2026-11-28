@@ -284,7 +284,8 @@ public sealed class NotificationStore
             try
             {
                 var r = await c.GetLatestCommentAsync(n.Subject.LatestCommentUrl!);
-                _commentCache[n.Key] = r;
+                // 並行して読み込むので、表への書き込みは 1 つずつ (UI スレッド以外から続くこともある)
+                lock (_commentCache) _commentCache[n.Key] = r;
                 (n.LatestAuthor, n.LatestBody) = r;
             }
             catch (GitHubException) { }
