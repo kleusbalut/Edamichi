@@ -35,6 +35,8 @@ public sealed class Settings
     public List<string> OpenRepos { get; set; } = new();
     /// <summary>タブのグループ (名前・色・折りたたみ・入っているリポジトリ)。</summary>
     public List<TabGroupSetting> TabGroups { get; set; } = new();
+    /// <summary>名前を付けたタブ (リポジトリのフォルダ → 表示名)。</summary>
+    public Dictionary<string, string> TabNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>ピン留めしたブランチ (キー: リポジトリのフォルダ (小文字)、値: "main" / "remote:origin/main")。</summary>
     public Dictionary<string, List<string>> PinnedBranches { get; set; } = new();
     public List<string> RecentRepos { get; set; } = new();

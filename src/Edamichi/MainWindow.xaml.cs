@@ -28,7 +28,27 @@ public sealed partial class RepoTab : INotifyPropertyChanged
 
     public RepoView? View { get; }
     public bool IsEmpty => View == null;
-    public string Name => View?.Repo.Name ?? L("新しいタブ");
+    private string? _customName;
+    private bool _isSelected;
+
+    /// <summary>タブの表示名 (名前を付けていればそれ、なければリポジトリの名前)。</summary>
+    public string Name => _customName ?? View?.Repo.Name ?? L("新しいタブ");
+
+    /// <summary>ユーザーが付けた名前 (null = リポジトリの名前)。</summary>
+    public string? CustomName
+    {
+        get => _customName;
+        set { _customName = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); OnChanged(nameof(Name)); OnChanged(nameof(TabTip)); }
+    }
+
+    /// <summary>Ctrl / Shift + クリックで選んだタブ (まとめてグループに追加・閉じる)。</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set { if (_isSelected == value) return; _isSelected = value; OnChanged(); }
+    }
+
+    public string TabTip => _customName != null ? $"{_customName}\n{Path}" : Path;
     public string Path => View?.Repo.Root ?? "";
     public string Glyph => IsEmpty ? "" : "";
 
@@ -199,6 +219,7 @@ public partial class MainWindow : Window
     {
         var view = new RepoView(repo, _settings) { Visibility = Visibility.Collapsed };
         var tab = new RepoTab(view);
+        if (_settings.TabNames.TryGetValue(repo.Root, out var tabName)) tab.CustomName = tabName;
         view.HeaderChanged += () =>
         {
             tab.Dirty = view.ChangeCount > 0;
@@ -315,9 +336,79 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
+    private RepoTab? _selectAnchor;
+
     private void OnTabMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: RepoTab t }) Activate(t);
+        if (sender is not FrameworkElement { DataContext: RepoTab t }) return;
+        var mods = Keyboard.Modifiers;
+        if ((mods & ModifierKeys.Control) != 0)
+        {
+            // Ctrl + クリック: 選択に加える / 外す (表示中のタブも最初から選択に含める)
+            if (!_tabs.Any(x => x.IsSelected) && _active != null) _active.IsSelected = true;
+            t.IsSelected = !t.IsSelected;
+            _selectAnchor = t;
+            e.Handled = true;
+            return;
+        }
+        if ((mods & ModifierKeys.Shift) != 0)
+        {
+            // Shift + クリック: 起点 (最後にクリックしたタブ、なければ表示中のタブ) からここまでを選ぶ
+            var anchor = _selectAnchor ?? _active ?? t;
+            int a = _tabs.IndexOf(anchor), b = _tabs.IndexOf(t);
+            if (a < 0) a = b;
+            foreach (var x in _tabs) x.IsSelected = false;
+            for (int i = Math.Min(a, b); i <= Math.Max(a, b); i++)
+                if (_tabs[i].TabVisibility == Visibility.Visible) _tabs[i].IsSelected = true;
+            e.Handled = true;
+            return;
+        }
+        ClearTabSelection();
+        _selectAnchor = t;
+        Activate(t);
+    }
+
+    private void ClearTabSelection()
+    {
+        foreach (var x in _tabs) x.IsSelected = false;
+    }
+
+    /// <summary>操作の対象のタブ: 右クリックしたタブが選択に含まれていれば選択中のすべて、そうでなければそのタブだけ。</summary>
+    private List<RepoTab> TargetTabs(RepoTab clicked)
+    {
+        var selected = _tabs.Where(x => x.IsSelected).ToList();
+        if (selected.Contains(clicked) && selected.Count > 1) return selected;
+        ClearTabSelection();
+        return new List<RepoTab> { clicked };
+    }
+
+    /// <summary>複数のタブを閉じる (2 つ以上なら確認する)。</summary>
+    private void CloseTabs(List<RepoTab> tabs)
+    {
+        if (tabs.Count == 0) return;
+        if (tabs.Count > 1 && !PromptDialog.Confirm(this, L("タブを閉じる"),
+                L($"{tabs.Count} 個のタブを閉じます。") + "\n\n" + string.Join("\n", tabs.Take(8).Select(t => "・" + t.Name)) + (tabs.Count > 8 ? L($"\n… ほか {tabs.Count - 8} 個") : ""),
+                L("閉じる")))
+            return;
+        foreach (var t in tabs) CloseTab(t);
+        ClearTabSelection();
+        RefreshTabGroups();
+    }
+
+    /// <summary>タブの名前を変更する (空にするとリポジトリの名前に戻る)。</summary>
+    private void RenameTab(RepoTab tab)
+    {
+        if (tab.IsEmpty) return;
+        var d = new PromptDialog(this, L("タブの名前を変更"), L("変更"), width: 420);
+        var box = d.AddTextBox(L("名前"), tab.CustomName ?? tab.View!.Repo.Name, L($"空にすると「{tab.View!.Repo.Name}」に戻ります"));
+        d.AddText(tab.Path, dim: true, mono: true);
+        if (d.ShowDialog() != true) return;
+        var name = box.Text.Trim();
+        tab.CustomName = name.Length == 0 || name == tab.View.Repo.Name ? null : name;
+        if (tab.CustomName == null) _settings.TabNames.Remove(tab.Path);
+        else _settings.TabNames[tab.Path] = tab.CustomName;
+        UpdateTitle();
+        _settings.Save();
     }
 
     private void OnTabMouseUp(object sender, MouseButtonEventArgs e)
@@ -333,12 +424,17 @@ public partial class MainWindow : Window
 
     private void OnNewTabClick(object sender, RoutedEventArgs e) => NewTab();
 
-    // ---- タイトルバー (タブバー) の空き領域: ダブルクリックで新しいタブ、ドラッグで移動
+    // ---- タイトルバー (タブバー) の空き領域: ダブルクリックで最大化 / 元に戻す、ドラッグで移動
     private bool _restoreOnDrag;
 
     private void OnTabBarEmptyMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount == 2) { NewTab(); e.Handled = true; return; }
+        if (e.ClickCount == 2)
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            e.Handled = true;
+            return;
+        }
         e.Handled = true;
         if (WindowState == WindowState.Maximized) { _restoreOnDrag = true; return; }
         try { DragMove(); } catch (InvalidOperationException) { }

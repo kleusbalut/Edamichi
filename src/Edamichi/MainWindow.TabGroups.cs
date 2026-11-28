@@ -248,6 +248,10 @@ public partial class MainWindow
     private void OnTabContextMenu(object sender, ContextMenuEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: RepoTab tab } fe) return;
+        // Ctrl / Shift + クリックで選んだタブがあれば、それらをまとめて操作する
+        var targets = TargetTabs(tab);
+        bool many = targets.Count > 1;
+        string Count(string text) => many ? text + L($" ({targets.Count} タブ)") : text;
         var menu = new ContextMenu();
         void Item(string header, Action run, bool enabled = true)
         {
@@ -255,11 +259,11 @@ public partial class MainWindow
             mi.Click += (_, _) => run();
             menu.Items.Add(mi);
         }
-        Item(L("新しいグループに追加"), () => AddTabToNewGroup(tab));
-        var others = Groups.Where(g => g != tab.Group).ToList();
+        Item(Count(L("新しいグループに追加")), () => AddTabsToNewGroup(targets));
+        var others = Groups.Where(g => targets.Any(t => t.Group != g)).ToList();
         if (others.Count > 0)
         {
-            var sub = new MenuItem { Header = L("グループに追加") };
+            var sub = new MenuItem { Header = Count(L("グループに追加")) };
             foreach (var g in others)
             {
                 var mi = new MenuItem
@@ -275,16 +279,38 @@ public partial class MainWindow
                     },
                 };
                 var target = g;
-                mi.Click += (_, _) => AddTabToGroup(tab, target);
+                mi.Click += (_, _) => AddTabsToGroup(targets, target);
                 sub.Items.Add(mi);
             }
             menu.Items.Add(sub);
         }
-        if (tab.Group != null) Item(L("グループから外す"), () => RemoveTabFromGroup(tab));
+        if (targets.Any(t => t.Group != null)) Item(Count(L("グループから外す")), () => { foreach (var t in targets) RemoveTabFromGroup(t); ClearTabSelection(); });
+        if (!many && !tab.IsEmpty)
+        {
+            menu.Items.Add(new Separator());
+            Item(L("タブの名前を変更…"), () => RenameTab(tab));
+        }
         menu.Items.Add(new Separator());
-        Item(L("タブを閉じる"), () => CloseTab(tab));
-        Item(L("ほかのタブを閉じる"), () => { foreach (var t in _tabs.Where(t => t != tab).ToList()) CloseTab(t); RefreshTabGroups(); }, _tabs.Count > 1);
+        Item(many ? Count(L("タブを閉じる")) : L("タブを閉じる"), () => CloseTabs(targets));
+        Item(L("ほかのタブを閉じる"), () => CloseTabs(_tabs.Where(t => !targets.Contains(t)).ToList()), _tabs.Count > targets.Count);
         fe.ContextMenu = menu;
+    }
+
+    /// <summary>選んだタブをまとめて新しいグループに入れる (並びは最初のタブの位置にまとめる)。</summary>
+    private void AddTabsToNewGroup(List<RepoTab> tabs)
+    {
+        var g = new TabGroup { Color = NextGroupColor() };
+        foreach (var t in tabs) t.Group = g;
+        ClearTabSelection();
+        RefreshTabGroups();
+        SaveOpenRepos();
+        EditGroup(g);
+    }
+
+    private void AddTabsToGroup(List<RepoTab> tabs, TabGroup g)
+    {
+        foreach (var t in tabs.Where(t => t.Group != g)) AddTabToGroup(t, g);
+        ClearTabSelection();
     }
 
     private void OnGroupChipClick(object sender, MouseButtonEventArgs e)

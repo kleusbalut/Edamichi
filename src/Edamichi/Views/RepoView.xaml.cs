@@ -2764,8 +2764,10 @@ public partial class RepoView : UserControl
             await Task.Delay(1500); // 非同期の確認 (コンフリクト予測など) を待つ
             hook(d);
             return App.TestRunDialog; // --run-dialog: 既定の選択のまま「実行」したことにする
-
         }
+        // 表示されたら読み込みを始める (プル・取り込み・取り消しのプレビュー、コンフリクトの予測など)。
+        // ここで呼ばないと、テスト以外ではプレビューが空のままになる
+        if (onShown != null) d.Loaded += (_, _) => onShown();
         return d.ShowDialog() == true;
     }
 

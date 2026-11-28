@@ -4712,4 +4712,26 @@ Uncommitted changes made after that will be lost.</value>
   <data name="直前のコミットを修正します" xml:space="preserve">
     <value>Modifies the last commit</value>
   </data>
+  <data name=" ({0} タブ)" xml:space="preserve">
+    <value> ({0} tabs)</value>
+  </data>
+  <data name="{0} 個のタブを閉じます。" xml:space="preserve">
+    <value>Closes {0} tabs.</value>
+  </data>
+  <data name="&#10;… ほか {0} 個" xml:space="preserve">
+    <value>
+… and {0} more</value>
+  </data>
+  <data name="タブの名前を変更" xml:space="preserve">
+    <value>Rename tab</value>
+  </data>
+  <data name="空にすると「{0}」に戻ります" xml:space="preserve">
+    <value>Leave empty to go back to "{0}"</value>
+  </data>
+  <data name="タブの名前を変更…" xml:space="preserve">
+    <value>Rename tab…</value>
+  </data>
+  <data name="ドラッグでウィンドウを移動 ・ ダブルクリックで最大化 / 元に戻す" xml:space="preserve">
+    <value>Drag to move the window · double-click to maximize / restore</value>
+  </data>
 </root>

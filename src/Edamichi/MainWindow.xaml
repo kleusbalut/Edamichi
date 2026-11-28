@@ -69,7 +69,7 @@
             </Border>
             <Grid Visibility="{Binding TabVisibility}">
             <Border x:Name="tab" Background="Transparent" Padding="12,0,6,0" Height="32" Margin="0,0,1,0" Cursor="Hand"
-                    MouseLeftButtonDown="OnTabMouseDown" MouseUp="OnTabMouseUp" ToolTip="{Binding Path}"
+                    MouseLeftButtonDown="OnTabMouseDown" MouseUp="OnTabMouseUp" ToolTip="{Binding TabTip}"
                     ContextMenuOpening="OnTabContextMenu">
                 <Border.ContextMenu><ContextMenu/></Border.ContextMenu>
                 <StackPanel Orientation="Horizontal">
@@ -87,6 +87,11 @@
             </Grid>
             </StackPanel>
             <DataTemplate.Triggers>
+                <!-- Ctrl / Shift + クリックで選んだタブ -->
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="tab" Property="Background" Value="{StaticResource Select}"/>
+                    <Setter TargetName="name" Property="Foreground" Value="{StaticResource Text}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
                     <Setter TargetName="tab" Property="Background" Value="{StaticResource Bg2}"/>
                     <Setter TargetName="name" Property="Foreground" Value="{StaticResource Text}"/>
@@ -168,7 +173,7 @@
                 <!-- 空き領域: ダブルクリックで新しいタブ -->
                 <Border Background="Transparent" MouseLeftButtonDown="OnTabBarEmptyMouseDown" MouseMove="OnTabBarEmptyMouseMove"
                         MouseRightButtonUp="OnTabBarEmptyRightUp"
-                        ToolTip="{l:T 'ドラッグでウィンドウを移動 ・ ダブルクリックで新しいタブ'}"/>
+                        ToolTip="{l:T 'ドラッグでウィンドウを移動 ・ ダブルクリックで最大化 / 元に戻す'}"/>
             </DockPanel>
         </Border>
 
