@@ -384,6 +384,12 @@
                             <TextBlock Text="Issue" VerticalAlignment="Center" ToolTip="{l:Tip Issue, Extra='GitHub の Issue (Ctrl+4)'}"/>
                         </DockPanel>
                     </RadioButton>
+                    <RadioButton x:Name="NavFiles" Style="{StaticResource NavItem}" Checked="OnNavChanged">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="13" Margin="0,0,8,0"/>
+                            <TextBlock Text="ファイル" VerticalAlignment="Center" ToolTip="リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)"/>
+                        </DockPanel>
+                    </RadioButton>
                 </StackPanel>
                 <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource BorderBrush}" Margin="8,0,8,4"/>
                 <TreeView x:Name="SideTree" ItemTemplate="{StaticResource NodeTemplate}"
@@ -426,6 +432,10 @@
                         <RadioButton Style="{StaticResource RailRadio}" IsChecked="{Binding IsChecked, ElementName=NavIssues}"
                                      Visibility="{Binding Visibility, ElementName=NavIssues}" ToolTip="{l:Tip Issue, Extra='Ctrl+4'}">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="14"/>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource RailRadio}" IsChecked="{Binding IsChecked, ElementName=NavFiles}"
+                                     ToolTip="ファイル — リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="14"/>
                         </RadioButton>
                     </StackPanel>
                     <Border Height="1" Width="24" Background="{StaticResource BorderBrush}" Margin="0,5"/>
@@ -595,6 +605,9 @@
 
             <!-- ===== GitHub (プルリクエスト / Issue) ===== -->
             <v:GitHubView x:Name="GitHubPanel" Grid.Column="2" Visibility="Collapsed"/>
+
+            <!-- ===== ファイルブラウザ ===== -->
+            <v:FileBrowser x:Name="FilesPanel" Grid.Column="2" Visibility="Collapsed"/>
 
             <!-- ===== ローカル変更ビュー ===== -->
             <Grid x:Name="ChangesPanel" Grid.Column="2" Visibility="Collapsed">

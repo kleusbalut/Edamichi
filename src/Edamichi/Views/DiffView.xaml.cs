@@ -89,6 +89,14 @@ public partial class DiffView : UserControl
     private bool _sideBySide;
     private bool _lineOps;
     private bool _settingMode;
+    /// <summary>プレビューするファイル (リポジトリのルートからのパス) と、その時点のファイルを読む関数。null ならプレビューしない。</summary>
+    private string? _previewPath;
+    private Func<string, Task<byte[]?>>? _previewLoad;
+    /// <summary>プレビューできるファイルではプレビューを表示する (切り替えたものを、アプリを閉じるまで覚える)。</summary>
+    private static bool s_preferPreview;
+    private int _previewReq;
+    /// <summary>テスト用: 最初からプレビューを選んでおく。</summary>
+    public static bool PreferPreview { get => s_preferPreview; set => s_preferPreview = value; }
 
     public DiffView()
     {
@@ -145,6 +153,7 @@ public partial class DiffView : UserControl
     /// <summary>表示方式を設定 (イベントは出さない)。</summary>
     public void SetSideBySide(bool sideBySide)
     {
+        if (PreviewBtn.IsChecked == true) { _sideBySide = sideBySide; Render(); return; }   // プレビュー中は切り替えたままにする
         if (_sideBySide == sideBySide && (sideBySide ? SideBtn.IsChecked : UnifiedBtn.IsChecked) == true) return;
         _sideBySide = sideBySide;
         _settingMode = true;
@@ -156,14 +165,74 @@ public partial class DiffView : UserControl
 
     private void OnViewModeChecked(object sender, RoutedEventArgs e)
     {
-        if (_settingMode || UnifiedBtn == null || SideBtn == null) return;
-        _sideBySide = SideBtn.IsChecked == true;
+        if (_settingMode || UnifiedBtn == null || SideBtn == null || PreviewBtn == null) return;
+        if (sender == PreviewBtn)
+        {
+            s_preferPreview = true;
+            _ = ShowPreviewAsync();
+            return;
+        }
+        bool wasPreview = s_preferPreview && Preview.Visibility == Visibility.Visible;
+        if (_previewPath != null) s_preferPreview = false;
+        HidePreview();
+        var side = SideBtn.IsChecked == true;
+        bool changed = side != _sideBySide;
+        _sideBySide = side;
         Render();
-        ViewModeChanged?.Invoke(_sideBySide);
+        if (changed || !wasPreview) ViewModeChanged?.Invoke(_sideBySide);
     }
+
+    /// <summary>
+    /// 次に表示するファイルのプレビューの元 (Show の前に呼ぶ)。path はリポジトリのルートからのパス、load はその時点のファイルを読む関数。
+    /// Markdown・HTML・SVG・画像なら「プレビュー」を選べるようになり、画像は最初からプレビューを表示する。
+    /// </summary>
+    public void SetPreviewSource(string? path, Func<string, Task<byte[]?>>? load)
+    {
+        _previewPath = path != null && load != null && FilePreview.CanPreview(path) ? path : null;
+        _previewLoad = _previewPath != null ? load : null;
+    }
+
+    private void ApplyPreviewMode()
+    {
+        PreviewBtn.Visibility = _previewPath != null ? Visibility.Visible : Visibility.Collapsed;
+        bool preview = _previewPath != null && (s_preferPreview || FilePreview.KindOf(_previewPath) == FilePreview.Kind.Image);
+        _settingMode = true;
+        if (preview) PreviewBtn.IsChecked = true;
+        else if (PreviewBtn.IsChecked == true) { UnifiedBtn.IsChecked = !_sideBySide; SideBtn.IsChecked = _sideBySide; }
+        _settingMode = false;
+        if (preview) _ = ShowPreviewAsync();
+        else HidePreview();
+    }
+
+    private async Task ShowPreviewAsync()
+    {
+        if (_previewPath == null || _previewLoad == null) return;
+        int req = ++_previewReq;
+        var path = _previewPath;
+        var load = _previewLoad;
+        Preview.Visibility = Visibility.Visible;
+        LineActions.Visibility = Visibility.Collapsed;
+        var bytes = await load(path);
+        if (req != _previewReq) return;
+        if (bytes == null) { Preview.Visibility = Visibility.Collapsed; Placeholder.Text = "ファイルを読み込めませんでした"; Placeholder.Visibility = Visibility.Visible; return; }
+        await Preview.ShowAsync(path, bytes, load);
+    }
+
+    private void HidePreview()
+    {
+        _previewReq++;
+        if (Preview.Visibility == Visibility.Collapsed) return;
+        Preview.Visibility = Visibility.Collapsed;
+        Preview.Clear();
+    }
+
+    /// <summary>ポップアップを開いている間はプレビュー (WebView2) を隠す。</summary>
+    public void SetWebHidden(bool hidden) => Preview.SetWebHidden(hidden);
 
     public void Clear(string? message = null)
     {
+        SetPreviewSource(null, null);
+        ApplyPreviewMode();
         _diff = null;
         _lines = new();
         Lines.ItemsSource = null;
@@ -183,6 +252,7 @@ public partial class DiffView : UserControl
 
         FileNameText.Text = file.FileName;
         DirText.Text = file.OrigPath != null ? $"{file.OrigPath} → {file.Path}" : file.Directory;
+        ApplyPreviewMode();
 
         // 新規 (未追跡) ファイルはハンク・行単位の操作をしない
         bool hunkOps = _diff != null && !_diff.IsBinary && !file.Untracked;

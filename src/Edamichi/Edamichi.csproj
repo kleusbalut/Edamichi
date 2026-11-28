@@ -28,12 +28,14 @@
     <!-- Issue / PR の本文を GitHub と同じ見た目で表示するため (Windows 11 標準の Edge WebView2 を利用) -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <!-- Issue テンプレート (.github/ISSUE_TEMPLATE の YAML / Markdown の前付け) の読み込み -->
+    <PackageReference Include="Markdig" Version="0.37.0" />
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- ウィンドウのアイコン (Alt+Tab・タスクバー) -->
     <Resource Include="Assets/Edamichi.ico" />
+    <Resource Include="Assets/Edamichi.png" />
   </ItemGroup>
 
 </Project>

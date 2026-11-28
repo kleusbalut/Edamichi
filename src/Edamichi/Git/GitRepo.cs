@@ -450,6 +450,45 @@ public sealed class GitRepo
 
     // ------------------------------------------------------------------ 作業ツリー
 
+    /// <summary>
+    /// ファイルブラウザ用のファイルの一覧 (リポジトリのルートからのパス、"/" 区切り)。
+    /// rev が null なら作業フォルダ (追跡中 + 無視されていない未追跡)、あればそのコミットのツリー。
+    /// </summary>
+    public async Task<List<string>> ListFilesAsync(string? rev)
+    {
+        var r = rev == null
+            ? await QueryAsync("-c", "core.quotepath=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+            : await QueryAsync("-c", "core.quotepath=false", "ls-tree", "-r", "-z", "--name-only", rev);
+        if (!r.Ok) return new List<string>();
+        var files = r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
+        if (rev == null) files.RemoveAll(f => !File.Exists(System.IO.Path.Combine(Root, f)));   // 削除してまだコミットしていないもの
+        return files;
+    }
+
+    /// <summary>ファイルの中身 (rev が null なら作業フォルダのファイル)。読めなければ null。大きすぎるものは先頭の maxBytes だけ。</summary>
+    public async Task<(byte[] Bytes, long Size)?> ReadFileAsync(string? rev, string path, int maxBytes = 2 * 1024 * 1024)
+    {
+        if (rev == null)
+        {
+            try
+            {
+                var full = System.IO.Path.Combine(Root, path.Replace('/', '\\'));
+                var size = new FileInfo(full).Length;
+                await using var fs = File.OpenRead(full);
+                var buf = new byte[(int)Math.Min(size, maxBytes)];
+                int read = 0;
+                while (read < buf.Length) { int n = await fs.ReadAsync(buf.AsMemory(read)); if (n == 0) break; read += n; }
+                return (buf[..read], size);
+            }
+            catch { return null; }
+        }
+        // プレビューが存在しないファイル (favicon.ico や壊れたリンク) を読みに来ることがあるので、失敗してもエラー表示しない
+        var r = await ProbeAsync("show", $"{rev}:{path}");
+        if (!r.Ok) return null;
+        var bytes = r.StdoutBytes;
+        return (bytes.Length > maxBytes ? bytes[..maxBytes] : bytes, bytes.Length);
+    }
+
     public async Task<List<StatusEntry>> GetStatusAsync()
     {
         var r = await QueryAsync("status", "--porcelain=v1", "-z", "-uall");

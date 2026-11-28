@@ -38,6 +38,12 @@ public sealed class Settings
     /// <summary>ピン留めしたブランチ (キー: リポジトリのフォルダ (小文字)、値: "main" / "remote:origin/main")。</summary>
     public Dictionary<string, List<string>> PinnedBranches { get; set; } = new();
     public List<string> RecentRepos { get; set; } = new();
+    /// <summary>リポジトリのフォルダ: この中の Git リポジトリを「新しいタブ」とクイック起動の一覧に出す。</summary>
+    public List<string> RepoFolders { get; set; } = new();
+    /// <summary>リポジトリのフォルダの中で前回見つけたリポジトリ (キー: フォルダ)。すぐ一覧を出すためのもので、開くたびに探し直す。</summary>
+    public Dictionary<string, List<string>> RepoFolderCache { get; set; } = new();
+    /// <summary>タイトルバーにクイック起動の入力欄を表示する (非表示でも Ctrl+P で開ける)。</summary>
+    public bool ShowQuickLaunchBar { get; set; } = true;
     public int ActiveIndex { get; set; }
     public double WindowLeft { get; set; } = double.NaN;
     public double WindowTop { get; set; } = double.NaN;

@@ -90,6 +90,11 @@ $E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
 & $E --screenshot out.png --try-merge <branch> <repo>               # マージしてみてコンフリクト画面を確認
 & $E --screenshot out.png --tab-group "仕事:blue:0,1" --tab-group "調査:orange:2:collapsed" <repo1> <repo2> <repo3>  # タブのグループ
 & $E --screenshot out.png --pin main --pin remote:origin/main <repo>  # ブランチのピン留め
+& $E --screenshot out.png --repo-folder <folder>                   # 新しいタブのリポジトリのフォルダ (複数指定可。リポジトリを渡さなければ新しいタブで起動)
+& $E --screenshot out.png --view files --browse-file src/App.cs <repo>  # ファイルブラウザでファイルを選んだ状態
+& $E --screenshot out.png --prefer-preview --commit-file docs/guide.md <repo>  # コミットの変更ファイルを選んでプレビューで表示
+& $E --screenshot out.png --hide-quick-bar <repo>                  # タイトルバーのクイック起動の入力欄を隠す
+& $E --screenshot out.png --recent <repo> --repo-folder <folder>     # 最近使ったリポジトリ (複数指定可)
 ```
 
 `--dialog` でダイアログの中身だけを描画して保存します (表示はしません)。
@@ -97,6 +102,8 @@ $E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
 ```powershell
 & $E --screenshot out.png --dialog settings --settings-page 1 <repo>  # 設定画面 (ページは 0 始まり)
 & $E --screenshot out.png --dialog pathmenu --path-mode tree <repo>   # 変更ファイルの表示方法のメニュー
+& $E --screenshot out.png --dialog pathmenu --highlight-item 0 --theme light <repo>  # n 番目の項目を選択中 (マウスが乗った状態) で
+& $E --screenshot out.png --dialog branchmenu:main <repo>           # サイドバーのブランチの右クリックメニュー (アイコン付き)
 & $E --screenshot out.png --dialog merge:<branch> <repo>              # マージ / リベース (rebase:<branch> も可)
 & $E --screenshot out.png --dialog deliver:main <repo>                # 取り込み: 「いまのブランチを main に入れる」で開く
 & $E --screenshot out.png --animate --dialog merge:main <repo>        # プレビューのアニメーションの途中を撮る
@@ -154,6 +161,8 @@ $G = "--github-api", "http://localhost:18765", "--github-repo", "sample-org/samp
 & $E --screenshot docs\screenshots\quick-launch.png --quick login @G $env:TEMP\sample-app
 & $E --screenshot docs\screenshots\undo.png --dialog undo:5 $env:TEMP\sample-app
 & $E --screenshot docs\screenshots\file-modes.png --dialog pathmenu --path-mode tree $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\files.png --view files --browse-file src/Views/LoginForm.cs $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\repo-folders.png --repo-folder $env:TEMP\Repos   # 中に git init したフォルダをいくつか置いたもの
 ```
 
 スクリーンショットのリポジトリ・人物・日時はすべて架空のものです。
@@ -170,7 +179,7 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 | 場所 | 内容 |
 |---|---|
-| `%APPDATA%\Edamichi\settings.json` | 開いているタブ・最近のリポジトリ・ウィンドウの位置・表示の設定 |
+| `%APPDATA%\Edamichi\settings.json` | 開いているタブ・最近のリポジトリ・リポジトリのフォルダ (と前回見つけたリポジトリ)・ウィンドウの位置・表示の設定 |
 | `%APPDATA%\Edamichi\pending-reviews.json` | 未送信のレビューコメント |
 | `%APPDATA%\Edamichi\error.log` | 予期しないエラーの記録 |
 | `%LOCALAPPDATA%\Edamichi\WebView2` / `avatars` | WebView2 の作業用フォルダ / アバター画像のキャッシュ |

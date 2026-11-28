@@ -1141,5 +1141,105 @@ Check(new StashInfo { Name = "stash@{0}", Sha = "x", Message = "On main: Sprig �
 Check(Edamichi.Views.FileModePicker.Modes.Select(m => m.Key).SequenceEqual(new[] { "name", "full", "tree" }),
     "変更ファイルの表示方法は name / full / tree の 3 つ");
 
+
+Console.WriteLine("\nリポジトリのフォルダ");
+{
+    var top = Path.Combine(Path.GetTempPath(), "edamichi-scan-" + Guid.NewGuid().ToString("N")[..8]);
+    void MakeRepo(string rel) => Directory.CreateDirectory(Path.Combine(top, rel, ".git"));
+    MakeRepo(@"work\api");
+    MakeRepo(@"work\web");
+    MakeRepo(@"work\web\sub");                    // リポジトリの中 (サブモジュールなど) は探さない
+    MakeRepo(@"personal\blog");
+    MakeRepo(@"node_modules\pkg");                // 無視するフォルダ
+    MakeRepo(@".hidden\x");                       // . で始まるフォルダ
+    MakeRepo(@"a\b\c\d\e\deep");                  // 深すぎる (既定は 4 階層まで)
+    Directory.CreateDirectory(Path.Combine(top, "work", "notes"));   // リポジトリではない
+    File.WriteAllText(Path.Combine(top, "wt.git-file"), "");
+    Directory.CreateDirectory(Path.Combine(top, "worktree"));
+    File.WriteAllText(Path.Combine(top, "worktree", ".git"), "gitdir: ../x");   // ワークツリーの .git ファイル
+    var found = Edamichi.Git.RepoScanner.Scan(top).Select(p => Path.GetRelativePath(top, p)).ToList();
+    Check(found.SequenceEqual(new[] { @"personal\blog", @"work\api", @"work\web", "worktree" }),
+        $"フォルダの中のリポジトリを探す (中には降りない・無視するフォルダ・深さ) ({string.Join(", ", found)})");
+    Check(Edamichi.Git.RepoScanner.Scan(Path.Combine(top, "work", "api")).Count == 1, "フォルダ自体がリポジトリならそれだけ");
+    Check(Edamichi.Git.RepoScanner.Scan(Path.Combine(top, "missing")).Count == 0, "ないフォルダは空");
+
+    var repos = Edamichi.Git.RepoScanner.Scan(top);
+    var tree = Edamichi.RepoFolderNode.Build(top, repos, "");
+    Check(tree.IsRoot && tree.Children.Select(c => c.Name).SequenceEqual(new[] { "personal", "work", "worktree" })
+          && tree.Children[1].Children.Select(c => c.Name).SequenceEqual(new[] { "api", "web" })
+          && tree.Children[2].IsRepo && !tree.Children[0].IsRepo,
+        "フォルダの階層どおりのツリー (フォルダが先、名前の順)");
+    Check(tree.Children[1].Children[0].Depth == 2 && tree.Children[1].Depth == 1, "字下げの深さ");
+    var filtered = Edamichi.RepoFolderNode.Build(top, repos, "WE");
+    Check(filtered.Children.Count == 1 && filtered.Children[0].Name == "web" && filtered.Children[0].Desc == "work",
+        "絞り込みは一致したリポジトリだけを平らに (大文字小文字を区別しない・親フォルダを添える)");
+    try { Directory.Delete(top, true); } catch { }
+}
+
+Console.WriteLine("\nファイルブラウザ");
+{
+    var files = new[] { "README.md", "src/App.cs", "src/Views/Login.cs", "src/Views/Menu.xaml", "docs/a.png", ".gitignore" };
+    var status = new Dictionary<string, string> { ["src/Views/Login.cs"] = "M", ["README.md"] = "?" };
+    var roots = Edamichi.Views.FileBrowser.BuildTree(files, status);
+    Check(roots.Select(r => r.Name).SequenceEqual(new[] { "docs", "src", ".gitignore", "README.md" }),
+        $"フォルダを先に、名前の順 ({string.Join(", ", roots.Select(r => r.Name))})");
+    var src = roots.First(r => r.Name == "src");
+    Check(src.IsDir && src.Children.Select(c => c.Name).SequenceEqual(new[] { "Views", "App.cs" }) && src.FileCount == 3,
+        "フォルダの中もフォルダが先・ファイル数");
+    Check(src.Status == "M" && src.Children[0].Status == "M" && src.Children[1].Status == "" && roots.First(r => r.Name == "docs").Status == "",
+        "変更のあるファイルを含むフォルダに印");
+    Check(src.Children[0].Children[0].Depth == 2 && src.Depth == 0, "字下げの深さ");
+    var hits = Edamichi.Views.FileBrowser.BuildFiltered(files, "app");
+    Check(hits.Select(h => h.Path).SequenceEqual(new[] { "src/App.cs" }) && hits[0].Desc == "src", "ファイル名で絞り込み");
+    var byPath = Edamichi.Views.FileBrowser.BuildFiltered(files, "views");
+    Check(byPath.Count == 2, "パスの一部でも絞り込める");
+    Check(Edamichi.Views.FileBrowser.LooksBinary(new byte[] { 1, 2, 0, 3 }) && !Edamichi.Views.FileBrowser.LooksBinary(Encoding.UTF8.GetBytes("abc")),
+        "NUL を含むものはバイナリ");
+    Check(Edamichi.Views.FileBrowser.Decode(Encoding.UTF8.GetBytes("日本語")).Text == "日本語"
+          && Edamichi.Views.FileBrowser.Decode(Encoding.GetEncoding(932).GetBytes("日本語")) is ("日本語", "Shift-JIS"),
+        "UTF-8 と Shift-JIS を読める");
+    Check(Edamichi.Views.FileBrowser.FormatSize(526) == "526 B" && Edamichi.Views.FileBrowser.FormatSize(2048) == "2 KB", "サイズの表示");
+
+    // git から一覧と中身を読む (作業フォルダ / コミット)
+    var fdir = Path.Combine(Path.GetTempPath(), "edamichi-files-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(Path.Combine(fdir, "src"));
+    await GitRunner.RunAsync(fdir, new[] { "init", "-q" });
+    File.WriteAllText(Path.Combine(fdir, "src", "a.txt"), "first");
+    File.WriteAllText(Path.Combine(fdir, ".gitignore"), "*.log");
+    await GitRunner.RunAsync(fdir, new[] { "add", "-A" });
+    await GitRunner.RunAsync(fdir, new[] { "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "c1" });
+    File.WriteAllText(Path.Combine(fdir, "src", "a.txt"), "second");
+    File.WriteAllText(Path.Combine(fdir, "new.txt"), "n");
+    File.WriteAllText(Path.Combine(fdir, "x.log"), "ignored");
+    var r = await Edamichi.Git.GitRepo.OpenAsync(fdir);
+    var working = await r!.ListFilesAsync(null);
+    Check(working.OrderBy(x => x).SequenceEqual(new[] { ".gitignore", "new.txt", "src/a.txt" }), $"作業フォルダ: 追跡中 + 未追跡 (無視は除く) ({string.Join(", ", working)})");
+    var atHead = await r.ListFilesAsync("HEAD");
+    Check(atHead.OrderBy(x => x).SequenceEqual(new[] { ".gitignore", "src/a.txt" }), "コミットの時点のファイル");
+    var now = await r.ReadFileAsync(null, "src/a.txt");
+    var then = await r.ReadFileAsync("HEAD", "src/a.txt");
+    Check(now is { } n1 && Encoding.UTF8.GetString(n1.Bytes) == "second" && then is { } t1 && Encoding.UTF8.GetString(t1.Bytes) == "first",
+        "作業フォルダとコミットの中身を読み分ける");
+    Check(await r.ReadFileAsync("HEAD", "missing.txt") == null, "ないファイルは null");
+    try { Directory.Delete(fdir, true); } catch { }
+}
+
+Console.WriteLine("\nファイルのプレビュー");
+Check(Edamichi.Views.FilePreview.KindOf("docs/README.md") == Edamichi.Views.FilePreview.Kind.Markdown
+      && Edamichi.Views.FilePreview.KindOf("a/index.HTML") == Edamichi.Views.FilePreview.Kind.Html
+      && Edamichi.Views.FilePreview.KindOf("logo.svg") == Edamichi.Views.FilePreview.Kind.Svg
+      && Edamichi.Views.FilePreview.KindOf("img/x.PNG") == Edamichi.Views.FilePreview.Kind.Image
+      && !Edamichi.Views.FilePreview.CanPreview("src/App.cs"),
+    "プレビューできる種類 (Markdown / HTML / SVG / 画像、大文字小文字を区別しない)");
+Check(Edamichi.Views.FilePreview.MimeOf("a.svg") == "image/svg+xml" && Edamichi.Views.FilePreview.MimeOf("s.css") == "text/css"
+      && Edamichi.Views.FilePreview.MimeOf("x.bin") == "application/octet-stream", "読み込むファイルの種類 (MIME)");
+
+Console.WriteLine("\nメニューのアイコン");
+Check(Edamichi.Views.MenuIcons.IconFor("上部にピン留め") == "" && Edamichi.Views.MenuIcons.IconFor("ピン留めを外す") == "", "ピン留め / 外す");
+Check(Edamichi.Views.MenuIcons.IconFor("Branch 名をコピー") == "" && Edamichi.Views.MenuIcons.IconFor("ブランチ名をコピー") == "", "コピー (英語・日本語の用語)");
+Check(Edamichi.Views.MenuIcons.IconFor("プルリクエスト #12 を開く") == "path:Icon.Merge" && Edamichi.Views.MenuIcons.IconFor("Push…") == ""
+      && Edamichi.Views.MenuIcons.IconFor("Pull…") == "", "プルリクエストとプル・プッシュを取り違えない");
+Check(Edamichi.Views.MenuIcons.IconFor("ステージ解除") == "" && Edamichi.Views.MenuIcons.IconFor("Unstage") == "", "ステージ解除");
+Check(Edamichi.Views.MenuIcons.IconFor("soft — 変更をステージに残す") != null && Edamichi.Views.MenuIcons.IconFor("あいうえお") == null, "当てはまらない文言は空ける");
 Console.WriteLine(failures == 0 ? "\nすべて成功" : $"\n{failures} 件失敗");
 return failures == 0 ? 0 : 1;

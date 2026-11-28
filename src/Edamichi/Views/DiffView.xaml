@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:Edamichi"
+             xmlns:v="clr-namespace:Edamichi.Views"
              x:Name="Root"
              Background="{StaticResource Bg0}">
     <UserControl.Resources>
@@ -264,6 +265,11 @@
                                      ToolTip="左右表示 — 左に変更前、右に変更後を並べて表示">
                             <TextBlock Text="左右" FontSize="11"/>
                         </RadioButton>
+                        <!-- Markdown・HTML・SVG・画像のときだけ: 差分ではなく、ファイルそのものの見た目を表示 -->
+                        <RadioButton x:Name="PreviewBtn" Style="{StaticResource SegItem}" Checked="OnViewModeChecked" Visibility="Collapsed"
+                                     ToolTip="プレビュー — 差分ではなく、このファイルを表示したときの見た目 (この時点の内容)">
+                            <TextBlock Text="プレビュー" FontSize="11"/>
+                        </RadioButton>
                     </StackPanel>
                 </Border>
                 <!-- 行単位の操作 (変更行を選択すると表示) -->
@@ -292,6 +298,7 @@
             </ListBox>
             <TextBlock x:Name="Placeholder" Text="ファイルを選択すると差分が表示されます" Foreground="{StaticResource TextDim}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <v:FilePreview x:Name="Preview" Visibility="Collapsed"/>
         </Grid>
     </DockPanel>
 </UserControl>

@@ -92,6 +92,11 @@ $E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
 & $E --screenshot out.png --try-merge <branch> <repo>               # try a merge and show the conflict screen
 & $E --screenshot out.png --tab-group "Work:blue:0,1" --tab-group "Research:orange:2:collapsed" <repo1> <repo2> <repo3>  # tab groups
 & $E --screenshot out.png --pin main --pin remote:origin/main <repo>  # pinned branches
+& $E --screenshot out.png --repo-folder <folder>                   # repository folders on the new tab (repeatable; without a repository it starts on the new tab)
+& $E --screenshot out.png --view files --browse-file src/App.cs <repo>  # file browser with a file selected
+& $E --screenshot out.png --prefer-preview --commit-file docs/guide.md <repo>  # select a changed file of the commit and show its preview
+& $E --screenshot out.png --hide-quick-bar <repo>                  # hide the quick launch box in the title bar
+& $E --screenshot out.png --recent <repo> --repo-folder <folder>     # recent repositories (repeatable)
 ```
 
 `--dialog` renders just the content of a dialog (without showing it).
@@ -99,6 +104,8 @@ $E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
 ```powershell
 & $E --screenshot out.png --dialog settings --settings-page 1 <repo>  # settings (pages start at 0)
 & $E --screenshot out.png --dialog pathmenu --path-mode tree <repo>   # menu for how changed files are listed
+& $E --screenshot out.png --dialog pathmenu --highlight-item 0 --theme light <repo>  # with item n highlighted (mouse over)
+& $E --screenshot out.png --dialog branchmenu:main <repo>           # right-click menu of a sidebar branch (with icons)
 & $E --screenshot out.png --dialog merge:<branch> <repo>              # merge / rebase (also rebase:<branch>)
 & $E --screenshot out.png --dialog deliver:main <repo>                # "put the current branch into main"
 & $E --screenshot out.png --animate --dialog merge:main <repo>        # capture the preview mid-animation
@@ -156,6 +163,8 @@ $G = "--github-api", "http://localhost:18765", "--github-repo", "sample-org/samp
 & $E --screenshot docs\screenshots\quick-launch.png --quick login @G $env:TEMP\sample-app
 & $E --screenshot docs\screenshots\undo.png --dialog undo:5 $env:TEMP\sample-app
 & $E --screenshot docs\screenshots\file-modes.png --dialog pathmenu --path-mode tree $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\files.png --view files --browse-file src/Views/LoginForm.cs $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\repo-folders.png --repo-folder $env:TEMP\Repos   # a folder with a few git-init'ed folders inside
 ```
 
 All repositories, people and dates in the screenshots are fictional.
@@ -172,7 +181,7 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 | Location | Contents |
 |---|---|
-| `%APPDATA%\Edamichi\settings.json` | Open tabs, recent repositories, window position, display options |
+| `%APPDATA%\Edamichi\settings.json` | Open tabs, recent repositories, repository folders (and the repositories found last time), window position, display options |
 | `%APPDATA%\Edamichi\pending-reviews.json` | Unsent review comments |
 | `%APPDATA%\Edamichi\error.log` | Unexpected errors |
 | `%LOCALAPPDATA%\Edamichi\WebView2` / `avatars` | WebView2 working folder / avatar cache |

@@ -32,12 +32,15 @@ public sealed class MarkdownView : UserControl
 
     private Task EnsureAsync() => _init ??= InitAsync();
 
+    /// <summary>アプリの WebView2 で共通の環境 (作業用フォルダは %LOCALAPPDATA%\Edamichi\WebView2。exe の横にフォルダを作らない)。</summary>
+    public static Task<CoreWebView2Environment> SharedEnvironmentAsync() =>
+        s_env ??= CoreWebView2Environment.CreateAsync(null,
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Edamichi", "WebView2"));
+
     private async Task InitAsync()
     {
         // 作業用フォルダは %LOCALAPPDATA%\Edamichi\WebView2 (exe の横にフォルダを作らない)
-        s_env ??= CoreWebView2Environment.CreateAsync(null,
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Edamichi", "WebView2"));
-        await _web.EnsureCoreWebView2Async(await s_env);
+        await _web.EnsureCoreWebView2Async(await SharedEnvironmentAsync());
         var core = _web.CoreWebView2;
         core.Settings.AreDevToolsEnabled = false;
         core.Settings.IsStatusBarEnabled = false;

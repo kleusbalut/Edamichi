@@ -51,6 +51,18 @@ public partial class App : Application
     public static List<string> TestTabGroups { get; } = new();
     /// <summary>テスト用: ピン留めするブランチ (--pin main --pin remote:origin/main)。</summary>
     public static List<string> TestPins { get; } = new();
+    /// <summary>テスト用: リポジトリのフォルダ (--repo-folder、複数可)。</summary>
+    public static List<string> TestRepoFolders { get; } = new();
+    /// <summary>テスト用: 最近使ったリポジトリ (--recent、複数可)。</summary>
+    public static List<string> TestRecent { get; } = new();
+    /// <summary>テスト用: 選んだコミットの変更ファイルからこのファイルを選ぶ (--commit-file)。</summary>
+    public static string? TestCommitFile { get; private set; }
+    /// <summary>テスト用: メニューの n 番目の項目を選択中 (マウスが乗った状態) にして撮る (--highlight-item)。</summary>
+    public static int? TestHighlightItem { get; private set; }
+    /// <summary>テスト用: タイトルバーのクイック起動の入力欄を隠す (--hide-quick-bar)。</summary>
+    public static bool TestHideQuickBar { get; private set; }
+    /// <summary>テスト用: ファイルブラウザで選ぶファイル (--browse-file)。</summary>
+    public static string? TestBrowseFile { get; private set; }
     /// <summary>テスト用: ダイアログを n 枚の連番画像で撮る (アニメーションの GIF 作成用。--screenshot は frame-{0:000}.png のような書式)。</summary>
     public static int GifFrames { get; private set; }
     /// <summary>テスト用: コミットの検索欄にこの文字列を入れてから撮影する。</summary>
@@ -111,6 +123,13 @@ public partial class App : Application
             else if (a == "--settings-page" && i + 1 < e.Args.Length) Edamichi.MainWindow.SettingsStartPage = int.Parse(e.Args[++i]);
             else if (a == "--tab-group" && i + 1 < e.Args.Length) TestTabGroups.Add(e.Args[++i]);
             else if (a == "--pin" && i + 1 < e.Args.Length) TestPins.Add(e.Args[++i]);
+            else if (a == "--repo-folder" && i + 1 < e.Args.Length) TestRepoFolders.Add(Path.GetFullPath(e.Args[++i]));
+            else if (a == "--hide-quick-bar") TestHideQuickBar = true;
+            else if (a == "--prefer-preview") Views.DiffView.PreferPreview = true;
+            else if (a == "--highlight-item" && i + 1 < e.Args.Length) TestHighlightItem = int.Parse(e.Args[++i]);
+            else if (a == "--commit-file" && i + 1 < e.Args.Length) TestCommitFile = e.Args[++i];
+            else if (a == "--recent" && i + 1 < e.Args.Length) TestRecent.Add(Path.GetFullPath(e.Args[++i]));
+            else if (a == "--browse-file" && i + 1 < e.Args.Length) TestBrowseFile = e.Args[++i];
             else if (a == "--frames" && i + 1 < e.Args.Length) { GifFrames = int.Parse(e.Args[++i]); TestAnimate = true; }
             else if (a == "--sidebar-collapsed") TestSidebarCollapsed = true;
             else if (a == "--try-push") ScreenshotTryPush = true;
@@ -147,6 +166,7 @@ public partial class App : Application
         Terms.English = TermsOverride ?? settings.GitTermsEnglish;
         Views.SubmitKey.EnterSends = settings.EnterToSend;
         Views.IntegratePreview.Animate = settings.IntegrateAnimation;
+        Views.MenuIcons.Register();
         base.OnStartup(e);
 
         var w = new MainWindow(); // テスト時の画面外・非アクティブ配置は MainWindow のコンストラクタで行う
