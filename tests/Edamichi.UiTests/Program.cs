@@ -108,6 +108,19 @@ await Test("タブ: 名前を変更すると表示と設定に残る", repoA, as
     if (!json.Contains("My tab")) throw new Exception("設定に名前が保存されていない");
 });
 
+await Test("コンフリクト: 中止すると解決の画面が閉じる", MakeConflictRepo("delta"), async (app, main) =>
+{
+    // バナーの「コンフリクトを解決」で解決の画面を開く
+    Click(main, "BannerShowConflicts");
+    var resolve = cf.ByName("Mark resolved (stage)");
+    await WaitUntil(() => main.FindFirstDescendant(resolve) is { IsOffscreen: false }, "解決の画面が開かない");
+    // 中止 → 確認 → 解決の画面が消える
+    Click(main, "BannerAbort");
+    var confirm = await WaitWindow(app, "Abort");
+    Click(confirm, "OkButton");
+    await WaitUntil(() => main.FindFirstDescendant(resolve) is not { IsOffscreen: false }, "中止したあとも解決の画面が残っている");
+});
+
 await Test("タイトルバー: 空き領域のダブルクリックで新しいタブを開かない", repoA, async (app, main) =>
 {
     var tabs = await WaitTabs(main, 1);
@@ -254,7 +267,26 @@ string MakeRepo(string name, bool feature)
     return dir;
 }
 
-static void Git(string dir, params string[] args)
+/// <summary>チェリーピックの途中でコンフリクトしているリポジトリ (main と other で同じ行を変えた)。</summary>
+string MakeConflictRepo(string name)
+{
+    var dir = MakeRepo(name, feature: false);
+    File.WriteAllText(Path.Combine(dir, "a.txt"), "base\n");
+    Git(dir, "add", "-A");
+    Git(dir, "commit", "-q", "-m", "Add a.txt");
+    Git(dir, "checkout", "-q", "-b", "other");
+    File.WriteAllText(Path.Combine(dir, "a.txt"), "theirs\n");
+    Git(dir, "commit", "-q", "-am", "Change on other");
+    Git(dir, "checkout", "-q", "main");
+    File.WriteAllText(Path.Combine(dir, "a.txt"), "ours\n");
+    Git(dir, "commit", "-q", "-am", "Change on main");
+    RunGit(dir, true, new[] { "cherry-pick", "other" });   // ここでコンフリクトして止まる
+    return dir;
+}
+
+static void Git(string dir, params string[] args) => RunGit(dir, false, args);
+
+static void RunGit(string dir, bool allowFail, string[] args)
 {
     var psi = new ProcessStartInfo("git") { WorkingDirectory = dir, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
     foreach (var a in new[] { "-c", "user.name=UI Test", "-c", "user.email=uitest@example.com", "-c", "core.autocrlf=false" }.Concat(args))
@@ -263,7 +295,7 @@ static void Git(string dir, params string[] args)
     var err = p.StandardError.ReadToEnd();
     p.StandardOutput.ReadToEnd();
     p.WaitForExit();
-    if (p.ExitCode != 0) throw new Exception($"git {string.Join(' ', args)}: {err}");
+    if (p.ExitCode != 0 && !allowFail) throw new Exception($"git {string.Join(' ', args)}: {err}");
 }
 
 static void ForceDelete(string dir)

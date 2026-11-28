@@ -391,6 +391,12 @@ public partial class RepoView : UserControl
         RailChangesCount.Text = total > 99 ? "99+" : total.ToString();
         RailChangesBadge.Visibility = ChangesCountBadge.Visibility;
         UpdateBanner();
+        // 解決中のファイルがもうコンフリクトでない (中止・ほかのツールで解決など): 解決の画面を閉じる
+        if (_conflictFile is { } cf && !unstaged.Concat(staged).Any(x => x.IsConflict && x.Path == cf.Path))
+        {
+            HideConflict();
+            _ = ShowSelectedChangeDiffAsync();
+        }
 
         if (changed || UnstagedList.ItemsSource == null) SetChangeLists();
         await ShowSelectedChangeDiffAsync();
@@ -1528,6 +1534,8 @@ public partial class RepoView : UserControl
         var req = ++_changeDiffReq;
         if (list.SelectedItems.Count != 1 || list.SelectedItem is not FileItem f)
         {
+            // コンフリクトのファイルが選ばれていない (中止して変更がなくなったときなど): 解決の画面を閉じる
+            HideConflict();
             var n = FileTree.Expand(list.SelectedItems).Count;
             ChangesDiff.Clear(n > 1 || list.SelectedItem is FolderRow ? L($"{n} 個のファイルを選択中")
                 : ChangeCount == 0 ? L("変更はありません") : null);
@@ -1538,8 +1546,7 @@ public partial class RepoView : UserControl
             ShowConflict(f);
             return;
         }
-        ConflictPanel.Visibility = Visibility.Collapsed;
-        ChangesDiff.Visibility = Visibility.Visible;
+        HideConflict();
         var bytes = await Repo.GetWorkingDiffAsync(f);
         if (req != _changeDiffReq) return;
         // プレビューは作業フォルダのファイル (削除したファイルはなし)
@@ -1555,6 +1562,14 @@ public partial class RepoView : UserControl
     // ================================================================== コンフリクトの解決
 
     private FileItem? _conflictFile;
+
+    /// <summary>コンフリクトの解決の画面を閉じて、差分の表示に戻す。</summary>
+    private void HideConflict()
+    {
+        _conflictFile = null;
+        ConflictPanel.Visibility = Visibility.Collapsed;
+        ChangesDiff.Visibility = Visibility.Visible;
+    }
 
     private void ShowConflict(FileItem f)
     {
