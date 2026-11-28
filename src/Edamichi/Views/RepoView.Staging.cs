@@ -71,6 +71,12 @@ public partial class RepoView
             byExt = d.AddCheckBox(L($"拡張子ごとに LFS で管理する ({string.Join(", ", exts)})"), true,
                 L("同じ拡張子のファイルは、これからもすべて LFS で管理します。オフにすると、選んだファイルだけを登録します"));
             byExt.Margin = new Thickness(26, 0, 0, 8);
+            // 「Git LFS で管理してステージ」のすぐ下に置く
+            if (lfsRadio.Parent is Panel panel && byExt.Parent == panel)
+            {
+                panel.Children.Remove(byExt);
+                panel.Children.Insert(panel.Children.IndexOf(lfsRadio) + 1, byExt);
+            }
             lfsRadio.Checked += (_, _) => byExt.IsEnabled = true;
             lfsRadio.Unchecked += (_, _) => byExt.IsEnabled = false;
         }
