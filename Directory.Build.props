@@ -1,0 +1,11 @@
+<Project>
+
+  <!--
+    すべてのプロジェクト (Windows 版・Edamichi.Core・Linux 版・テスト) に共通の設定。
+    版はここだけに書く (リリースのときはここを上げてから v0.x.y のタグをプッシュする。タグの版がビルドに渡されるので、ずれたらタグが優先)
+  -->
+  <PropertyGroup>
+    <Version>0.2.1</Version>
+  </PropertyGroup>
+
+</Project>

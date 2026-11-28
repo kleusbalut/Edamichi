@@ -11,7 +11,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Edamichi.Linux</AssemblyName>
     <RootNamespace>Edamichi.Linux</RootNamespace>
-    <Version>0.2.1</Version>
     <Product>Edamichi</Product>
     <Description>マージ・リベースの結果を押す前に確かめられる、軽量な Git クライアント (Linux 版・試験的)</Description>
     <Authors>kleusbalut</Authors>

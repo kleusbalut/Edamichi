@@ -67,7 +67,7 @@ Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.
 - `Edamichi-<version>-win-x64.zip` — small build
 - `Edamichi-<version>-win-x64-self-contained.zip` — runtime included
 
-The version comes from `Version` in `src/Edamichi/Edamichi.csproj` or from the tag.
+The version comes from `Version` in `Directory.Build.props` at the repository root (shared by all projects; bump it before a release) or from the tag.
 
 ## Repository protection
 

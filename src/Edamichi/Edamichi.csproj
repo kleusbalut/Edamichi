@@ -8,7 +8,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Edamichi</AssemblyName>
     <RootNamespace>Edamichi</RootNamespace>
-    <Version>0.2.1</Version>
     <Product>Edamichi</Product>
     <Description>マージ・リベースの結果を押す前に確かめられる、軽量な Git クライアント (Windows)</Description>
     <Authors>kleusbalut</Authors>

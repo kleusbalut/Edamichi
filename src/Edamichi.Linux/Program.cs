@@ -50,7 +50,8 @@ public static class Program
         AppSettings = AppEnv.TestMode ? new Settings() : Settings.Load();
         // 画面の言語: テストでは日本語 (Windows 版と同じ)。それ以外は設定、なければ OS の表示言語
         Loc.Init(lang ?? AppSettings.Language ?? (AppEnv.TestMode ? "ja" : Loc.DetectLanguage()));
-        Terms.English = terms != null ? terms != "ja" : AppSettings.GitTermsEnglish;
+        // 英語の画面では Git 用語も英語 (Windows 版と同じ。カタカナ表記は日本語の画面だけ)
+        Terms.English = Loc.English || (terms != null ? terms != "ja" : AppSettings.GitTermsEnglish);
 
         if (StartupRepo == null && !AppEnv.TestMode)
             StartupRepo = AppSettings.RecentRepos.FirstOrDefault(Directory.Exists);

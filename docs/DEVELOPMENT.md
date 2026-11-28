@@ -65,7 +65,7 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 - `Edamichi-<版>-win-x64.zip` — 軽量版
 - `Edamichi-<版>-win-x64-self-contained.zip` — ランタイム同梱版
 
-版は `src/Edamichi/Edamichi.csproj` の `Version`、またはタグから決まります。
+版は、リポジトリのルートの `Directory.Build.props` の `Version` (すべてのプロジェクトで共通。リリースの前にここを上げる)、またはタグから決まります。
 
 ## リポジトリの保護
 
