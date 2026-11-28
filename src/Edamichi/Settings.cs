@@ -126,7 +126,7 @@ public sealed class Settings
 
     public void Save()
     {
-        if (App.TestMode) return;
+        if (App.TestMode && !App.UiTest) return;   // UI テストでは、テスト用の保存先 (EDAMICHI_SETTINGS_DIR) に保存して確かめる
         try
         {
             Directory.CreateDirectory(Dir);

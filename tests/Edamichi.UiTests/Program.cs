@@ -53,13 +53,14 @@ await Test("プル: ダイアログを開くとプレビューが読み込まれ
     Click(d, "CancelButton");
 });
 
-await Test("取り込み: ダイアログを開くとコンフリクトの予測が出る", repoA, async (app, main) =>
+await Test("取り込み: ダイアログを開くと分析の結果が出る", repoA, async (app, main) =>
 {
     Click(main, "MergeButton");
     var d = await WaitWindow(app, "Integrate branch");
+    // 開いたあとの分析 (コミット数・変更ファイル数) が終わると、下に要約の行が出る
     await WaitUntil(() => d.FindAllDescendants(cf.ByControlType(ControlType.Text))
-                           .Any(t => SafeName(t).Contains("(predicted)") || SafeName(t).Contains("Conflict prediction")),
-        "コンフリクトの予測が表示されない");
+                           .Any(t => SafeName(t).Contains("changed files")),
+        "分析の結果 (… changed files) が表示されない");
     Click(d, "CancelButton");
 });
 
