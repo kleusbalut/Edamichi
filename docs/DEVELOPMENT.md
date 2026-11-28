@@ -23,10 +23,12 @@ src/Edamichi/             アプリ本体 (WPF / .NET 8)
   Themes/                 Colors.Dark.xaml / Colors.Light.xaml (配色。キーをそろえる) と Controls.xaml (共通スタイル)
   Assets/                 アプリのアイコン
   Terms.cs                Git 用語の英語/日本語表示と説明 (UI の文言は日本語で書き、T() で用語だけ置換)
+tests/Edamichi.UiTests/   実際に起動して操作する UI テスト (FlaUI)
 tests/Edamichi.SelfTest/  GUI なしで git 操作層・プレビューの計算・GitHub 連携 (偽の API) を検証
 tools/
   build.ps1               配布用の exe を作る
   make-sample-repo.ps1    スクリーンショット用の架空のリポジトリを作る
+  ci/screenshots.ps1      主な画面とダイアログを撮影してデグレードを確かめる (CI でも使う)
   protect-repo.ps1        main の保護ルールなどを GitHub に設定する (公開後に一度)
   icon/make-icon.py       アイコン (.ico / .png) を作る
 docs/                     スクリーンショット・この説明
@@ -164,6 +166,24 @@ dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18765     # 偽 Git
 
 PR バッジは、PR のブランチ名 (例: feature/login-validation) と同じ名前のローカルブランチに付きます。テスト時の未送信のレビューコメントは `%TEMP%\Edamichi-test` に保存します。
 
+## CI での画面の確認 (デグレード検査)
+
+プルリクエストと main へのプッシュで、`.github/workflows/ui.yml` が GitHub の Windows ランナー上で 2 つを実行します。
+
+- **screenshots** — `tools/ci/screenshots.ps1` で、主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影します (サンプルのリポジトリと偽の GitHub API を使う)。撮影の時間切れ・画像ができない・`error.log` のエラー・英語の訳がない文言のどれかで失敗します。画像は成果物 (artifact) の `screenshots` に残るので、Actions の画面からダウンロードして見た目を確認できます
+- **ui-tests** — `tests/Edamichi.UiTests` (FlaUI) で、実際に Edamichi を起動してマウス・キーボードで操作します。プル・取り込みのダイアログのプレビューの読み込み、タブの複数選択 (Ctrl / Shift + クリック)・まとめて閉じる・グループ・名前の変更などを確かめます。失敗したときの画面は成果物の `ui-test-failures` に残ります
+
+手元で動かすとき:
+
+```powershell
+dotnet build Edamichi.sln -c Release
+.\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots
+# UI テストはマウスとキーボードを実際に使うので、実行中は PC を触らないこと
+dotnet tests\Edamichi.UiTests\bin\Release\net8.0-windows\Edamichi.UiTests.dll --exe src\Edamichi\bin\Release\net8.0-windows\Edamichi.exe
+```
+
+UI テストのためのアプリの仕組み: `--ui-test` (テストモードのまま、ウィンドウを画面に出す)、環境変数 `EDAMICHI_SETTINGS_DIR` (設定と error.log の保存先を切り替える)、ダイアログの OK / キャンセルの AutomationId (`OkButton` / `CancelButton`)。XAML で `x:Name` を付けた部品は、その名前で探せます。
+
 ## README のスクリーンショットを作り直す
 
 ```powershell
@@ -228,4 +248,5 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 |---|---|
 | `EDAMICHI_GITHUB_TOKEN` | GitHub のトークンを直接渡す (gh・Git Credential Manager より優先) |
 | `EDAMICHI_TEST=1` | テストモード (本物の gh を呼ばない) |
+| `EDAMICHI_SETTINGS_DIR` | 設定と error.log の保存先 (テスト用。本物の設定を使わない) |
 | `EDAMICHI_LOC_MISSING` | 英語の画面で訳がなかった文言を、終了時にこのファイルへ書き出す |

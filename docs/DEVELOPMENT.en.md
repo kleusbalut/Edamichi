@@ -23,10 +23,12 @@ src/Edamichi/             The app (WPF / .NET 8)
   Themes/                 Colors.Dark.xaml / Colors.Light.xaml (same keys in both) and Controls.xaml (shared styles)
   Assets/                 App icon
   Terms.cs                English / Japanese Git terms and their explanations (UI text is written in Japanese; T() swaps only the terms)
+tests/Edamichi.UiTests/   UI tests that start the app and drive it (FlaUI)
 tests/Edamichi.SelfTest/  Headless tests for the git layer, preview calculations and GitHub integration (fake API)
 tools/
   build.ps1               Builds the distributable exe
   make-sample-repo.ps1    Creates a fictional repository for screenshots
+  ci/screenshots.ps1      Screenshots of the main screens and dialogs to catch regressions (also used in CI)
   protect-repo.ps1        Applies the protection rules for main on GitHub (once, after going public)
   icon/make-icon.py       Generates the icon (.ico / .png)
 docs/                     Screenshots and this guide
@@ -166,6 +168,24 @@ dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18765     # start t
 
 PR badges appear on local branches whose name matches the PR branch (e.g. feature/login-validation). In tests, unsent review comments are stored in `%TEMP%\Edamichi-test`.
 
+## UI checks in CI (regression checks)
+
+On pull requests and pushes to main, `.github/workflows/ui.yml` runs two jobs on GitHub's Windows runners.
+
+- **screenshots** — `tools/ci/screenshots.ps1` takes screenshots of the main screens and dialogs in Japanese / English and dark / light (using the sample repository and the fake GitHub API). It fails on a timeout, a missing image, errors in `error.log`, or text without an English translation. The images are kept in the `screenshots` artifact, so you can download them from the Actions page and check how things look
+- **ui-tests** — `tests/Edamichi.UiTests` (FlaUI) starts Edamichi for real and drives it with the mouse and keyboard: loading the previews in the pull / integrate dialogs, selecting several tabs (Ctrl / Shift + click), closing them together, grouping, renaming and more. Screenshots of failures are kept in the `ui-test-failures` artifact
+
+To run them locally:
+
+```powershell
+dotnet build Edamichi.sln -c Release
+.\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots
+# The UI tests really use the mouse and keyboard, so don't touch the PC while they run
+dotnet tests\Edamichi.UiTests\bin\Release\net8.0-windows\Edamichi.UiTests.dll --exe src\Edamichi\bin\Release\net8.0-windows\Edamichi.exe
+```
+
+Hooks in the app for UI tests: `--ui-test` (test mode, but with the window on screen), the environment variable `EDAMICHI_SETTINGS_DIR` (where settings and error.log are saved), and AutomationIds on the dialog OK / Cancel buttons (`OkButton` / `CancelButton`). Elements with an `x:Name` in XAML can be found by that name.
+
 ## Recreating the README screenshots
 
 ```powershell
@@ -230,4 +250,5 @@ UI text is written in Japanese and wrapped in `L("…")` / `L($"…{x}…")` (`L
 |---|---|
 | `EDAMICHI_GITHUB_TOKEN` | Pass a GitHub token directly (takes precedence over gh and Git Credential Manager) |
 | `EDAMICHI_TEST=1` | Test mode (never calls the real gh) |
+| `EDAMICHI_SETTINGS_DIR` | Where settings and error.log are saved (for tests; keeps your real settings untouched) |
 | `EDAMICHI_LOC_MISSING` | On exit, write the text that had no English translation to this file |
