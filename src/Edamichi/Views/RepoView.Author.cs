@@ -45,12 +45,12 @@ public partial class RepoView
         if (_commitAccount != null)
         {
             shown = await AccountIdentities.ResolveAsync(AppSettings, host, _commitAccount);
-            source = AccountUser != null ? $"次からはまた {AccountUser}" : "このコミットだけ";
+            source = AccountUser != null ? L($"次からはまた {AccountUser}") : L("このコミットだけ");
         }
         else if (IdentityFromAccount)
         {
             shown = AccountIdentity;
-            source = RepoAccountUser != null ? "このリポジトリ用のアカウント" : "既定のアカウント";
+            source = RepoAccountUser != null ? L("このリポジトリ用のアカウント") : L("既定のアカウント");
         }
         else
         {
@@ -60,8 +60,8 @@ public partial class RepoView
                 Name = await Repo.EffectiveConfigAsync("user.name") ?? "",
                 Email = await Repo.EffectiveConfigAsync("user.email") ?? "",
             };
-            source = await GitRepo.LocalConfigAsync(Repo.Root, "user.email") != null ? "このリポジトリの git の設定" : "git の設定";
-            if (AccountUser != null && AccountIdentity == null) source += " (アカウントの名前とメールが未設定)";
+            source = await GitRepo.LocalConfigAsync(Repo.Root, "user.email") != null ? L("このリポジトリの git の設定") : L("git の設定");
+            if (AccountUser != null && AccountIdentity == null) source += L(" (アカウントの名前とメールが未設定)");
             user = AccountUser != null && await GitRepo.LocalConfigAsync(Repo.Root, "user.email") == null ? AccountUser : null;
         }
 
@@ -81,7 +81,7 @@ public partial class RepoView
         var line1 = new StackPanel { Orientation = Orientation.Horizontal };
         line1.Children.Add(new TextBlock
         {
-            Text = complete ? shown!.Name : "名前とメールが未設定",
+            Text = complete ? shown!.Name : L("名前とメールが未設定"),
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource(complete ? "Text" : "St.Modified"),
             VerticalAlignment = VerticalAlignment.Center,
@@ -91,7 +91,7 @@ public partial class RepoView
             {
                 CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0, 7, 1), Margin = new Thickness(6, 0, 0, 0),
                 Background = (Brush)FindResource("Accent"), VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = $"このコミットだけ {_commitAccount}", FontSize = 10.5, Foreground = Brushes.White },
+                Child = new TextBlock { Text = L($"このコミットだけ {_commitAccount}"), FontSize = 10.5, Foreground = Brushes.White },
             });
         line1.Children.Add(new TextBlock
         {
@@ -107,7 +107,7 @@ public partial class RepoView
         row.Children.Add(texts);
         CommitAuthorButton.Content = row;
         CommitAuthorButton.ToolTip = (complete ? $"{shown!.Name}\n" : "") + $"{source}{(user != null ? $" ({user})" : "")}\n"
-            + (accounts.Count > 1 ? "クリックで、このコミットだけ別のアカウントにできます (リポジトリ用の設定・既定は変わりません)" : "クリックで名前とメールを変更");
+            + (accounts.Count > 1 ? L("クリックで、このコミットだけ別のアカウントにできます (リポジトリ用の設定・既定は変わりません)") : L("クリックで名前とメールを変更"));
     }
 
     private void OnCommitAuthorClick(object sender, RoutedEventArgs e) => BuildCommitAuthorMenu().IsOpen = true;
@@ -117,10 +117,10 @@ public partial class RepoView
     {
         var host = RepoAccountHost;
         var menu = new ContextMenu { PlacementTarget = CommitAuthorButton, Placement = PlacementMode.Top, MinWidth = 340 };
-        menu.Items.Add(new MenuItem { Header = "このコミットの作成者 (GitHub のアカウント)", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = L("このコミットの作成者 (GitHub のアカウント)"), IsEnabled = false });
         menu.Items.Add(new MenuItem
         {
-            Header = new TextBlock { Text = "ここで選んだアカウントは、このコミットだけに使います (リポジトリ用の設定・既定は変わりません)", FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxWidth = 340 },
+            Header = new TextBlock { Text = L("ここで選んだアカウントは、このコミットだけに使います (リポジトリ用の設定・既定は変わりません)"), FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxWidth = 340 },
             IsEnabled = false,
         });
         var accounts = HostAccounts();
@@ -138,10 +138,10 @@ public partial class RepoView
             item.Children.Add(av);
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(new TextBlock { Text = u, FontWeight = FontWeights.SemiBold });
-            var sub = string.Join(" ・ ", new[]
+            var sub = string.Join(L(" ・ "), new[]
             {
-                u == AccountUser ? (RepoAccountUser != null ? "このリポジトリ用" : "このリポジトリで使用 (既定)") : null,
-                id is { IsComplete: true } ? id.Name : "名前とメールは選んだときに GitHub から取得",
+                u == AccountUser ? (RepoAccountUser != null ? L("このリポジトリ用") : L("このリポジトリで使用 (既定)")) : null,
+                id is { IsComplete: true } ? id.Name : L("名前とメールは選んだときに GitHub から取得"),
             }.Where(s => s != null));
             texts.Children.Add(new TextBlock { Text = sub, FontSize = 11, Foreground = (Brush)FindResource("TextDim") });
             item.Children.Add(texts);
@@ -155,13 +155,13 @@ public partial class RepoView
             menu.Items.Add(mi);
         }
         if (accounts.Count == 0)
-            menu.Items.Add(new MenuItem { Header = $"{host} にログインしているアカウントはありません (git の設定の名前とメールを使います)", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = L($"{host} にログインしているアカウントはありません (git の設定の名前とメールを使います)"), IsEnabled = false });
         if (_commitAccount == null && !IdentityFromAccount && AccountUser != null && AccountIdentity != null)
             menu.Items.Add(new MenuItem
             {
                 Header = new TextBlock
                 {
-                    Text = "いまはこのリポジトリの git の設定 (user.name / user.email) を使っています。リポジトリ用のアカウントを決めるか、ここでアカウントを選ぶと、そのアカウントの名前とメールになります",
+                    Text = L("いまはこのリポジトリの git の設定 (user.name / user.email) を使っています。リポジトリ用のアカウントを決めるか、ここでアカウントを選ぶと、そのアカウントの名前とメールになります"),
                     FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxWidth = 340,
                 },
                 IsEnabled = false,
@@ -169,7 +169,7 @@ public partial class RepoView
         if (CommitAccountUser is { } target)
         {
             menu.Items.Add(new Separator());
-            var edit = new MenuItem { Header = $"{target} の名前とメールを変更…" };
+            var edit = new MenuItem { Header = L($"{target} の名前とメールを変更…") };
             edit.Click += async (_, _) => await EditIdentityAsync(target);
             menu.Items.Add(edit);
         }
@@ -181,25 +181,25 @@ public partial class RepoView
     {
         var host = RepoAccountHost;
         var cur = await AccountIdentities.ResolveAsync(AppSettings, host, user);
-        var d = new PromptDialog(Owner, $"コミットの名前とメール ({user})", "保存", width: 520);
-        d.AddText($"{user} ({host}) でコミットするときの作成者です。このアカウントを使うすべてのリポジトリに効きます。", dim: true);
-        var name = d.AddTextBox("名前", cur?.Name ?? "", user, s => string.IsNullOrWhiteSpace(s) ? "名前を入力してください。" : null);
-        var email = d.AddTextBox("メールアドレス", cur?.Email ?? "", "you@example.com",
-            s => string.IsNullOrWhiteSpace(s) || !s.Contains('@') ? "メールアドレスを入力してください。" : null);
-        d.AddText("GitHub はこのメールアドレスでコミットをアカウントに結び付けます (アカウントに登録したメールアドレスか、noreply アドレス ID+ユーザー名@users.noreply.github.com)。", dim: true);
-        var fetch = new Button { Content = "GitHub のプロフィールから入れる", Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8) };
+        var d = new PromptDialog(Owner, L($"コミットの名前とメール ({user})"), L("保存"), width: 520);
+        d.AddText(L($"{user} ({host}) でコミットするときの作成者です。このアカウントを使うすべてのリポジトリに効きます。"), dim: true);
+        var name = d.AddTextBox(L("名前"), cur?.Name ?? "", user, s => string.IsNullOrWhiteSpace(s) ? L("名前を入力してください。") : null);
+        var email = d.AddTextBox(L("メールアドレス"), cur?.Email ?? "", "you@example.com",
+            s => string.IsNullOrWhiteSpace(s) || !s.Contains('@') ? L("メールアドレスを入力してください。") : null);
+        d.AddText(L("GitHub はこのメールアドレスでコミットをアカウントに結び付けます (アカウントに登録したメールアドレスか、noreply アドレス ID+ユーザー名@users.noreply.github.com)。"), dim: true);
+        var fetch = new Button { Content = L("GitHub のプロフィールから入れる"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8) };
         fetch.Click += async (_, _) =>
         {
             if (await AccountIdentities.FromGitHubAsync(host, user) is { } g) { name.Text = g.Name; email.Text = g.Email; }
-            else MessageDialog.Show(Owner, "コミットの名前とメール", "GitHub からプロフィールを読み込めませんでした。");
+            else MessageDialog.Show(Owner, L("コミットの名前とメール"), L("GitHub からプロフィールを読み込めませんでした。"));
         };
         d.AddElement(fetch);
         if (DialogTestHook is { } hook) { hook(d); return; }
         if (d.ShowDialog() != true) return;
-        AppSettings.SetIdentity(host, user, new CommitIdentity { Name = name.Text.Trim(), Email = email.Text.Trim(), Source = "手で入力" });
+        AppSettings.SetIdentity(host, user, new CommitIdentity { Name = name.Text.Trim(), Email = email.Text.Trim(), Source = L("手で入力") });
         AppSettings.Save();
         if (IdentitiesChanged != null) await IdentitiesChanged(); else await UpdateGitCredentialArgsAsync();
-        Notify($"✓ {user} のコミットの名前とメールを {name.Text.Trim()} <{email.Text.Trim()}> にしました");
+        Notify(L($"✓ {user} のコミットの名前とメールを {name.Text.Trim()} <{email.Text.Trim()}> にしました"));
     }
 
     // ================================================================== リポジトリのページ (ブラウザ)
@@ -212,8 +212,8 @@ public partial class RepoView
         var list = await RemoteWebUrlsAsync();
         if (list.Count == 0)
         {
-            ShowNotice(_refs.RemoteNames.Count == 0 ? "リモートが設定されていません" : "リモートの URL から、ブラウザで開くページが分かりません",
-                new() { ("リモートを設定…", () => SetupRemoteAsync()) });
+            ShowNotice(_refs.RemoteNames.Count == 0 ? L("リモートが設定されていません") : L("リモートの URL から、ブラウザで開くページが分かりません"),
+                new() { (L("リモートを設定…"), () => SetupRemoteAsync()) });
             return;
         }
         if (list.Count == 1) { GitHubView.OpenUrl(list[0].Url); return; }
@@ -234,7 +234,7 @@ public partial class RepoView
     public ContextMenu BuildRemoteWebMenu(List<(string Remote, string Url)> list)
     {
         var menu = new ContextMenu { PlacementTarget = WebButton, Placement = PlacementMode.Bottom };
-        menu.Items.Add(new MenuItem { Header = "ブラウザで開くリポジトリ", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = L("ブラウザで開くリポジトリ"), IsEnabled = false });
         foreach (var (remote, url) in list)
         {
             var p = new StackPanel();

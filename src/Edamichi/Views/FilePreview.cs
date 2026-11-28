@@ -96,7 +96,7 @@ public sealed class FilePreview : UserControl
                 _message.Visibility = Visibility.Collapsed;
                 _imageHost.Visibility = Visibility.Visible;
             }
-            catch { ShowMessage("画像を読み込めませんでした"); }
+            catch { ShowMessage(L("画像を読み込めませんでした")); }
             return;
         }
 
@@ -128,13 +128,13 @@ public sealed class FilePreview : UserControl
                 target = Origin + Escape(path);   // ファイルそのものを開く (相対パスのリンク・CSS がそのまま使える)
                 break;
             default:
-                ShowMessage("この種類のファイルはプレビューできません");
+                ShowMessage(L("この種類のファイルはプレビューできません"));
                 return;
         }
 
         if (!await EnsureWebAsync())
         {
-            ShowMessage("プレビューに必要な Microsoft Edge WebView2 ランタイムが見つかりません。\n(Windows 11 には標準で入っています)");
+            ShowMessage(L("プレビューに必要な Microsoft Edge WebView2 ランタイムが見つかりません。\n(Windows 11 には標準で入っています)"));
             return;
         }
         _message.Visibility = Visibility.Collapsed;

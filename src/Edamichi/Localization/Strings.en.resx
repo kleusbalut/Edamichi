@@ -1,0 +1,4655 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <!-- 英語の画面の訳。name = ソースに書いた日本語の文言 (補間文字列は穴を {0} {1} … にした形)、value = 英語。 ソースの L("…") / L($"…") と XAML の {l:T …} の文言を追加・変更したら、ここにも追加する (セルフテストが訳のない文言を見つける) -->
+  <data name="&#10;&#10;.gitignore を作らずに初期化しますか？" xml:space="preserve">
+    <value>
+
+Initialize without creating a .gitignore?</value>
+  </data>
+  <data name="&#10;&#10;※ 未追跡 (新規) ファイルは削除されます。" xml:space="preserve">
+    <value>
+
+* Untracked (new) files will be deleted.</value>
+  </data>
+  <data name="&#10;&#10;あとで同じ URL を追加し直せば元に戻せます。" xml:space="preserve">
+    <value>
+
+You can undo this by adding the same URL again later.</value>
+  </data>
+  <data name="&#10;&#10;既定のアカウントなので、既定はほかのアカウントに変わります。" xml:space="preserve">
+    <value>
+
+This is the default account, so the default will change to another account.</value>
+  </data>
+  <data name="&#10;({0} 行)" xml:space="preserve">
+    <value>
+({0} lines)</value>
+  </data>
+  <data name="&#10;(分岐の解決などの前に記録したブランチの状態です。右クリックで、この状態に戻せます)" xml:space="preserve">
+    <value>
+(the branch state recorded before resolving divergence, etc. Right-click to return to this state)</value>
+  </data>
+  <data name="&#10;(削除されたファイルなので、1 つ前のコミットの内容を指します)" xml:space="preserve">
+    <value>
+(the file was deleted, so it points to the content in the previous commit)</value>
+  </data>
+  <data name="&#10;(変更された行の上で右クリックすると使えます)" xml:space="preserve">
+    <value>
+(available when you right-click a changed line)</value>
+  </data>
+  <data name="&#10;… ほか {0} ファイル" xml:space="preserve">
+    <value>
+… and {0} more files</value>
+  </data>
+  <data name="&#10;… ほか {0} 件" xml:space="preserve">
+    <value>
+… and {0} more</value>
+  </data>
+  <data name="&#10;いま開いているワークツリー" xml:space="preserve">
+    <value>
+The worktree open now</value>
+  </data>
+  <data name="&#10;クリックで相対表示 / 絶対表示を切り替え" xml:space="preserve">
+    <value>
+Click to switch between relative and absolute time</value>
+  </data>
+  <data name="&#10;クローズ: {0:yyyy/MM/dd HH:mm}" xml:space="preserve">
+    <value>
+Closed: {0:yyyy/MM/dd HH:mm}</value>
+  </data>
+  <data name="&#10;ダブルクリックでタブで開きます" xml:space="preserve">
+    <value>
+Double-click to open in a tab</value>
+  </data>
+  <data name="&#10;フォルダが見つかりません。右クリック →「記録を整理」で消せます" xml:space="preserve">
+    <value>
+Folder not found. Right-click → "Prune records" to remove it</value>
+  </data>
+  <data name="&#10;マージはされません (あとで再オープンできます)。" xml:space="preserve">
+    <value>
+It will not be merged (you can reopen it later).</value>
+  </data>
+  <data name="&#10;メインのワークツリー" xml:space="preserve">
+    <value>
+Main worktree</value>
+  </data>
+  <data name="&#10;ロック中 (git worktree lock)" xml:space="preserve">
+    <value>
+Locked (git worktree lock)</value>
+  </data>
+  <data name="&#10;📌 ピン留め中 (右クリックで外せます)" xml:space="preserve">
+    <value>
+📌 Pinned (right-click to unpin)</value>
+  </data>
+  <data name="   (+{0} −{1}, {2} ファイル)" xml:space="preserve">
+    <value>   (+{0} −{1}, {2} files)</value>
+  </data>
+  <data name="   ({0} コミット, +{1} −{2}, {3} ファイル)" xml:space="preserve">
+    <value>   ({0} commits, +{1} −{2}, {3} files)</value>
+  </data>
+  <data name="   (同じ操作を GitHub CLI で行う場合)" xml:space="preserve">
+    <value>   (to do the same with GitHub CLI)</value>
+  </data>
+  <data name="   (追跡先: {0})" xml:space="preserve">
+    <value>   (upstream: {0})</value>
+  </data>
+  <data name="   テンプレート: {0}" xml:space="preserve">
+    <value>   Template: {0}</value>
+  </data>
+  <data name="  (入力フォーム)" xml:space="preserve">
+    <value>  (form)</value>
+  </data>
+  <data name="  (非公開)" xml:space="preserve">
+    <value>  (private)</value>
+  </data>
+  <data name="  ・ " xml:space="preserve">
+    <value>  · </value>
+  </data>
+  <data name=" (.gitignore を作成)" xml:space="preserve">
+    <value> (created .gitignore)</value>
+  </data>
+  <data name=" (その上に {0} 件)" xml:space="preserve">
+    <value> ({0} on top of it)</value>
+  </data>
+  <data name=" (ほか {0} 件)" xml:space="preserve">
+    <value> (and {0} more)</value>
+  </data>
+  <data name=" (アカウントの名前とメールが未設定)" xml:space="preserve">
+    <value> (the account's name and email are not set)</value>
+  </data>
+  <data name=" (プッシュ済み)" xml:space="preserve">
+    <value> (pushed)</value>
+  </data>
+  <data name=" (メイン)" xml:space="preserve">
+    <value> (main)</value>
+  </data>
+  <data name=" (今までの状態はスタッシュの「{0} {1} @ {2}」に退避しています)" xml:space="preserve">
+    <value> (the previous state is backed up in the stash "{0} {1} @ {2}")</value>
+  </data>
+  <data name=" (先頭だけ表示)" xml:space="preserve">
+    <value> (beginning only)</value>
+  </data>
+  <data name=" (変更前)" xml:space="preserve">
+    <value> (before)</value>
+  </data>
+  <data name=" (既定の {0} を使う)" xml:space="preserve">
+    <value> (use the default {0})</value>
+  </data>
+  <data name=" (最初の {0} 件)" xml:space="preserve">
+    <value> (first {0})</value>
+  </data>
+  <data name=" {0} を編集" xml:space="preserve">
+    <value> {0} — edit</value>
+  </data>
+  <data name=" — タイトルバーのベルから確認できます" xml:space="preserve">
+    <value> — see the bell in the title bar</value>
+  </data>
+  <data name=" が {0:yyyy/MM/dd HH:mm} に作成" xml:space="preserve">
+    <value> opened {0:yyyy/MM/dd HH:mm}</value>
+  </data>
+  <data name=" で" xml:space="preserve">
+    <value> as</value>
+  </data>
+  <data name=" のテンプレートを組み合わせています&#10;" xml:space="preserve">
+    <value>
+</value>
+  </data>
+  <data name=" ・ " xml:space="preserve">
+    <value> · </value>
+  </data>
+  <data name=" ・ {0:yyyy/MM/dd HH:mm} にクローズ" xml:space="preserve">
+    <value> · closed {0:yyyy/MM/dd HH:mm}</value>
+  </data>
+  <data name=" ・ {0:yyyy/MM/dd HH:mm} にマージ" xml:space="preserve">
+    <value> · merged {0:yyyy/MM/dd HH:mm}</value>
+  </data>
+  <data name=" ・ {0} 件実行中" xml:space="preserve">
+    <value> · {0} running</value>
+  </data>
+  <data name=" ・ スクロールで続きを表示" xml:space="preserve">
+    <value> · scroll for more</value>
+  </data>
+  <data name=" ・ タブで開く" xml:space="preserve">
+    <value> · open in tab</value>
+  </data>
+  <data name=" ・ レビュー依頼: " xml:space="preserve">
+    <value> · Review requested: </value>
+  </data>
+  <data name=" ・ 変更あり {0}" xml:space="preserve">
+    <value> · {0} modified</value>
+  </data>
+  <data name=" ・ 担当: " xml:space="preserve">
+    <value> · Assignees: </value>
+  </data>
+  <data name=" ・ 改行は Shift+Enter" xml:space="preserve">
+    <value> · Shift+Enter for a new line</value>
+  </data>
+  <data name=" ・ 💬 {0}" xml:space="preserve">
+    <value> · 💬 {0}</value>
+  </data>
+  <data name=" ・ 📝 未送信 {0}" xml:space="preserve">
+    <value> · 📝 {0} unsent</value>
+  </data>
+  <data name=" 行目" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="&quot; title=&quot;変更ファイルで開く&quot;&gt;" xml:space="preserve">
+    <value>" title="Open in changed files"&gt;</value>
+  </data>
+  <data name="&quot;&gt;編集&lt;/a&gt;" xml:space="preserve">
+    <value>"&gt;Edit&lt;/a&gt;</value>
+  </data>
+  <data name="&quot;&gt;返信する&lt;/a&gt;&lt;/div&gt;&lt;/div&gt;" xml:space="preserve">
+    <value>"&gt;Reply&lt;/a&gt;&lt;/div&gt;&lt;/div&gt;</value>
+  </data>
+  <data name="# Edamichi で作成: " xml:space="preserve">
+    <value># Created with Edamichi: combines templates from </value>
+  </data>
+  <data name="# 今の状態 ({0}) をスタッシュに退避 (git commit-tree で記録用のコミットを作り、git stash store で登録)" xml:space="preserve">
+    <value># Back up the current state ({0}) to a stash (create a commit with git commit-tree and register it with git stash store)</value>
+  </data>
+  <data name="## 変更内容&#10;" xml:space="preserve">
+    <value>## Changes
+</value>
+  </data>
+  <data name="'{0}' には追跡するリモートブランチ (上流) が設定されていません。&#10;先にプッシュして上流を設定してください。" xml:space="preserve">
+    <value>'{0}' has no remote branch to track (upstream).
+Push it first to set the upstream.</value>
+  </data>
+  <data name="'{0}' を '{1}' にマージ…" xml:space="preserve">
+    <value>Merge '{0}' into '{1}'…</value>
+  </data>
+  <data name="'{0}' を '{1}' にリベース…" xml:space="preserve">
+    <value>Rebase '{0}' onto '{1}'…</value>
+  </data>
+  <data name="'{0}' を {1} 「{2}」 までリセットします。" xml:space="preserve">
+    <value>Reset '{0}' to {1} "{2}".</value>
+  </data>
+  <data name="'{0}' をここまでリセット" xml:space="preserve">
+    <value>Reset '{0}' to here</value>
+  </data>
+  <data name="'{0}' をチェックアウト" xml:space="preserve">
+    <value>Check out '{0}'</value>
+  </data>
+  <data name="'{0}' をチェックアウトします。&#10;HEAD がブランチから切り離された状態になります。" xml:space="preserve">
+    <value>Checks out '{0}'.
+HEAD will be detached from any branch.</value>
+  </data>
+  <data name="'{0}' を追跡するローカルブランチを作成します。" xml:space="preserve">
+    <value>Creates a local branch that tracks '{0}'.</value>
+  </data>
+  <data name="'{0}/{1}' を強制的に上書きします。よろしいですか？" xml:space="preserve">
+    <value>Forcibly overwrite '{0}/{1}'. Are you sure?</value>
+  </data>
+  <data name="(この部分は空です — 削除されています)" xml:space="preserve">
+    <value>(this part is empty — it was deleted)</value>
+  </data>
+  <data name="(まとめのコメントなし)" xml:space="preserve">
+    <value>(no summary comment)</value>
+  </data>
+  <data name="(コミッター: {0})" xml:space="preserve">
+    <value>(committer: {0})</value>
+  </data>
+  <data name="(コミットなし)" xml:space="preserve">
+    <value>(no commits)</value>
+  </data>
+  <data name="(ファイル末尾に改行なし)" xml:space="preserve">
+    <value>(no newline at end of file)</value>
+  </data>
+  <data name="(新規)" xml:space="preserve">
+    <value>(new)</value>
+  </data>
+  <data name="(追加しない)" xml:space="preserve">
+    <value>(don't add)</value>
+  </data>
+  <data name="**fast-forward**: {0} の位置を {1} の先頭まで進めるだけです" xml:space="preserve">
+    <value>**fast-forward**: {0} just moves forward to the tip of {1}</value>
+  </data>
+  <data name="**fast-forward**: 新しいコミットは作らず、{0} の位置を進めるだけです" xml:space="preserve">
+    <value>**fast-forward**: no new commit is created; {0} just moves forward</value>
+  </data>
+  <data name="**{0}** に自分のコミットが {1} 件あるため fast-forward できず、**プルは中止** されます" xml:space="preserve">
+    <value>**{0}** has {1} commits of your own, so it cannot fast-forward and **the pull is aborted**</value>
+  </data>
+  <data name="**{0}** の作業 ({1} 件) を **{2}** に入れます" xml:space="preserve">
+    <value>Brings the work of **{0}** ({1} commits) into **{2}**</value>
+  </data>
+  <data name="**{0}** の変更はすべて **{1}** に入っています。入れるものはありません" xml:space="preserve">
+    <value>All changes in **{0}** are already in **{1}**. Nothing to bring in</value>
+  </data>
+  <data name="**{0}** の変更はすべて **{1}** に入っています。取り込むものはありません" xml:space="preserve">
+    <value>All changes in **{0}** are already in **{1}**. Nothing to bring in</value>
+  </data>
+  <data name="**{0}** はすでに **{1}** の先頭の上にあります。付け替えるものはありません" xml:space="preserve">
+    <value>**{0}** is already on top of the tip of **{1}**. Nothing to move</value>
+  </data>
+  <data name="**{0}** を **{1}** に入れる、をリベースで行うと…" xml:space="preserve">
+    <value>Bringing **{0}** into **{1}** with a rebase would…</value>
+  </data>
+  <data name="**{0}** を 1 つ前のコミットまで戻します。{1} 件のコミットが履歴から外れます" xml:space="preserve">
+    <value>Moves **{0}** back to the commit before. {1} commits are removed from history</value>
+  </data>
+  <data name="**マージコミットが 1 つ** 増えて、2 本の線が合流します" xml:space="preserve">
+    <value>**One merge commit** is added and the two lines join</value>
+  </data>
+  <data name="**自分のコミット {0} 件** を持ち上げます" xml:space="preserve">
+    <value>Lifts **your {0} commits**</value>
+  </data>
+  <data name="*.R / *.Rproj がある" xml:space="preserve">
+    <value>Has *.R / *.Rproj</value>
+  </data>
+  <data name="*.c がある" xml:space="preserve">
+    <value>Has *.c</value>
+  </data>
+  <data name="*.cpp / *.hpp がある" xml:space="preserve">
+    <value>Has *.cpp / *.hpp</value>
+  </data>
+  <data name="*.dpr / *.dproj がある" xml:space="preserve">
+    <value>Has *.dpr / *.dproj</value>
+  </data>
+  <data name="*.java がある" xml:space="preserve">
+    <value>Has *.java</value>
+  </data>
+  <data name="*.pro / *.ui がある (Qt)" xml:space="preserve">
+    <value>Has *.pro / *.ui (Qt)</value>
+  </data>
+  <data name="*.py / requirements.txt / pyproject.toml がある" xml:space="preserve">
+    <value>Has *.py / requirements.txt / pyproject.toml</value>
+  </data>
+  <data name="*.sln / *.csproj などがある (Visual Studio・.NET)" xml:space="preserve">
+    <value>Has *.sln / *.csproj etc. (Visual Studio · .NET)</value>
+  </data>
+  <data name="*.swift / Package.swift がある" xml:space="preserve">
+    <value>Has *.swift / Package.swift</value>
+  </data>
+  <data name="*.tf がある" xml:space="preserve">
+    <value>Has *.tf</value>
+  </data>
+  <data name="*.uproject がある (Unreal Engine)" xml:space="preserve">
+    <value>Has *.uproject (Unreal Engine)</value>
+  </data>
+  <data name=".gitignore (Git で管理しないファイル)" xml:space="preserve">
+    <value>.gitignore (files Git should not track)</value>
+  </data>
+  <data name=".gitignore に追加" xml:space="preserve">
+    <value>Add to .gitignore</value>
+  </data>
+  <data name=".idea フォルダがある (JetBrains の IDE)" xml:space="preserve">
+    <value>Has a .idea folder (JetBrains IDEs)</value>
+  </data>
+  <data name=".vscode フォルダがある" xml:space="preserve">
+    <value>Has a .vscode folder</value>
+  </data>
+  <data name="1 分ごと" xml:space="preserve">
+    <value>Every minute</value>
+  </data>
+  <data name="1. マージで取り込む" xml:space="preserve">
+    <value>1. Bring in with merge</value>
+  </data>
+  <data name="1. 下のコードをコピーしました (ブラウザが開きます)&#10;2. ブラウザのページにコードを貼り付けて「Continue」&#10;3. 「Authorize」を押すと、ここに戻ってログインが終わります" xml:space="preserve">
+    <value>1. The code below has been copied (your browser opens)
+2. Paste the code on the page and press "Continue"
+3. Press "Authorize" and you come back here, signed in</value>
+  </data>
+  <data name="10 分ごと" xml:space="preserve">
+    <value>Every 10 minutes</value>
+  </data>
+  <data name="2. リベースで取り込む" xml:space="preserve">
+    <value>2. Bring in with rebase</value>
+  </data>
+  <data name="3. 選んだコミットだけをリモートの上に載せ直す" xml:space="preserve">
+    <value>3. Replay only the chosen commits on top of the remote</value>
+  </data>
+  <data name="30 分ごと" xml:space="preserve">
+    <value>Every 30 minutes</value>
+  </data>
+  <data name="3カラム" xml:space="preserve">
+    <value>3 columns</value>
+  </data>
+  <data name="3カラム — 一覧の右に詳細と差分 (Ctrl+L で切替)" xml:space="preserve">
+    <value>3 columns — details and diff to the right of the list (Ctrl+L to switch)</value>
+  </data>
+  <data name="4. リモートに合わせる" xml:space="preserve">
+    <value>4. Match the remote</value>
+  </data>
+  <data name="5 分ごと" xml:space="preserve">
+    <value>Every 5 minutes</value>
+  </data>
+  <data name="5. 手元の内容でリモートを上書き" xml:space="preserve">
+    <value>5. Overwrite the remote with your local state</value>
+  </data>
+  <data name="6. リモートの新しいコミットを取り込んでから上書き" xml:space="preserve">
+    <value>6. Bring in the remote's new commits, then overwrite</value>
+  </data>
+  <data name="&lt;a class=&quot;author&quot; href=&quot;edamichi:author:{0}&quot; title=&quot;{1} が作成したものを検索&quot;&gt;{2}&lt;/a&gt;" xml:space="preserve">
+    <value>&lt;a class="author" href="edamichi:author:{0}" title="Search items created by {1}"&gt;{2}&lt;/a&gt;</value>
+  </data>
+  <data name="&lt;span class=&quot;badge&quot;&gt;作成者&lt;/span&gt;" xml:space="preserve">
+    <value>&lt;span class="badge"&gt;Author&lt;/span&gt;</value>
+  </data>
+  <data name="&lt;span class=&quot;badge&quot;&gt;古い差分&lt;/span&gt;" xml:space="preserve">
+    <value>&lt;span class="badge"&gt;Outdated&lt;/span&gt;</value>
+  </data>
+  <data name="&lt;名前&gt;" xml:space="preserve">
+    <value>&lt;name&gt;</value>
+  </data>
+  <data name="@@ の見出しで区切られた単位で、前後の変更されていない行 (文脈) も含みます" xml:space="preserve">
+    <value>A unit separated by @@ headers, including the unchanged lines around it (context)</value>
+  </data>
+  <data name="AndroidManifest.xml がある" xml:space="preserve">
+    <value>Has AndroidManifest.xml</value>
+  </data>
+  <data name="Assets と ProjectSettings フォルダがある (Unity)" xml:space="preserve">
+    <value>Has Assets and ProjectSettings folders (Unity)</value>
+  </data>
+  <data name="CMakeLists.txt がある" xml:space="preserve">
+    <value>Has CMakeLists.txt</value>
+  </data>
+  <data name="Cargo.toml がある" xml:space="preserve">
+    <value>Has Cargo.toml</value>
+  </data>
+  <data name="Commit, Push, Branch, Merge … (それ以外の文言は日本語)" xml:space="preserve">
+    <value>Commit, Push, Branch, Merge … (everything else in Japanese)</value>
+  </data>
+  <data name="Ctrl+Enter で確定" xml:space="preserve">
+    <value>Ctrl+Enter to submit</value>
+  </data>
+  <data name="Ctrl+Enter で送信" xml:space="preserve">
+    <value>Ctrl+Enter to send</value>
+  </data>
+  <data name="Ctrl+Enter で送信 (既定)" xml:space="preserve">
+    <value>Send with Ctrl+Enter (default)</value>
+  </data>
+  <data name="Ctrl+Shift+L ・ 数字はプルできるコミット数" xml:space="preserve">
+    <value>Ctrl+Shift+L · the number is how many commits you can pull</value>
+  </data>
+  <data name="Ctrl+Shift+P ・ 数字はまだプッシュしていないコミット数" xml:space="preserve">
+    <value>Ctrl+Shift+P · the number is how many commits are not pushed yet</value>
+  </data>
+  <data name="Edamichi で開く ({0})" xml:space="preserve">
+    <value>Open in Edamichi ({0})</value>
+  </data>
+  <data name="Edamichi の {0} で" xml:space="preserve">
+    <value>in Edamichi ({0})</value>
+  </data>
+  <data name="Edamichi を使うには Git が必要です。下の方法でインストールしてください。" xml:space="preserve">
+    <value>Edamichi needs Git. Install it using one of the methods below.</value>
+  </data>
+  <data name="Edamichi 退避:" xml:space="preserve">
+    <value>Edamichi backup:</value>
+  </data>
+  <data name="Edamichi: {0} から {1} への切り替え前の変更" xml:space="preserve">
+    <value>Edamichi: changes before switching from {0} to {1}</value>
+  </data>
+  <data name="Enter で送信" xml:space="preserve">
+    <value>Send with Enter</value>
+  </data>
+  <data name="Enter で送信 ・ Shift+Enter で改行" xml:space="preserve">
+    <value>Enter to send · Shift+Enter for a new line</value>
+  </data>
+  <data name="Enter は改行。コミットメッセージの概要欄で Enter を押すと説明欄へ移ります" xml:space="preserve">
+    <value>Enter adds a new line. Pressing Enter in the commit summary moves to the description</value>
+  </data>
+  <data name="Gemfile / *.rb がある" xml:space="preserve">
+    <value>Has Gemfile / *.rb</value>
+  </data>
+  <data name="Git リポジトリが入っているフォルダ (例: C:\Repos) を追加" xml:space="preserve">
+    <value>Add a folder that contains Git repositories (e.g. C:\Repos)</value>
+  </data>
+  <data name="Git リポジトリが入っているフォルダを選択 (複数選べます)" xml:space="preserve">
+    <value>Choose folders that contain Git repositories (you can pick several)</value>
+  </data>
+  <data name="Git リポジトリとして初期化" xml:space="preserve">
+    <value>Initialize as a Git repository</value>
+  </data>
+  <data name="Git リポジトリとして初期化 (git init) すると、Edamichi で変更の記録 (コミット) を始められます。フォルダの中のファイルは変更しません。" xml:space="preserve">
+    <value>Initializing it as a Git repository (git init) lets you start recording changes (commits) in Edamichi. Files in the folder are not changed.</value>
+  </data>
+  <data name="Git リポジトリのフォルダを選択 (Git リポジトリでなければ初期化できます)" xml:space="preserve">
+    <value>Choose a Git repository folder (if it is not a Git repository, you can initialize it)</value>
+  </data>
+  <data name="Git リポジトリをまとめて置いているフォルダ (例: C:\Repos) を追加すると、その中のリポジトリをここから探して開けます。フォルダはいくつでも追加できます。" xml:space="preserve">
+    <value>Add a folder where you keep Git repositories (e.g. C:\Repos) to find and open the repositories in it from here. You can add as many folders as you like.</value>
+  </data>
+  <data name="Git リポジトリをまとめて置いているフォルダです。新しいタブ (Ctrl+T) とクイック起動 (Ctrl+P) で、この中のリポジトリを一覧から開けます。" xml:space="preserve">
+    <value>Folders where you keep Git repositories. You can open the repositories in them from the list in a new tab (Ctrl+T) and in Quick launch (Ctrl+P).</value>
+  </data>
+  <data name="Git 用語の表示" xml:space="preserve">
+    <value>Git terms</value>
+  </data>
+  <data name="GitHub ({0}): {1}&#10;{2}&#10;クリックで切り替え・追加" xml:space="preserve">
+    <value>GitHub ({0}): {1}
+{2}
+Click to switch or add</value>
+  </data>
+  <data name="GitHub API の利用回数の上限に達しました。しばらく待ってから再度お試しください" xml:space="preserve">
+    <value>GitHub API rate limit reached. Please wait a while and try again</value>
+  </data>
+  <data name="GitHub CLI (gh) が見つかりません。GitHub にリポジトリを作る・選ぶには https://cli.github.com/ からインストールしてください (URL の指定はそのまま使えます)。" xml:space="preserve">
+    <value>GitHub CLI (gh) was not found. To create or choose a repository on GitHub, install it from https://cli.github.com/ (entering a URL still works).</value>
+  </data>
+  <data name="GitHub CLI (gh) が見つかりません。インストールしてから「再読み込み」を押してください。" xml:space="preserve">
+    <value>GitHub CLI (gh) was not found. Install it, then press "Reload".</value>
+  </data>
+  <data name="GitHub CLI (gh) に {0} でログインしています。" xml:space="preserve">
+    <value>Signed in to GitHub CLI (gh) as {0}.</value>
+  </data>
+  <data name="GitHub CLI (gh) について…" xml:space="preserve">
+    <value>About GitHub CLI (gh)…</value>
+  </data>
+  <data name="GitHub CLI (gh) にログインしていません。ターミナルで gh auth login を実行してから、もう一度開いてください。" xml:space="preserve">
+    <value>Not signed in to GitHub CLI (gh). Run gh auth login in a terminal, then open this again.</value>
+  </data>
+  <data name="GitHub CLI (gh) にログインしていません。ターミナルで gh auth login を実行してください" xml:space="preserve">
+    <value>Not signed in to GitHub CLI (gh). Run gh auth login in a terminal</value>
+  </data>
+  <data name="GitHub CLI (gh) の {0}" xml:space="preserve">
+    <value>GitHub CLI (gh) {0}</value>
+  </data>
+  <data name="GitHub CLI (gh) のインストール方法…" xml:space="preserve">
+    <value>How to install GitHub CLI (gh)…</value>
+  </data>
+  <data name="GitHub CLI (gh) を準備しています…" xml:space="preserve">
+    <value>Preparing GitHub CLI (gh)…</value>
+  </data>
+  <data name="GitHub CLI (gh) を確認しています…" xml:space="preserve">
+    <value>Checking GitHub CLI (gh)…</value>
+  </data>
+  <data name="GitHub CLI (gh) を起動できませんでした: " xml:space="preserve">
+    <value>Could not start GitHub CLI (gh): </value>
+  </data>
+  <data name="GitHub からプロフィールを読み込めませんでした。" xml:space="preserve">
+    <value>Could not load the profile from GitHub.</value>
+  </data>
+  <data name="GitHub から選び直す…" xml:space="preserve">
+    <value>Choose again from GitHub…</value>
+  </data>
+  <data name="GitHub でエラーが発生しました ({0}): {1}" xml:space="preserve">
+    <value>GitHub returned an error ({0}): {1}</value>
+  </data>
+  <data name="GitHub で検索しています…" xml:space="preserve">
+    <value>Searching GitHub…</value>
+  </data>
+  <data name="GitHub で通知をすべて見る" xml:space="preserve">
+    <value>See all notifications on GitHub</value>
+  </data>
+  <data name="GitHub で開く" xml:space="preserve">
+    <value>Open on GitHub</value>
+  </data>
+  <data name="GitHub と同じ見た目で表示します" xml:space="preserve">
+    <value>Shows it the way GitHub does</value>
+  </data>
+  <data name="GitHub と同じ見た目のプレビューです" xml:space="preserve">
+    <value>Preview, as shown on GitHub</value>
+  </data>
+  <data name="GitHub にリポジトリを作成" xml:space="preserve">
+    <value>Create repository on GitHub</value>
+  </data>
+  <data name="GitHub にログイン" xml:space="preserve">
+    <value>Sign in to GitHub</value>
+  </data>
+  <data name="GitHub にログインしていません — クリックでブラウザでログイン" xml:space="preserve">
+    <value>Not signed in to GitHub — click to sign in with your browser</value>
+  </data>
+  <data name="GitHub にログインしていません。タイトルバーのアカウントのアイコンからログインすると、通知を確認できます。" xml:space="preserve">
+    <value>Not signed in to GitHub. Sign in from the account icon in the title bar to see notifications.</value>
+  </data>
+  <data name="GitHub に新しいリポジトリを作成" xml:space="preserve">
+    <value>Create a new repository on GitHub</value>
+  </data>
+  <data name="GitHub の Issue (Ctrl+4)" xml:space="preserve">
+    <value>GitHub issues (Ctrl+4)</value>
+  </data>
+  <data name="GitHub の URL をコピー" xml:space="preserve">
+    <value>Copy GitHub URL</value>
+  </data>
+  <data name="GitHub の noreply アドレス" xml:space="preserve">
+    <value>GitHub noreply address</value>
+  </data>
+  <data name="GitHub のアカウント" xml:space="preserve">
+    <value>GitHub accounts</value>
+  </data>
+  <data name="GitHub のアカウント: 既定の変更・追加・ログアウト…" xml:space="preserve">
+    <value>GitHub accounts: change default, add, sign out…</value>
+  </data>
+  <data name="GitHub のアカウントの管理 (追加・既定の変更)…" xml:space="preserve">
+    <value>Manage GitHub accounts (add, change default)…</value>
+  </data>
+  <data name="GitHub のプルリクエスト (Ctrl+3)" xml:space="preserve">
+    <value>GitHub pull requests (Ctrl+3)</value>
+  </data>
+  <data name="GitHub のプロフィール" xml:space="preserve">
+    <value>GitHub profile</value>
+  </data>
+  <data name="GitHub のプロフィールから入れる" xml:space="preserve">
+    <value>Fill in from GitHub profile</value>
+  </data>
+  <data name="GitHub のページに送信していないレビュー (下書き) が残っています。ブラウザでそのレビューを送信するか破棄してから、もう一度お試しください" xml:space="preserve">
+    <value>There is an unsent review (draft) on GitHub. Submit or discard it in the browser, then try again</value>
+  </data>
+  <data name="GitHub のページをブラウザで開く" xml:space="preserve">
+    <value>Open the GitHub page in your browser</value>
+  </data>
+  <data name="GitHub のリポジトリを作る / 選び直して、この URL を置き換えます" xml:space="preserve">
+    <value>Create or choose a GitHub repository again and replace this URL</value>
+  </data>
+  <data name="GitHub の応答を読み取れませんでした" xml:space="preserve">
+    <value>Could not read GitHub's response</value>
+  </data>
+  <data name="GitHub の既存のリポジトリを使う" xml:space="preserve">
+    <value>Use an existing repository on GitHub</value>
+  </data>
+  <data name="GitHub の認証に失敗しました。ターミナルで gh auth login を実行してログインし直してください" xml:space="preserve">
+    <value>GitHub authentication failed. Run gh auth login in a terminal to sign in again</value>
+  </data>
+  <data name="GitHub の通知を確認する (タイトルバーのベル)" xml:space="preserve">
+    <value>Check GitHub notifications (bell in the title bar)</value>
+  </data>
+  <data name="GitHub はこのメールアドレスでコミットをアカウントに結び付けます (アカウントに登録したメールアドレスか、noreply アドレス ID+ユーザー名@users.noreply.github.com)。" xml:space="preserve">
+    <value>GitHub links commits to your account by this email address (an address registered to the account, or the noreply address ID+username@users.noreply.github.com).</value>
+  </data>
+  <data name="GitHub へのログイン・アカウントの管理・GitHub にリポジトリを作成するときに使います。なくても Git の操作はできます。" xml:space="preserve">
+    <value>Used to sign in to GitHub, manage accounts and create repositories on GitHub. Git operations work without it.</value>
+  </data>
+  <data name="GitHub 以外 (社内の Git サーバーなど) や、URL が分かっているとき" xml:space="preserve">
+    <value>For servers other than GitHub (such as an in-house Git server), or when you know the URL</value>
+  </data>
+  <data name="GitHub 全体から検索: " xml:space="preserve">
+    <value>Search all of GitHub: </value>
+  </data>
+  <data name="Git・GitHub CLI (gh)・WebView2 ランタイムがインストールされているかを確認し、足りなければインストールの方法を表示します。" xml:space="preserve">
+    <value>Checks whether Git, GitHub CLI (gh) and the WebView2 Runtime are installed, and shows how to install anything missing.</value>
+  </data>
+  <data name="HEAD (切り離し) " xml:space="preserve">
+    <value>HEAD (detached) </value>
+  </data>
+  <data name="Issue の作成" xml:space="preserve">
+    <value>Creating an issue</value>
+  </data>
+  <data name="Issue を作成" xml:space="preserve">
+    <value>Create issue</value>
+  </data>
+  <data name="Issue を作成 — {0}" xml:space="preserve">
+    <value>Create issue — {0}</value>
+  </data>
+  <data name="Issue を作成 — テンプレートを選択" xml:space="preserve">
+    <value>Create issue — choose a template</value>
+  </data>
+  <data name="Issue を作成…" xml:space="preserve">
+    <value>Create issue…</value>
+  </data>
+  <data name="Issue テンプレートを確認しています…" xml:space="preserve">
+    <value>Checking issue templates…</value>
+  </data>
+  <data name="Issue テンプレートを読み込めませんでした (テンプレートなしで作成します): " xml:space="preserve">
+    <value>Could not load issue templates (creating without a template): </value>
+  </data>
+  <data name="Issue 一覧" xml:space="preserve">
+    <value>Issue list</value>
+  </data>
+  <data name="Markdown が使えます" xml:space="preserve">
+    <value>Markdown supported</value>
+  </data>
+  <data name="Markdown が使えます ・ " xml:space="preserve">
+    <value>Markdown supported · </value>
+  </data>
+  <data name="Markdown を表示用に変換できませんでした (接続エラー)" xml:space="preserve">
+    <value>Could not convert Markdown for display (connection error)</value>
+  </data>
+  <data name="Microsoft Edge WebView2 ランタイム" xml:space="preserve">
+    <value>Microsoft Edge WebView2 Runtime</value>
+  </data>
+  <data name="SHA をコピー" xml:space="preserve">
+    <value>Copy SHA</value>
+  </data>
+  <data name="SSH 鍵での認証に失敗しました" xml:space="preserve">
+    <value>SSH key authentication failed</value>
+  </data>
+  <data name="URL (フェッチ・プッシュ)" xml:space="preserve">
+    <value>URL (fetch and push)</value>
+  </data>
+  <data name="URL から自動で決まります" xml:space="preserve">
+    <value>Set automatically from the URL</value>
+  </data>
+  <data name="URL を入力してください。" xml:space="preserve">
+    <value>Enter a URL.</value>
+  </data>
+  <data name="URL を指定する" xml:space="preserve">
+    <value>Enter a URL</value>
+  </data>
+  <data name="URL を置き換えます (git remote set-url)。" xml:space="preserve">
+    <value>Its URL will be replaced (git remote set-url).</value>
+  </data>
+  <data name="Windows が作るファイル (Thumbs.db, desktop.ini など)" xml:space="preserve">
+    <value>Files created by Windows (Thumbs.db, desktop.ini, etc.)</value>
+  </data>
+  <data name="Windows の資格情報マネージャー" xml:space="preserve">
+    <value>Windows Credential Manager</value>
+  </data>
+  <data name="`Password.Length &gt; 0` だと空白だけのパスワードも通るので、`!string.IsNullOrWhiteSpace(Password)` にしませんか？" xml:space="preserve">
+    <value>`Password.Length &gt; 0` also accepts a password made of spaces only — how about `!string.IsNullOrWhiteSpace(Password)`?</value>
+  </data>
+  <data name="build.gradle がある" xml:space="preserve">
+    <value>Has build.gradle</value>
+  </data>
+  <data name="composer.json がある (PHP)" xml:space="preserve">
+    <value>Has composer.json (PHP)</value>
+  </data>
+  <data name="fast-forward だけ (--ff-only)" xml:space="preserve">
+    <value>Fast-forward only (--ff-only)</value>
+  </data>
+  <data name="fast-forward できないので中止される" xml:space="preserve">
+    <value>aborted because it cannot fast-forward</value>
+  </data>
+  <data name="fast-forward できるときもマージコミットを作ります" xml:space="preserve">
+    <value>Create a merge commit even when fast-forward is possible</value>
+  </data>
+  <data name="fast-forward を許可 (既定)" xml:space="preserve">
+    <value>Allow fast-forward (default)</value>
+  </data>
+  <data name="gh repo create で GitHub にリポジトリを作り、リモートに登録します。そのままプッシュもできます" xml:space="preserve">
+    <value>Creates a repository on GitHub with gh repo create and adds it as a remote. You can push right away</value>
+  </data>
+  <data name="gh にログイン中のアカウントです。リポジトリごとの指定がなければ「既定」を使います。" xml:space="preserve">
+    <value>Accounts signed in to gh. Repositories without their own account use the "Default" one.</value>
+  </data>
+  <data name="gh の設定ファイル (" xml:space="preserve">
+    <value>gh config file (</value>
+  </data>
+  <data name="git clone が失敗しました。" xml:space="preserve">
+    <value>git clone failed.</value>
+  </data>
+  <data name="git {0} が失敗しました (exit {1})" xml:space="preserve">
+    <value>git {0} failed (exit {1})</value>
+  </data>
+  <data name="git の設定" xml:space="preserve">
+    <value>git config</value>
+  </data>
+  <data name="git を起動できませんでした: " xml:space="preserve">
+    <value>Could not start git: </value>
+  </data>
+  <data name="github.com または GitHub Enterprise のホスト名" xml:space="preserve">
+    <value>github.com or a GitHub Enterprise host name</value>
+  </data>
+  <data name="go.mod / *.go がある" xml:space="preserve">
+    <value>Has go.mod / *.go</value>
+  </data>
+  <data name="hard — 変更をすべて破棄" xml:space="preserve">
+    <value>hard — discard all changes</value>
+  </data>
+  <data name="https://github.com/user/repo.git または git@github.com:user/repo.git" xml:space="preserve">
+    <value>https://github.com/user/repo.git or git@github.com:user/repo.git</value>
+  </data>
+  <data name="mixed — 変更を作業ツリーに残す" xml:space="preserve">
+    <value>mixed — keep changes in the working tree</value>
+  </data>
+  <data name="origin が GitHub のリポジトリのときに使えます" xml:space="preserve">
+    <value>Available when origin is a GitHub repository</value>
+  </data>
+  <data name="package.json がある (Node.js)" xml:space="preserve">
+    <value>Has package.json (Node.js)</value>
+  </data>
+  <data name="pom.xml がある" xml:space="preserve">
+    <value>Has pom.xml</value>
+  </data>
+  <data name="pubspec.yaml がある (Dart / Flutter)" xml:space="preserve">
+    <value>Has pubspec.yaml (Dart / Flutter)</value>
+  </data>
+  <data name="soft — 変更をステージに残す" xml:space="preserve">
+    <value>soft — keep changes staged</value>
+  </data>
+  <data name="winget はターミナル (PowerShell) で実行します。インストール後は Edamichi を再起動すると確実に反映されます。" xml:space="preserve">
+    <value>Run winget in a terminal (PowerShell). Restart Edamichi after installing to be sure it is picked up.</value>
+  </data>
+  <data name="{0:N0} コミット" xml:space="preserve">
+    <value>{0:N0} commits</value>
+  </data>
+  <data name="{0:N0} 件" xml:space="preserve">
+    <value>{0:N0} found</value>
+  </data>
+  <data name="{0:N0}+ コミット" xml:space="preserve">
+    <value>{0:N0}+ commits</value>
+  </data>
+  <data name="{0}&#10;{1} {2} ・ {3} ・ {4}&#10;クリックで{5}開きます (既読になります)" xml:space="preserve">
+    <value>{0}
+{1} {2} · {3} · {4}
+Click to open {5} (marks it as read)</value>
+  </data>
+  <data name="{0}  →  {1} にマージ" xml:space="preserve">
+    <value>{0}  →  merge into {1}</value>
+  </data>
+  <data name="{0} ({1} タブ)&#10;クリックで{2} ・ 右クリックで名前・色の変更" xml:space="preserve">
+    <value>{0} ({1} tabs)
+Click: {2} · Right-click: rename / change color</value>
+  </data>
+  <data name="{0} ({1}) でコミットするときの作成者です。このアカウントを使うすべてのリポジトリに効きます。" xml:space="preserve">
+    <value>The author used when committing as {0} ({1}). Applies to every repository that uses this account.</value>
+  </data>
+  <data name="{0} / {1:N0} 件" xml:space="preserve">
+    <value>{0} / {1:N0}</value>
+  </data>
+  <data name="{0} {1} 「{2}」をクローズします。" xml:space="preserve">
+    <value>Close {0} {1} "{2}".</value>
+  </data>
+  <data name="{0} からの応答がありません (タイムアウト)" xml:space="preserve">
+    <value>No response from {0} (timed out)</value>
+  </data>
+  <data name="{0} から作成します" xml:space="preserve">
+    <value>Created from {0}</value>
+  </data>
+  <data name="{0} か月前" xml:space="preserve">
+    <value>{0} mo ago</value>
+  </data>
+  <data name="{0} が作成したものを検索" xml:space="preserve">
+    <value>Search items created by {0}</value>
+  </data>
+  <data name="{0} さんのコメントに返信" xml:space="preserve">
+    <value>Reply to {0}'s comment</value>
+  </data>
+  <data name="{0} だけのコミット {1} 件 ・ {2} だけのコミット {3} 件 ・ 変更ファイル {4} 件" xml:space="preserve">
+    <value>{1} commits only in {0} · {3} commits only in {2} · {4} changed files</value>
+  </data>
+  <data name="{0} で使う GitHub のアカウント" xml:space="preserve">
+    <value>GitHub account used for {0}</value>
+  </data>
+  <data name="{0} で使うアカウントを {1} にします (このリポジトリだけ。既定は変わりません)" xml:space="preserve">
+    <value>Use {1} for {0} (this repository only; the default does not change)</value>
+  </data>
+  <data name="{0} と {1} が分岐しています (↑{2} ↓{3})" xml:space="preserve">
+    <value>{0} and {1} have diverged (↑{2} ↓{3})</value>
+  </data>
+  <data name="{0} と合流した記録は残らない" xml:space="preserve">
+    <value>no record of joining {0} is kept</value>
+  </data>
+  <data name="{0} と同じ状態にしました" xml:space="preserve">
+    <value>Made it the same as {0}</value>
+  </data>
+  <data name="{0} に **マージコミット** ができて、{1} の線が合流します" xml:space="preserve">
+    <value>A **merge commit** is created on {0} and the line of {1} joins it</value>
+  </data>
+  <data name="{0} にはリポジトリがありません" xml:space="preserve">
+    <value>{0} has no repositories</value>
+  </data>
+  <data name="{0} にブラウザでログインします。ターミナルは使いません。" xml:space="preserve">
+    <value>Signs in to {0} with your browser. No terminal needed.</value>
+  </data>
+  <data name="{0} にログインしていません。ターミナルで「gh auth login" xml:space="preserve">
+    <value>Not signed in to {0}. Run "gh auth login</value>
+  </data>
+  <data name="{0} にログインしているアカウントはありません" xml:space="preserve">
+    <value>No accounts are signed in to {0}</value>
+  </data>
+  <data name="{0} にログインしているアカウントはありません (git の設定の名前とメールを使います)" xml:space="preserve">
+    <value>No accounts are signed in to {0} (the name and email from git config are used)</value>
+  </data>
+  <data name="{0} に切り替えてマージ" xml:space="preserve">
+    <value>Switch to {0} and merge</value>
+  </data>
+  <data name="{0} に切り替えて最新にする" xml:space="preserve">
+    <value>Switch to {0} and update it</value>
+  </data>
+  <data name="{0} に切り替える" xml:space="preserve">
+    <value>Switch to {0}</value>
+  </data>
+  <data name="{0} に接続できません" xml:space="preserve">
+    <value>Cannot connect to {0}</value>
+  </data>
+  <data name="{0} に接続できません。ネットワークやプロキシの設定を確認してください" xml:space="preserve">
+    <value>Cannot connect to {0}. Check your network and proxy settings</value>
+  </data>
+  <data name="{0} の {1}" xml:space="preserve">
+    <value>{1} in {0}</value>
+  </data>
+  <data name="{0} の {1} 件をまとめた変更 (ステージ済み・まだコミットではない)" xml:space="preserve">
+    <value>The {1} commits of {0} combined into one change (staged, not committed yet)</value>
+  </data>
+  <data name="{0} のアカウント {1} から gh をログアウトします。&#10;(GitHub のアカウント自体はそのままです。もう一度使うときは「アカウントを追加」からログインします)" xml:space="preserve">
+    <value>Signs gh out of account {1} on {0}.
+(The GitHub account itself is not affected. To use it again, sign in with "Add account".)</value>
+  </data>
+  <data name="{0} のコミットの名前とメールアドレスを決められませんでした。&#10;コミット欄の「作成者」から「名前とメールを変更…」で入力してください。" xml:space="preserve">
+    <value>Could not determine the commit name and email for {0}.
+Enter them with "Change name and email…" under "Author" in the commit area.</value>
+  </data>
+  <data name="{0} のピン留めを外しました" xml:space="preserve">
+    <value>Unpinned {0}</value>
+  </data>
+  <data name="{0} のローカルブランチがないため、切り替えて取り込めません" xml:space="preserve">
+    <value>There is no local branch {0}, so you cannot switch to it to bring changes in</value>
+  </data>
+  <data name="{0} の上に {1} 件のコミットを載せ直しました" xml:space="preserve">
+    <value>Replayed {1} commits on top of {0}</value>
+  </data>
+  <data name="{0} の先頭に付け替えて **作り直し** ます。**SHA が変わります**" xml:space="preserve">
+    <value>They are **recreated** on top of the tip of {0}. **The SHAs change**</value>
+  </data>
+  <data name="{0} の先頭に付け替えました。プッシュできます" xml:space="preserve">
+    <value>Moved onto the tip of {0}. You can push now</value>
+  </data>
+  <data name="{0} の名前とメールを変更…" xml:space="preserve">
+    <value>Change name and email for {0}…</value>
+  </data>
+  <data name="{0} の変更を **1 つにまとめてステージ** します。コミットは自分で行います" xml:space="preserve">
+    <value>The changes of {0} are **combined into one and staged**. You make the commit yourself</value>
+  </data>
+  <data name="{0} の変更を 1 つにまとめてステージしました。メッセージを確認してコミットしてください" xml:space="preserve">
+    <value>The changes of {0} are combined into one and staged. Check the message and commit</value>
+  </data>
+  <data name="{0} の履歴を書き換える" xml:space="preserve">
+    <value>rewrites the history of {0}</value>
+  </data>
+  <data name="{0} の最新の状態を確認しています…" xml:space="preserve">
+    <value>Checking the latest state of {0}…</value>
+  </data>
+  <data name="{0} の最新を {1} に取り込みます。先にフェッチしてから取り込むので、下の図 (最後のフェッチ時点) より新しいコミットが入ることもあります。" xml:space="preserve">
+    <value>Brings the latest from {0} into {1}. It fetches first, so commits newer than the diagram below (as of the last fetch) may come in.</value>
+  </data>
+  <data name="{0} の最新を取り込む" xml:space="preserve">
+    <value>Bring in the latest from {0}</value>
+  </data>
+  <data name="{0} の認証に失敗しました。アカウントの管理からログインし直してください" xml:space="preserve">
+    <value>Authentication to {0} failed. Sign in again from Manage accounts</value>
+  </data>
+  <data name="{0} の通知を取得できませんでした ({1})" xml:space="preserve">
+    <value>Could not get notifications from {0} ({1})</value>
+  </data>
+  <data name="{0} の通知を読む権限がありません (トークンに notifications または repo の権限が必要です)" xml:space="preserve">
+    <value>No permission to read notifications from {0} (the token needs the notifications or repo scope)</value>
+  </data>
+  <data name="{0} はすでにマージされています。" xml:space="preserve">
+    <value>{0} has already been merged.</value>
+  </data>
+  <data name="{0} はクローズされています。" xml:space="preserve">
+    <value>{0} is closed.</value>
+  </data>
+  <data name="{0} はリモートより {1} 件古い (先にプルがおすすめ)" xml:space="preserve">
+    <value>{0} is {1} commits behind the remote (pulling first is recommended)</value>
+  </data>
+  <data name="{0} はワークツリー {1} でチェックアウト中です (そちらで取り込んでください)" xml:space="preserve">
+    <value>{0} is checked out in worktree {1} (bring changes in there)</value>
+  </data>
+  <data name="{0} は変わらない" xml:space="preserve">
+    <value>{0} does not change</value>
+  </data>
+  <data name="{0} を {1} にマージ…" xml:space="preserve">
+    <value>Merge {0} into {1}…</value>
+  </data>
+  <data name="{0} を {1} にリベース…" xml:space="preserve">
+    <value>Rebase {0} onto {1}…</value>
+  </data>
+  <data name="{0} を {1} に入れる" xml:space="preserve">
+    <value>Put {0} into {1}</value>
+  </data>
+  <data name="{0} を {1} に追従させます。{2} は変わりません" xml:space="preserve">
+    <value>Brings {0} up to date with {1}. {2} does not change</value>
+  </data>
+  <data name="{0} をマージで取り込みました。プッシュできます" xml:space="preserve">
+    <value>Merged {0} in. You can push now</value>
+  </data>
+  <data name="{0} を削除してコンフリクトを解決します。" xml:space="preserve">
+    <value>Resolves the conflict by deleting {0}.</value>
+  </data>
+  <data name="{0} を手元の内容で上書きしました" xml:space="preserve">
+    <value>Overwrote {0} with your local state</value>
+  </data>
+  <data name="{0} アカウント" xml:space="preserve">
+    <value>{0} accounts</value>
+  </data>
+  <data name="{0} ファイル" xml:space="preserve">
+    <value>{0} files</value>
+  </data>
+  <data name="{0} ファイルのうち {1} 件が一致" xml:space="preserve">
+    <value>{1} of {0} files match</value>
+  </data>
+  <data name="{0} ・ {1:yyyy/MM/dd HH:mm} に作成 ・ {2}に更新" xml:space="preserve">
+    <value>{0} · created {1:yyyy/MM/dd HH:mm} · updated {2}</value>
+  </data>
+  <data name="{0} ・ {1}" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="{0} ・ {1}に更新 ・ {2:yyyy/MM/dd} 作成" xml:space="preserve">
+    <value>{0} · updated {1} · created {2:yyyy/MM/dd}</value>
+  </data>
+  <data name="{0} 件" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="{0} 件のコミットが含まれます" xml:space="preserve">
+    <value>Includes {0} commits</value>
+  </data>
+  <data name="{0} 件のコミットをプッシュします" xml:space="preserve">
+    <value>Pushes {0} commits</value>
+  </data>
+  <data name="{0} 件を表示中 … 続きを読み込んでいます" xml:space="preserve">
+    <value>Showing {0} … loading more</value>
+  </data>
+  <data name="{0} 件を表示中 ・ スクロールで続きを読み込みます" xml:space="preserve">
+    <value>Showing {0} · scroll to load more</value>
+  </data>
+  <data name="{0} 件中 {1} 件を表示" xml:space="preserve">
+    <value>Showing {1} of {0}</value>
+  </data>
+  <data name="{0} 個のファイルで" xml:space="preserve">
+    <value>In {0} files, </value>
+  </data>
+  <data name="{0} 個のファイルを選択中" xml:space="preserve">
+    <value>{0} files selected</value>
+  </data>
+  <data name="{0} 個のフォルダに {1} 個のリポジトリ ・ ダブルクリックか Enter で開く" xml:space="preserve">
+    <value>{1} repositories in {0} folders · double-click or Enter to open</value>
+  </data>
+  <data name="{0} 分 {1} 秒" xml:space="preserve">
+    <value>{0} min {1} s</value>
+  </data>
+  <data name="{0} 分前" xml:space="preserve">
+    <value>{0} min ago</value>
+  </data>
+  <data name="{0} 年前" xml:space="preserve">
+    <value>{0} yr ago</value>
+  </data>
+  <data name="{0} 日前" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="{0} 時間前" xml:space="preserve">
+    <value>{0} h ago</value>
+  </data>
+  <data name="{0} 用には未設定 — 既定のアカウントを使用" xml:space="preserve">
+    <value>Not set for {0} — using the default account</value>
+  </data>
+  <data name="{0} 用に設定したアカウント" xml:space="preserve">
+    <value>Account set for {0}</value>
+  </data>
+  <data name="{0} 秒" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="{0} 行 ・ {1} ・ {2}" xml:space="preserve">
+    <value>{0} lines · {1} · {2}</value>
+  </data>
+  <data name="{0} 行目" xml:space="preserve">
+    <value>line {0}</value>
+  </data>
+  <data name="{0}/  ({1} ファイル)&#10;クリックで選ぶとフォルダの中のファイルをまとめて操作、▸ で開く / 閉じる" xml:space="preserve">
+    <value>{0}/  ({1} files)
+Click to select and act on all files in the folder, ▸ to expand / collapse</value>
+  </data>
+  <data name="{0}/ ({1} ファイル)" xml:space="preserve">
+    <value>{0}/ ({1} files)</value>
+  </data>
+  <data name="{0}: {1}&#10;&#10;このスタッシュを削除します。元に戻せません。" xml:space="preserve">
+    <value>{0}: {1}
+
+Deletes this stash. This cannot be undone.</value>
+  </data>
+  <data name="{0}{1}&#10;ワークツリー {2} でチェックアウト中 ({3})&#10;ダブルクリックでそのワークツリーを開きます" xml:space="preserve">
+    <value>{0}{1}
+Checked out in worktree {2} ({3})
+Double-click to open that worktree</value>
+  </data>
+  <data name="{0}〜{1}" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
+  <data name="{0}しています…" xml:space="preserve">
+    <value>{0}…</value>
+  </data>
+  <data name="{0}に確認 ・ {1}" xml:space="preserve">
+    <value>Checked {0} · {1}</value>
+  </data>
+  <data name="… ほか {0} 件" xml:space="preserve">
+    <value>… and {0} more</value>
+  </data>
+  <data name="… 差分が大きすぎるため先頭 {0:N0} 行のみ表示しています" xml:space="preserve">
+    <value>… The diff is too large; only the first {0:N0} lines are shown</value>
+  </data>
+  <data name="※ リベース中は git の ours / theirs が入れ替わります。ここでは「自分」= 付け替え先、「相手」= いま付け替えている自分のコミットです。" xml:space="preserve">
+    <value>* During a rebase, git's ours / theirs are swapped. Here "ours" = the branch you are moving onto, "theirs" = your commit being moved.</value>
+  </data>
+  <data name="※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、Edamichi のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。" xml:space="preserve">
+    <value>* The environment variable EDAMICHI_GITHUB_TOKEN is set, so Edamichi uses that token for pull requests / issues (the default here is not applied).</value>
+  </data>
+  <data name="↻ もう一度" xml:space="preserve">
+    <value>↻ Replay</value>
+  </data>
+  <data name="▼ 変更前 (共通の元)" xml:space="preserve">
+    <value>▼ Before (common base)</value>
+  </data>
+  <data name="▼ 相手: " xml:space="preserve">
+    <value>▼ Theirs: </value>
+  </data>
+  <data name="▼ 自分: " xml:space="preserve">
+    <value>▼ Ours: </value>
+  </data>
+  <data name="● チェック実行中 ({0} / {1})" xml:space="preserve">
+    <value>● Checks running ({0} / {1})</value>
+  </data>
+  <data name="⚠ この URL にはパスワードかトークンが含まれています。Git Credential Manager や gh のログインを使い、URL からは外すのがおすすめです。" xml:space="preserve">
+    <value>⚠ This URL contains a password or token. It is better to remove it from the URL and use Git Credential Manager or gh sign-in instead.</value>
+  </data>
+  <data name="⚠ コンフリクト: " xml:space="preserve">
+    <value>⚠ Conflict: </value>
+  </data>
+  <data name="⚠ フェッチできなかったため、前回フェッチした時点の情報で調べます" xml:space="preserve">
+    <value>⚠ Could not fetch, so the information from the last fetch is used</value>
+  </data>
+  <data name="⚠ ブランチの保護ルールを満たしていません (必要な承認や CI のチェックが足りない可能性があります)。管理者の権限があればマージできることがあります" xml:space="preserve">
+    <value>⚠ The branch protection rules are not met (required approvals or CI checks may be missing). You may still be able to merge with admin rights</value>
+  </data>
+  <data name="⚠ リモート {0} はすでにあります。" xml:space="preserve">
+    <value>⚠ Remote {0} already exists. </value>
+  </data>
+  <data name="⚠ リモートだけの新しいコミット {0} 件が消えます。共有ブランチでは使わないでください。" xml:space="preserve">
+    <value>⚠ {0} new remote-only commits will be lost. Do not use this on a shared branch.</value>
+  </data>
+  <data name="⚠ リモートの履歴を書き換えます。同じブランチを使っている人には、取り込み直してもらう必要があります。" xml:space="preserve">
+    <value>⚠ This rewrites the remote's history. Others using the same branch will need to re-sync.</value>
+  </data>
+  <data name="⚠ 内容が一部違う同名のコミットが {0} 件あり、コンフリクトになる可能性があります。" xml:space="preserve">
+    <value>⚠ {0} commits have the same message but partly different contents, so conflicts may occur.</value>
+  </data>
+  <data name="⚠ 取り込み先との間にコミットがありません (変更がないとプルリクエストは作れません)" xml:space="preserve">
+    <value>⚠ There are no commits between this and the target (a pull request needs changes)</value>
+  </data>
+  <data name="⚠ 取り込み先より古くなっています。保護ルールで最新化が必要な場合はマージできません" xml:space="preserve">
+    <value>⚠ The branch is behind the target. If the protection rules require it to be up to date, it cannot be merged</value>
+  </data>
+  <data name="⚠ 変更は元に戻せません。必要なものがないか確認してください。" xml:space="preserve">
+    <value>⚠ Changes cannot be recovered. Make sure you don't need anything.</value>
+  </data>
+  <data name="⚠ 失敗した、または実行中の CI のチェックがあります。マージはできます" xml:space="preserve">
+    <value>⚠ Some CI checks failed or are still running. You can still merge</value>
+  </data>
+  <data name="⚠ 強制プッシュが必要" xml:space="preserve">
+    <value>⚠ Needs a force push</value>
+  </data>
+  <data name="⚠ 強制プッシュはリモートの履歴を上書きします。共有ブランチでは使わないでください。" xml:space="preserve">
+    <value>⚠ A force push overwrites the remote's history. Do not use it on shared branches.</value>
+  </data>
+  <data name="⚠ 手元だけの新しいコミット {0} 件はブランチから外れます (スタッシュの「Edamichi 退避」からあとで戻せます)。" xml:space="preserve">
+    <value>⚠ {0} new local-only commits will be removed from the branch (you can restore them later from the "Edamichi backup" stash).</value>
+  </data>
+  <data name="⚠ 歴史の書き換えが原因なので、同じ内容のコミットが新旧 2 つずつ履歴に残ってしまいます。" xml:space="preserve">
+    <value>⚠ Because history was rewritten, the same changes will appear twice in history (old and new commits).</value>
+  </data>
+  <data name="⚠ 退避せずに実行します。" xml:space="preserve">
+    <value>⚠ Runs without a backup.</value>
+  </data>
+  <data name="⛔ 共有の **{0}** のコミットを作り直すことになります。ふつうは使いません。マージにするか、追従でリベースしてから PR でマージしてください" xml:space="preserve">
+    <value>⛔ recreate the commits of the shared **{0}**. This is normally not done. Use a merge, or rebase to catch up and then merge with a PR</value>
+  </data>
+  <data name="✓ Git リポジトリとして初期化しました" xml:space="preserve">
+    <value>✓ Initialized as a Git repository</value>
+  </data>
+  <data name="✓ GitHub に {0} を作成して {1} に設定しました" xml:space="preserve">
+    <value>✓ Created {0} on GitHub and set it as {1}</value>
+  </data>
+  <data name="✓ GitHub の URL をコピーしました: " xml:space="preserve">
+    <value>✓ Copied the GitHub URL: </value>
+  </data>
+  <data name="✓ Issue {0} を作成しました" xml:space="preserve">
+    <value>✓ Created issue {0}</value>
+  </data>
+  <data name="✓ {0} ({1}) としてコミットしました。次のコミットはまた {2} です" xml:space="preserve">
+    <value>✓ Committed as {0} ({1}). The next commit uses {2} again</value>
+  </data>
+  <data name="✓ {0} さんのコメントに返信しました" xml:space="preserve">
+    <value>✓ Replied to {0}'s comment</value>
+  </data>
+  <data name="✓ {0} では GitHub のアカウント {1} を使います (git の認証も {2})" xml:space="preserve">
+    <value>✓ {0} now uses GitHub account {1} (git authentication too: {2})</value>
+  </data>
+  <data name="✓ {0} でログインしました" xml:space="preserve">
+    <value>✓ Signed in as {0}</value>
+  </data>
+  <data name="✓ {0} にコメントしました" xml:space="preserve">
+    <value>✓ Commented on {0}</value>
+  </data>
+  <data name="✓ {0} にレビューを送信しました ({1})" xml:space="preserve">
+    <value>✓ Sent review to {0} ({1})</value>
+  </data>
+  <data name="✓ {0} に切り替えて最新にしました" xml:space="preserve">
+    <value>✓ Switched to {0} and updated it</value>
+  </data>
+  <data name="✓ {0} の {1} からログアウトしました" xml:space="preserve">
+    <value>✓ Signed out of {1} on {0}</value>
+  </data>
+  <data name="✓ {0} の {1} にコメントしました" xml:space="preserve">
+    <value>✓ Commented on {1} in {0}</value>
+  </data>
+  <data name="✓ {0} のコミットの名前とメールを {1} &lt;{2}&gt; にしました" xml:space="preserve">
+    <value>✓ Commit name and email for {0} set to {1} &lt;{2}&gt;</value>
+  </data>
+  <data name="✓ {0} のブランチ {1} をチェックアウトしました" xml:space="preserve">
+    <value>✓ Checked out branch {1} of {0}</value>
+  </data>
+  <data name="✓ {0} の最新の状態を確認しました" xml:space="preserve">
+    <value>✓ Checked the latest state of {0}</value>
+  </data>
+  <data name="✓ {0} を {1} にマージしました ({2})" xml:space="preserve">
+    <value>✓ Merged {0} into {1} ({2})</value>
+  </data>
+  <data name="✓ {0} を{1}しました" xml:space="preserve">
+    <value>✓ {0}: {1}</value>
+  </data>
+  <data name="✓ {0} をクローズしました" xml:space="preserve">
+    <value>✓ Closed {0}</value>
+  </data>
+  <data name="✓ {0} を再オープンしました" xml:space="preserve">
+    <value>✓ Reopened {0}</value>
+  </data>
+  <data name="✓ {0} を更新しました" xml:space="preserve">
+    <value>✓ Updated {0}</value>
+  </data>
+  <data name="✓ {0} 用のアカウントの設定を解除しました (既定のアカウント {1} を使います)" xml:space="preserve">
+    <value>✓ Cleared the account setting for {0} (the default account {1} is used)</value>
+  </data>
+  <data name="✓ {0} 用のアカウントの設定を解除しました (既定のアカウントを使います)" xml:space="preserve">
+    <value>✓ Cleared the account setting for {0} (the default account is used)</value>
+  </data>
+  <data name="✓ {0}しました" xml:space="preserve">
+    <value>✓ {0} done</value>
+  </data>
+  <data name="✓ {0}ログインしました" xml:space="preserve">
+    <value>✓ Signed in{0}</value>
+  </data>
+  <data name="✓ すべて解決済み" xml:space="preserve">
+    <value>✓ All resolved</value>
+  </data>
+  <data name="✓ インストール済み" xml:space="preserve">
+    <value>✓ Installed</value>
+  </data>
+  <data name="✓ コピーしました" xml:space="preserve">
+    <value>✓ Copied</value>
+  </data>
+  <data name="✓ コンフリクトはなく、マージできます" xml:space="preserve">
+    <value>✓ No conflicts — ready to merge</value>
+  </data>
+  <data name="✓ チェック {0} 件成功" xml:space="preserve">
+    <value>✓ Checks passed: {0}</value>
+  </data>
+  <data name="✓ プルリクエスト {0} を作成しました" xml:space="preserve">
+    <value>✓ Created pull request {0}</value>
+  </data>
+  <data name="✓ リモート {0} を {1} に設定しました" xml:space="preserve">
+    <value>✓ Set remote {0} to {1}</value>
+  </data>
+  <data name="✓ ログインしました" xml:space="preserve">
+    <value>✓ Signed in</value>
+  </data>
+  <data name="✓ ワークツリーを削除しました: {0}" xml:space="preserve">
+    <value>✓ Deleted worktree: {0}</value>
+  </data>
+  <data name="✓ ワークツリーを追加しました: {0} ({1})" xml:space="preserve">
+    <value>✓ Added worktree: {0} ({1})</value>
+  </data>
+  <data name="✓ 変更をスタッシュして '{0}' に切り替えました。戻すときはサイドバーのスタッシュから「適用」" xml:space="preserve">
+    <value>✓ Stashed your changes and switched to '{0}'. To bring them back, "Apply" the stash in the sidebar</value>
+  </data>
+  <data name="✓ 必要なツールはすべて揃っています。" xml:space="preserve">
+    <value>✓ All required tools are installed.</value>
+  </data>
+  <data name="✓ 既定の GitHub のアカウントを {0} にしました ({1}。リポジトリ用に決めていないリポジトリで使います)" xml:space="preserve">
+    <value>✓ Default GitHub account set to {0} ({1}; used for repositories without their own account)</value>
+  </data>
+  <data name="✓ 既定のアカウントを {0} にしました ({1})" xml:space="preserve">
+    <value>✓ Default account set to {0} ({1})</value>
+  </data>
+  <data name="✓ 自動フェッチ {0} ({1})" xml:space="preserve">
+    <value>✓ Auto fetch {0} ({1})</value>
+  </data>
+  <data name="✓ 退避したときの状態に戻しました (スタッシュの「Edamichi 退避」はそのまま残しています)" xml:space="preserve">
+    <value>✓ Returned to the backed-up state (the "Edamichi backup" stash is kept)</value>
+  </data>
+  <data name="✗ {0}に失敗しました — {1}" xml:space="preserve">
+    <value>✗ {0} failed — {1}</value>
+  </data>
+  <data name="✗ コンフリクトがあります。手元で取り込み先を取り込んで解決し、プッシュしてからマージしてください" xml:space="preserve">
+    <value>✗ There are conflicts. Bring the target branch in locally, resolve them, push, then merge</value>
+  </data>
+  <data name="✗ チェック {0} 件失敗" xml:space="preserve">
+    <value>✗ Checks failed: {0}</value>
+  </data>
+  <data name="✗ ログインできませんでした: " xml:space="preserve">
+    <value>✗ Could not sign in: </value>
+  </data>
+  <data name="✗ 自動フェッチに失敗しました ({0}) — {1}" xml:space="preserve">
+    <value>✗ Auto fetch failed ({0}) — {1}</value>
+  </data>
+  <data name="、未読 {0} 件" xml:space="preserve">
+    <value>, {0} unread</value>
+  </data>
+  <data name="。URL はコピーしました" xml:space="preserve">
+    <value>. The URL was copied</value>
+  </data>
+  <data name="。ローカル変更からコミットできます" xml:space="preserve">
+    <value>. You can commit from Local changes</value>
+  </data>
+  <data name="。通常のプッシュで送れます" xml:space="preserve">
+    <value>. You can send them with a normal push</value>
+  </data>
+  <data name="「{0}」に一致する{1}はありません" xml:space="preserve">
+    <value>No {1} matches "{0}"</value>
+  </data>
+  <data name="「{0}」に一致するリポジトリはありません" xml:space="preserve">
+    <value>No repositories match "{0}"</value>
+  </data>
+  <data name="「{0}」の「{1}」にチェックを入れてください。" xml:space="preserve">
+    <value>Check "{1}" in "{0}".</value>
+  </data>
+  <data name="「{0}」は必須です。" xml:space="preserve">
+    <value>"{0}" is required.</value>
+  </data>
+  <data name="」を実行してから「更新」を押してください (Edamichi はトークンを保存しません)" xml:space="preserve">
+    <value>" in a terminal, then press "Refresh" (Edamichi does not store tokens)</value>
+  </data>
+  <data name="あとで自分でコミット" xml:space="preserve">
+    <value>commit it yourself later</value>
+  </data>
+  <data name="あなたが作成" xml:space="preserve">
+    <value>Created by you</value>
+  </data>
+  <data name="あなたのコミット ({0})" xml:space="preserve">
+    <value>Your commit ({0})</value>
+  </data>
+  <data name="ありません" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="いつもの設定" xml:space="preserve">
+    <value>your usual setting</value>
+  </data>
+  <data name="いまのブランチに相手の変更を取り込みます (master / main への追従)" xml:space="preserve">
+    <value>Bring the other branch's changes into the current branch (catch up with master / main)</value>
+  </data>
+  <data name="いまのブランチは **{0}**。**{1}** に新しいコミットが {2} 件あります" xml:space="preserve">
+    <value>You are on **{0}**. **{1}** has {2} new commits</value>
+  </data>
+  <data name="いまのローカル変更 {0} 件も消える" xml:space="preserve">
+    <value>your {0} current local changes are lost too</value>
+  </data>
+  <data name="いまの作業フォルダ (Git が追跡しているファイルと、無視されていない未追跡のファイル)" xml:space="preserve">
+    <value>Your working folder now (files tracked by Git and untracked files that are not ignored)</value>
+  </data>
+  <data name="いまの作業フォルダのファイルを表示します" xml:space="preserve">
+    <value>Shows the files in your working folder now</value>
+  </data>
+  <data name="いまの変更を退避します (Ctrl+Shift+S)" xml:space="preserve">
+    <value>Set your current changes aside (Ctrl+Shift+S)</value>
+  </data>
+  <data name="いまはこのリポジトリの git の設定 (user.name / user.email) を使っています。リポジトリ用のアカウントを決めるか、ここでアカウントを選ぶと、そのアカウントの名前とメールになります" xml:space="preserve">
+    <value>This repository's git config (user.name / user.email) is used now. Set an account for the repository, or choose one here, to use that account's name and email</value>
+  </data>
+  <data name="いま開いています" xml:space="preserve">
+    <value>Open now</value>
+  </data>
+  <data name="おすすめ" xml:space="preserve">
+    <value>Recommended</value>
+  </data>
+  <data name="がコメント" xml:space="preserve">
+    <value> commented</value>
+  </data>
+  <data name="がレビューしました" xml:space="preserve">
+    <value> reviewed</value>
+  </data>
+  <data name="が作成" xml:space="preserve">
+    <value> opened</value>
+  </data>
+  <data name="が変更を要求しました" xml:space="preserve">
+    <value> requested changes</value>
+  </data>
+  <data name="が承認しました" xml:space="preserve">
+    <value> approved</value>
+  </data>
+  <data name="が行にコメントしました" xml:space="preserve">
+    <value> commented on a line</value>
+  </data>
+  <data name="ここから新しいブランチ…" xml:space="preserve">
+    <value>New branch from here…</value>
+  </data>
+  <data name="ここから新しいワークツリー (新しいブランチ)…" xml:space="preserve">
+    <value>New worktree from here (new branch)…</value>
+  </data>
+  <data name="ここで選んだアカウントは、このコミットだけに使います (リポジトリ用の設定・既定は変わりません)" xml:space="preserve">
+    <value>The account chosen here is used for this commit only (the repository setting and the default do not change)</value>
+  </data>
+  <data name="こちらだけの新しいコミット" xml:space="preserve">
+    <value>New commit only on this side</value>
+  </data>
+  <data name="このままステージ" xml:space="preserve">
+    <value>Stage anyway</value>
+  </data>
+  <data name="このまま取り込んでよいと伝えます (Approve)" xml:space="preserve">
+    <value>Say it is fine to merge as is (Approve)</value>
+  </data>
+  <data name="このアカウントは使えません (ログインの期限切れ・トークンの取り消しなど)。「ログインし直す」でもう一度ログインしてください。" xml:space="preserve">
+    <value>This account cannot be used (the sign-in expired, the token was revoked, etc.). Sign in again with "Sign in again".</value>
+  </data>
+  <data name="このコミットだけ" xml:space="preserve">
+    <value>This commit only</value>
+  </data>
+  <data name="このコミットだけ {0}" xml:space="preserve">
+    <value>This commit only: {0}</value>
+  </data>
+  <data name="このコミットにはブランチがありません (右クリック →「このコミットをチェックアウト (切り離し)」で取り出せます)" xml:space="preserve">
+    <value>This commit has no branch (right-click → "Check out this commit (detached)" to get it)</value>
+  </data>
+  <data name="このコミットには複数のブランチがあります。切り替えるブランチを選んでください。" xml:space="preserve">
+    <value>This commit has several branches. Choose the branch to switch to.</value>
+  </data>
+  <data name="このコミットの作成者 (GitHub のアカウント)" xml:space="preserve">
+    <value>Author of this commit (GitHub account)</value>
+  </data>
+  <data name="このコミットは **{0}** の履歴にないので、リセットでは取り消せません。リバートを使ってください" xml:space="preserve">
+    <value>This commit is not in the history of **{0}**, so a reset cannot undo it. Use revert</value>
+  </data>
+  <data name="このコミットはまだプッシュされていないため、GitHub では表示できません (プッシュ後に開けます)" xml:space="preserve">
+    <value>This commit has not been pushed yet, so it cannot be shown on GitHub (you can open it after pushing)</value>
+  </data>
+  <data name="このコミットをチェックアウト (切り離し)…" xml:space="preserve">
+    <value>Check out this commit (detached)…</value>
+  </data>
+  <data name="このコミットを取り消す" xml:space="preserve">
+    <value>Undo this commit</value>
+  </data>
+  <data name="このコミットを取り消す… (リバート / リセットを比べて選ぶ)" xml:space="preserve">
+    <value>Undo this commit… (compare revert and reset)</value>
+  </data>
+  <data name="このコミット時点のファイルを GitHub で開く URL (例: …/blob/&lt;SHA&gt;/&lt;パス&gt;) をコピーします" xml:space="preserve">
+    <value>Copies the URL that opens this file as of this commit on GitHub (e.g. …/blob/&lt;SHA&gt;/&lt;path&gt;)</value>
+  </data>
+  <data name="このコンフリクトは行の内容ではなく、ファイルを残すか消すかの違いです。" xml:space="preserve">
+    <value>This conflict is not about line contents but about whether to keep or delete the file.</value>
+  </data>
+  <data name="このタグのコミットへ移動" xml:space="preserve">
+    <value>Go to this tag's commit</value>
+  </data>
+  <data name="このタグをチェックアウト…" xml:space="preserve">
+    <value>Check out this tag…</value>
+  </data>
+  <data name="このハンクの変更を作業ツリーから取り消します (元に戻せません)" xml:space="preserve">
+    <value>Discards this hunk's changes from the working tree (cannot be undone)</value>
+  </data>
+  <data name="このハンクの変更を作業ツリーから破棄します。元に戻せません。" xml:space="preserve">
+    <value>Discards this hunk's changes from the working tree. This cannot be undone.</value>
+  </data>
+  <data name="このハンクをコピー" xml:space="preserve">
+    <value>Copy this hunk</value>
+  </data>
+  <data name="このハンクをステージから外します" xml:space="preserve">
+    <value>Removes this hunk from the staged changes</value>
+  </data>
+  <data name="このファイルのコンフリクトを解決済みとして記録します" xml:space="preserve">
+    <value>Records this file's conflict as resolved</value>
+  </data>
+  <data name="このファイルを {0} の内容にして解決します (git checkout --ours)" xml:space="preserve">
+    <value>Resolve by using {0}'s version of this file (git checkout --ours)</value>
+  </data>
+  <data name="このファイルを {0} の内容にして解決します (git checkout --theirs)" xml:space="preserve">
+    <value>Resolve by using {0}'s version of this file (git checkout --theirs)</value>
+  </data>
+  <data name="このフォルダにはすでに .gitignore があります。テンプレートを選ぶと、今の内容の後ろに追加します。" xml:space="preserve">
+    <value>This folder already has a .gitignore. Templates you choose are appended to its current contents.</value>
+  </data>
+  <data name="このフォルダは Git リポジトリではありません:&#10;{0}" xml:space="preserve">
+    <value>This folder is not a Git repository:
+{0}</value>
+  </data>
+  <data name="このフォルダはワークツリーです (メイン: {0})" xml:space="preserve">
+    <value>This folder is a worktree (main: {0})</value>
+  </data>
+  <data name="このフォルダを一覧から外す (フォルダは消えません)" xml:space="preserve">
+    <value>Remove this folder from the list (the folder is not deleted)</value>
+  </data>
+  <data name="このブランチでプルリクエストを作成…" xml:space="preserve">
+    <value>Create a pull request from this branch…</value>
+  </data>
+  <data name="このブランチのプルリクエストはすでにあります" xml:space="preserve">
+    <value>A pull request for this branch already exists</value>
+  </data>
+  <data name="このブランチへ取り込む (base)" xml:space="preserve">
+    <value>Into this branch (base)</value>
+  </data>
+  <data name="このブロックを {0} の内容にします" xml:space="preserve">
+    <value>Use {0}'s content for this block</value>
+  </data>
+  <data name="このプルリクエストには CI のチェックがありません&#10;(GitHub Actions などが設定されていないか、まだ実行されていません)" xml:space="preserve">
+    <value>This pull request has no CI checks
+(GitHub Actions or similar is not set up, or has not run yet)</value>
+  </data>
+  <data name="このプルリクエストのブランチを手元に取り出して切り替えます" xml:space="preserve">
+    <value>Gets this pull request's branch locally and switches to it</value>
+  </data>
+  <data name="このマージの方法はリポジトリで許可されていません。" xml:space="preserve">
+    <value>This merge method is not allowed in the repository.</value>
+  </data>
+  <data name="このリポジトリが送り先・取得元にしているサーバーです。URL の変更・名前の変更・削除ができます。" xml:space="preserve">
+    <value>The servers this repository pushes to and fetches from. You can change their URLs or names, or delete them.</value>
+  </data>
+  <data name="このリポジトリだけの設定をやめ、既定のアカウントを使います" xml:space="preserve">
+    <value>Stop using a repository-specific account and use the default account</value>
+  </data>
+  <data name="このリポジトリでは、下の窓口から問い合わせるように設定されています (テンプレートを使わない Issue は作成できません)。" xml:space="preserve">
+    <value>This repository asks you to reach out through the links below (issues without a template cannot be created).</value>
+  </data>
+  <data name="このリポジトリではスカッシュマージが許可されていません" xml:space="preserve">
+    <value>Squash merging is not allowed in this repository</value>
+  </data>
+  <data name="このリポジトリではマージコミットが許可されていません" xml:space="preserve">
+    <value>Merge commits are not allowed in this repository</value>
+  </data>
+  <data name="このリポジトリではリベースマージが許可されていません" xml:space="preserve">
+    <value>Rebase merging is not allowed in this repository</value>
+  </data>
+  <data name="このリポジトリで使用 (既定)" xml:space="preserve">
+    <value>Used in this repository (default)</value>
+  </data>
+  <data name="このリポジトリの git の設定" xml:space="preserve">
+    <value>This repository's git config</value>
+  </data>
+  <data name="このリポジトリの設定で許可されていません" xml:space="preserve">
+    <value>Not allowed by this repository's settings</value>
+  </data>
+  <data name="このリポジトリ用" xml:space="preserve">
+    <value>For this repository</value>
+  </data>
+  <data name="このリポジトリ用には未設定" xml:space="preserve">
+    <value>Not set for this repository</value>
+  </data>
+  <data name="このリポジトリ用には未設定 — 既定のアカウント ({0}) を使用中" xml:space="preserve">
+    <value>Not set for this repository — using the default account ({0})</value>
+  </data>
+  <data name="このリポジトリ用に設定しています" xml:space="preserve">
+    <value>Set for this repository</value>
+  </data>
+  <data name="このリポジトリ用のアカウント" xml:space="preserve">
+    <value>Account for this repository</value>
+  </data>
+  <data name="このリポジトリ用の設定を解除" xml:space="preserve">
+    <value>Clear the setting for this repository</value>
+  </data>
+  <data name="このリモートの登録を外します (サーバーのリポジトリは消えません)" xml:space="preserve">
+    <value>Remove this remote (the repository on the server is not deleted)</value>
+  </data>
+  <data name="この一覧" xml:space="preserve">
+    <value>This list</value>
+  </data>
+  <data name="この下をすべて展開" xml:space="preserve">
+    <value>Expand everything below</value>
+  </data>
+  <data name="この下をすべて折りたたむ" xml:space="preserve">
+    <value>Collapse everything below</value>
+  </data>
+  <data name="この作者のコミットで絞り込む" xml:space="preserve">
+    <value>Filter commits by this author</value>
+  </data>
+  <data name="この変更を (head)" xml:space="preserve">
+    <value>These changes (head)</value>
+  </data>
+  <data name="この変更ブロックをコピー" xml:space="preserve">
+    <value>Copy this change block</value>
+  </data>
+  <data name="この所有者 (組織) にリポジトリを作る権限がありません" xml:space="preserve">
+    <value>You don't have permission to create repositories for this owner (organization)</value>
+  </data>
+  <data name="この操作をする権限がありません (リポジトリへの書き込み権限、または組織の SSO の承認が必要な可能性があります)" xml:space="preserve">
+    <value>You don't have permission for this (you may need write access to the repository, or SSO authorization for the organization)</value>
+  </data>
+  <data name="この時点のファイルを表示" xml:space="preserve">
+    <value>Show files at this point</value>
+  </data>
+  <data name="この状態にブランチを戻す… ({0})" xml:space="preserve">
+    <value>Move the branch back to this state… ({0})</value>
+  </data>
+  <data name="この種類のファイルはプレビューできません" xml:space="preserve">
+    <value>This type of file cannot be previewed</value>
+  </data>
+  <data name="この行にコメント" xml:space="preserve">
+    <value>Comment on this line</value>
+  </data>
+  <data name="この行をコピー" xml:space="preserve">
+    <value>Copy this line</value>
+  </data>
+  <data name="これから" xml:space="preserve">
+    <value>in the future</value>
+  </data>
+  <data name="さらに読み込む" xml:space="preserve">
+    <value>Load more</value>
+  </data>
+  <data name="すぐに送信する (レビューにまとめず、このコメントだけを送る)" xml:space="preserve">
+    <value>Send right away (send only this comment instead of adding it to the review)</value>
+  </data>
+  <data name="すべて" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="すべてのコミット" xml:space="preserve">
+    <value>All commits</value>
+  </data>
+  <data name="すべてのコミット — 全ブランチの履歴とグラフ (Ctrl+2)" xml:space="preserve">
+    <value>All commits — history and graph of all branches (Ctrl+2)</value>
+  </data>
+  <data name="すべてのコミットを 1 つにまとめて取り込みます。履歴が 1 行になります (Squash and merge)" xml:space="preserve">
+    <value>Combines all commits into one. History becomes a single line (Squash and merge)</value>
+  </data>
+  <data name="すべてのコミットを表示" xml:space="preserve">
+    <value>Show all commits</value>
+  </data>
+  <data name="すべてのコンフリクトを解決しました。「マージをコミット」で完了します" xml:space="preserve">
+    <value>All conflicts are resolved. Finish with "Commit merge"</value>
+  </data>
+  <data name="すべてのコンフリクトを解決しました。「マージをコミット」で完了します。" xml:space="preserve">
+    <value>All conflicts are resolved. Finish with "Commit merge".</value>
+  </data>
+  <data name="すべてのコンフリクトを解決しました。「続行」で次へ進みます" xml:space="preserve">
+    <value>All conflicts are resolved. Go on with "Continue"</value>
+  </data>
+  <data name="すべてのコンフリクトを解決しました。「続行」で次へ進みます。" xml:space="preserve">
+    <value>All conflicts are resolved. Go on with "Continue".</value>
+  </data>
+  <data name="すべてのステージを解除" xml:space="preserve">
+    <value>Unstage all</value>
+  </data>
+  <data name="すべてのファイルをステージから外します" xml:space="preserve">
+    <value>Unstage all files</value>
+  </data>
+  <data name="すべてのリモートから取得します (Ctrl+Shift+F)" xml:space="preserve">
+    <value>Fetch from all remotes (Ctrl+Shift+F)</value>
+  </data>
+  <data name="すべての変更をステージします" xml:space="preserve">
+    <value>Stage all changes</value>
+  </data>
+  <data name="すべてステージ" xml:space="preserve">
+    <value>Stage all</value>
+  </data>
+  <data name="すべてステージ ↓" xml:space="preserve">
+    <value>Stage all ↓</value>
+  </data>
+  <data name="すべてステージしてコミット" xml:space="preserve">
+    <value>Stage all and commit</value>
+  </data>
+  <data name="すべて展開" xml:space="preserve">
+    <value>Expand all</value>
+  </data>
+  <data name="すべて戻す ↑" xml:space="preserve">
+    <value>Unstage all ↑</value>
+  </data>
+  <data name="すべて折りたたむ" xml:space="preserve">
+    <value>Collapse all</value>
+  </data>
+  <data name="すべて既読にする" xml:space="preserve">
+    <value>Mark all as read</value>
+  </data>
+  <data name="そのほかの窓口 (ブラウザで開きます)" xml:space="preserve">
+    <value>Other links (open in browser)</value>
+  </data>
+  <data name="ただし、リモートには他の人が追加した新しいコミットが {0} 件あるので、上書きする前に取り込む必要があります。" xml:space="preserve">
+    <value>However, the remote has {0} new commits added by others, so bring them in before overwriting.</value>
+  </data>
+  <data name="たった今" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="でメンションされました" xml:space="preserve">
+    <value> — you were mentioned</value>
+  </data>
+  <data name="でレビューを依頼されました" xml:space="preserve">
+    <value> — your review was requested</value>
+  </data>
+  <data name="どう解決しますか？" xml:space="preserve">
+    <value>How do you want to resolve it?</value>
+  </data>
+  <data name="どちらの表示でも、Git 用語にマウスを合わせると簡単な説明が出ます。" xml:space="preserve">
+    <value>Either way, hovering over a Git term shows a short explanation.</value>
+  </data>
+  <data name="に {0} さんが返信しました" xml:space="preserve">
+    <value> — {0} replied</value>
+  </data>
+  <data name="に失敗しました" xml:space="preserve">
+    <value> failed</value>
+  </data>
+  <data name="に新しい動きがあります" xml:space="preserve">
+    <value> — new activity</value>
+  </data>
+  <data name="のレビュー (取り下げ済み)" xml:space="preserve">
+    <value>'s review (dismissed)</value>
+  </data>
+  <data name="ほかのタブを閉じる" xml:space="preserve">
+    <value>Close other tabs</value>
+  </data>
+  <data name="ほかのテンプレートを追加" xml:space="preserve">
+    <value>Add other templates</value>
+  </data>
+  <data name="まず **{0} に切り替え** ます" xml:space="preserve">
+    <value>First **switches to {0}**</value>
+  </data>
+  <data name="またはダウンロードページを開く ↗" xml:space="preserve">
+    <value>Or open the download page ↗</value>
+  </data>
+  <data name="まだ {0} か所にコンフリクトの印 (&lt;&lt;&lt;&lt;&lt;&lt;&lt; など) が残っています。&#10;このままステージすると、印がファイルに残ったままコミットされます。続けますか？" xml:space="preserve">
+    <value>Conflict markers (&lt;&lt;&lt;&lt;&lt;&lt;&lt; etc.) are still left in {0} places.
+If you stage it now, the markers will be committed with the file. Continue?</value>
+  </data>
+  <data name="まだありません" xml:space="preserve">
+    <value>None yet</value>
+  </data>
+  <data name="まだどのアカウントにもログインしていません。「アカウントを追加」からログインしてください。" xml:space="preserve">
+    <value>You are not signed in to any account yet. Sign in with "Add account".</value>
+  </data>
+  <data name="まだコミットしていない変更 (Ctrl+1)" xml:space="preserve">
+    <value>Changes not committed yet (Ctrl+1)</value>
+  </data>
+  <data name="まだプッシュしていないので安全" xml:space="preserve">
+    <value>not pushed yet, so it is safe</value>
+  </data>
+  <data name="まだ送信していない行コメント {0} 件を破棄します。" xml:space="preserve">
+    <value>Discards the {0} line comments you have not sent yet.</value>
+  </data>
+  <data name="まとめのコメント" xml:space="preserve">
+    <value>Summary comment</value>
+  </data>
+  <data name="まとめのコメントを書くか、行にコメントを追加してください。" xml:space="preserve">
+    <value>Write a summary comment or add line comments.</value>
+  </data>
+  <data name="もう一度読み込む" xml:space="preserve">
+    <value>Load again</value>
+  </data>
+  <data name="やり方" xml:space="preserve">
+    <value>Method</value>
+  </data>
+  <data name="アカウントの管理 (既定の変更・ログアウト)…" xml:space="preserve">
+    <value>Manage accounts (change default, sign out)…</value>
+  </data>
+  <data name="アカウントの管理… (既定の変更・追加・ログアウト)" xml:space="preserve">
+    <value>Manage accounts… (change default, add, sign out)</value>
+  </data>
+  <data name="アカウントを追加" xml:space="preserve">
+    <value>Add account</value>
+  </data>
+  <data name="アメンド" xml:space="preserve">
+    <value>Amend</value>
+  </data>
+  <data name="アメンド (直前のコミットを修正)" xml:space="preserve">
+    <value>Amend (modify the last commit)</value>
+  </data>
+  <data name="インストールしたので、もう一度確認" xml:space="preserve">
+    <value>I installed it — check again</value>
+  </data>
+  <data name="インストール後、Edamichi のアカウントのアイコン →「アカウントを追加」からブラウザでログインできます。" xml:space="preserve">
+    <value>After installing, sign in through your browser from the account icon in Edamichi → "Add account".</value>
+  </data>
+  <data name="エクスプローラー" xml:space="preserve">
+    <value>Explorer</value>
+  </data>
+  <data name="エクスプローラーで表示" xml:space="preserve">
+    <value>Show in Explorer</value>
+  </data>
+  <data name="エクスプローラーで開く" xml:space="preserve">
+    <value>Open in Explorer</value>
+  </data>
+  <data name="エディタで開く" xml:space="preserve">
+    <value>Open in editor</value>
+  </data>
+  <data name="オフ" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="オレンジ" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="オープン" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="オープンな{0}はありません" xml:space="preserve">
+    <value>No open {0}</value>
+  </data>
+  <data name="キャンセル" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="キャンセルしました" xml:space="preserve">
+    <value>Canceled</value>
+  </data>
+  <data name="キーボードショートカット" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="キーボードショートカット一覧" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="クイック起動" xml:space="preserve">
+    <value>Quick launch</value>
+  </data>
+  <data name="クイック起動 (Ctrl+P)" xml:space="preserve">
+    <value>Quick launch (Ctrl+P)</value>
+  </data>
+  <data name="クイック起動 (ブランチ・コマンド・コミットを検索して実行)" xml:space="preserve">
+    <value>Quick launch (search and run branches, commands and commits)</value>
+  </data>
+  <data name="クイック起動の入力欄を表示する" xml:space="preserve">
+    <value>Show the quick launch box</value>
+  </data>
+  <data name="クリックで、このコミットだけ別のアカウントにできます (リポジトリ用の設定・既定は変わりません)" xml:space="preserve">
+    <value>Click to use a different account for this commit only (the repository setting and the default do not change)</value>
+  </data>
+  <data name="クリックでチェックの一覧を表示" xml:space="preserve">
+    <value>Click to show the list of checks</value>
+  </data>
+  <data name="クリックで名前とメールを変更" xml:space="preserve">
+    <value>Click to change name and email</value>
+  </data>
+  <data name="クローズ" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="クローズ (マージせずに閉じる)" xml:space="preserve">
+    <value>Close (without merging)</value>
+  </data>
+  <data name="クローズする" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="クローン" xml:space="preserve">
+    <value>Clone</value>
+  </data>
+  <data name="クローン…" xml:space="preserve">
+    <value>Clone…</value>
+  </data>
+  <data name="クローンに失敗しました" xml:space="preserve">
+    <value>Clone failed</value>
+  </data>
+  <data name="クローン中… {0}" xml:space="preserve">
+    <value>Cloning… {0}</value>
+  </data>
+  <data name="グラフ / メッセージ" xml:space="preserve">
+    <value>Graph / message</value>
+  </data>
+  <data name="グループ「{0}」の {1} 個のタブを閉じます。" xml:space="preserve">
+    <value>Closes the {1} tabs in group "{0}".</value>
+  </data>
+  <data name="グループから外す" xml:space="preserve">
+    <value>Remove from group</value>
+  </data>
+  <data name="グループに追加" xml:space="preserve">
+    <value>Add to group</value>
+  </data>
+  <data name="グループを解除 (タブは残す)" xml:space="preserve">
+    <value>Ungroup (keep tabs)</value>
+  </data>
+  <data name="グループを閉じる" xml:space="preserve">
+    <value>Close group</value>
+  </data>
+  <data name="グループを閉じる (タブも閉じる)" xml:space="preserve">
+    <value>Close group (and its tabs)</value>
+  </data>
+  <data name="グレー" xml:space="preserve">
+    <value>Gray</value>
+  </data>
+  <data name="コピー" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="コマンド" xml:space="preserve">
+    <value>Commands</value>
+  </data>
+  <data name="コマンドだけを検索" xml:space="preserve">
+    <value>Search commands only</value>
+  </data>
+  <data name="コマンドとメッセージをコピー" xml:space="preserve">
+    <value>Copy command and message</value>
+  </data>
+  <data name="コマンドのみ" xml:space="preserve">
+    <value>Commands only</value>
+  </data>
+  <data name="コミット" xml:space="preserve">
+    <value>Commit</value>
+  </data>
+  <data name="コミット ({0})" xml:space="preserve">
+    <value>Commit ({0})</value>
+  </data>
+  <data name="コミット (メッセージを入力)" xml:space="preserve">
+    <value>Commit (enter a message)</value>
+  </data>
+  <data name="コミット +1 (マージコミット)" xml:space="preserve">
+    <value>commits +1 (merge commit)</value>
+  </data>
+  <data name="コミット +1 (打ち消し)" xml:space="preserve">
+    <value>commits +1 (the cancel)</value>
+  </data>
+  <data name="コミット {0} の時点のファイル" xml:space="preserve">
+    <value>Files as of commit {0}</value>
+  </data>
+  <data name="コミット {0} 件が履歴から外れる" xml:space="preserve">
+    <value>{0} commits removed from history</value>
+  </data>
+  <data name="コミット, プッシュ, ブランチ, マージ …" xml:space="preserve">
+    <value>コミット, プッシュ, ブランチ, マージ …</value>
+  </data>
+  <data name="コミット: {0}" xml:space="preserve">
+    <value>Commit: {0}</value>
+  </data>
+  <data name="コミットされていない変更がすべて失われます。続行しますか？" xml:space="preserve">
+    <value>All uncommitted changes will be lost. Continue?</value>
+  </data>
+  <data name="コミットされていない変更もすべて失われます。続行しますか？" xml:space="preserve">
+    <value>All uncommitted changes will be lost too. Continue?</value>
+  </data>
+  <data name="コミットしていない変更 ({0} ファイル) を一時的にスタッシュし、終わったら戻す" xml:space="preserve">
+    <value>Temporarily stash uncommitted changes ({0} files) and restore them afterwards</value>
+  </data>
+  <data name="コミットしていない変更があっても削除する (--force)" xml:space="preserve">
+    <value>Delete even with uncommitted changes (--force)</value>
+  </data>
+  <data name="コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください" xml:space="preserve">
+    <value>Aborted because uncommitted changes would be overwritten. Stash or commit them</value>
+  </data>
+  <data name="コミットする変更がありません。" xml:space="preserve">
+    <value>Nothing to commit.</value>
+  </data>
+  <data name="コミットだけを取り消し、変更はステージに残します" xml:space="preserve">
+    <value>Undo only the commits; keep the changes staged</value>
+  </data>
+  <data name="コミットとステージを取り消し、変更は作業ツリーに残します" xml:space="preserve">
+    <value>Undo the commits and staging; keep the changes in the working tree</value>
+  </data>
+  <data name="コミットのタイトル" xml:space="preserve">
+    <value>Commit title</value>
+  </data>
+  <data name="コミットの名前とメール" xml:space="preserve">
+    <value>Commit name and email</value>
+  </data>
+  <data name="コミットの名前とメール ({0})" xml:space="preserve">
+    <value>Commit name and email ({0})</value>
+  </data>
+  <data name="コミットの名前とメールを変更 ({0})" xml:space="preserve">
+    <value>Change commit name and email ({0})</value>
+  </data>
+  <data name="コミットの説明" xml:space="preserve">
+    <value>Commit description</value>
+  </data>
+  <data name="コミットは作り直されない" xml:space="preserve">
+    <value>commits are not recreated</value>
+  </data>
+  <data name="コミットは増えない" xml:space="preserve">
+    <value>no extra commits</value>
+  </data>
+  <data name="コミットを 1 つずつ取り込み先の先頭に付け直します。マージコミットは作りません (Rebase and merge)" xml:space="preserve">
+    <value>Replays the commits one by one on top of the target. No merge commit is created (Rebase and merge)</value>
+  </data>
+  <data name="コミットをすべてそのまま残し、マージコミットを 1 つ作ります (Create a merge commit)" xml:space="preserve">
+    <value>Keeps all commits as they are and creates one merge commit (Create a merge commit)</value>
+  </data>
+  <data name="コミットを履歴から外します。まだプッシュしていない、手元だけのコミットに" xml:space="preserve">
+    <value>Removes commits from history. For local commits that are not pushed yet</value>
+  </data>
+  <data name="コミットを検索" xml:space="preserve">
+    <value>Search commits</value>
+  </data>
+  <data name="コミットを検索 (Enter: 次、Shift+Enter: 前)" xml:space="preserve">
+    <value>Search commits (Enter: next, Shift+Enter: previous)</value>
+  </data>
+  <data name="コミットを選択してください" xml:space="preserve">
+    <value>Select a commit</value>
+  </data>
+  <data name="コミットメッセージ (概要)" xml:space="preserve">
+    <value>Commit message (summary)</value>
+  </data>
+  <data name="コミットメッセージ (概要) を入力してください。" xml:space="preserve">
+    <value>Enter a commit message (summary).</value>
+  </data>
+  <data name="コミットメッセージ、プルリクエスト / Issue のコメント欄、レビューのコメントで使います。ダイアログはどの欄でも Ctrl+Enter で OK です。" xml:space="preserve">
+    <value>Used for commit messages, pull request / issue comments and review comments. In dialogs, Ctrl+Enter means OK in every field.</value>
+  </data>
+  <data name="コミット・コメントの送信 (入力中。設定で Ctrl+Enter / Enter を選べます)" xml:space="preserve">
+    <value>Send commit or comment (while typing; choose Ctrl+Enter / Enter in Settings)</value>
+  </data>
+  <data name="コミット・コメントの送信キー" xml:space="preserve">
+    <value>Key to send commits and comments</value>
+  </data>
+  <data name="コミット・ステージ・作業ツリーの変更をすべて破棄します (元に戻せません)" xml:space="preserve">
+    <value>Discard everything: commits, staging and working tree changes (cannot be undone)</value>
+  </data>
+  <data name="コミット一覧で下 / 上へ" xml:space="preserve">
+    <value>Down / up in the commit list</value>
+  </data>
+  <data name="コメント" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="コメントした" xml:space="preserve">
+    <value>Commented</value>
+  </data>
+  <data name="コメントした行が、現在の差分にありません (プルリクエストが更新された可能性があります)。変更ファイルを開き直してから、もう一度コメントしてください" xml:space="preserve">
+    <value>The commented line is not in the current diff (the pull request may have been updated). Reopen the changed file and comment again</value>
+  </data>
+  <data name="コメントする" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="コメントに返信" xml:space="preserve">
+    <value>Reply to comment</value>
+  </data>
+  <data name="コメントの編集" xml:space="preserve">
+    <value>Editing comment</value>
+  </data>
+  <data name="コメントはまだありません" xml:space="preserve">
+    <value>No comments yet</value>
+  </data>
+  <data name="コメントを入力してください。" xml:space="preserve">
+    <value>Enter a comment.</value>
+  </data>
+  <data name="コメントを書く (Markdown が使えます)" xml:space="preserve">
+    <value>Write a comment (Markdown supported)</value>
+  </data>
+  <data name="コメントを書く (Markdown が使えます。```suggestion で修正案も書けます)" xml:space="preserve">
+    <value>Write a comment (Markdown supported; use ```suggestion to propose a change)</value>
+  </data>
+  <data name="コメントを編集" xml:space="preserve">
+    <value>Edit comment</value>
+  </data>
+  <data name="コメントを送信" xml:space="preserve">
+    <value>Send comment</value>
+  </data>
+  <data name="コメントを送信 ({0})" xml:space="preserve">
+    <value>Send comment ({0})</value>
+  </data>
+  <data name="コンフリクト" xml:space="preserve">
+    <value>Conflict</value>
+  </data>
+  <data name="コンフリクト {0} / {1}" xml:space="preserve">
+    <value>Conflict {0} / {1}</value>
+  </data>
+  <data name="コンフリクト {0} ファイル (予測)" xml:space="preserve">
+    <value>{0} files will conflict (predicted)</value>
+  </data>
+  <data name="コンフリクトが {0} ファイルあります。ファイルごとに使う内容を選んで解決してください。" xml:space="preserve">
+    <value>There are conflicts in {0} files. Resolve each file by choosing the content to use.</value>
+  </data>
+  <data name="コンフリクトがあるか、ブランチの保護ルールを満たしていません" xml:space="preserve">
+    <value>There are conflicts, or the branch protection rules are not met</value>
+  </data>
+  <data name="コンフリクトが発生しました。下のローカル変更で、ファイルごとに使う内容を選んで解決してください" xml:space="preserve">
+    <value>conflicts occurred. Resolve each file in Local changes below by choosing the content to use</value>
+  </data>
+  <data name="コンフリクトしそうなファイル: {0}{1}" xml:space="preserve">
+    <value>Files likely to conflict: {0}{1}</value>
+  </data>
+  <data name="コンフリクトなし (予測)" xml:space="preserve">
+    <value>No conflicts (predicted)</value>
+  </data>
+  <data name="コンフリクトの予測: この git では使えません (git 2.38 以降で対応)" xml:space="preserve">
+    <value>Conflict prediction: not available with this git (needs git 2.38 or later)</value>
+  </data>
+  <data name="コンフリクトの印 (&lt;&lt;&lt;&lt;&lt;&lt;&lt; / &gt;&gt;&gt;&gt;&gt;&gt;&gt;) はもう残っていません。内容を確認して「解決済みにする」を押してください。" xml:space="preserve">
+    <value>No conflict markers (&lt;&lt;&lt;&lt;&lt;&lt;&lt; / &gt;&gt;&gt;&gt;&gt;&gt;&gt;) are left. Check the content and press "Mark resolved".</value>
+  </data>
+  <data name="コンフリクトの解決" xml:space="preserve">
+    <value>Resolve conflicts</value>
+  </data>
+  <data name="コンフリクトを解決" xml:space="preserve">
+    <value>Resolve conflicts</value>
+  </data>
+  <data name="コードをコピー" xml:space="preserve">
+    <value>Copy code</value>
+  </data>
+  <data name="サイドバーの表示を切り替え" xml:space="preserve">
+    <value>Toggle sidebar</value>
+  </data>
+  <data name="サイドバーを折りたたむ (Ctrl+B)" xml:space="preserve">
+    <value>Collapse sidebar (Ctrl+B)</value>
+  </data>
+  <data name="サイドバーを開く (Ctrl+B)" xml:space="preserve">
+    <value>Open sidebar (Ctrl+B)</value>
+  </data>
+  <data name="シアン" xml:space="preserve">
+    <value>Cyan</value>
+  </data>
+  <data name="スカッシュ (1 つにまとめてステージ)" xml:space="preserve">
+    <value>Squash (combine into one and stage)</value>
+  </data>
+  <data name="スカッシュしてマージ" xml:space="preserve">
+    <value>Squash and merge</value>
+  </data>
+  <data name="スキップ" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="スタッシュ" xml:space="preserve">
+    <value>Stash</value>
+  </data>
+  <data name="スタッシュ / ブランチ作成" xml:space="preserve">
+    <value>Stash / create branch</value>
+  </data>
+  <data name="スタッシュ…" xml:space="preserve">
+    <value>Stash…</value>
+  </data>
+  <data name="スタッシュしてから切り替える" xml:space="preserve">
+    <value>Stash, then switch</value>
+  </data>
+  <data name="スタッシュして切り替え、切り替え先で戻す" xml:space="preserve">
+    <value>Stash, switch, then restore there</value>
+  </data>
+  <data name="スタッシュする" xml:space="preserve">
+    <value>Stash</value>
+  </data>
+  <data name="スタッシュする変更がありません。" xml:space="preserve">
+    <value>No changes to stash.</value>
+  </data>
+  <data name="スタッシュはありません。" xml:space="preserve">
+    <value>No stashes.</value>
+  </data>
+  <data name="スタッシュをポップ" xml:space="preserve">
+    <value>Pop stash</value>
+  </data>
+  <data name="スタッシュを削除" xml:space="preserve">
+    <value>Delete stash</value>
+  </data>
+  <data name="スタッシュを適用" xml:space="preserve">
+    <value>Apply stash</value>
+  </data>
+  <data name="スタッシュを適用: {0}" xml:space="preserve">
+    <value>Apply stash: {0}</value>
+  </data>
+  <data name="スタッシュ適用" xml:space="preserve">
+    <value>Apply stash</value>
+  </data>
+  <data name="ステージ" xml:space="preserve">
+    <value>Stage</value>
+  </data>
+  <data name="ステージされた変更がありません。&#10;すべての変更 ({0} ファイル) をステージしてコミットしますか？" xml:space="preserve">
+    <value>No changes are staged.
+Stage all changes ({0} files) and commit?</value>
+  </data>
+  <data name="ステージを解除" xml:space="preserve">
+    <value>Unstage</value>
+  </data>
+  <data name="ステージ済み" xml:space="preserve">
+    <value>Staged</value>
+  </data>
+  <data name="ステージ済み ({0})" xml:space="preserve">
+    <value>Staged ({0})</value>
+  </data>
+  <data name="ステージ解除" xml:space="preserve">
+    <value>Unstage</value>
+  </data>
+  <data name="セットアップ — 必要なツール" xml:space="preserve">
+    <value>Setup — required tools</value>
+  </data>
+  <data name="ソース" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="タイトル" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="タイトルの続きを入力してください。" xml:space="preserve">
+    <value>Complete the title.</value>
+  </data>
+  <data name="タイトルを入力してください。" xml:space="preserve">
+    <value>Enter a title.</value>
+  </data>
+  <data name="タイトルバー" xml:space="preserve">
+    <value>Title bar</value>
+  </data>
+  <data name="タイトルバーの「クイック起動」の欄です。表示しないときも Ctrl+P (サイドバーを折りたたんでいるときはアイコン) で開けます。" xml:space="preserve">
+    <value>The "Quick launch" box in the title bar. When hidden, you can still open it with Ctrl+P (or the icon when the sidebar is collapsed).</value>
+  </data>
+  <data name="タイトル・メッセージ・詳細をクリップボードにコピーします" xml:space="preserve">
+    <value>Copy the title, message and details to the clipboard</value>
+  </data>
+  <data name="タイトル・説明・ラベルを編集" xml:space="preserve">
+    <value>Edit title, description and labels</value>
+  </data>
+  <data name="タイムアウト" xml:space="preserve">
+    <value>Timed out</value>
+  </data>
+  <data name="タグ" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="タグもプッシュする (--follow-tags: プッシュするコミットに付いた注釈付きタグ)" xml:space="preserve">
+    <value>Push tags too (--follow-tags: annotated tags on the pushed commits)</value>
+  </data>
+  <data name="タグをプッシュ" xml:space="preserve">
+    <value>Push tag</value>
+  </data>
+  <data name="タグを作成" xml:space="preserve">
+    <value>Create tag</value>
+  </data>
+  <data name="タグを作成…" xml:space="preserve">
+    <value>Create tag…</value>
+  </data>
+  <data name="タグを削除" xml:space="preserve">
+    <value>Delete tag</value>
+  </data>
+  <data name="タグ名" xml:space="preserve">
+    <value>Tag name</value>
+  </data>
+  <data name="タグ名をコピー" xml:space="preserve">
+    <value>Copy tag name</value>
+  </data>
+  <data name="タブ" xml:space="preserve">
+    <value>Tabs</value>
+  </data>
+  <data name="タブで開く" xml:space="preserve">
+    <value>Open in tab</value>
+  </data>
+  <data name="タブのグループ" xml:space="preserve">
+    <value>Tab group</value>
+  </data>
+  <data name="タブを閉じる" xml:space="preserve">
+    <value>Close tab</value>
+  </data>
+  <data name="ターミナル" xml:space="preserve">
+    <value>Terminal</value>
+  </data>
+  <data name="ターミナルで確認" xml:space="preserve">
+    <value>Check in terminal</value>
+  </data>
+  <data name="ターミナルを開く" xml:space="preserve">
+    <value>Open terminal</value>
+  </data>
+  <data name="ターミナルを開く (gh auth login)" xml:space="preserve">
+    <value>Open terminal (gh auth login)</value>
+  </data>
+  <data name="ダイアログの OK (複数行の入力欄でも)" xml:space="preserve">
+    <value>OK in dialogs (even in multi-line fields)</value>
+  </data>
+  <data name="ダーク" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="チェック" xml:space="preserve">
+    <value>Checks</value>
+  </data>
+  <data name="チェック ({0})" xml:space="preserve">
+    <value>Checks ({0})</value>
+  </data>
+  <data name="チェックしたコミットが、付け替え・取り込みの対象になります" xml:space="preserve">
+    <value>The checked commits are the ones moved or brought in</value>
+  </data>
+  <data name="チェックなし" xml:space="preserve">
+    <value>No checks</value>
+  </data>
+  <data name="チェックを取得できませんでした: " xml:space="preserve">
+    <value>Could not get checks: </value>
+  </data>
+  <data name="チェックアウト" xml:space="preserve">
+    <value>Checkout</value>
+  </data>
+  <data name="チェックアウト (ローカルブランチを作成)" xml:space="preserve">
+    <value>Check out (create a local branch)</value>
+  </data>
+  <data name="チェックアウトしていないローカルブランチを選びます" xml:space="preserve">
+    <value>Choose a local branch that is not checked out</value>
+  </data>
+  <data name="チェックアウト中のコミットを表示" xml:space="preserve">
+    <value>Show the checked-out commit</value>
+  </data>
+  <data name="チェックアウト中のブランチの追跡先 (例: origin/main) を定期的にフェッチし、" xml:space="preserve">
+    <value>Periodically fetches the upstream of the checked-out branch (e.g. origin/main) </value>
+  </data>
+  <data name="チェリーピック" xml:space="preserve">
+    <value>Cherry-pick</value>
+  </data>
+  <data name="チェリーピック中です。" xml:space="preserve">
+    <value>Cherry-picking.</value>
+  </data>
+  <data name="チームへのメンション" xml:space="preserve">
+    <value>Team mention</value>
+  </data>
+  <data name="ツリーをすべて展開" xml:space="preserve">
+    <value>Expand the whole tree</value>
+  </data>
+  <data name="ツリーをすべて折りたたむ" xml:space="preserve">
+    <value>Collapse the whole tree</value>
+  </data>
+  <data name="ツール・その他" xml:space="preserve">
+    <value>Tools and more</value>
+  </data>
+  <data name="テスト用サーバー" xml:space="preserve">
+    <value>Test server</value>
+  </data>
+  <data name="テンプレート {0} を取得できませんでした ({1})。ネットワークを確認してください" xml:space="preserve">
+    <value>Could not get template {0} ({1}). Check your network</value>
+  </data>
+  <data name="テンプレート: {0}" xml:space="preserve">
+    <value>Template: {0}</value>
+  </data>
+  <data name="テンプレートを使わずに書きます" xml:space="preserve">
+    <value>Write it without a template</value>
+  </data>
+  <data name="テーマ" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="ドラッグでウィンドウを移動 ・ ダブルクリックで新しいタブ" xml:space="preserve">
+    <value>Drag to move the window · double-click for a new tab</value>
+  </data>
+  <data name="ハンク" xml:space="preserve">
+    <value>Hunk</value>
+  </data>
+  <data name="ハンク ステージ解除" xml:space="preserve">
+    <value>Unstage hunk</value>
+  </data>
+  <data name="ハンクのステージを解除" xml:space="preserve">
+    <value>Unstage hunk</value>
+  </data>
+  <data name="ハンクをステージ" xml:space="preserve">
+    <value>Stage hunk</value>
+  </data>
+  <data name="ハンクを戻す" xml:space="preserve">
+    <value>Discard hunk</value>
+  </data>
+  <data name="ハンクを破棄" xml:space="preserve">
+    <value>Discard hunk</value>
+  </data>
+  <data name="バイナリ" xml:space="preserve">
+    <value>Binary</value>
+  </data>
+  <data name="バイナリファイルのため差分は表示できません" xml:space="preserve">
+    <value>Binary file — diff cannot be shown</value>
+  </data>
+  <data name="バイナリファイルのため表示できません ({0})" xml:space="preserve">
+    <value>Binary file — cannot be shown ({0})</value>
+  </data>
+  <data name="パスで表示" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="パスをコピー" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="パッチとして (@@ 見出し付き)" xml:space="preserve">
+    <value>As a patch (with @@ header)</value>
+  </data>
+  <data name="ピンク" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="ピン留めを外す" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="ファイル" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="ファイル — リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)" xml:space="preserve">
+    <value>Files — browse the repository's files as a folder tree (Ctrl+5)</value>
+  </data>
+  <data name="ファイルがありません" xml:space="preserve">
+    <value>No files</value>
+  </data>
+  <data name="ファイルの中身をそのまま (行番号付き)" xml:space="preserve">
+    <value>The file contents as they are (with line numbers)</value>
+  </data>
+  <data name="ファイルの表示: ファイル名の後ろにフォルダ" xml:space="preserve">
+    <value>Show files: folder after the file name</value>
+  </data>
+  <data name="ファイルの表示: リポジトリのルートからのパス" xml:space="preserve">
+    <value>Show files: path from the repository root</value>
+  </data>
+  <data name="ファイルを削除" xml:space="preserve">
+    <value>Delete file</value>
+  </data>
+  <data name="ファイルを既定のアプリで開いて直接編集します。保存すると自動で表示が更新されます" xml:space="preserve">
+    <value>Opens the file in its default app to edit it directly. The view updates automatically when you save</value>
+  </data>
+  <data name="ファイルを残す" xml:space="preserve">
+    <value>Keep file</value>
+  </data>
+  <data name="ファイルを表示 (フォルダのツリー)" xml:space="preserve">
+    <value>Show files (folder tree)</value>
+  </data>
+  <data name="ファイルを読み込めませんでした" xml:space="preserve">
+    <value>Could not read the file</value>
+  </data>
+  <data name="ファイルを選択すると差分が表示されます" xml:space="preserve">
+    <value>Select a file to see its diff</value>
+  </data>
+  <data name="ファイルを開く" xml:space="preserve">
+    <value>Open file</value>
+  </data>
+  <data name="ファイルモードの変更のみ" xml:space="preserve">
+    <value>File mode changed only</value>
+  </data>
+  <data name="ファイル一覧でステージ・ステージ解除" xml:space="preserve">
+    <value>Stage / unstage in the file list</value>
+  </data>
+  <data name="ファイル全体を相手の内容に" xml:space="preserve">
+    <value>Whole file: theirs</value>
+  </data>
+  <data name="ファイル全体を自分の内容に" xml:space="preserve">
+    <value>Whole file: ours</value>
+  </data>
+  <data name="ファイル名で絞り込み" xml:space="preserve">
+    <value>Filter by file name</value>
+  </data>
+  <data name="ファイル名の後ろに、薄い色でフォルダを表示" xml:space="preserve">
+    <value>Show the folder after the file name, dimmed</value>
+  </data>
+  <data name="ファイル名の表示方法 (ファイル名の後ろにフォルダ / リポジトリのルートからのパス)" xml:space="preserve">
+    <value>How file names are shown (folder after the file name / path from the repository root)</value>
+  </data>
+  <data name="ファイル名をコピー" xml:space="preserve">
+    <value>Copy file name</value>
+  </data>
+  <data name="ファイル名を先に" xml:space="preserve">
+    <value>File name first</value>
+  </data>
+  <data name="ファイル名・パスの一部で絞り込み (Esc でクリア、↓ で一覧へ)" xml:space="preserve">
+    <value>Filter by part of a file name or path (Esc to clear, ↓ to go to the list)</value>
+  </data>
+  <data name="フィルター" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="フィルターをクリア (Esc)" xml:space="preserve">
+    <value>Clear filter (Esc)</value>
+  </data>
+  <data name="フェッチ" xml:space="preserve">
+    <value>Fetch</value>
+  </data>
+  <data name="フェッチ / プル / プッシュ" xml:space="preserve">
+    <value>Fetch / pull / push</value>
+  </data>
+  <data name="フェッチすると新しいコミットが見つかるかもしれません" xml:space="preserve">
+    <value>Fetching may find new commits</value>
+  </data>
+  <data name="フェッチ・プル" xml:space="preserve">
+    <value>Fetch and pull</value>
+  </data>
+  <data name="フォルダが空ではありません。別のフォルダを指定してください。" xml:space="preserve">
+    <value>The folder is not empty. Choose another folder.</value>
+  </data>
+  <data name="フォルダが見つかりません:&#10;{0}" xml:space="preserve">
+    <value>Folder not found:
+{0}</value>
+  </data>
+  <data name="フォルダが見つかりません:&#10;{0}&#10;&#10;サイドバーの「ワークツリー」を右クリック →「記録を整理」で、なくなったワークツリーの記録を消せます。" xml:space="preserve">
+    <value>Folder not found:
+{0}
+
+Right-click "Worktrees" in the sidebar → "Prune records" to remove records of worktrees that are gone.</value>
+  </data>
+  <data name="フォルダごとにまとめ、フォルダ単位でステージ" xml:space="preserve">
+    <value>Group by folder and stage folder by folder</value>
+  </data>
+  <data name="フォルダなし" xml:space="preserve">
+    <value>No folder</value>
+  </data>
+  <data name="フォルダのツリー" xml:space="preserve">
+    <value>Folder tree</value>
+  </data>
+  <data name="フォルダのリポジトリ" xml:space="preserve">
+    <value>Repositories in folders</value>
+  </data>
+  <data name="フォルダの中のリポジトリを探しています…" xml:space="preserve">
+    <value>Looking for repositories in the folders…</value>
+  </data>
+  <data name="フォルダの中は {0} 階層まで探します。" xml:space="preserve">
+    <value>Searches up to {0} levels deep inside each folder.</value>
+  </data>
+  <data name="フォルダの中をもう一度探す" xml:space="preserve">
+    <value>Scan the folders again</value>
+  </data>
+  <data name="フォルダの中身から合いそうなテンプレートを選びました。GitHub 公式のテンプレート集 (github/gitignore) から取得します。" xml:space="preserve">
+    <value>Templates that seem to fit the folder's contents are selected. They are fetched from GitHub's official collection (github/gitignore).</value>
+  </data>
+  <data name="フォルダをすべて閉じる" xml:space="preserve">
+    <value>Collapse all folders</value>
+  </data>
+  <data name="フォルダをすべて開く" xml:space="preserve">
+    <value>Expand all folders</value>
+  </data>
+  <data name="フォルダをウィンドウにドラッグ＆ドロップしても開けます" xml:space="preserve">
+    <value>You can also drag and drop a folder onto the window to open it</value>
+  </data>
+  <data name="フォルダを入力してください。" xml:space="preserve">
+    <value>Enter a folder.</value>
+  </data>
+  <data name="フォルダを追加…" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
+  <data name="フォルダを追加… (複数選べます)" xml:space="preserve">
+    <value>Add folders… (you can pick several)</value>
+  </data>
+  <data name="フォルダを開く" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="フォルダ名" xml:space="preserve">
+    <value>Folder name</value>
+  </data>
+  <data name="フォークからのプルリクエストのため、ブランチ {0} は削除しません。" xml:space="preserve">
+    <value>The pull request is from a fork, so branch {0} will not be deleted.</value>
+  </data>
+  <data name="ブラウザ" xml:space="preserve">
+    <value>Browser</value>
+  </data>
+  <data name="ブラウザで" xml:space="preserve">
+    <value>in the browser</value>
+  </data>
+  <data name="ブラウザで GitHub にログインします (ワンタイムコードを貼り付けて承認)。" xml:space="preserve">
+    <value>Signs in to GitHub with your browser (paste a one-time code and authorize).</value>
+  </data>
+  <data name="ブラウザでの認証を待っています…  (" xml:space="preserve">
+    <value>Waiting for authorization in the browser…  (</value>
+  </data>
+  <data name="ブラウザでログイン" xml:space="preserve">
+    <value>Sign in with browser</value>
+  </data>
+  <data name="ブラウザで開く" xml:space="preserve">
+    <value>Open in browser</value>
+  </data>
+  <data name="ブラウザで開くリポジトリ" xml:space="preserve">
+    <value>Repository to open in browser</value>
+  </data>
+  <data name="ブラウザを開く" xml:space="preserve">
+    <value>Open browser</value>
+  </data>
+  <data name="ブランチ" xml:space="preserve">
+    <value>Branch</value>
+  </data>
+  <data name="ブランチ '{0}' はワークツリー {1} でチェックアウト中のため、ここでは切り替えられません (同じブランチは 1 か所でしかチェックアウトできません)。&#10;&#10;{2}&#10;&#10;そのワークツリーをタブで開きますか？" xml:space="preserve">
+    <value>Branch '{0}' is checked out in worktree {1}, so you cannot switch to it here (a branch can only be checked out in one place).
+
+{2}
+
+Open that worktree in a tab?</value>
+  </data>
+  <data name="ブランチがチェックアウトされていません (HEAD が切り離されています)。" xml:space="preserve">
+    <value>No branch is checked out (HEAD is detached).</value>
+  </data>
+  <data name="ブランチがチェックアウトされていません。" xml:space="preserve">
+    <value>No branch is checked out.</value>
+  </data>
+  <data name="ブランチがリモートにありません。先にプッシュしてください" xml:space="preserve">
+    <value>The branch is not on the remote. Push it first</value>
+  </data>
+  <data name="ブランチが分岐しているため fast-forward できません。「分岐を解決」で原因と対応を確認できます" xml:space="preserve">
+    <value>Cannot fast-forward because the branches have diverged. "Resolve divergence" shows the cause and what to do</value>
+  </data>
+  <data name="ブランチの保護ルールで許可されていません" xml:space="preserve">
+    <value>Not allowed by the branch protection rules</value>
+  </data>
+  <data name="ブランチの切替・マージ・コマンド・コミットを検索して実行" xml:space="preserve">
+    <value>Search and run branch switches, merges, commands and commits</value>
+  </data>
+  <data name="ブランチの状態を調べられませんでした。" xml:space="preserve">
+    <value>Could not examine the branch state.</value>
+  </data>
+  <data name="ブランチはすでに削除されています" xml:space="preserve">
+    <value>The branch has already been deleted</value>
+  </data>
+  <data name="ブランチをチェックアウト" xml:space="preserve">
+    <value>Check out branch</value>
+  </data>
+  <data name="ブランチをリモートと同じ状態にしてから、左で選んだ手元のコミットだけをチェリーピックします。" xml:space="preserve">
+    <value>Makes the branch match the remote, then cherry-picks only the local commits selected on the left.</value>
+  </data>
+  <data name="ブランチを作成" xml:space="preserve">
+    <value>Create branch</value>
+  </data>
+  <data name="ブランチを作成…" xml:space="preserve">
+    <value>Create branch…</value>
+  </data>
+  <data name="ブランチを削除" xml:space="preserve">
+    <value>Delete branch</value>
+  </data>
+  <data name="ブランチを取り込む" xml:space="preserve">
+    <value>Integrate branch</value>
+  </data>
+  <data name="ブランチ・コマンド・コミットを検索" xml:space="preserve">
+    <value>Search branches, commands and commits</value>
+  </data>
+  <data name="ブランチ・タグ・スタッシュ・ワークツリーを名前で絞り込み (Esc でクリア)" xml:space="preserve">
+    <value>Filter branches, tags, stashes and worktrees by name (Esc to clear)</value>
+  </data>
+  <data name="ブランチ名" xml:space="preserve">
+    <value>Branch name</value>
+  </data>
+  <data name="ブランチ名に使えない文字が含まれています。" xml:space="preserve">
+    <value>The branch name contains characters that are not allowed.</value>
+  </data>
+  <data name="ブランチ名をコピー" xml:space="preserve">
+    <value>Copy branch name</value>
+  </data>
+  <data name="ブランチ名を変更" xml:space="preserve">
+    <value>Rename branch</value>
+  </data>
+  <data name="プッシュ" xml:space="preserve">
+    <value>Push</value>
+  </data>
+  <data name="プッシュ…" xml:space="preserve">
+    <value>Push…</value>
+  </data>
+  <data name="プッシュするコミットはありません" xml:space="preserve">
+    <value>No commits to push</value>
+  </data>
+  <data name="プッシュするブランチがありません (HEAD が切り離されています)。" xml:space="preserve">
+    <value>There is no branch to push (HEAD is detached).</value>
+  </data>
+  <data name="プッシュの URL" xml:space="preserve">
+    <value>Push URL</value>
+  </data>
+  <data name="プッシュの URL を入力してください。" xml:space="preserve">
+    <value>Enter a push URL.</value>
+  </data>
+  <data name="プッシュは別の URL にする" xml:space="preserve">
+    <value>Use a different URL for push</value>
+  </data>
+  <data name="プッシュへ" xml:space="preserve">
+    <value>Go to push</value>
+  </data>
+  <data name="プッシュ済み {0} 件 → 強制プッシュが必要" xml:space="preserve">
+    <value>{0} already pushed → force push needed</value>
+  </data>
+  <data name="プッシュ済み → 強制プッシュが必要 (共有ブランチでは避ける)" xml:space="preserve">
+    <value>already pushed → force push needed (avoid on shared branches)</value>
+  </data>
+  <data name="プッシュ済みでも安全 (強制プッシュ不要)" xml:space="preserve">
+    <value>safe even if already pushed (no force push)</value>
+  </data>
+  <data name="プル" xml:space="preserve">
+    <value>Pull</value>
+  </data>
+  <data name="プル (マージ)" xml:space="preserve">
+    <value>Pull (merge)</value>
+  </data>
+  <data name="プル (リベース)" xml:space="preserve">
+    <value>Pull (rebase)</value>
+  </data>
+  <data name="プル…" xml:space="preserve">
+    <value>Pull…</value>
+  </data>
+  <data name="プルする" xml:space="preserve">
+    <value>Pull</value>
+  </data>
+  <data name="プルできるコミット数 (↓) とグラフを最新に保ちます。資格情報の入力画面は出さず、失敗したときはステータスバーに表示します。" xml:space="preserve">
+    <value>to keep the number of commits to pull (↓) and the graph up to date. No credential prompts are shown; failures appear in the status bar.</value>
+  </data>
+  <data name="プルリクエスト" xml:space="preserve">
+    <value>Pull request</value>
+  </data>
+  <data name="プルリクエスト #{0} {1}&#10;クリックで開く" xml:space="preserve">
+    <value>Pull request #{0} {1}
+Click to open</value>
+  </data>
+  <data name="プルリクエスト / Issue / ファイル" xml:space="preserve">
+    <value>Pull requests / issues / files</value>
+  </data>
+  <data name="プルリクエスト / Issue の本文・コメントを GitHub と同じ見た目で表示するのに使います (Windows 11 には標準で入っています)。" xml:space="preserve">
+    <value>Used to show pull request / issue bodies and comments the way GitHub does (included with Windows 11).</value>
+  </data>
+  <data name="プルリクエスト / Issue を表示中は、その一覧と内容も同じ間隔で更新します (Edamichi に戻ってきたときにも更新)。" xml:space="preserve">
+    <value>While pull requests / issues are shown, their list and contents are refreshed at the same interval (and when you come back to Edamichi).</value>
+  </data>
+  <data name="プルリクエスト {0} {1}&#10;クリックで開く" xml:space="preserve">
+    <value>Pull request {0} {1}
+Click to open</value>
+  </data>
+  <data name="プルリクエスト {0} をマージ" xml:space="preserve">
+    <value>Merge pull request {0}</value>
+  </data>
+  <data name="プルリクエスト {0} を開く" xml:space="preserve">
+    <value>Open pull request {0}</value>
+  </data>
+  <data name="プルリクエストのブランチが更新されています (表示したあとに新しいコミットが追加されました)。読み直して内容を確認してから、もう一度マージしてください" xml:space="preserve">
+    <value>The pull request's branch has been updated (new commits were added after it was shown). Reload, review the changes, then merge again</value>
+  </data>
+  <data name="プルリクエストの作成" xml:space="preserve">
+    <value>Creating a pull request</value>
+  </data>
+  <data name="プルリクエストを作成" xml:space="preserve">
+    <value>Create pull request</value>
+  </data>
+  <data name="プルリクエストを作成…" xml:space="preserve">
+    <value>Create pull request…</value>
+  </data>
+  <data name="プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)&#10;" xml:space="preserve">
+    <value>Merge the pull request into the target (merge commit / squash / rebase)
+</value>
+  </data>
+  <data name="プルリクエスト一覧" xml:space="preserve">
+    <value>Pull request list</value>
+  </data>
+  <data name="プレビュー" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="プレビュー — 差分ではなく、このファイルを表示したときの見た目 (この時点の内容)" xml:space="preserve">
+    <value>Preview — shows how this file looks (its contents at this point), not the diff</value>
+  </data>
+  <data name="プレビューする内容がありません" xml:space="preserve">
+    <value>Nothing to preview</value>
+  </data>
+  <data name="プレビューできませんでした: " xml:space="preserve">
+    <value>Could not preview: </value>
+  </data>
+  <data name="プレビューに必要な Microsoft Edge WebView2 ランタイムが見つかりません。&#10;(Windows 11 には標準で入っています)" xml:space="preserve">
+    <value>The Microsoft Edge WebView2 Runtime needed for previews was not found.
+(It is included with Windows 11)</value>
+  </data>
+  <data name="プレビューを最初から再生します" xml:space="preserve">
+    <value>Plays the preview again from the start</value>
+  </data>
+  <data name="ホスト" xml:space="preserve">
+    <value>Host</value>
+  </data>
+  <data name="ホスト名を入力してください (例: github.com)" xml:space="preserve">
+    <value>Enter a host name (e.g. github.com)</value>
+  </data>
+  <data name="ポップ" xml:space="preserve">
+    <value>Pop</value>
+  </data>
+  <data name="マージ" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="マージ…" xml:space="preserve">
+    <value>Merge…</value>
+  </data>
+  <data name="マージかリベースを選ぶと取り込めます" xml:space="preserve">
+    <value>choose merge or rebase to bring changes in</value>
+  </data>
+  <data name="マージされていなくても削除する (-D)" xml:space="preserve">
+    <value>Delete even if not merged (-D)</value>
+  </data>
+  <data name="マージする" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="マージするブランチ ({0})" xml:space="preserve">
+    <value>Branch being merged ({0})</value>
+  </data>
+  <data name="マージできません: " xml:space="preserve">
+    <value>Cannot merge: </value>
+  </data>
+  <data name="マージできるかは GitHub がまだ確認中です。このままマージを試すこともできます" xml:space="preserve">
+    <value>GitHub is still checking whether it can be merged. You can try merging anyway</value>
+  </data>
+  <data name="マージでプル" xml:space="preserve">
+    <value>Pull with merge</value>
+  </data>
+  <data name="マージの取り消し: 取り込んだ側の変更を外す (第 1 親に戻す)" xml:space="preserve">
+    <value>Undo a merge: remove the merged-in changes (back to the first parent)</value>
+  </data>
+  <data name="マージの方法" xml:space="preserve">
+    <value>Merge method</value>
+  </data>
+  <data name="マージの確認" xml:space="preserve">
+    <value>Confirm merge</value>
+  </data>
+  <data name="マージやリベースの途中です。先に完了するか中止してください。" xml:space="preserve">
+    <value>A merge or rebase is in progress. Finish or abort it first.</value>
+  </data>
+  <data name="マージをコミット" xml:space="preserve">
+    <value>Commit merge</value>
+  </data>
+  <data name="マージコミット" xml:space="preserve">
+    <value>Merge commit</value>
+  </data>
+  <data name="マージコミットを作成" xml:space="preserve">
+    <value>Create a merge commit</value>
+  </data>
+  <data name="マージ・リベース" xml:space="preserve">
+    <value>Merge and rebase</value>
+  </data>
+  <data name="マージ中です ({0} → {1})。" xml:space="preserve">
+    <value>Merging ({0} → {1}).</value>
+  </data>
+  <data name="マージ後にリモートのブランチ {0} を削除する (GitHub のページからあとで復元できます)" xml:space="preserve">
+    <value>Delete the remote branch {0} after merging (you can restore it later on GitHub)</value>
+  </data>
+  <data name="マージ後にリモートのブランチ {0} を削除する (リポジトリの設定で自動的に削除されます)" xml:space="preserve">
+    <value>Delete the remote branch {0} after merging (the repository settings delete it automatically)</value>
+  </data>
+  <data name="マージ済み" xml:space="preserve">
+    <value>Merged</value>
+  </data>
+  <data name="メッセージ (任意)" xml:space="preserve">
+    <value>Message (optional)</value>
+  </data>
+  <data name="メッセージ (指定すると注釈付きタグ)" xml:space="preserve">
+    <value>Message (makes an annotated tag)</value>
+  </data>
+  <data name="メッセージをコピー" xml:space="preserve">
+    <value>Copy message</value>
+  </data>
+  <data name="メンション" xml:space="preserve">
+    <value>Mentions</value>
+  </data>
+  <data name="メールアドレス" xml:space="preserve">
+    <value>Email address</value>
+  </data>
+  <data name="メールアドレスを入力してください。" xml:space="preserve">
+    <value>Enter an email address.</value>
+  </data>
+  <data name="メールアドレスを表示" xml:space="preserve">
+    <value>Show email addresses</value>
+  </data>
+  <data name="メールアドレスを隠す" xml:space="preserve">
+    <value>Hide email addresses</value>
+  </data>
+  <data name="ライト" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="ラベル (カンマ区切り)" xml:space="preserve">
+    <value>Labels (comma separated)</value>
+  </data>
+  <data name="ラベル (カンマ区切り・任意)" xml:space="preserve">
+    <value>Labels (comma separated, optional)</value>
+  </data>
+  <data name="ラベル: " xml:space="preserve">
+    <value>Labels: </value>
+  </data>
+  <data name="リセット" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="リセット (hard)" xml:space="preserve">
+    <value>Reset (hard)</value>
+  </data>
+  <data name="リセット (変更は残す)" xml:space="preserve">
+    <value>Reset (keep changes)</value>
+  </data>
+  <data name="リセット (変更も消す)" xml:space="preserve">
+    <value>Reset (discard changes)</value>
+  </data>
+  <data name="リセット — ブランチを前に戻す" xml:space="preserve">
+    <value>Reset — move the branch back</value>
+  </data>
+  <data name="リセットは使えません" xml:space="preserve">
+    <value>Reset not available</value>
+  </data>
+  <data name="リバート" xml:space="preserve">
+    <value>Revert</value>
+  </data>
+  <data name="リバート (打ち消しコミットを作成)…" xml:space="preserve">
+    <value>Revert (create a cancelling commit)…</value>
+  </data>
+  <data name="リバート — 打ち消すコミットを追加" xml:space="preserve">
+    <value>Revert — add a commit that cancels it</value>
+  </data>
+  <data name="リバート中です。" xml:space="preserve">
+    <value>Reverting.</value>
+  </data>
+  <data name="リベース" xml:space="preserve">
+    <value>Rebase</value>
+  </data>
+  <data name="リベースしてマージ" xml:space="preserve">
+    <value>Rebase and merge</value>
+  </data>
+  <data name="リベースする" xml:space="preserve">
+    <value>Rebase</value>
+  </data>
+  <data name="リベース中です ({0} を付け替え中)。" xml:space="preserve">
+    <value>Rebasing (moving {0}).</value>
+  </data>
+  <data name="リベース中のブランチ" xml:space="preserve">
+    <value>Branch being rebased</value>
+  </data>
+  <data name="リベース先 (付け替え先の最新の内容)" xml:space="preserve">
+    <value>Rebase target (latest content you are moving onto)</value>
+  </data>
+  <data name="リポジトリ" xml:space="preserve">
+    <value>Repository</value>
+  </data>
+  <data name="リポジトリの URL" xml:space="preserve">
+    <value>Repository URL</value>
+  </data>
+  <data name="リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)" xml:space="preserve">
+    <value>Browse the repository's files as a folder tree (Ctrl+5)</value>
+  </data>
+  <data name="リポジトリのフォルダ" xml:space="preserve">
+    <value>Repository folders</value>
+  </data>
+  <data name="リポジトリのページ (リモートの URL) をブラウザで開く" xml:space="preserve">
+    <value>Open the repository's page (the remote's URL) in your browser</value>
+  </data>
+  <data name="リポジトリのページをブラウザで開く" xml:space="preserve">
+    <value>Open the repository's page in your browser</value>
+  </data>
+  <data name="リポジトリのルートからのパスをそのまま表示" xml:space="preserve">
+    <value>Show the path from the repository root as is</value>
+  </data>
+  <data name="リポジトリの一覧を取得できませんでした: " xml:space="preserve">
+    <value>Could not get the list of repositories: </value>
+  </data>
+  <data name="リポジトリまたは項目が見つかりません (非公開リポジトリの場合は、権限のあるアカウントでログインしているか確認してください)" xml:space="preserve">
+    <value>Repository or item not found (for a private repository, check that you are signed in with an account that has access)</value>
+  </data>
+  <data name="リポジトリをクローン" xml:space="preserve">
+    <value>Clone repository</value>
+  </data>
+  <data name="リポジトリをクローン…" xml:space="preserve">
+    <value>Clone repository…</value>
+  </data>
+  <data name="リポジトリを名前で絞り込み" xml:space="preserve">
+    <value>Filter repositories by name</value>
+  </data>
+  <data name="リポジトリを選んでください。" xml:space="preserve">
+    <value>Choose a repository.</value>
+  </data>
+  <data name="リポジトリを開く" xml:space="preserve">
+    <value>Open repository</value>
+  </data>
+  <data name="リポジトリを開く / 新しいタブ / タブを閉じる" xml:space="preserve">
+    <value>Open repository / new tab / close tab</value>
+  </data>
+  <data name="リポジトリを開く…" xml:space="preserve">
+    <value>Open repository…</value>
+  </data>
+  <data name="リポジトリを開く…  (Ctrl+O)" xml:space="preserve">
+    <value>Open repository…  (Ctrl+O)</value>
+  </data>
+  <data name="リポジトリ名" xml:space="preserve">
+    <value>Repository name</value>
+  </data>
+  <data name="リポジトリ名には英数字・ハイフン (-)・アンダースコア (_)・ピリオド (.) が使えます。" xml:space="preserve">
+    <value>Repository names can contain letters, digits, hyphens (-), underscores (_) and periods (.).</value>
+  </data>
+  <data name="リポジトリ用に決めていないリポジトリで使います (選ぶと既定が変わります)" xml:space="preserve">
+    <value>Used for repositories without their own account (choosing one changes the default)</value>
+  </data>
+  <data name="リポジトリ用のアカウントは、そのリポジトリを開いてタイトルバーのアカウントのアイコンから選びます。" xml:space="preserve">
+    <value>To set an account for a repository, open it and choose from the account icon in the title bar.</value>
+  </data>
+  <data name="リポジトリ用のアカウントを決めていないリポジトリで {0} を使います (Edamichi の設定。gh の設定は変えません)" xml:space="preserve">
+    <value>Use {0} for repositories without their own account (an Edamichi setting; gh's settings are not changed)</value>
+  </data>
+  <data name="リポジトリ用のアカウントを決めていないリポジトリで使います" xml:space="preserve">
+    <value>Used for repositories without their own account</value>
+  </data>
+  <data name="リポジトリ用のアカウントを決めていないリポジトリと、クローンで使います (PR / Issue、gh でのリポジトリの作成、git の認証)。" xml:space="preserve">
+    <value>Used for repositories without their own account and for cloning (PRs / issues, creating repositories with gh, git authentication).</value>
+  </data>
+  <data name="リモート" xml:space="preserve">
+    <value>Remotes</value>
+  </data>
+  <data name="リモート '{0}' からブランチ '{1}' を削除します。&#10;他の人にも影響します。" xml:space="preserve">
+    <value>Deletes branch '{1}' from remote '{0}'.
+This affects others too.</value>
+  </data>
+  <data name="リモート ({0}) には元のコミットが残るので、**強制プッシュ** が必要になります" xml:space="preserve">
+    <value>The remote ({0}) still has the original commits, so a **force push** will be needed</value>
+  </data>
+  <data name="リモート {0} の登録を外します。サーバー上のリポジトリは消えません。&#10;手元のリモートブランチ ({1}/…) の記録も消え、" xml:space="preserve">
+    <value>Removes remote {0}. The repository on the server is not deleted.
+The local records of its remote branches ({1}/…) are removed too, and </value>
+  </data>
+  <data name="リモート {0} はすでにあります。" xml:space="preserve">
+    <value>Remote {0} already exists.</value>
+  </data>
+  <data name="リモート {0} はすでにあります。別の名前にしてください。" xml:space="preserve">
+    <value>Remote {0} already exists. Use a different name.</value>
+  </data>
+  <data name="リモート {0} を編集" xml:space="preserve">
+    <value>Edit remote {0}</value>
+  </data>
+  <data name="リモートから削除…" xml:space="preserve">
+    <value>Delete from remote…</value>
+  </data>
+  <data name="リモートが登録されていません。&#10;GitHub にリポジトリを作成するか、既存のリポジトリ・URL を指定してリモートを設定しますか？" xml:space="preserve">
+    <value>No remote is registered.
+Set up a remote by creating a repository on GitHub, or by choosing an existing repository or URL?</value>
+  </data>
+  <data name="リモートが設定されていません" xml:space="preserve">
+    <value>No remote is set up</value>
+  </data>
+  <data name="リモートだけにあるコミット ({0} ↓{1})" xml:space="preserve">
+    <value>Commits only on the remote ({0} ↓{1})</value>
+  </data>
+  <data name="リモートだけの新しいコミットはないので、手元の内容で上書きできます (このブランチを自分しか使っていない場合)。" xml:space="preserve">
+    <value>The remote has no new commits of its own, so you can overwrite it with your local state (if only you use this branch).</value>
+  </data>
+  <data name="リモートには書き換え前のコミットが {0} 件あります。" xml:space="preserve">
+    <value>The remote still has {0} commits from before the rewrite.</value>
+  </data>
+  <data name="リモートに合わせる" xml:space="preserve">
+    <value>Match remote</value>
+  </data>
+  <data name="リモートに手元にないコミットがあるため拒否されました。先にプルしてください" xml:space="preserve">
+    <value>Rejected because the remote has commits you don't have locally. Pull first</value>
+  </data>
+  <data name="リモートに接続できません。ネットワークを確認してください" xml:space="preserve">
+    <value>Cannot connect to the remote. Check your network</value>
+  </data>
+  <data name="リモートの URL から、ブラウザで開くページが分かりません" xml:space="preserve">
+    <value>Cannot tell which page to open in the browser from the remote's URL</value>
+  </data>
+  <data name="リモートの {0} は GitHub が自動で削除します" xml:space="preserve">
+    <value>GitHub deletes {0} on the remote automatically</value>
+  </data>
+  <data name="リモートの {0} は削除できませんでした ({1})" xml:space="preserve">
+    <value>Could not delete {0} on the remote ({1})</value>
+  </data>
+  <data name="リモートの {0} を削除しました" xml:space="preserve">
+    <value>Deleted {0} on the remote</value>
+  </data>
+  <data name="リモートの {0} を手元の内容で上書きします。&#10;このブランチを他の人も使っている場合は、事前に伝えてください。" xml:space="preserve">
+    <value>This overwrites {0} on the remote with your local state.
+If others use this branch, let them know first.</value>
+  </data>
+  <data name="リモートのブランチを手元と同じ状態にします (強制プッシュ)。確認した後に誰かがプッシュしていた場合は止まります。" xml:space="preserve">
+    <value>Makes the remote branch the same as yours (force push). Stops if someone pushed after you checked.</value>
+  </data>
+  <data name="リモートのブランチ名" xml:space="preserve">
+    <value>Remote branch name</value>
+  </data>
+  <data name="リモートの変更" xml:space="preserve">
+    <value>Change remote</value>
+  </data>
+  <data name="リモートの管理" xml:space="preserve">
+    <value>Manage remotes</value>
+  </data>
+  <data name="リモートの管理 (URL の変更・名前の変更・削除)…" xml:space="preserve">
+    <value>Manage remotes (change URL or name, delete)…</value>
+  </data>
+  <data name="リモートの管理…" xml:space="preserve">
+    <value>Manage remotes…</value>
+  </data>
+  <data name="リモートの管理… (URL の変更・名前の変更・削除)" xml:space="preserve">
+    <value>Manage remotes… (change URL or name, delete)</value>
+  </data>
+  <data name="リモートの設定" xml:space="preserve">
+    <value>Remote settings</value>
+  </data>
+  <data name="リモートは登録されていません。「リモートを追加」から設定してください。" xml:space="preserve">
+    <value>No remotes are registered. Set one up with "Add remote".</value>
+  </data>
+  <data name="リモートへプッシュ" xml:space="preserve">
+    <value>Push to remote</value>
+  </data>
+  <data name="リモートを削除" xml:space="preserve">
+    <value>Delete remote</value>
+  </data>
+  <data name="リモートを設定" xml:space="preserve">
+    <value>Set up remote</value>
+  </data>
+  <data name="リモートを設定 (GitHub に作成 / 既存を選ぶ / URL)…" xml:space="preserve">
+    <value>Set up remote (create on GitHub / choose existing / URL)…</value>
+  </data>
+  <data name="リモートを設定…" xml:space="preserve">
+    <value>Set up remote…</value>
+  </data>
+  <data name="リモートを追加 (GitHub に作成 / 既存を選ぶ / URL)…" xml:space="preserve">
+    <value>Add remote (create on GitHub / choose existing / URL)…</value>
+  </data>
+  <data name="リモートブランチ" xml:space="preserve">
+    <value>Remote branches</value>
+  </data>
+  <data name="リモートブランチ '{0}' も削除する" xml:space="preserve">
+    <value>Also delete the remote branch '{0}'</value>
+  </data>
+  <data name="リモートブランチ {0} 件 ・ 追跡しているローカルブランチ {1} 件" xml:space="preserve">
+    <value>{0} remote branches · {1} local branches tracking it</value>
+  </data>
+  <data name="リモートブランチをチェックアウト" xml:space="preserve">
+    <value>Check out remote branch</value>
+  </data>
+  <data name="リモートブランチを削除" xml:space="preserve">
+    <value>Delete remote branch</value>
+  </data>
+  <data name="リモート側で歴史が書き換えられています。誰かがリベースやアメンドをして強制プッシュしたと考えられます。" xml:space="preserve">
+    <value>History has been rewritten on the remote. Someone probably rebased or amended and force-pushed.</value>
+  </data>
+  <data name="リモート名" xml:space="preserve">
+    <value>Remote name</value>
+  </data>
+  <data name="レイアウト" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="レイアウトは「すべてのコミット」画面で切り替えられます" xml:space="preserve">
+    <value>You can switch the layout in the "All commits" view</value>
+  </data>
+  <data name="レイアウトを切り替え (上下 / 3カラム)" xml:space="preserve">
+    <value>Switch layout (stacked / 3 columns)</value>
+  </data>
+  <data name="レイアウト切替 / サイドバーの折りたたみ" xml:space="preserve">
+    <value>Switch layout / collapse sidebar</value>
+  </data>
+  <data name="レビュー" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="レビュー: " xml:space="preserve">
+    <value>Reviews: </value>
+  </data>
+  <data name="レビュー: まだ承認されていません" xml:space="preserve">
+    <value>Reviews: not approved yet</value>
+  </data>
+  <data name="レビューに追加" xml:space="preserve">
+    <value>Add to review</value>
+  </data>
+  <data name="レビューの送信" xml:space="preserve">
+    <value>Sending review</value>
+  </data>
+  <data name="レビューを依頼されているものはありません" xml:space="preserve">
+    <value>No review requests</value>
+  </data>
+  <data name="レビューを送信" xml:space="preserve">
+    <value>Send review</value>
+  </data>
+  <data name="レビューを送信 ({0})" xml:space="preserve">
+    <value>Send review ({0})</value>
+  </data>
+  <data name="レビューを送信 — {0}" xml:space="preserve">
+    <value>Send review — {0}</value>
+  </data>
+  <data name="レビュー依頼" xml:space="preserve">
+    <value>Review requests</value>
+  </data>
+  <data name="レビュー依頼 ({0})" xml:space="preserve">
+    <value>Review requests ({0})</value>
+  </data>
+  <data name="ログアウト" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="ログインしているアカウントごとに、自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼を GitHub の通知から確認し、未読の数をベルに出します。" xml:space="preserve">
+    <value>For each signed-in account, checks GitHub notifications for replies to PRs / issues you created or commented on, mentions and review requests, and shows the unread count on the bell.</value>
+  </data>
+  <data name="ログインしているアカウントはありません" xml:space="preserve">
+    <value>No accounts are signed in</value>
+  </data>
+  <data name="ログインしているアカウントはありません。下の「アカウントの管理」から追加してください。" xml:space="preserve">
+    <value>No accounts are signed in. Add one from "Manage accounts" below.</value>
+  </data>
+  <data name="ログインしても既定のアカウントは変わりません (変えるときは「既定にする」)。" xml:space="preserve">
+    <value>Signing in does not change the default account (use "Make default" for that).</value>
+  </data>
+  <data name="ログインし直す" xml:space="preserve">
+    <value>Sign in again</value>
+  </data>
+  <data name="ログイン済みのホスト: " xml:space="preserve">
+    <value>Signed-in hosts: </value>
+  </data>
+  <data name="ロックを解除" xml:space="preserve">
+    <value>Unlock</value>
+  </data>
+  <data name="ローカルのタグ '{0}' を削除します。" xml:space="preserve">
+    <value>Deletes the local tag '{0}'.</value>
+  </data>
+  <data name="ローカルの変更が '{0}' の内容と重なるため、このままでは切り替えられません。" xml:space="preserve">
+    <value>Your local changes overlap with '{0}', so you cannot switch as is.</value>
+  </data>
+  <data name="ローカルの変更があるため '{0}' に切り替えられませんでした" xml:space="preserve">
+    <value>Could not switch to '{0}' because of local changes</value>
+  </data>
+  <data name="ローカルの変更を捨てて切り替えます (git checkout --force)。元に戻せません" xml:space="preserve">
+    <value>Throws away your local changes and switches (git checkout --force). Cannot be undone</value>
+  </data>
+  <data name="ローカルの変更を破棄して '{0}' に切り替えます。元に戻せません。" xml:space="preserve">
+    <value>Discards your local changes and switches to '{0}'. This cannot be undone.</value>
+  </data>
+  <data name="ローカルブランチ '{0}' を削除します。" xml:space="preserve">
+    <value>Deletes the local branch '{0}'.</value>
+  </data>
+  <data name="ローカルブランチ: {0}" xml:space="preserve">
+    <value>Local branch: {0}</value>
+  </data>
+  <data name="ローカルブランチ名" xml:space="preserve">
+    <value>Local branch name</value>
+  </data>
+  <data name="ローカル変更" xml:space="preserve">
+    <value>Local changes</value>
+  </data>
+  <data name="ローカル変更 / すべてのコミット" xml:space="preserve">
+    <value>Local changes / all commits</value>
+  </data>
+  <data name="ローカル変更 — まだコミットしていない変更 (Ctrl+1)" xml:space="preserve">
+    <value>Local changes — changes not committed yet (Ctrl+1)</value>
+  </data>
+  <data name="ローカル変更とコミットの変更ファイルの一覧で、ファイルをどう並べるか。ファイル一覧の「表示 ▾」からも切り替えられます。" xml:space="preserve">
+    <value>How files are listed in Local changes and in a commit's changed files. You can also switch from "View ▾" in the file list.</value>
+  </data>
+  <data name="ローカル変更に残す (mixed)" xml:space="preserve">
+    <value>Keep in Local changes (mixed)</value>
+  </data>
+  <data name="ローカル変更を表示" xml:space="preserve">
+    <value>Show Local changes</value>
+  </data>
+  <data name="ワークツリー" xml:space="preserve">
+    <value>Worktrees</value>
+  </data>
+  <data name="ワークツリー {0} を削除します。フォルダも削除されます (ブランチ{1} とコミットは残ります)。" xml:space="preserve">
+    <value>Deletes worktree {0}, including its folder (the branch{1} and commits are kept).</value>
+  </data>
+  <data name="ワークツリー {0} を開く (ここでチェックアウト中)" xml:space="preserve">
+    <value>Open worktree {0} (checked out there)</value>
+  </data>
+  <data name="ワークツリーに未コミットの変更や未追跡のファイルがあると、通常は削除が止まります。チェックすると、それらも含めて削除します。元に戻せません。" xml:space="preserve">
+    <value>Deleting normally stops if the worktree has uncommitted changes or untracked files. When checked, those are deleted too. This cannot be undone.</value>
+  </data>
+  <data name="ワークツリーのロックを解除" xml:space="preserve">
+    <value>Unlock worktree</value>
+  </data>
+  <data name="ワークツリーの記録を整理" xml:space="preserve">
+    <value>Prune worktree records</value>
+  </data>
+  <data name="ワークツリーを削除" xml:space="preserve">
+    <value>Delete worktree</value>
+  </data>
+  <data name="ワークツリーを追加" xml:space="preserve">
+    <value>Add worktree</value>
+  </data>
+  <data name="ワークツリーを追加…" xml:space="preserve">
+    <value>Add worktree…</value>
+  </data>
+  <data name="ワークツリーを開く" xml:space="preserve">
+    <value>Open worktree</value>
+  </data>
+  <data name="・" xml:space="preserve">
+    <value>•</value>
+  </data>
+  <data name="・・・・-・・・・" xml:space="preserve">
+    <value>····-····</value>
+  </data>
+  <data name="一致する項目はありません" xml:space="preserve">
+    <value>No matching items</value>
+  </data>
+  <data name="一覧から外します (フォルダは消えません)" xml:space="preserve">
+    <value>Remove from the list (the folder is not deleted)</value>
+  </data>
+  <data name="一部の機能に使うツールが見つかりません。使う機能に合わせてインストールしてください。" xml:space="preserve">
+    <value>Some tools used by certain features were not found. Install the ones for the features you use.</value>
+  </data>
+  <data name="上下" xml:space="preserve">
+    <value>Stacked</value>
+  </data>
+  <data name="上下分割 — 一覧の下に詳細と差分 (Ctrl+L で切替)" xml:space="preserve">
+    <value>Stacked — details and diff below the list (Ctrl+L to switch)</value>
+  </data>
+  <data name="上書きする" xml:space="preserve">
+    <value>Overwrite</value>
+  </data>
+  <data name="上書きプッシュ" xml:space="preserve">
+    <value>Force push</value>
+  </data>
+  <data name="上書きプッシュする" xml:space="preserve">
+    <value>Force push</value>
+  </data>
+  <data name="上流を設定してプッシュ" xml:space="preserve">
+    <value>Set upstream and push</value>
+  </data>
+  <data name="上流ブランチが設定されていません" xml:space="preserve">
+    <value>No upstream branch is set</value>
+  </data>
+  <data name="上流ブランチとして追跡する (-u)" xml:space="preserve">
+    <value>Track as upstream (-u)</value>
+  </data>
+  <data name="上部にピン留め" xml:space="preserve">
+    <value>Pin to top</value>
+  </data>
+  <data name="下書き" xml:space="preserve">
+    <value>Draft</value>
+  </data>
+  <data name="下書き (Draft) として作成する — レビュー依頼はまだ出さない" xml:space="preserve">
+    <value>Create as a draft — don't request reviews yet</value>
+  </data>
+  <data name="下書き (Draft) のため、マージできません。GitHub のページで「Ready for review」にしてください" xml:space="preserve">
+    <value>This is a draft, so it cannot be merged. Mark it "Ready for review" on GitHub</value>
+  </data>
+  <data name="下書き (Draft) のプルリクエストはマージできません" xml:space="preserve">
+    <value>Draft pull requests cannot be merged</value>
+  </data>
+  <data name="両方 (相手 → 自分)" xml:space="preserve">
+    <value>Both (theirs → ours)</value>
+  </data>
+  <data name="両方 (自分 → 相手)" xml:space="preserve">
+    <value>Both (ours → theirs)</value>
+  </data>
+  <data name="両方でファイルが削除 (または名前変更) されています。「ファイルを削除」で解決できます。" xml:space="preserve">
+    <value>The file was deleted (or renamed) on both sides. Resolve it with "Delete file".</value>
+  </data>
+  <data name="両方のコミットをそのまま残して統合します。何も消えないので一番安全です。" xml:space="preserve">
+    <value>Combines both sides and keeps every commit. Nothing is lost, so this is the safest.</value>
+  </data>
+  <data name="両方を残して取り込めば大丈夫です。" xml:space="preserve">
+    <value>Bringing both together keeps everything.</value>
+  </data>
+  <data name="並び順 (作成日時・更新日時・番号)。選んだ順番は保存されます" xml:space="preserve">
+    <value>Sort order (created, updated, number). Your choice is remembered</value>
+  </data>
+  <data name="中止" xml:space="preserve">
+    <value>Abort</value>
+  </data>
+  <data name="中止する" xml:space="preserve">
+    <value>Abort</value>
+  </data>
+  <data name="中立" xml:space="preserve">
+    <value>Neutral</value>
+  </data>
+  <data name="予期しないエラー" xml:space="preserve">
+    <value>Unexpected error</value>
+  </data>
+  <data name="今すぐ確認" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="今の状態を退避せずに、コミットを外したり上書きしたりします。元に戻せなくなる可能性があります。続けますか？" xml:space="preserve">
+    <value>This removes or overwrites commits without backing up the current state. You may not be able to undo it. Continue?</value>
+  </data>
+  <data name="付け替えるものはありません" xml:space="preserve">
+    <value>Nothing to move</value>
+  </data>
+  <data name="任意 ・ 見つかりません" xml:space="preserve">
+    <value>Optional · not found</value>
+  </data>
+  <data name="任意のツールだけが足りないときは、次回から表示しない" xml:space="preserve">
+    <value>Don't show this again when only optional tools are missing</value>
+  </data>
+  <data name="会話" xml:space="preserve">
+    <value>Conversation</value>
+  </data>
+  <data name="作成" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="作成: {0:yyyy/MM/dd HH:mm}&#10;更新: {1:yyyy/MM/dd HH:mm}" xml:space="preserve">
+    <value>Created: {0:yyyy/MM/dd HH:mm}
+Updated: {1:yyyy/MM/dd HH:mm}</value>
+  </data>
+  <data name="作成が古い順" xml:space="preserve">
+    <value>Oldest</value>
+  </data>
+  <data name="作成が新しい順" xml:space="preserve">
+    <value>Newest</value>
+  </data>
+  <data name="作成した" xml:space="preserve">
+    <value>Created</value>
+  </data>
+  <data name="作成して設定" xml:space="preserve">
+    <value>Create and set up</value>
+  </data>
+  <data name="作成するフォルダ" xml:space="preserve">
+    <value>Folder to create</value>
+  </data>
+  <data name="作成する前に {0} へプッシュする (-u)" xml:space="preserve">
+    <value>Push to {0} before creating (-u)</value>
+  </data>
+  <data name="作成後に {0} をプッシュする" xml:space="preserve">
+    <value>Push {0} after creating</value>
+  </data>
+  <data name="作成後にチェックアウトする" xml:space="preserve">
+    <value>Check out after creating</value>
+  </data>
+  <data name="作成後にプッシュする (まだコミットがないのでできません)" xml:space="preserve">
+    <value>Push after creating (not possible: no commits yet)</value>
+  </data>
+  <data name="作成後にリモートへプッシュする" xml:space="preserve">
+    <value>Push to remote after creating</value>
+  </data>
+  <data name="作成者" xml:space="preserve">
+    <value>Author</value>
+  </data>
+  <data name="作業が終わったとき。{0} に切り替えてから取り込みます。{1} は変わりません" xml:space="preserve">
+    <value>When your work is done. Switches to {0} first, then brings it in. {1} does not change</value>
+  </data>
+  <data name="作業ツリー" xml:space="preserve">
+    <value>Working tree</value>
+  </data>
+  <data name="作業ツリーの内容" xml:space="preserve">
+    <value>Working tree contents</value>
+  </data>
+  <data name="作業フォルダに戻る" xml:space="preserve">
+    <value>Back to working folder</value>
+  </data>
+  <data name="作業フォルダのファイル" xml:space="preserve">
+    <value>Files in the working folder</value>
+  </data>
+  <data name="作者" xml:space="preserve">
+    <value>Author</value>
+  </data>
+  <data name="使えません (ログインし直してください)" xml:space="preserve">
+    <value>Unavailable (sign in again)</value>
+  </data>
+  <data name="例: bug, enhancement" xml:space="preserve">
+    <value>e.g. bug, enhancement</value>
+  </data>
+  <data name="例: feature/login" xml:space="preserve">
+    <value>e.g. feature/login</value>
+  </data>
+  <data name="例: hanako" xml:space="preserve">
+    <value>e.g. octocat</value>
+  </data>
+  <data name="例: https://github.com/owner/repo.git または git@server:owner/repo.git" xml:space="preserve">
+    <value>e.g. https://github.com/owner/repo.git or git@server:owner/repo.git</value>
+  </data>
+  <data name="例: origin" xml:space="preserve">
+    <value>e.g. origin</value>
+  </data>
+  <data name="例: v1.0.0" xml:space="preserve">
+    <value>e.g. v1.0.0</value>
+  </data>
+  <data name="例: ログイン画面でエラーが出る" xml:space="preserve">
+    <value>e.g. Error on the login screen</value>
+  </data>
+  <data name="例: 仕事 / 調査中 (空でもかまいません)" xml:space="preserve">
+    <value>e.g. Work / Investigating (can be empty)</value>
+  </data>
+  <data name="例: 作業途中の変更" xml:space="preserve">
+    <value>e.g. work in progress</value>
+  </data>
+  <data name="例: 社内ツールの設定画面" xml:space="preserve">
+    <value>e.g. Settings screen for an internal tool</value>
+  </data>
+  <data name="保存" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="保存先のフォルダが空ではありません:&#10;{0}" xml:space="preserve">
+    <value>The destination folder is not empty:
+{0}</value>
+  </data>
+  <data name="保存先の親フォルダ" xml:space="preserve">
+    <value>Parent folder</value>
+  </data>
+  <data name="保存先を入力してください。" xml:space="preserve">
+    <value>Enter a destination.</value>
+  </data>
+  <data name="保留中" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="元" xml:space="preserve">
+    <value>B</value>
+  </data>
+  <data name="元に戻す" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="元のコミットは履歴に残る" xml:space="preserve">
+    <value>the original commit stays in history</value>
+  </data>
+  <data name="元のコミットは残し、その変更を逆にした新しいコミットを作ります。プッシュ済みのコミットはこちら" xml:space="preserve">
+    <value>Keeps the original commit and creates a new commit with the opposite changes. Use this for commits already pushed</value>
+  </data>
+  <data name="先にすべてのコンフリクトを解決してください" xml:space="preserve">
+    <value>Resolve all conflicts first</value>
+  </data>
+  <data name="入れるものはありません" xml:space="preserve">
+    <value>Nothing to bring in</value>
+  </data>
+  <data name="入力" xml:space="preserve">
+    <value>Input</value>
+  </data>
+  <data name="入力から組み立てた本文を GitHub と同じ形式で表示します" xml:space="preserve">
+    <value>Shows the body built from your input the way GitHub does</value>
+  </data>
+  <data name="入力はコードブロック ({0}) として送られます。Markdown の記号は不要です" xml:space="preserve">
+    <value>Your input is sent as a code block ({0}). No Markdown needed</value>
+  </data>
+  <data name="入力内容が受け付けられませんでした: " xml:space="preserve">
+    <value>The input was not accepted: </value>
+  </data>
+  <data name="全 {0} 件の{1}を表示しています" xml:space="preserve">
+    <value>{1}: showing all {0}</value>
+  </data>
+  <data name="全ブランチの履歴とグラフ (Ctrl+2)" xml:space="preserve">
+    <value>History and graph of all branches (Ctrl+2)</value>
+  </data>
+  <data name="全体へのコメント (承認のときは省略できます)" xml:space="preserve">
+    <value>Comment on the whole change (optional when approving)</value>
+  </data>
+  <data name="公開 (Public) — 誰でも見られる" xml:space="preserve">
+    <value>Public — anyone can see it</value>
+  </data>
+  <data name="公開範囲" xml:space="preserve">
+    <value>Visibility</value>
+  </data>
+  <data name="共通の分岐点がありません (まったく別の履歴です)" xml:space="preserve">
+    <value>No common branch point (completely separate histories)</value>
+  </data>
+  <data name="内容の変更なし" xml:space="preserve">
+    <value>No content changes</value>
+  </data>
+  <data name="再オープン" xml:space="preserve">
+    <value>Reopen</value>
+  </data>
+  <data name="再現手順・期待する動作など (Markdown が使えます)" xml:space="preserve">
+    <value>Steps to reproduce, expected behavior, etc. (Markdown supported)</value>
+  </data>
+  <data name="再読み込み" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="再起動" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="分岐の解決" xml:space="preserve">
+    <value>Resolve divergence</value>
+  </data>
+  <data name="分岐の解決の前" xml:space="preserve">
+    <value>Before resolving divergence</value>
+  </data>
+  <data name="分岐の解決の前に一時退避" xml:space="preserve">
+    <value>Temporary stash before resolving divergence</value>
+  </data>
+  <data name="分岐はしていません。リモートが {0} 件進んでいるだけなので、そのままプルで取り込めます (fast-forward)。" xml:space="preserve">
+    <value>The branches have not diverged. The remote is just {0} commits ahead, so you can bring them in with a pull (fast-forward).</value>
+  </data>
+  <data name="分岐はしていません。手元の {0} 件のコミットを、そのままプッシュできます。" xml:space="preserve">
+    <value>The branches have not diverged. You can push your {0} local commits as is.</value>
+  </data>
+  <data name="分岐を解決…" xml:space="preserve">
+    <value>Resolve divergence…</value>
+  </data>
+  <data name="分岐を解決… (fast-forward できないとき)" xml:space="preserve">
+    <value>Resolve divergence… (when fast-forward is not possible)</value>
+  </data>
+  <data name="分岐を解決… (↑{0} ↓{1})" xml:space="preserve">
+    <value>Resolve divergence… (↑{0} ↓{1})</value>
+  </data>
+  <data name="分岐点: {0} 「{1}」 — ここから先が両側で別々になっています" xml:space="preserve">
+    <value>Branch point: {0} "{1}" — the two sides differ from here on</value>
+  </data>
+  <data name="切り替えたあとにスタッシュを取り出します (git stash pop)。重なる部分はコンフリクトになることがあります" xml:space="preserve">
+    <value>Pops the stash after switching (git stash pop). Overlapping parts may conflict</value>
+  </data>
+  <data name="切り替える" xml:space="preserve">
+    <value>Switch</value>
+  </data>
+  <data name="切り離し" xml:space="preserve">
+    <value>detached</value>
+  </data>
+  <data name="初期化" xml:space="preserve">
+    <value>Initialize</value>
+  </data>
+  <data name="初期化したら .gitignore だけを最初のコミットにする (ほかのファイルはローカル変更で確認してからコミット)" xml:space="preserve">
+    <value>After initializing, commit only .gitignore first (review the other files in Local changes before committing them)</value>
+  </data>
+  <data name="初期化しましたが、開けませんでした:&#10;{0}" xml:space="preserve">
+    <value>Initialized, but could not open:
+{0}</value>
+  </data>
+  <data name="初期化する" xml:space="preserve">
+    <value>Initialize</value>
+  </data>
+  <data name="初期化できませんでした: " xml:space="preserve">
+    <value>Could not initialize: </value>
+  </data>
+  <data name="初期化はできましたが、.gitignore をコミットできませんでした (名前とメールアドレスの設定 user.name / user.email が必要な場合があります)。" xml:space="preserve">
+    <value>The repository was initialized, but .gitignore could not be committed (you may need to set your name and email: user.name / user.email).</value>
+  </data>
+  <data name="別のフォルダにブランチをチェックアウトして、いまの作業はそのままに並行して作業できます (git worktree)。" xml:space="preserve">
+    <value>Check out a branch in another folder to work on it in parallel while leaving your current work as is (git worktree).</value>
+  </data>
+  <data name="別の名前にしてください (gh repo create は既存のリモートを置き換えません)。" xml:space="preserve">
+    <value>Use a different name (gh repo create does not replace an existing remote).</value>
+  </data>
+  <data name="削除" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="削除…" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="削除する" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="前後の変更されていない行で区切られた、連続した変更行 (+ / −) のまとまりです。" xml:space="preserve">
+    <value>A run of consecutive changed lines (+ / −), separated by unchanged lines before and after.</value>
+  </data>
+  <data name="反対側と同じ変更 ({0})" xml:space="preserve">
+    <value>Same change as the other side ({0})</value>
+  </data>
+  <data name="反対側に同じメッセージ ({0}) — 内容は一部違う" xml:space="preserve">
+    <value>Same message on the other side ({0}) — contents partly differ</value>
+  </data>
+  <data name="取り下げ" xml:space="preserve">
+    <value>Dismissed</value>
+  </data>
+  <data name="取り消したいのは **{0}**" xml:space="preserve">
+    <value>You want to undo **{0}**</value>
+  </data>
+  <data name="取り消す" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="取り込み・プル・リバートのダイアログで、押すと履歴がどう変わるか (どのブランチが動き、どれが変わらないか) を動きで見せます。オフにすると結果の状態だけを表示します。" xml:space="preserve">
+    <value>In the integrate, pull and revert dialogs, shows with animation how history will change (which branches move and which stay). When off, only the resulting state is shown.</value>
+  </data>
+  <data name="取り込むのは **{0} の {1} 件**。{2} は変わりません" xml:space="preserve">
+    <value>Bringing in **{1} commits from {0}**. {2} does not change</value>
+  </data>
+  <data name="取り込むものはありません" xml:space="preserve">
+    <value>Nothing to bring in</value>
+  </data>
+  <data name="取り込むコミット (チェリーピック)" xml:space="preserve">
+    <value>Commit being brought in (cherry-pick)</value>
+  </data>
+  <data name="取り込む前に修正が必要だと伝えます (Request changes)。マージを止める設定のリポジトリもあります" xml:space="preserve">
+    <value>Say changes are needed before merging (Request changes). Some repositories block merging in this case</value>
+  </data>
+  <data name="取り込めるブランチがありません。" xml:space="preserve">
+    <value>No branches to bring in.</value>
+  </data>
+  <data name="取り込んだ変更 (スタッシュなど)" xml:space="preserve">
+    <value>Changes brought in (stash, etc.)</value>
+  </data>
+  <data name="取得 (フェッチ) とは別のサーバーに送りたいとき (例: 読み取りは HTTPS、送信は SSH)。git remote set-url --push を使います。" xml:space="preserve">
+    <value>When you want to push to a different server than you fetch from (e.g. read over HTTPS, push over SSH). Uses git remote set-url --push.</value>
+  </data>
+  <data name="右で選んだリモートのコミットを手元にチェリーピックしてから、手元の内容でリモートを上書きします。" xml:space="preserve">
+    <value>Cherry-picks the remote commits selected on the right into your branch, then overwrites the remote with your local state.</value>
+  </data>
+  <data name="同じブランチを使う全員に影響" xml:space="preserve">
+    <value>affects everyone using the same branch</value>
+  </data>
+  <data name="同じ名前のリポジトリが GitHub にすでにあります。別の名前にするか、「GitHub の既存のリポジトリを使う」を選んでください" xml:space="preserve">
+    <value>A repository with the same name already exists on GitHub. Use a different name, or choose "Use an existing repository on GitHub"</value>
+  </data>
+  <data name="名前" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="名前とメールが未設定" xml:space="preserve">
+    <value>Name and email not set</value>
+  </data>
+  <data name="名前とメールは選んだときに GitHub から取得" xml:space="preserve">
+    <value>Name and email are fetched from GitHub when chosen</value>
+  </data>
+  <data name="名前と色を変更…" xml:space="preserve">
+    <value>Change name and color…</value>
+  </data>
+  <data name="名前なし" xml:space="preserve">
+    <value>Unnamed</value>
+  </data>
+  <data name="名前に使用できない文字が含まれています (空白, ~ ^ : ? * [ \ .. など)。" xml:space="preserve">
+    <value>The name contains characters that are not allowed (spaces, ~ ^ : ? * [ \ .. etc.).</value>
+  </data>
+  <data name="名前のないグループ" xml:space="preserve">
+    <value>Unnamed group</value>
+  </data>
+  <data name="名前のないグループ ({0} タブ)" xml:space="preserve">
+    <value>Unnamed group ({0} tabs)</value>
+  </data>
+  <data name="名前の変更のみ (内容の変更なし)" xml:space="preserve">
+    <value>Renamed only (no content changes)</value>
+  </data>
+  <data name="名前を入力してください。" xml:space="preserve">
+    <value>Enter a name.</value>
+  </data>
+  <data name="名前を変更…" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="名前・フェッチの URL・プッシュの URL を変更します" xml:space="preserve">
+    <value>Change the name, fetch URL and push URL</value>
+  </data>
+  <data name="困ったときは、ターミナルで同じコマンドを実行して確認できます" xml:space="preserve">
+    <value>If you get stuck, you can run the same commands in a terminal to check</value>
+  </data>
+  <data name="変わりません" xml:space="preserve">
+    <value>unchanged</value>
+  </data>
+  <data name="変換しています…" xml:space="preserve">
+    <value>Converting…</value>
+  </data>
+  <data name="変更" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="変更あり (まだコミットしていない)" xml:space="preserve">
+    <value>Modified (not committed yet)</value>
+  </data>
+  <data name="変更されたファイル" xml:space="preserve">
+    <value>Changed files</value>
+  </data>
+  <data name="変更されたファイル ({0})" xml:space="preserve">
+    <value>Changed files ({0})</value>
+  </data>
+  <data name="変更されたファイル ({0}) — 第1親との差分" xml:space="preserve">
+    <value>Changed files ({0}) — diff against the first parent</value>
+  </data>
+  <data name="変更されたファイルはありません" xml:space="preserve">
+    <value>No changed files</value>
+  </data>
+  <data name="変更は" xml:space="preserve">
+    <value>Changes:</value>
+  </data>
+  <data name="変更はありません" xml:space="preserve">
+    <value>No changes</value>
+  </data>
+  <data name="変更はローカル変更に残る" xml:space="preserve">
+    <value>changes stay in Local changes</value>
+  </data>
+  <data name="変更は再起動すると反映されます。" xml:space="preserve">
+    <value>Takes effect after a restart.</value>
+  </data>
+  <data name="変更も消える (元に戻せない)" xml:space="preserve">
+    <value>changes are lost too (cannot be undone)</value>
+  </data>
+  <data name="変更を **打ち消すコミット** を一番上に追加します (追加した行は削除、削除した行は元に戻る)" xml:space="preserve">
+    <value>Adds a **commit that cancels the changes** on top (added lines are removed, removed lines come back)</value>
+  </data>
+  <data name="変更をスタッシュに退避してから切り替えます。あとで「スタッシュ適用」で戻せます (おすすめ)" xml:space="preserve">
+    <value>Stashes your changes before switching. You can bring them back later with "Apply stash" (recommended)</value>
+  </data>
+  <data name="変更を取り込んだときにコンフリクトが発生しました。" xml:space="preserve">
+    <value>Conflicts occurred while bringing in changes.</value>
+  </data>
+  <data name="変更を破棄" xml:space="preserve">
+    <value>Discard changes</value>
+  </data>
+  <data name="変更を破棄…" xml:space="preserve">
+    <value>Discard changes…</value>
+  </data>
+  <data name="変更を破棄して切り替える" xml:space="preserve">
+    <value>Discard changes and switch</value>
+  </data>
+  <data name="変更を要求" xml:space="preserve">
+    <value>Changes requested</value>
+  </data>
+  <data name="変更を要求 {0} 人 ({1})" xml:space="preserve">
+    <value>{0} requested changes ({1})</value>
+  </data>
+  <data name="変更を要求するときは、まとめのコメントに理由を書いてください。" xml:space="preserve">
+    <value>When requesting changes, explain why in the summary comment.</value>
+  </data>
+  <data name="変更ファイル" xml:space="preserve">
+    <value>Changed files</value>
+  </data>
+  <data name="変更ファイル ({0})" xml:space="preserve">
+    <value>Changed files ({0})</value>
+  </data>
+  <data name="変更ファイルの表示" xml:space="preserve">
+    <value>Changed files</value>
+  </data>
+  <data name="変更ファイルの表示方法: {0} ({1})。クリックで切り替え" xml:space="preserve">
+    <value>How changed files are shown: {0} ({1}). Click to change</value>
+  </data>
+  <data name="変更前の内容" xml:space="preserve">
+    <value>Old content</value>
+  </data>
+  <data name="変更前の内容 (− の行)" xml:space="preserve">
+    <value>Old content (− lines)</value>
+  </data>
+  <data name="変更後の内容" xml:space="preserve">
+    <value>New content</value>
+  </data>
+  <data name="変更後の内容 (+ の行)" xml:space="preserve">
+    <value>New content (+ lines)</value>
+  </data>
+  <data name="外す" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="失敗" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="失敗しても、スタッシュの「Edamichi 退避」から今の状態に戻せます。" xml:space="preserve">
+    <value>If something fails, you can return to the current state from the "Edamichi backup" stash.</value>
+  </data>
+  <data name="失敗しました" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="完了: **{0}** に {1} の変更が入りました。{2}" xml:space="preserve">
+    <value>Done: the changes of {1} are now in **{0}**. {2}</value>
+  </data>
+  <data name="完了: **{0}** に {1} の変更が入りました。次はプッシュ (または PR でマージ)" xml:space="preserve">
+    <value>Done: the changes of {1} are now in **{0}**. Next, push (or merge with a PR)</value>
+  </data>
+  <data name="完了: **{0}** の変更は消え、元のコミットも履歴に残ります。そのままプッシュできます" xml:space="preserve">
+    <value>Done: the changes of **{0}** are gone, and the original commit stays in history. You can push as is</value>
+  </data>
+  <data name="完了: コミットは消えますが、**変更はローカル変更に残ります** (直してコミットし直せます)" xml:space="preserve">
+    <value>Done: the commits are gone, but **the changes stay in Local changes** (fix them and commit again)</value>
+  </data>
+  <data name="完了: コミットも **変更も消えます**" xml:space="preserve">
+    <value>Done: the commits **and the changes are gone**</value>
+  </data>
+  <data name="完了: 履歴が **1 本の線** になりました ({0} の {1} 件は作り直し)" xml:space="preserve">
+    <value>Done: history is now **a single line** ({1} commits of {0} were recreated)</value>
+  </data>
+  <data name="完了後: ローカル変更の画面でメッセージを確認して **コミット** してください" xml:space="preserve">
+    <value>When done: check the message in Local changes and **commit**</value>
+  </data>
+  <data name="実行" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="実行したコマンドをコピー" xml:space="preserve">
+    <value>Copy the command that was run</value>
+  </data>
+  <data name="実行しています…" xml:space="preserve">
+    <value>Running…</value>
+  </data>
+  <data name="実行するコマンド" xml:space="preserve">
+    <value>Commands to run</value>
+  </data>
+  <data name="実行するコマンド (上から順に実行し、途中で止まったらそこで終了します)" xml:space="preserve">
+    <value>Commands to run (run from the top; stops where one fails)</value>
+  </data>
+  <data name="実行できません" xml:space="preserve">
+    <value>Cannot run</value>
+  </data>
+  <data name="実行中" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="実行前に、今の状態 ({0}) をスタッシュに退避する (スタッシュ一覧に「{1} {2} …」として残り、いつでも戻せます)" xml:space="preserve">
+    <value>Back up the current state ({0}) to a stash first (it stays in the stash list as "{1} {2} …" so you can always go back)</value>
+  </data>
+  <data name="実行前に一時退避 (スタッシュ) した、コミットしていない変更を戻します" xml:space="preserve">
+    <value>Restores the uncommitted changes that were temporarily stashed before running</value>
+  </data>
+  <data name="対応が必要" xml:space="preserve">
+    <value>Action required</value>
+  </data>
+  <data name="展開する" xml:space="preserve">
+    <value>Expand</value>
+  </data>
+  <data name="履歴が一直線になる" xml:space="preserve">
+    <value>history becomes a straight line</value>
+  </data>
+  <data name="履歴の表示・コミット・プッシュなど、Edamichi のすべての Git 操作に使います。" xml:space="preserve">
+    <value>Used for every Git operation in Edamichi, such as showing history, committing and pushing.</value>
+  </data>
+  <data name="履歴は一直線" xml:space="preserve">
+    <value>history is a straight line</value>
+  </data>
+  <data name="履歴は一直線のまま" xml:space="preserve">
+    <value>history stays a straight line</value>
+  </data>
+  <data name="履歴は分岐したまま残る" xml:space="preserve">
+    <value>history keeps its branches</value>
+  </data>
+  <data name="左のツリーからファイルを選ぶと、ここに中身を表示します" xml:space="preserve">
+    <value>Choose a file in the tree on the left to see its contents here</value>
+  </data>
+  <data name="左の一覧から選んでください" xml:space="preserve">
+    <value>Choose one from the list on the left</value>
+  </data>
+  <data name="左右" xml:space="preserve">
+    <value>Split</value>
+  </data>
+  <data name="左右表示 — 左に変更前、右に変更後を並べて表示" xml:space="preserve">
+    <value>Side by side — before on the left, after on the right</value>
+  </data>
+  <data name="差分で次 / 前のハンクへ" xml:space="preserve">
+    <value>Next / previous hunk in the diff</value>
+  </data>
+  <data name="差分で選択した行をコピー" xml:space="preserve">
+    <value>Copy selected lines in the diff</value>
+  </data>
+  <data name="差分として (+ / − 付き)" xml:space="preserve">
+    <value>As a diff (with + / −)</value>
+  </data>
+  <data name="差分はありません" xml:space="preserve">
+    <value>No differences</value>
+  </data>
+  <data name="差分を左右表示にする" xml:space="preserve">
+    <value>Show diffs side by side</value>
+  </data>
+  <data name="差分を統合表示にする" xml:space="preserve">
+    <value>Show diffs unified</value>
+  </data>
+  <data name="差分を表示できません (バイナリ、または大きすぎるファイルです)" xml:space="preserve">
+    <value>Cannot show the diff (binary or too large)</value>
+  </data>
+  <data name="差分を解析できませんでした" xml:space="preserve">
+    <value>Could not parse the diff</value>
+  </data>
+  <data name="常にマージコミットを作る (--no-ff)" xml:space="preserve">
+    <value>Always create a merge commit (--no-ff)</value>
+  </data>
+  <data name="強制プッシュ" xml:space="preserve">
+    <value>Force push</value>
+  </data>
+  <data name="強制プッシュ (--force-with-lease)" xml:space="preserve">
+    <value>Force push (--force-with-lease)</value>
+  </data>
+  <data name="強制プッシュ不要" xml:space="preserve">
+    <value>no force push needed</value>
+  </data>
+  <data name="待機中" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+  <data name="必要なツール" xml:space="preserve">
+    <value>Required tools</value>
+  </data>
+  <data name="必要なツールを確認…" xml:space="preserve">
+    <value>Check required tools…</value>
+  </data>
+  <data name="必要な承認 (Approve) が足りません (ブランチの保護ルール)" xml:space="preserve">
+    <value>Not enough required approvals (branch protection rules)</value>
+  </data>
+  <data name="必須" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="必須 — チェックしないと作成できません" xml:space="preserve">
+    <value>Required — must be checked to create the issue</value>
+  </data>
+  <data name="必須 ・ 見つかりません" xml:space="preserve">
+    <value>Required · not found</value>
+  </data>
+  <data name="必須の CI のチェックが成功していません (ブランチの保護ルール)" xml:space="preserve">
+    <value>Required CI checks have not passed (branch protection rules)</value>
+  </data>
+  <data name="成功" xml:space="preserve">
+    <value>Success</value>
+  </data>
+  <data name="所有者 (自分または組織)" xml:space="preserve">
+    <value>Owner (you or an organization)</value>
+  </data>
+  <data name="手で入力" xml:space="preserve">
+    <value>Enter manually</value>
+  </data>
+  <data name="手元だけにあるコミット ({0} ↑{1})" xml:space="preserve">
+    <value>Commits only on your side ({0} ↑{1})</value>
+  </data>
+  <data name="手元だけの新しいコミットが {0} 件あるので、それを残すのがポイントです。" xml:space="preserve">
+    <value>You have {0} new commits that exist only locally — the key is to keep them.</value>
+  </data>
+  <data name="手元だけの新しいコミットはないので、リモートに合わせれば失うものはありません。" xml:space="preserve">
+    <value>You have no new local-only commits, so matching the remote loses nothing.</value>
+  </data>
+  <data name="手元で歴史を書き換えています (アメンドやリベースをして、まだプッシュしていない状態です)。" xml:space="preserve">
+    <value>You have rewritten history locally (amended or rebased and not pushed yet).</value>
+  </data>
+  <data name="手元とリモートのコミットを並べて、歴史の書き換えかどうかと、おすすめの対応を表示します" xml:space="preserve">
+    <value>Shows the local and remote commits side by side, whether history was rewritten, and the recommended action</value>
+  </data>
+  <data name="手元の {0} と {1} は同じ状態です。" xml:space="preserve">
+    <value>Local {0} and {1} are the same.</value>
+  </data>
+  <data name="手元の {0} を削除" xml:space="preserve">
+    <value>Delete local {0}</value>
+  </data>
+  <data name="手元の {0} 件のコミットは、リモートでは作り直された別のコミットになっています。" xml:space="preserve">
+    <value>Your {0} local commits exist on the remote as different, recreated commits.</value>
+  </data>
+  <data name="手元のコミットをリモートの先頭に付け替えて、履歴を一直線にします。リモートと同じ変更のコミットは自動で取り除かれます。" xml:space="preserve">
+    <value>Moves your local commits on top of the remote to keep history in a straight line. Commits with the same changes as the remote are dropped automatically.</value>
+  </data>
+  <data name="手元のブランチをリモートと同じ状態にします (git reset --hard)。手元だけのコミットはスタッシュの「Edamichi 退避」に残ります。" xml:space="preserve">
+    <value>Makes your local branch the same as the remote (git reset --hard). Local-only commits are kept in the "Edamichi backup" stash.</value>
+  </data>
+  <data name="打ち消すための変更 (リバート)" xml:space="preserve">
+    <value>Changes that cancel it (revert)</value>
+  </data>
+  <data name="承認" xml:space="preserve">
+    <value>Approved</value>
+  </data>
+  <data name="承認 / 変更を要求 / コメント を選んでレビューを送信します。&#10;行へのコメントは「変更ファイル」で行を右クリック →「この行にコメント」" xml:space="preserve">
+    <value>Send a review by choosing Approve / Request changes / Comment.
+To comment on a line, right-click it in "Changed files" → "Comment on this line"</value>
+  </data>
+  <data name="承認 {0} 人 ({1})" xml:space="preserve">
+    <value>{0} approved ({1})</value>
+  </data>
+  <data name="承認や変更の要求はせずに、意見だけを伝えます" xml:space="preserve">
+    <value>Share your thoughts without approving or requesting changes</value>
+  </data>
+  <data name="折りたたむ" xml:space="preserve">
+    <value>Collapse</value>
+  </data>
+  <data name="担当" xml:space="preserve">
+    <value>Assigned</value>
+  </data>
+  <data name="担当 ({0})" xml:space="preserve">
+    <value>Assigned ({0})</value>
+  </data>
+  <data name="担当者 (GitHub のユーザー名、カンマ区切り・任意)" xml:space="preserve">
+    <value>Assignees (GitHub user names, comma separated, optional)</value>
+  </data>
+  <data name="探し直す" xml:space="preserve">
+    <value>Scan again</value>
+  </data>
+  <data name="接続方法" xml:space="preserve">
+    <value>Connection</value>
+  </data>
+  <data name="操作" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="改行は Shift+Enter。日本語入力の変換確定の Enter では送信しません" xml:space="preserve">
+    <value>Shift+Enter adds a new line. Enter used to confirm IME conversion does not send</value>
+  </data>
+  <data name="新しい SHA" xml:space="preserve">
+    <value>new SHA</value>
+  </data>
+  <data name="新しいグループに追加" xml:space="preserve">
+    <value>Add to new group</value>
+  </data>
+  <data name="新しいタブ" xml:space="preserve">
+    <value>New tab</value>
+  </data>
+  <data name="新しいタブ (Ctrl+T)" xml:space="preserve">
+    <value>New tab (Ctrl+T)</value>
+  </data>
+  <data name="新しいタブをグループに追加" xml:space="preserve">
+    <value>Add new tab to group</value>
+  </data>
+  <data name="新しいブランチとしてリモートに作成します" xml:space="preserve">
+    <value>Creates it on the remote as a new branch</value>
+  </data>
+  <data name="新しいブランチを作成" xml:space="preserve">
+    <value>Create a new branch</value>
+  </data>
+  <data name="新しいブランチを作成します (Ctrl+Shift+B)" xml:space="preserve">
+    <value>Create a new branch (Ctrl+Shift+B)</value>
+  </data>
+  <data name="新しいブランチ名" xml:space="preserve">
+    <value>New branch name</value>
+  </data>
+  <data name="新しいワークツリーでチェックアウト…" xml:space="preserve">
+    <value>Check out in a new worktree…</value>
+  </data>
+  <data name="新しい名前" xml:space="preserve">
+    <value>New name</value>
+  </data>
+  <data name="既存のコミットの SHA は変わらない" xml:space="preserve">
+    <value>existing commit SHAs stay the same</value>
+  </data>
+  <data name="既存のコミットはそのままです" xml:space="preserve">
+    <value>Existing commits are unchanged</value>
+  </data>
+  <data name="既存のブランチをチェックアウト" xml:space="preserve">
+    <value>Check out an existing branch</value>
+  </data>
+  <data name="既定" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="既定にする" xml:space="preserve">
+    <value>Make default</value>
+  </data>
+  <data name="既定の GitHub のアカウント" xml:space="preserve">
+    <value>Default GitHub account</value>
+  </data>
+  <data name="既定のアカウント" xml:space="preserve">
+    <value>Default account</value>
+  </data>
+  <data name="既定のアカウント ({0})" xml:space="preserve">
+    <value>Default account ({0})</value>
+  </data>
+  <data name="既定のアプリで開く" xml:space="preserve">
+    <value>Open with default app</value>
+  </data>
+  <data name="既定のテーマ" xml:space="preserve">
+    <value>The default theme</value>
+  </data>
+  <data name="既読" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="既読にする (開かずに)" xml:space="preserve">
+    <value>Mark as read (without opening)</value>
+  </data>
+  <data name="日時" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="日本語" xml:space="preserve">
+    <value>Japanese</value>
+  </data>
+  <data name="明るい背景のテーマ" xml:space="preserve">
+    <value>A theme with a light background</value>
+  </data>
+  <data name="昨日" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="普通の分岐です。手元に {0} 件、リモートに {1} 件、それぞれ別の新しいコミットがあります (歴史の書き換えではありません)。" xml:space="preserve">
+    <value>This is an ordinary divergence. There are {0} new commits on your side and {1} on the remote, each different (history was not rewritten).</value>
+  </data>
+  <data name="更新" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="更新 (プルリクエスト / Issue の一覧と表示中の内容も)" xml:space="preserve">
+    <value>Refresh (also the pull request / issue lists and what is shown)</value>
+  </data>
+  <data name="更新が古い順" xml:space="preserve">
+    <value>Least recently updated</value>
+  </data>
+  <data name="更新が新しい順" xml:space="preserve">
+    <value>Recently updated</value>
+  </data>
+  <data name="書く" xml:space="preserve">
+    <value>Write</value>
+  </data>
+  <data name="最初のコミット" xml:space="preserve">
+    <value>Initial commit</value>
+  </data>
+  <data name="最初のコミットはリセットで取り消せません。リバートを使ってください" xml:space="preserve">
+    <value>The first commit cannot be undone with reset. Use revert</value>
+  </data>
+  <data name="最初のブランチ名" xml:space="preserve">
+    <value>Initial branch name</value>
+  </data>
+  <data name="最大化" xml:space="preserve">
+    <value>Maximize</value>
+  </data>
+  <data name="最小化" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="最新のスタッシュを取り出して作業ツリーに戻します" xml:space="preserve">
+    <value>Take out the latest stash and put it back into the working tree</value>
+  </data>
+  <data name="最新のスタッシュを適用…" xml:space="preserve">
+    <value>Apply latest stash…</value>
+  </data>
+  <data name="最新の状態に更新 (F5) — コミット一覧・ローカル変更に加えて、プルリクエスト / Issue を表示中ならその一覧と内容も読み直します" xml:space="preserve">
+    <value>Refresh (F5) — reloads the commit list and Local changes, plus the pull request / issue list and contents if shown</value>
+  </data>
+  <data name="最近使ったリポジトリ" xml:space="preserve">
+    <value>Recent repositories</value>
+  </data>
+  <data name="未ステージ" xml:space="preserve">
+    <value>Unstaged</value>
+  </data>
+  <data name="未ステージ ({0})" xml:space="preserve">
+    <value>Unstaged ({0})</value>
+  </data>
+  <data name="未ステージのファイルの変更を破棄" xml:space="preserve">
+    <value>Discard changes to unstaged files</value>
+  </data>
+  <data name="未解決のコンフリクトがあります。解決してからステージしてください。" xml:space="preserve">
+    <value>There are unresolved conflicts. Resolve them before staging.</value>
+  </data>
+  <data name="未読 {0}" xml:space="preserve">
+    <value>{0} unread</value>
+  </data>
+  <data name="未読だけ" xml:space="preserve">
+    <value>Unread only</value>
+  </data>
+  <data name="未追跡 (Git にまだ追加していない)" xml:space="preserve">
+    <value>Untracked (not added to Git yet)</value>
+  </data>
+  <data name="未追跡ファイルも含める" xml:space="preserve">
+    <value>Include untracked files</value>
+  </data>
+  <data name="未送信 (レビューの送信時に送られます)" xml:space="preserve">
+    <value>Unsent (sent with the review)</value>
+  </data>
+  <data name="未送信のコメントを削除" xml:space="preserve">
+    <value>Delete unsent comment</value>
+  </data>
+  <data name="未送信のコメントを破棄" xml:space="preserve">
+    <value>Discard unsent comments</value>
+  </data>
+  <data name="未送信のコメントを編集" xml:space="preserve">
+    <value>Edit unsent comment</value>
+  </data>
+  <data name="未送信の行コメント {0} 件 (Edamichi を閉じても保存されます) — 「レビューを送信」で、コメント / 承認 / 変更を要求 としてまとめて送ります" xml:space="preserve">
+    <value>{0} unsent line comments (kept even if you close Edamichi) — "Send review" sends them together as a comment / approval / change request</value>
+  </data>
+  <data name="未送信の行コメント {0} 件も一緒に送ります:" xml:space="preserve">
+    <value>The {0} unsent line comments are sent too:</value>
+  </data>
+  <data name="本文のプレビュー" xml:space="preserve">
+    <value>Body preview</value>
+  </data>
+  <data name="本文をプレビュー" xml:space="preserve">
+    <value>Preview body</value>
+  </data>
+  <data name="条件に合う通知はありません。" xml:space="preserve">
+    <value>No notifications match the filter.</value>
+  </data>
+  <data name="検索 (メッセージ・作者・SHA・ブランチ / タグ名)" xml:space="preserve">
+    <value>Search (message, author, SHA, branch / tag name)</value>
+  </data>
+  <data name="検索 (番号・タイトル・本文・作成者・ラベル)" xml:space="preserve">
+    <value>Search (number, title, body, author, labels)</value>
+  </data>
+  <data name="検索をクリア (Esc)" xml:space="preserve">
+    <value>Clear search (Esc)</value>
+  </data>
+  <data name="検索欄の文字は GitHub の検索 (タイトル・本文・コメント) で探し、作成者・ラベル・ブランチ名は読み込み済みの一覧から探します。&#10;label:bug や author:taro などの GitHub の検索条件も使えます" xml:space="preserve">
+    <value>Text in the search box is searched on GitHub (title, body, comments); authors, labels and branch names are searched in the loaded list.
+GitHub search qualifiers like label:bug or author:taro also work</value>
+  </data>
+  <data name="概要が長すぎます。72 文字以内にして、詳しい説明は下の欄に書くのがおすすめです" xml:space="preserve">
+    <value>The summary is too long. Keep it within 72 characters and write details in the field below</value>
+  </data>
+  <data name="標準 (できれば fast-forward)" xml:space="preserve">
+    <value>Standard (fast-forward if possible)</value>
+  </data>
+  <data name="次 / 前のタブ" xml:space="preserve">
+    <value>Next / previous tab</value>
+  </data>
+  <data name="次からはまた {0}" xml:space="preserve">
+    <value>{0} again from the next commit</value>
+  </data>
+  <data name="次のファイルの変更を破棄します。この操作は元に戻せません。&#10;&#10;{0}" xml:space="preserve">
+    <value>Discards the changes to the following files. This cannot be undone.
+
+{0}</value>
+  </data>
+  <data name="次へ" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="残り {0} か所" xml:space="preserve">
+    <value>{0} left</value>
+  </data>
+  <data name="比較するブランチの間にコミットがありません (プルリクエストにする変更がありません)" xml:space="preserve">
+    <value>There are no commits between the branches being compared (nothing to make a pull request from)</value>
+  </data>
+  <data name="消す (hard)" xml:space="preserve">
+    <value>Discard (hard)</value>
+  </data>
+  <data name="片方だけで追加されたファイルです。残すか削除するかを選んでください。" xml:space="preserve">
+    <value>This file was added on one side only. Choose whether to keep or delete it.</value>
+  </data>
+  <data name="状態を変更した" xml:space="preserve">
+    <value>State changed</value>
+  </data>
+  <data name="現在の HEAD (または指定した起点) から作成します" xml:space="preserve">
+    <value>Created from the current HEAD (or the given starting point)</value>
+  </data>
+  <data name="現在のブランチ" xml:space="preserve">
+    <value>Current branch</value>
+  </data>
+  <data name="現在のブランチ ({0})" xml:space="preserve">
+    <value>Current branch ({0})</value>
+  </data>
+  <data name="現在のブランチ ({0}) を、退避したときの状態に戻します。&#10;この操作のあとに行った、コミットしていない変更は失われます。" xml:space="preserve">
+    <value>Returns the current branch ({0}) to the state when it was backed up.
+Uncommitted changes made after that will be lost.</value>
+  </data>
+  <data name="現在のブランチに追跡先 (上流ブランチ) が設定されていません。" xml:space="preserve">
+    <value>The current branch has no upstream branch set.</value>
+  </data>
+  <data name="環境変数 " xml:space="preserve">
+    <value>Environment variable </value>
+  </data>
+  <data name="環境変数 EDAMICHI_GITHUB_TOKEN" xml:space="preserve">
+    <value>Environment variable EDAMICHI_GITHUB_TOKEN</value>
+  </data>
+  <data name="画像を読み込めませんでした" xml:space="preserve">
+    <value>Could not load the image</value>
+  </data>
+  <data name="番号の大きい順" xml:space="preserve">
+    <value>Highest number</value>
+  </data>
+  <data name="番号の小さい順" xml:space="preserve">
+    <value>Lowest number</value>
+  </data>
+  <data name="相" xml:space="preserve">
+    <value>T</value>
+  </data>
+  <data name="相手" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="相手 ({0}) ではこのファイルが削除され、自分 ({1}) では変更されています。ファイルを残すか削除するかを選んでください。" xml:space="preserve">
+    <value>This file was deleted on their side ({0}) and changed on ours ({1}). Choose whether to keep or delete it.</value>
+  </data>
+  <data name="相手 = " xml:space="preserve">
+    <value>Theirs = </value>
+  </data>
+  <data name="相手がいまのブランチと同じです" xml:space="preserve">
+    <value>The other branch is the same as the current branch</value>
+  </data>
+  <data name="相手のブランチ" xml:space="preserve">
+    <value>Other branch</value>
+  </data>
+  <data name="相手のブランチに切り替えて、いまのブランチの変更を取り込みます" xml:space="preserve">
+    <value>Switch to the other branch and bring the current branch's changes into it</value>
+  </data>
+  <data name="相手の内容のあとに自分の内容を続けて、両方を残します" xml:space="preserve">
+    <value>Keep both: their content followed by ours</value>
+  </data>
+  <data name="相手を使う" xml:space="preserve">
+    <value>Use theirs</value>
+  </data>
+  <data name="破棄" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="破棄してリセット" xml:space="preserve">
+    <value>Discard and reset</value>
+  </data>
+  <data name="破棄して切り替える" xml:space="preserve">
+    <value>Discard and switch</value>
+  </data>
+  <data name="破棄する" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="確認しています…" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="確認しているアカウントの通知をすべて既読にします (GitHub 側も既読になります)" xml:space="preserve">
+    <value>Marks all notifications of the checked accounts as read (also on GitHub)</value>
+  </data>
+  <data name="確認中…" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="移動" xml:space="preserve">
+    <value>Go</value>
+  </data>
+  <data name="空の Issue" xml:space="preserve">
+    <value>Blank issue</value>
+  </data>
+  <data name="空欄なら GitHub の既定" xml:space="preserve">
+    <value>Leave empty for GitHub's default</value>
+  </data>
+  <data name="紫" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="組織内 (Internal) — 組織 (Enterprise) のメンバーが見られる" xml:space="preserve">
+    <value>Internal — members of the organization (Enterprise) can see it</value>
+  </data>
+  <data name="結果のプレビューをアニメーションで再生する" xml:space="preserve">
+    <value>Animate the result preview</value>
+  </data>
+  <data name="統合" xml:space="preserve">
+    <value>Unified</value>
+  </data>
+  <data name="統合表示 — 変更前と変更後を 1 列にまとめて表示" xml:space="preserve">
+    <value>Unified — shows before and after in one column</value>
+  </data>
+  <data name="続きを読み込めませんでした: " xml:space="preserve">
+    <value>Could not load more: </value>
+  </data>
+  <data name="続ける" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="続行" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="緑" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="編集" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="編集 (URL・名前)…" xml:space="preserve">
+    <value>Edit (URL, name)…</value>
+  </data>
+  <data name="編集…" xml:space="preserve">
+    <value>Edit…</value>
+  </data>
+  <data name="自" xml:space="preserve">
+    <value>O</value>
+  </data>
+  <data name="自分" xml:space="preserve">
+    <value>Me</value>
+  </data>
+  <data name="自分 ({0}) ではこのファイルが削除され、相手 ({1}) では変更されています。ファイルを残すか削除するかを選んでください。" xml:space="preserve">
+    <value>This file was deleted on our side ({0}) and changed on theirs ({1}). Choose whether to keep or delete it.</value>
+  </data>
+  <data name="自分 = " xml:space="preserve">
+    <value>Ours = </value>
+  </data>
+  <data name="自分が作成" xml:space="preserve">
+    <value>Created by me</value>
+  </data>
+  <data name="自分が作成 ({0})" xml:space="preserve">
+    <value>Created by me ({0})</value>
+  </data>
+  <data name="自分が作成した{0}はありません" xml:space="preserve">
+    <value>No {0} created by you</value>
+  </data>
+  <data name="自分が作成したもの" xml:space="preserve">
+    <value>Created by me</value>
+  </data>
+  <data name="自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼" xml:space="preserve">
+    <value>Replies to PRs / issues you created or commented on, mentions and review requests</value>
+  </data>
+  <data name="自分が担当の{0}はありません" xml:space="preserve">
+    <value>No {0} assigned to you</value>
+  </data>
+  <data name="自分が担当者になっているもの" xml:space="preserve">
+    <value>Assigned to me</value>
+  </data>
+  <data name="自分と相手の両方で同じ箇所が変更されています。下のブロックごとに使う内容を選ぶか、エディタで直接編集してから「解決済みにする」を押してください。" xml:space="preserve">
+    <value>The same lines were changed on both sides. Choose the content to use for each block below, or edit directly in an editor, then press "Mark resolved".</value>
+  </data>
+  <data name="自分にレビューが依頼されているプルリクエスト" xml:space="preserve">
+    <value>Pull requests with a review requested from me</value>
+  </data>
+  <data name="自分の {0} 件の SHA が変わる" xml:space="preserve">
+    <value>the SHAs of your {0} commits change</value>
+  </data>
+  <data name="自分のコミットがあって fast-forward できないときは、プルを中止します" xml:space="preserve">
+    <value>Abort the pull if you have commits of your own and cannot fast-forward</value>
+  </data>
+  <data name="自分のコミットがないので、{0} の位置を **{1} の先頭へ進める** だけです" xml:space="preserve">
+    <value>You have no commits of your own, so {0} just **moves forward to the tip of {1}**</value>
+  </data>
+  <data name="自分のコミットがなければ、マージコミットを作らずに位置を進めるだけ。あればマージコミットを作ります" xml:space="preserve">
+    <value>If you have no commits of your own, just move forward without a merge commit; otherwise create a merge commit</value>
+  </data>
+  <data name="自分のプルリクエストには変更を要求できません (「コメント」として送信してください)" xml:space="preserve">
+    <value>You can't request changes on your own pull request (send it as a "Comment" instead)</value>
+  </data>
+  <data name="自分のプルリクエストは、承認・変更の要求はできません (GitHub の仕様)。コメントとして送れます。" xml:space="preserve">
+    <value>You can't approve or request changes on your own pull request (a GitHub rule). You can send it as a comment.</value>
+  </data>
+  <data name="自分のプルリクエストは承認できません (「コメント」として送信してください)" xml:space="preserve">
+    <value>You can't approve your own pull request (send it as a "Comment" instead)</value>
+  </data>
+  <data name="自分の作業:" xml:space="preserve">
+    <value>My work:</value>
+  </data>
+  <data name="自分の内容のあとに相手の内容を続けて、両方を残します" xml:space="preserve">
+    <value>Keep both: our content followed by theirs</value>
+  </data>
+  <data name="自分や所属する組織のリポジトリから選んで、リモートに登録します" xml:space="preserve">
+    <value>Choose from your repositories or your organizations' and add it as a remote</value>
+  </data>
+  <data name="自分を使う" xml:space="preserve">
+    <value>Use ours</value>
+  </data>
+  <data name="自動フェッチ: {0} …" xml:space="preserve">
+    <value>Auto fetch: {0} …</value>
+  </data>
+  <data name="自動フェッチ: {0} を取得しています…" xml:space="preserve">
+    <value>Auto fetch: fetching {0}…</value>
+  </data>
+  <data name="自動フェッチに失敗しました — " xml:space="preserve">
+    <value>Auto fetch failed — </value>
+  </data>
+  <data name="自動フェッチの対象" xml:space="preserve">
+    <value>Auto fetch applies to</value>
+  </data>
+  <data name="自動フェッチの間隔" xml:space="preserve">
+    <value>Auto fetch interval</value>
+  </data>
+  <data name="色" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="英語" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="行にコメント" xml:space="preserve">
+    <value>Comment on line</value>
+  </data>
+  <data name="行へのコメント" xml:space="preserve">
+    <value>Line comment</value>
+  </data>
+  <data name="行へのコメントはありません (「変更ファイル」で行を右クリック →「この行にコメント」で追加できます)" xml:space="preserve">
+    <value>No line comments (add them in "Changed files": right-click a line → "Comment on this line")</value>
+  </data>
+  <data name="行を右クリック →「この行にコメント」でレビューのコメントを書けます (Shift / Ctrl + クリックで複数行を選ぶと範囲に)" xml:space="preserve">
+    <value>Right-click a line → "Comment on this line" to write a review comment (Shift / Ctrl + click to select a range of lines)</value>
+  </data>
+  <data name="表示" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="表示 ▾" xml:space="preserve">
+    <value>View ▾</value>
+  </data>
+  <data name="表示したときの見た目 (差分ではなく、このファイルそのもの)" xml:space="preserve">
+    <value>How it looks when shown (the file itself, not a diff)</value>
+  </data>
+  <data name="表示に必要な Microsoft Edge WebView2 ランタイムが見つかりません。&#10;(Windows 11 には標準で入っています)" xml:space="preserve">
+    <value>The Microsoft Edge WebView2 Runtime needed for display was not found.
+(It is included with Windows 11)</value>
+  </data>
+  <data name="表示中のタブだけ" xml:space="preserve">
+    <value>Only the visible tab</value>
+  </data>
+  <data name="裏のタブはフェッチしません (通信と負荷を減らす)。タブを表示したとき、間隔を過ぎていればその場でフェッチします" xml:space="preserve">
+    <value>Background tabs are not fetched (less traffic and load). When you show a tab and the interval has passed, it is fetched right away</value>
+  </data>
+  <data name="裏のタブも定期的にフェッチします。タブを切り替えたときには、すでに最新です" xml:space="preserve">
+    <value>Background tabs are fetched periodically too, so they are already up to date when you switch to them</value>
+  </data>
+  <data name="見つかりません" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="親" xml:space="preserve">
+    <value>Parents</value>
+  </data>
+  <data name="解決済みにする" xml:space="preserve">
+    <value>Mark resolved</value>
+  </data>
+  <data name="解決済みにする (ステージ)" xml:space="preserve">
+    <value>Mark resolved (stage)</value>
+  </data>
+  <data name="言語の変更は、Edamichi を再起動すると反映されます。今すぐ再起動しますか？" xml:space="preserve">
+    <value>The new language takes effect after Edamichi restarts. Restart now?</value>
+  </data>
+  <data name="言語やツールに合うテンプレートは見つかりませんでした。必要なら下から選んでください。" xml:space="preserve">
+    <value>No templates matching the languages or tools were found. Choose from below if needed.</value>
+  </data>
+  <data name="言語を変更" xml:space="preserve">
+    <value>Change language</value>
+  </data>
+  <data name="記録したコミットを表示" xml:space="preserve">
+    <value>Show the recorded commit</value>
+  </data>
+  <data name="記録を整理 (フォルダがなくなったものを消す)" xml:space="preserve">
+    <value>Prune records (remove ones whose folders are gone)</value>
+  </data>
+  <data name="設定" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="設定 (テーマ・Git 用語の表示・自動フェッチ)" xml:space="preserve">
+    <value>Settings (theme, Git terms, auto fetch)</value>
+  </data>
+  <data name="設定 (テーマ・Git 用語・自動フェッチ・送信キー)…" xml:space="preserve">
+    <value>Settings (theme, Git terms, auto fetch, send key)…</value>
+  </data>
+  <data name="設定の保存先" xml:space="preserve">
+    <value>Settings location</value>
+  </data>
+  <data name="詳細" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="詳細な説明 (任意)" xml:space="preserve">
+    <value>Description (optional)</value>
+  </data>
+  <data name="詳細を開く" xml:space="preserve">
+    <value>Open details</value>
+  </data>
+  <data name="認証に失敗しました。資格情報を確認してください" xml:space="preserve">
+    <value>Authentication failed. Check your credentials</value>
+  </data>
+  <data name="説明" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="説明 (任意)" xml:space="preserve">
+    <value>Description (optional)</value>
+  </data>
+  <data name="説明はありません" xml:space="preserve">
+    <value>No description provided</value>
+  </data>
+  <data name="読み直しています…" xml:space="preserve">
+    <value>Reloading…</value>
+  </data>
+  <data name="読み込み" xml:space="preserve">
+    <value>Load</value>
+  </data>
+  <data name="読み込み済みの {0} 件から絞り込み中 … GitHub 全体を検索しています" xml:space="preserve">
+    <value>Filtering the {0} loaded items … searching all of GitHub</value>
+  </data>
+  <data name="読み込んでいます…" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="購読中" xml:space="preserve">
+    <value>Subscribed</value>
+  </data>
+  <data name="赤" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="起動に失敗しました" xml:space="preserve">
+    <value>Failed to start</value>
+  </data>
+  <data name="起点: {0}" xml:space="preserve">
+    <value>Start point: {0}</value>
+  </data>
+  <data name="軽量な Git クライアント" xml:space="preserve">
+    <value>A lightweight Git client</value>
+  </data>
+  <data name="載せ直す" xml:space="preserve">
+    <value>Replay</value>
+  </data>
+  <data name="返信" xml:space="preserve">
+    <value>Reply</value>
+  </data>
+  <data name="返信する" xml:space="preserve">
+    <value>Reply</value>
+  </data>
+  <data name="返信を入力してください。" xml:space="preserve">
+    <value>Enter a reply.</value>
+  </data>
+  <data name="迷ったら: 分岐を解決… (原因と対応を確認する)" xml:space="preserve">
+    <value>Not sure? Resolve divergence… (see the cause and what to do)</value>
+  </data>
+  <data name="追加" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="追加 (まだコミットしていない)" xml:space="preserve">
+    <value>Added (not committed yet)</value>
+  </data>
+  <data name="追加したらタブで開く" xml:space="preserve">
+    <value>Open in a tab after adding</value>
+  </data>
+  <data name="追跡しているローカルブランチ {0} 件は追跡先がなくなります。" xml:space="preserve">
+    <value>{0} local branches tracking it will lose their upstream.</value>
+  </data>
+  <data name="追跡ブランチを作ってチェックアウト" xml:space="preserve">
+    <value>Create a tracking branch and check it out</value>
+  </data>
+  <data name="退避した変更を戻す" xml:space="preserve">
+    <value>Restore backed-up changes</value>
+  </data>
+  <data name="退避なしで実行" xml:space="preserve">
+    <value>Run without backup</value>
+  </data>
+  <data name="途中の操作を中止して、実行前の状態 (スタッシュの「Edamichi 退避」) に戻します" xml:space="preserve">
+    <value>Abort the operation in progress and return to the state before running (the "Edamichi backup" stash)</value>
+  </data>
+  <data name="通知" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="通知 (GitHub)" xml:space="preserve">
+    <value>Notifications (GitHub)</value>
+  </data>
+  <data name="通知: 未読 {0} 件 (自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼)" xml:space="preserve">
+    <value>Notifications: {0} unread (replies to PRs / issues you created or commented on, mentions, review requests)</value>
+  </data>
+  <data name="通知: 未読はありません" xml:space="preserve">
+    <value>Notifications: nothing unread</value>
+  </data>
+  <data name="通知はありません。自分が作成・コメントした PR / Issue に返信があったときや、メンションされたときにここに出ます。" xml:space="preserve">
+    <value>No notifications. Replies to PRs / issues you created or commented on, and mentions, show up here.</value>
+  </data>
+  <data name="通知を開く (GitHub の返信・メンション{0})" xml:space="preserve">
+    <value>Open notifications (GitHub replies and mentions{0})</value>
+  </data>
+  <data name="進行中の操作をやめて、始める前の状態に戻します" xml:space="preserve">
+    <value>Stop the operation in progress and go back to the state before it started</value>
+  </data>
+  <data name="進行中の操作を中止して、開始前の状態に戻します。" xml:space="preserve">
+    <value>Aborts the operation in progress and returns to the state before it started.</value>
+  </data>
+  <data name="適用" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="適用して削除 (ポップ)" xml:space="preserve">
+    <value>Apply and delete (pop)</value>
+  </data>
+  <data name="適用後にスタッシュを削除する" xml:space="preserve">
+    <value>Delete the stash after applying</value>
+  </data>
+  <data name="選んだブランチを現在のブランチにマージします" xml:space="preserve">
+    <value>Merge the chosen branch into the current branch</value>
+  </data>
+  <data name="選択した {0} 行にコメント" xml:space="preserve">
+    <value>Comment on the {0} selected lines</value>
+  </data>
+  <data name="選択した {0} 行の変更を作業ツリーから取り消します。元に戻せません。" xml:space="preserve">
+    <value>Discards the changes in the {0} selected lines from the working tree. This cannot be undone.</value>
+  </data>
+  <data name="選択した行だけをステージから外します" xml:space="preserve">
+    <value>Remove only the selected lines from the staged changes</value>
+  </data>
+  <data name="選択した行だけをステージします (Shift / Ctrl + クリックで複数選択)" xml:space="preserve">
+    <value>Stage only the selected lines (Shift / Ctrl + click to select several)</value>
+  </data>
+  <data name="選択した行の変更を作業ツリーから取り消します (元に戻せません)" xml:space="preserve">
+    <value>Discards the selected lines' changes from the working tree (cannot be undone)</value>
+  </data>
+  <data name="選択した行をコピー" xml:space="preserve">
+    <value>Copy selected lines</value>
+  </data>
+  <data name="選択した行をコピー ({0} 行)" xml:space="preserve">
+    <value>Copy selected lines ({0})</value>
+  </data>
+  <data name="選択してください" xml:space="preserve">
+    <value>Choose…</value>
+  </data>
+  <data name="選択行のステージを解除" xml:space="preserve">
+    <value>Unstage selected lines</value>
+  </data>
+  <data name="選択行をステージ" xml:space="preserve">
+    <value>Stage selected lines</value>
+  </data>
+  <data name="選択行を戻す" xml:space="preserve">
+    <value>Discard selected lines</value>
+  </data>
+  <data name="選択行を破棄" xml:space="preserve">
+    <value>Discard selected lines</value>
+  </data>
+  <data name="閉じる" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="閉じる (Ctrl+W)" xml:space="preserve">
+    <value>Close (Ctrl+W)</value>
+  </data>
+  <data name="開いているすべてのタブ" xml:space="preserve">
+    <value>All open tabs</value>
+  </data>
+  <data name="開く" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="隠す" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="青" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="非公開 (Private) — 招待した人だけが見られる" xml:space="preserve">
+    <value>Private — only people you invite can see it</value>
+  </data>
+  <data name="黄" xml:space="preserve">
+    <value>Yellow</value>
+  </data>
+  <data name="＋ Issue を作成" xml:space="preserve">
+    <value>+ Create issue</value>
+  </data>
+  <data name="＋ アカウントを追加 (ブラウザでログイン)…" xml:space="preserve">
+    <value>+ Add account (sign in with browser)…</value>
+  </data>
+  <data name="＋ プルリクエストを作成" xml:space="preserve">
+    <value>+ Create pull request</value>
+  </data>
+  <data name="＋ リモートを追加 (GitHub に作成 / 既存を選ぶ / URL)…" xml:space="preserve">
+    <value>+ Add remote (create on GitHub / choose existing / URL)…</value>
+  </data>
+  <data name="📌 {0} をピン留めしました (サイドバーの一番上に表示)" xml:space="preserve">
+    <value>📌 Pinned {0} (shown at the top of the sidebar)</value>
+  </data>
+  <data name="🔔 {0} {1} 「{2}」{3}" xml:space="preserve">
+    <value>🔔 {0} {1} "{2}"{3}</value>
+  </data>
+</root>

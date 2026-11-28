@@ -82,6 +82,9 @@ public partial class App : Application
     /// <summary>テスト用: ローカル変更の差分で変更行を n 行選択してから撮影する。</summary>
     public static int ScreenshotSelectLines { get; private set; }
 
+    /// <summary>--lang en|ja (テスト用、設定より優先)。</summary>
+    public static string? LanguageOverride { get; private set; }
+
     /// <summary>--terms en|ja (テスト用、設定より優先)。</summary>
     public static bool? TermsOverride { get; private set; }
 
@@ -136,6 +139,7 @@ public partial class App : Application
             else if (a == "--try-merge" && i + 1 < e.Args.Length) ScreenshotTryMerge = e.Args[++i];
             else if (a == "--conflict-index" && i + 1 < e.Args.Length) ScreenshotConflictIndex = int.Parse(e.Args[++i]);
             else if (a == "--select-lines" && i + 1 < e.Args.Length) ScreenshotSelectLines = int.Parse(e.Args[++i]);
+            else if (a == "--lang" && i + 1 < e.Args.Length) LanguageOverride = e.Args[++i].ToLowerInvariant();
             else if (a == "--terms" && i + 1 < e.Args.Length) TermsOverride = e.Args[++i].ToLowerInvariant() != "ja";
             else if (a == "--dialog" && i + 1 < e.Args.Length) ScreenshotDialog = e.Args[++i];
             else if (a == "--run-dialog") TestRunDialog = true;
@@ -151,6 +155,16 @@ public partial class App : Application
             else if (!a.StartsWith("--")) StartupRepos.Add(a);
         }
         TestMode = ScreenshotPath != null || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";
+        var settings = TestMode ? new Settings() : Settings.Load();
+        // 画面の言語は、ほかのクラスが文言を作るより先に決める (static な一覧なども L() で作るため)。
+        // 初回は OS の表示言語から決めて保存する (日本語以外は英語)。テストは既定で日本語
+        var language = LanguageOverride ?? settings.Language;
+        if (language == null)
+        {
+            language = TestMode ? "ja" : Loc.DetectLanguage();
+            if (!TestMode) { settings.Language = language; settings.Save(); }
+        }
+        Loc.Init(language);
         if (TestMode)
         {
             // テストでは本物の GitHub CLI・GitHub に触らない (gh は偽物、gitignore のテンプレートは偽の API から。なければ取得しない)
@@ -161,9 +175,9 @@ public partial class App : Application
         }
 
         DispatcherUnhandledException += OnUnhandled;
-        var settings = TestMode ? new Settings() : Settings.Load();
         ApplyTheme(ThemeOverride ?? settings.Theme);
-        Terms.English = TermsOverride ?? settings.GitTermsEnglish;
+        // 英語の画面では Git 用語も英語
+        Terms.English = Loc.English || (TermsOverride ?? settings.GitTermsEnglish);
         Views.SubmitKey.EnterSends = settings.EnterToSend;
         Views.IntegratePreview.Animate = settings.IntegrateAnimation;
         Views.MenuIcons.Register();
@@ -172,6 +186,14 @@ public partial class App : Application
         var w = new MainWindow(); // テスト時の画面外・非アクティブ配置は MainWindow のコンストラクタで行う
         MainWindow = w;
         w.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        // 訳の確認用: 英語の画面で訳がなかった文言を書き出す
+        if (Environment.GetEnvironmentVariable("EDAMICHI_LOC_MISSING") is { Length: > 0 } path)
+            try { Loc.WriteMissing(path); } catch { }
+        base.OnExit(e);
     }
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -183,6 +205,6 @@ public partial class App : Application
             try { File.AppendAllText(Path.Combine(Settings.Dir, "error.log"), DateTime.Now + " " + e.Exception + "\n"); } catch { }
             return;
         }
-        Dialogs.MessageDialog.Show(MainWindow, "予期しないエラー", e.Exception.Message, e.Exception.ToString());
+        Dialogs.MessageDialog.Show(MainWindow, L("予期しないエラー"), e.Exception.Message, e.Exception.ToString());
     }
 }

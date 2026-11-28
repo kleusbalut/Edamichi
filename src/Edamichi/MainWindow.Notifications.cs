@@ -103,11 +103,11 @@ public partial class MainWindow
         var v = _active?.View;
         if (v == null) return;   // スタートページではベルのバッジだけ
         var n = fresh[0];
-        var what = n.Reason is "mention" or "team_mention" ? "でメンションされました"
-            : n.Reason == "review_requested" ? "でレビューを依頼されました"
-            : n.LatestAuthor != null ? $"に {n.LatestAuthor} さんが返信しました" : "に新しい動きがあります";
-        v.Notify($"🔔 {n.Repository.FullName} {n.NumberText} 「{Trim(n.Subject.Title, 40)}」{what}"
-                 + (fresh.Count > 1 ? $" (ほか {fresh.Count - 1} 件)" : "") + " — タイトルバーのベルから確認できます");
+        var what = n.Reason is "mention" or "team_mention" ? L("でメンションされました")
+            : n.Reason == "review_requested" ? L("でレビューを依頼されました")
+            : n.LatestAuthor != null ? L($"に {n.LatestAuthor} さんが返信しました") : L("に新しい動きがあります");
+        v.Notify(L($"🔔 {n.Repository.FullName} {n.NumberText} 「{Trim(n.Subject.Title, 40)}」{what}")
+                 + (fresh.Count > 1 ? L($" (ほか {fresh.Count - 1} 件)") : "") + L(" — タイトルバーのベルから確認できます"));
     }
 
     private void UpdateNotifButton()
@@ -118,9 +118,9 @@ public partial class MainWindow
         NotifBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
         NotifCount.Text = unread > 99 ? "99+" : unread.ToString();
         NotifGlyph.Foreground = (Brush)FindResource(unread > 0 ? "Text" : "TextDim");
-        NotifButton.ToolTip = !_notif.HasLoaded ? "通知 (GitHub)"
-            : unread > 0 ? $"通知: 未読 {unread} 件 (自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼)"
-            : "通知: 未読はありません";
+        NotifButton.ToolTip = !_notif.HasLoaded ? L("通知 (GitHub)")
+            : unread > 0 ? L($"通知: 未読 {unread} 件 (自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼)")
+            : L("通知: 未読はありません");
     }
 
     private async void OnNotifButton(object sender, RoutedEventArgs e)
@@ -172,26 +172,26 @@ public partial class MainWindow
 
         // ---- 見出し
         var head = new DockPanel { Margin = new Thickness(14, 12, 10, 4) };
-        var refresh = IconButton("", "今すぐ確認", async () => { await RefreshNotificationsAsync(); await LoadNotifCommentsAsync(); });
+        var refresh = IconButton("", L("今すぐ確認"), async () => { await RefreshNotificationsAsync(); await LoadNotifCommentsAsync(); });
         DockPanel.SetDock(refresh, Dock.Right);
         head.Children.Add(refresh);
         var markAll = new Button
         {
             Style = (Style)FindResource("LinkButton"),
-            Content = new TextBlock { Text = "すべて既読にする", FontSize = 11.5 },
+            Content = new TextBlock { Text = L("すべて既読にする"), FontSize = 11.5 },
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0),
             IsEnabled = _notif.UnreadCount > 0,
-            ToolTip = "確認しているアカウントの通知をすべて既読にします (GitHub 側も既読になります)",
+            ToolTip = L("確認しているアカウントの通知をすべて既読にします (GitHub 側も既読になります)"),
         };
         markAll.Click += async (_, _) => await RunNotifAsync(_notif.MarkAllReadAsync);
         DockPanel.SetDock(markAll, Dock.Right);
         head.Children.Add(markAll);
         var titles = new StackPanel();
-        titles.Children.Add(new TextBlock { Text = "通知", FontSize = 15, FontWeight = FontWeights.SemiBold });
+        titles.Children.Add(new TextBlock { Text = L("通知"), FontSize = 15, FontWeight = FontWeights.SemiBold });
         titles.Children.Add(new TextBlock
         {
-            Text = "自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼",
+            Text = L("自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼"),
             FontSize = 11, Foreground = Dim, TextWrapping = TextWrapping.Wrap,
         });
         head.Children.Add(titles);
@@ -200,12 +200,12 @@ public partial class MainWindow
 
         // ---- 絞り込み
         var filters = new DockPanel { Margin = new Thickness(14, 6, 14, 8) };
-        var unreadOnly = new CheckBox { Content = "未読だけ", IsChecked = _notifUnreadOnly, VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5 };
+        var unreadOnly = new CheckBox { Content = L("未読だけ"), IsChecked = _notifUnreadOnly, VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5 };
         unreadOnly.Click += (_, _) => { _notifUnreadOnly = unreadOnly.IsChecked == true; RenderNotifPanel(); };
         DockPanel.SetDock(unreadOnly, Dock.Right);
         filters.Children.Add(unreadOnly);
         var seg = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (key, label) in new[] { ("all", "すべて"), ("mention", "メンション"), ("author", "作成した"), ("comment", "コメントした"), ("review", "レビュー依頼") })
+        foreach (var (key, label) in new[] { ("all", L("すべて")), ("mention", L("メンション")), ("author", L("作成した")), ("comment", L("コメントした")), ("review", L("レビュー依頼")) })
         {
             int count = _notif.Items.Count(n => n.Unread && GhNotification.MatchesFilter(n, key));
             var rb = new RadioButton
@@ -229,7 +229,7 @@ public partial class MainWindow
 
         // ---- 下: エラー・最終確認・GitHub で開く
         var foot = new DockPanel { Margin = new Thickness(14, 6, 14, 10) };
-        var all = new Button { Style = (Style)FindResource("LinkButton"), Content = new TextBlock { Text = "GitHub で通知をすべて見る", FontSize = 11.5 } };
+        var all = new Button { Style = (Style)FindResource("LinkButton"), Content = new TextBlock { Text = L("GitHub で通知をすべて見る"), FontSize = 11.5 } };
         all.Click += (_, _) =>
         {
             var host = _ghAccounts.FirstOrDefault(a => a.Ok)?.Host ?? "github.com";
@@ -240,8 +240,8 @@ public partial class MainWindow
         foot.Children.Add(new TextBlock
         {
             Text = _notif.LastChecked is { } lc
-                ? $"{RelativeTime.Format(lc)}に確認 ・ {(_notif.AccountCount > 1 ? $"{_notif.AccountCount} アカウント" : _ghAccounts.FirstOrDefault(a => a.Ok)?.User ?? "")}"
-                : "確認中…",
+                ? L($"{RelativeTime.Format(lc)}に確認 ・ {(_notif.AccountCount > 1 ? L($"{_notif.AccountCount} アカウント") : _ghAccounts.FirstOrDefault(a => a.Ok)?.User ?? "")}")
+                : L("確認中…"),
             FontSize = 11, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center,
         });
         DockPanel.SetDock(foot, Dock.Bottom);
@@ -264,20 +264,20 @@ public partial class MainWindow
         var read = items.Where(n => !n.Unread).ToList();
         if (unread.Count > 0)
         {
-            list.Children.Add(SectionLabel($"未読 {unread.Count}"));
+            list.Children.Add(SectionLabel(L($"未読 {unread.Count}")));
             foreach (var n in unread) list.Children.Add(NotifRow(n, multi));
         }
         if (read.Count > 0)
         {
-            list.Children.Add(SectionLabel("既読"));
+            list.Children.Add(SectionLabel(L("既読")));
             foreach (var n in read) list.Children.Add(NotifRow(n, multi));
         }
         if (items.Count == 0)
         {
-            var msg = !_ghAccounts.Any(a => a.Ok) ? "GitHub にログインしていません。タイトルバーのアカウントのアイコンからログインすると、通知を確認できます。"
-                : !_notif.HasLoaded ? "確認しています…"
-                : _notifFilter != "all" || _notifUnreadOnly ? "条件に合う通知はありません。"
-                : "通知はありません。自分が作成・コメントした PR / Issue に返信があったときや、メンションされたときにここに出ます。";
+            var msg = !_ghAccounts.Any(a => a.Ok) ? L("GitHub にログインしていません。タイトルバーのアカウントのアイコンからログインすると、通知を確認できます。")
+                : !_notif.HasLoaded ? L("確認しています…")
+                : _notifFilter != "all" || _notifUnreadOnly ? L("条件に合う通知はありません。")
+                : L("通知はありません。自分が作成・コメントした PR / Issue に返信があったときや、メンションされたときにここに出ます。");
             list.Children.Add(new TextBlock { Text = msg, Foreground = Dim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 18, 16, 22) });
         }
         var top = new Border { Height = 1, Background = Res("BorderBrush") };
@@ -371,7 +371,7 @@ public partial class MainWindow
         if (showAccount) tags.Children.Add(Chip("@" + n.Account, false));
         tags.Children.Add(new TextBlock
         {
-            Text = open != null ? $"Edamichi で開く ({open.Name})" : "ブラウザで開く",
+            Text = open != null ? L($"Edamichi で開く ({open.Name})") : L("ブラウザで開く"),
             FontSize = 10.5, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0),
         });
         body.Children.Add(tags);
@@ -383,7 +383,7 @@ public partial class MainWindow
         right.Children.Add(new TextBlock { Text = RelativeTime.Format(n.UpdatedAt.ToLocalTime()), FontSize = 11, Foreground = Dim, HorizontalAlignment = HorizontalAlignment.Right });
         if (n.Unread)
         {
-            var mark = IconButton("", "既読にする (開かずに)", () => RunNotifAsync(() => _notif.MarkReadAsync(n)));
+            var mark = IconButton("", L("既読にする (開かずに)"), () => RunNotifAsync(() => _notif.MarkReadAsync(n)));
             mark.HorizontalAlignment = HorizontalAlignment.Right;
             mark.Margin = new Thickness(0, 4, -4, 0);
             right.Children.Add(mark);
@@ -394,7 +394,7 @@ public partial class MainWindow
         var row = new Border
         {
             Child = g, Padding = new Thickness(4, 8, 12, 8), Background = Brushes.Transparent, Cursor = Cursors.Hand,
-            ToolTip = $"{n.Subject.Title}\n{n.Repository.FullName} {n.NumberText} ・ {n.ReasonText} ・ {n.Account}\nクリックで{(open != null ? $"Edamichi の {open.Name} で" : "ブラウザで")}開きます (既読になります)",
+            ToolTip = L($"{n.Subject.Title}\n{n.Repository.FullName} {n.NumberText} ・ {n.ReasonText} ・ {n.Account}\nクリックで{(open != null ? L($"Edamichi の {open.Name} で") : L("ブラウザで"))}開きます (既読になります)"),
         };
         row.MouseEnter += (_, _) => row.Background = Res("Hover");
         row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;

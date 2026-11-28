@@ -23,5 +23,5 @@ public static class SubmitKey
     public static string Gesture => EnterSends ? "Enter" : "Ctrl+Enter";
 
     /// <summary>入力欄の横に出す説明。</summary>
-    public static string Hint => EnterSends ? "Enter で送信 ・ Shift+Enter で改行" : "Ctrl+Enter で送信";
+    public static string Hint => EnterSends ? L("Enter で送信 ・ Shift+Enter で改行") : L("Ctrl+Enter で送信");
 }

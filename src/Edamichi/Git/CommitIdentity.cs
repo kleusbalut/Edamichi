@@ -32,7 +32,7 @@ public sealed class CommitIdentity
         {
             Name = string.IsNullOrWhiteSpace(name) ? login : name.Trim(),
             Email = mail,
-            Source = !string.IsNullOrWhiteSpace(email) ? "GitHub のプロフィール" : "GitHub の noreply アドレス",
+            Source = !string.IsNullOrWhiteSpace(email) ? L("GitHub のプロフィール") : L("GitHub の noreply アドレス"),
         };
     }
 }

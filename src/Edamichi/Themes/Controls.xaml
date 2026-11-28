@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:l="clr-namespace:Edamichi"
                     xmlns:v="clr-namespace:Edamichi.Views">
 
     <!-- 共通のフォント・アイコン・コントロールスタイル。色は Colors.*.xaml から参照する -->
@@ -416,7 +417,7 @@
                         <ContentPresenter x:Name="content" IsHitTestVisible="False" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
                                           Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                           ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
-                        <TextBlock x:Name="ph" Text="選択してください" Foreground="{StaticResource TextDim}" Margin="{TemplateBinding Padding}"
+                        <TextBlock x:Name="ph" Text="{l:T '選択してください'}" Foreground="{StaticResource TextDim}" Margin="{TemplateBinding Padding}"
                                    VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
                         <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"
                                IsOpen="{TemplateBinding IsDropDownOpen}">

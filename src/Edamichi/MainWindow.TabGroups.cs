@@ -18,9 +18,9 @@ public sealed class TabGroup
     /// <summary>グループの色 (ダーク・ライトのどちらでも見える中間の明るさ)。</summary>
     public static readonly (string Key, string Label, string Hex)[] Palette =
     {
-        ("grey", "グレー", "#8B9099"), ("blue", "青", "#4C8DF6"), ("red", "赤", "#E5534B"), ("yellow", "黄", "#D4A72C"),
-        ("green", "緑", "#3FB950"), ("pink", "ピンク", "#DB61A2"), ("purple", "紫", "#A371F7"), ("cyan", "シアン", "#39C5CF"),
-        ("orange", "オレンジ", "#F0883E"),
+        ("grey", L("グレー"), "#8B9099"), ("blue", L("青"), "#4C8DF6"), ("red", L("赤"), "#E5534B"), ("yellow", L("黄"), "#D4A72C"),
+        ("green", L("緑"), "#3FB950"), ("pink", L("ピンク"), "#DB61A2"), ("purple", L("紫"), "#A371F7"), ("cyan", L("シアン"), "#39C5CF"),
+        ("orange", L("オレンジ"), "#F0883E"),
     };
 
     public static Brush BrushOf(string key)
@@ -67,7 +67,7 @@ public sealed partial class RepoTab
     public string ChipText => _group == null ? "" : _group.Name.Length > 0 ? (_groupCollapsed ? $"{_group.Name}  {_groupCount}" : _group.Name) : (_groupCollapsed ? _groupCount.ToString() : "");
     public Thickness ChipPadding => ChipText.Length > 0 ? new Thickness(9, 1, 9, 2) : new Thickness(0);
     public double ChipMinWidth => ChipText.Length > 0 ? 0 : 14;
-    public string ChipToolTip => _group == null ? "" : $"{(_group.Name.Length > 0 ? _group.Name : "名前のないグループ")} ({_groupCount} タブ)\nクリックで{(_groupCollapsed ? "開く" : "折りたたむ")} ・ 右クリックで名前・色の変更";
+    public string ChipToolTip => _group == null ? "" : L($"{(_group.Name.Length > 0 ? _group.Name : L("名前のないグループ"))} ({_groupCount} タブ)\nクリックで{(_groupCollapsed ? L("開く") : L("折りたたむ"))} ・ 右クリックで名前・色の変更");
 
     private void Changed()
     {
@@ -167,7 +167,7 @@ public partial class MainWindow
     private void CloseGroup(TabGroup g)
     {
         var tabs = _tabs.Where(x => x.Group == g).ToList();
-        if (!PromptDialog.Confirm(this, "グループを閉じる", $"グループ「{(g.Name.Length > 0 ? g.Name : "名前なし")}」の {tabs.Count} 個のタブを閉じます。", "閉じる")) return;
+        if (!PromptDialog.Confirm(this, L("グループを閉じる"), L($"グループ「{(g.Name.Length > 0 ? g.Name : L("名前なし"))}」の {tabs.Count} 個のタブを閉じます。"), L("閉じる"))) return;
         foreach (var t in tabs) CloseTab(t);
         RefreshTabGroups();
     }
@@ -211,9 +211,9 @@ public partial class MainWindow
     /// <summary>グループの名前と色を変える (ラベルの右クリック・新しいグループを作ったとき)。</summary>
     private void EditGroup(TabGroup g)
     {
-        var d = new PromptDialog(this, "タブのグループ", "OK", width: 420);
-        var name = d.AddTextBox("名前", g.Name, "例: 仕事 / 調査中 (空でもかまいません)");
-        d.AddText("色", dim: true).Margin = new Thickness(0, 0, 0, 4);
+        var d = new PromptDialog(this, L("タブのグループ"), "OK", width: 420);
+        var name = d.AddTextBox(L("名前"), g.Name, L("例: 仕事 / 調査中 (空でもかまいません)"));
+        d.AddText(L("色"), dim: true).Margin = new Thickness(0, 0, 0, 4);
         var colors = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
         string selected = g.Color;
         var swatches = new List<Border>();
@@ -255,11 +255,11 @@ public partial class MainWindow
             mi.Click += (_, _) => run();
             menu.Items.Add(mi);
         }
-        Item("新しいグループに追加", () => AddTabToNewGroup(tab));
+        Item(L("新しいグループに追加"), () => AddTabToNewGroup(tab));
         var others = Groups.Where(g => g != tab.Group).ToList();
         if (others.Count > 0)
         {
-            var sub = new MenuItem { Header = "グループに追加" };
+            var sub = new MenuItem { Header = L("グループに追加") };
             foreach (var g in others)
             {
                 var mi = new MenuItem
@@ -270,7 +270,7 @@ public partial class MainWindow
                         Children =
                         {
                             new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = TabGroup.BrushOf(g.Color), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center },
-                            new TextBlock { Text = g.Name.Length > 0 ? g.Name : $"名前のないグループ ({_tabs.Count(t => t.Group == g)} タブ)" },
+                            new TextBlock { Text = g.Name.Length > 0 ? g.Name : L($"名前のないグループ ({_tabs.Count(t => t.Group == g)} タブ)") },
                         },
                     },
                 };
@@ -280,10 +280,10 @@ public partial class MainWindow
             }
             menu.Items.Add(sub);
         }
-        if (tab.Group != null) Item("グループから外す", () => RemoveTabFromGroup(tab));
+        if (tab.Group != null) Item(L("グループから外す"), () => RemoveTabFromGroup(tab));
         menu.Items.Add(new Separator());
-        Item("タブを閉じる", () => CloseTab(tab));
-        Item("ほかのタブを閉じる", () => { foreach (var t in _tabs.Where(t => t != tab).ToList()) CloseTab(t); RefreshTabGroups(); }, _tabs.Count > 1);
+        Item(L("タブを閉じる"), () => CloseTab(tab));
+        Item(L("ほかのタブを閉じる"), () => { foreach (var t in _tabs.Where(t => t != tab).ToList()) CloseTab(t); RefreshTabGroups(); }, _tabs.Count > 1);
         fe.ContextMenu = menu;
     }
 
@@ -304,12 +304,12 @@ public partial class MainWindow
             mi.Click += (_, _) => run();
             menu.Items.Add(mi);
         }
-        Item("名前と色を変更…", () => EditGroup(g));
-        Item(g.Collapsed ? "開く" : "折りたたむ", () => ToggleGroup(g));
-        Item("新しいタブをグループに追加", () => NewTabInGroup(g));
+        Item(L("名前と色を変更…"), () => EditGroup(g));
+        Item(g.Collapsed ? L("開く") : L("折りたたむ"), () => ToggleGroup(g));
+        Item(L("新しいタブをグループに追加"), () => NewTabInGroup(g));
         menu.Items.Add(new Separator());
-        Item("グループを解除 (タブは残す)", () => Ungroup(g));
-        Item("グループを閉じる (タブも閉じる)", () => CloseGroup(g));
+        Item(L("グループを解除 (タブは残す)"), () => Ungroup(g));
+        Item(L("グループを閉じる (タブも閉じる)"), () => CloseGroup(g));
         fe.ContextMenu = menu;
     }
 

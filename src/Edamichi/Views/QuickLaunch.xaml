@@ -102,20 +102,20 @@
                 <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,6">
                     <StackPanel Orientation="Horizontal">
                         <Border Style="{StaticResource Kbd}"><TextBlock Text="↑↓" FontSize="10.5" Foreground="{StaticResource TextDim}"/></Border>
-                        <TextBlock Text="移動" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T '移動'}" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
                         <Border Style="{StaticResource Kbd}"><TextBlock Text="Enter" FontSize="10.5" Foreground="{StaticResource TextDim}"/></Border>
-                        <TextBlock Text="実行" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T '実行'}" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
                         <Border Style="{StaticResource Kbd}"><TextBlock Text="&gt;" FontSize="10.5" Foreground="{StaticResource TextDim}"/></Border>
-                        <TextBlock Text="コマンドだけを検索" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T 'コマンドだけを検索'}" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
                         <Border Style="{StaticResource Kbd}"><TextBlock Text="Esc" FontSize="10.5" Foreground="{StaticResource TextDim}"/></Border>
-                        <TextBlock Text="閉じる" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T '閉じる'}" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
                 <Grid>
                     <ListBox x:Name="Results" MaxHeight="440" ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource QuickItem}"
                              Focusable="False" Padding="0,2,0,6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              PreviewMouseLeftButtonUp="OnResultsClick"/>
-                    <TextBlock x:Name="Empty" Text="一致する項目はありません" Foreground="{StaticResource TextDim}" Margin="16,14" Visibility="Collapsed"/>
+                    <TextBlock x:Name="Empty" Text="{l:T '一致する項目はありません'}" Foreground="{StaticResource TextDim}" Margin="16,14" Visibility="Collapsed"/>
                 </Grid>
             </DockPanel>
         </Border>

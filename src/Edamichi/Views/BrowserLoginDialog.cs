@@ -19,17 +19,17 @@ public static class BrowserLoginDialog
     /// <summary>ログインしたアカウント名を返す (キャンセル・失敗は null)。</summary>
     public static async Task<string?> ShowAsync(Window? owner, string workDir, string host)
     {
-        var d = new PromptDialog(owner, "GitHub にログイン", "閉じる", width: 520);
+        var d = new PromptDialog(owner, L("GitHub にログイン"), L("閉じる"), width: 520);
         d.OkButton.Visibility = Visibility.Collapsed;   // 終わると自動で閉じる。途中でやめるときは「キャンセル」
-        d.AddText($"{host} にブラウザでログインします。ターミナルは使いません。", dim: true);
+        d.AddText(L($"{host} にブラウザでログインします。ターミナルは使いません。"), dim: true);
 
         var steps = d.AddText("", dim: true);
-        steps.Text = "1. 下のコードをコピーしました (ブラウザが開きます)\n2. ブラウザのページにコードを貼り付けて「Continue」\n3. 「Authorize」を押すと、ここに戻ってログインが終わります";
+        steps.Text = L("1. 下のコードをコピーしました (ブラウザが開きます)\n2. ブラウザのページにコードを貼り付けて「Continue」\n3. 「Authorize」を押すと、ここに戻ってログインが終わります");
         steps.LineHeight = 20;
 
         var code = new TextBlock
         {
-            Text = "・・・・-・・・・",
+            Text = L("・・・・-・・・・"),
             FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"),
             FontSize = 30,
             FontWeight = FontWeights.SemiBold,
@@ -49,13 +49,13 @@ public static class BrowserLoginDialog
         d.AddElement(codeBox);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
-        var copy = new Button { Content = "コードをコピー", Style = (Style)Application.Current.FindResource("FlatButton"), Margin = new Thickness(0, 0, 8, 0), IsEnabled = false };
-        var open = new Button { Content = "ブラウザを開く", Style = (Style)Application.Current.FindResource("AccentButton"), Padding = new Thickness(14, 4, 14, 4), IsEnabled = false };
+        var copy = new Button { Content = L("コードをコピー"), Style = (Style)Application.Current.FindResource("FlatButton"), Margin = new Thickness(0, 0, 8, 0), IsEnabled = false };
+        var open = new Button { Content = L("ブラウザを開く"), Style = (Style)Application.Current.FindResource("AccentButton"), Padding = new Thickness(14, 4, 14, 4), IsEnabled = false };
         buttons.Children.Add(copy);
         buttons.Children.Add(open);
         d.AddElement(buttons);
 
-        var status = d.AddText("GitHub CLI (gh) を準備しています…", dim: true);
+        var status = d.AddText(L("GitHub CLI (gh) を準備しています…"), dim: true);
         status.HorizontalAlignment = HorizontalAlignment.Center;
         CopyMenu.AttachText(status);
 
@@ -65,7 +65,7 @@ public static class BrowserLoginDialog
             if (url == null || App.TestMode) return;
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
         }
-        copy.Click += (_, _) => { if (codeText != null) { CopyMenu.Copy(codeText); copy.Content = "✓ コピーしました"; } };
+        copy.Click += (_, _) => { if (codeText != null) { CopyMenu.Copy(codeText); copy.Content = L("✓ コピーしました"); } };
         open.Click += (_, _) => OpenBrowser();
 
         using var cts = new CancellationTokenSource();
@@ -78,7 +78,7 @@ public static class BrowserLoginDialog
             code.Text = c;
             copy.IsEnabled = open.IsEnabled = true;
             if (!App.TestMode) CopyMenu.Copy(c);
-            status.Text = "ブラウザでの認証を待っています…  (" + u + ")";
+            status.Text = L("ブラウザでの認証を待っています…  (") + u + ")";
             OpenBrowser();
             codeShown.TrySetResult();
         });
@@ -90,14 +90,14 @@ public static class BrowserLoginDialog
             if (ok)
             {
                 user = u ?? "";
-                status.Text = $"✓ {(u != null ? u + " で" : "")}ログインしました";
+                status.Text = u != null ? L($"✓ {u} でログインしました") : L("✓ ログインしました");
                 status.Foreground = (Brush)Application.Current.FindResource("St.Added");
                 await Task.Delay(900);
                 if (d.IsVisible) d.DialogResult = true;
             }
             else if (!cts.IsCancellationRequested)
             {
-                status.Text = "✗ ログインできませんでした: " + FirstLine(output);
+                status.Text = L("✗ ログインできませんでした: ") + FirstLine(output);
                 status.Foreground = (Brush)Application.Current.FindResource("St.Deleted");
                 d.OkButton.Visibility = Visibility.Visible;
             }

@@ -34,7 +34,7 @@ public sealed class GitResult
 public sealed class GitException : Exception
 {
     public GitException(string command, GitResult result)
-        : base(result.Message.Length > 0 ? result.Message : $"git {command} が失敗しました (exit {result.ExitCode})")
+        : base(result.Message.Length > 0 ? result.Message : L($"git {command} が失敗しました (exit {result.ExitCode})"))
     {
         Command = command;
         Result = result;
@@ -100,7 +100,7 @@ public static class GitRunner
         }
         catch (Exception ex)
         {
-            return new GitResult(-1, Array.Empty<byte>(), "git を起動できませんでした: " + ex.Message);
+            return new GitResult(-1, Array.Empty<byte>(), L("git を起動できませんでした: ") + ex.Message);
         }
 
         var outTask = ReadAllAsync(p.StandardOutput.BaseStream);

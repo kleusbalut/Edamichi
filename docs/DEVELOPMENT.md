@@ -95,6 +95,7 @@ $E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
 & $E --screenshot out.png --theme light <repo>                      # ライトテーマ
 & $E --screenshot out.png --switch-theme <repo>                     # 起動後にテーマ切替 (ウィンドウ作り直し)
 & $E --screenshot out.png --terms ja <repo>                         # Git 用語を日本語で
+& $E --screenshot out.png --lang en <repo>                          # 英語の画面で (テストの既定は日本語)
 & $E --screenshot out.png --new-tab <repo>                          # 新しいタブ (スタートページ)
 & $E --screenshot out.png --auto-fetch <repo>                       # 自動フェッチを実行してから撮影
 & $E --screenshot out.png --view changes --diff-side --select-lines 2 <repo>  # 左右差分 + 行選択
@@ -182,6 +183,16 @@ $G = "--github-api", "http://localhost:18765", "--github-repo", "sample-org/samp
 
 スクリーンショットのリポジトリ・人物・日時はすべて架空のものです。
 
+英語版の README (`README.en.md`) のスクリーンショットは `docs/screenshots/en/` にあり、英語の画面と英語のサンプルデータで撮ります。
+
+```powershell
+.\tools\make-sample-repo.ps1 -Path $env:TEMP\en\sample-app -English
+dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18766 --english   # 別のターミナルで
+$G = "--lang", "en", "--github-api", "http://localhost:18766", "--github-repo", "sample-org/sample-app"
+& $E --screenshot docs\screenshots\en\history.png @G $env:TEMP\en\sample-app
+# ほかも上と同じ引数に @G を付けて docs\screenshots\en\ に (pull.png は main に手元のコミットを 1 件足したコピーで、GIF は --frames 1 の連番画像から作る)
+```
+
 ## アイコン
 
 `tools/icon/make-icon.py` で、アプリのアイコン (複数サイズの .ico と .png) を作ります。
@@ -201,9 +212,20 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 旧名 (Sprig) の `%APPDATA%\Sprig` があり、`%APPDATA%\Edamichi` がまだないときは、起動時に中身をコピーして引き継ぎます。
 
+## 画面の言語 (日本語 / 英語)
+
+画面の文言は日本語で書き、`L("…")` / `L($"…{x}…")` で包みます (`Loc.cs`)。英語の画面では .NET のリソース `src/Edamichi/Localization/Strings.en.resx` (名前 = 日本語の文言、値 = 英語。ビルドでサテライトアセンブリ `en/Edamichi.resources.dll` になる) の訳に置き換え、訳がなければ日本語のまま表示します。
+
+- 補間文字列は、穴を `{0}` `{1}` … にした形が鍵になります (例: `L($"{n} 件のコミット")` → 鍵 `"{0} 件のコミット"`)。訳でも同じ番号で値を埋めます (語順を変えてよい)
+- XAML は `Text="{l:T '日本語'}"`。同じ日本語でも場所によって訳を変えたいときは `{l:T ブランチ, En='Branches'}` / `Pick("ブランチ", "Branches")`
+- 言語は起動時に決まります (初回は Windows の表示言語が日本語なら日本語、それ以外は英語。設定 → 表示 → 言語で変更し、再起動で反映)
+- 文言を追加・変更したら `Strings.en.resx` にも訳を追加します (Visual Studio の resx エディタなどで編集できます)。セルフテストの「英語の画面 (訳)」が、訳のない文言と `{0}` の食い違いを見つけます
+- 実際の画面で訳がなかった文言は、環境変数 `EDAMICHI_LOC_MISSING` にファイル名を入れて起動すると、終了時に書き出します
+
 ## 環境変数
 
 | 名前 | 内容 |
 |---|---|
 | `EDAMICHI_GITHUB_TOKEN` | GitHub のトークンを直接渡す (gh・Git Credential Manager より優先) |
 | `EDAMICHI_TEST=1` | テストモード (本物の gh を呼ばない) |
+| `EDAMICHI_LOC_MISSING` | 英語の画面で訳がなかった文言を、終了時にこのファイルへ書き出す |

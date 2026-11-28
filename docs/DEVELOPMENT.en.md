@@ -97,6 +97,7 @@ $E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
 & $E --screenshot out.png --theme light <repo>                      # light theme
 & $E --screenshot out.png --switch-theme <repo>                     # switch theme after start-up (recreates the window)
 & $E --screenshot out.png --terms ja <repo>                         # Git terms in Japanese
+& $E --screenshot out.png --lang en <repo>                          # English UI (tests default to Japanese)
 & $E --screenshot out.png --new-tab <repo>                          # new tab (start page)
 & $E --screenshot out.png --auto-fetch <repo>                       # run an auto fetch first
 & $E --screenshot out.png --view changes --diff-side --select-lines 2 <repo>  # side-by-side diff with selected lines
@@ -184,6 +185,16 @@ $G = "--github-api", "http://localhost:18765", "--github-repo", "sample-org/samp
 
 All repositories, people and dates in the screenshots are fictional.
 
+The screenshots for the English README (`README.en.md`) are in `docs/screenshots/en/` and are taken with the English UI and English sample data.
+
+```powershell
+.\tools\make-sample-repo.ps1 -Path $env:TEMP\en\sample-app -English
+dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18766 --english   # in another terminal
+$G = "--lang", "en", "--github-api", "http://localhost:18766", "--github-repo", "sample-org/sample-app"
+& $E --screenshot docs\screenshots\en\history.png @G $env:TEMP\en\sample-app
+# The others use the same arguments as above plus @G, saved to docs\screenshots\en\ (pull.png uses a copy with one local commit added on main; the GIFs are made from --frames 1 image sequences)
+```
+
 ## Icon
 
 `tools/icon/make-icon.py` generates the app icon (multi-size .ico and .png).
@@ -203,9 +214,20 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 If `%APPDATA%\Sprig` (the app's former name) exists and `%APPDATA%\Edamichi` does not, its contents are copied over at start-up.
 
+## UI language (Japanese / English)
+
+UI text is written in Japanese and wrapped in `L("…")` / `L($"…{x}…")` (`Loc.cs`). In the English UI it is replaced with the translation from the .NET resource `src/Edamichi/Localization/Strings.en.resx` (name = the Japanese text, value = English; built into the satellite assembly `en/Edamichi.resources.dll`); text without a translation stays in Japanese.
+
+- For interpolated strings, the key is the text with the holes turned into `{0}` `{1}` … (e.g. `L($"{n} 件のコミット")` → key `"{0} 件のコミット"`). The translation uses the same numbers to fill in the values (the order may change)
+- In XAML, use `Text="{l:T '日本語'}"`. When the same Japanese text needs different English in different places, use `{l:T ブランチ, En='Branches'}` / `Pick("ブランチ", "Branches")`
+- The language is decided at startup (on first launch: Japanese if Windows is set to Japanese, English otherwise; change it in Settings → Appearance → Language, takes effect after a restart)
+- When you add or change text, add the translation to `Strings.en.resx` too (you can edit it with the resx editor in Visual Studio, for example). The self test section "英語の画面 (訳)" finds text without a translation and mismatched `{0}` placeholders
+- To list the text that had no translation in the running app, start it with the environment variable `EDAMICHI_LOC_MISSING` set to a file name; the list is written on exit
+
 ## Environment variables
 
 | Name | Meaning |
 |---|---|
 | `EDAMICHI_GITHUB_TOKEN` | Pass a GitHub token directly (takes precedence over gh and Git Credential Manager) |
 | `EDAMICHI_TEST=1` | Test mode (never calls the real gh) |
+| `EDAMICHI_LOC_MISSING` | On exit, write the text that had no English translation to this file |

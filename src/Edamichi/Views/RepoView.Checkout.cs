@@ -31,7 +31,7 @@ public partial class RepoView
         // ほかのワークツリーでチェックアウト中のブランチは切り替えられないので、そのワークツリーを開く
         if (args.Length == 1 && WorktreeOf(args[0]) is { } wt) return OfferOpenWorktree(args[0], wt);
         string? blocked = null;
-        bool ok = await RunOp("チェックアウト", async () =>
+        bool ok = await RunOp(L("チェックアウト"), async () =>
         {
             try { await Repo.ExecAsync(new[] { "checkout" }.Concat(args).ToArray()); }
             catch (GitException ex) when (IsBlockedByLocalChanges(ex.Result.Message))
@@ -41,29 +41,29 @@ public partial class RepoView
         });
         if (blocked == null) return ok;
         ClearError();
-        SetStatus($"ローカルの変更があるため '{target}' に切り替えられませんでした", busy: false);
+        SetStatus(L($"ローカルの変更があるため '{target}' に切り替えられませんでした"), busy: false);
         return await ResolveBlockedCheckoutAsync(target, args, blocked);
     }
 
     private async Task<bool> ResolveBlockedCheckoutAsync(string target, string[] args, string output)
     {
         var files = BlockingFiles(output);
-        var d = new PromptDialog(Owner, "チェックアウト", "切り替える", width: 600);
-        d.AddText($"ローカルの変更が '{target}' の内容と重なるため、このままでは切り替えられません。");
+        var d = new PromptDialog(Owner, L("チェックアウト"), L("切り替える"), width: 600);
+        d.AddText(L($"ローカルの変更が '{target}' の内容と重なるため、このままでは切り替えられません。"));
         if (files.Count > 0)
         {
-            var list = d.AddText(string.Join("\n", files.Take(12)) + (files.Count > 12 ? $"\n… ほか {files.Count - 12} ファイル" : ""), dim: true, mono: true);
+            var list = d.AddText(string.Join("\n", files.Take(12)) + (files.Count > 12 ? L($"\n… ほか {files.Count - 12} ファイル") : ""), dim: true, mono: true);
             CopyMenu.AttachText(list);
         }
         var choice = d.AddRadios(new (string, string)[]
         {
-            ("スタッシュしてから切り替える", "変更をスタッシュに退避してから切り替えます。あとで「スタッシュ適用」で戻せます (おすすめ)"),
-            ("スタッシュして切り替え、切り替え先で戻す", "切り替えたあとにスタッシュを取り出します (git stash pop)。重なる部分はコンフリクトになることがあります"),
-            ("変更を破棄して切り替える", "ローカルの変更を捨てて切り替えます (git checkout --force)。元に戻せません"),
+            (L("スタッシュしてから切り替える"), L("変更をスタッシュに退避してから切り替えます。あとで「スタッシュ適用」で戻せます (おすすめ)")),
+            (L("スタッシュして切り替え、切り替え先で戻す"), L("切り替えたあとにスタッシュを取り出します (git stash pop)。重なる部分はコンフリクトになることがあります")),
+            (L("変更を破棄して切り替える"), L("ローカルの変更を捨てて切り替えます (git checkout --force)。元に戻せません")),
         }, 0);
         var warn = d.AddText("", dim: false);
         warn.Foreground = (Brush)FindResource("St.Deleted");
-        void Update(int m) => warn.Text = m == 2 ? "⚠ 変更は元に戻せません。必要なものがないか確認してください。" : "";
+        void Update(int m) => warn.Text = m == 2 ? L("⚠ 変更は元に戻せません。必要なものがないか確認してください。") : "";
         foreach (var r in d.LastRadios) { r.Checked += (_, _) => Update(choice()); }
         var cmd = d.AddText("", dim: true, mono: true);
         if (!PromptDialog.ShowCommandPreview) cmd.Visibility = Visibility.Collapsed;   // 実行するコマンドは表示しない
@@ -84,15 +84,15 @@ public partial class RepoView
         int m = choice();
         if (m == 2)
         {
-            if (!PromptDialog.Confirm(Owner, "変更を破棄して切り替える", $"ローカルの変更を破棄して '{target}' に切り替えます。元に戻せません。", "破棄して切り替える", danger: true))
+            if (!PromptDialog.Confirm(Owner, L("変更を破棄して切り替える"), L($"ローカルの変更を破棄して '{target}' に切り替えます。元に戻せません。"), L("破棄して切り替える"), danger: true))
                 return false;
-            return await RunOp("チェックアウト", () => Repo.ExecAsync(new[] { "checkout", "--force" }.Concat(args).ToArray()));
+            return await RunOp(L("チェックアウト"), () => Repo.ExecAsync(new[] { "checkout", "--force" }.Concat(args).ToArray()));
         }
         var from = _refs.CurrentBranch ?? "HEAD";
-        if (!await RunOp("スタッシュ", () => Repo.StashAsync($"Edamichi: {from} から {target} への切り替え前の変更", true))) return false;
-        if (!await RunOp("チェックアウト", () => Repo.ExecAsync(new[] { "checkout" }.Concat(args).ToArray()))) return false;
-        if (m == 1) return await RunOp("スタッシュをポップ", () => Repo.StashPopAsync("stash@{0}"));
-        ShowNotice($"✓ 変更をスタッシュして '{target}' に切り替えました。戻すときはサイドバーのスタッシュから「適用」", new());
+        if (!await RunOp(L("スタッシュ"), () => Repo.StashAsync(L($"Edamichi: {from} から {target} への切り替え前の変更"), true))) return false;
+        if (!await RunOp(L("チェックアウト"), () => Repo.ExecAsync(new[] { "checkout" }.Concat(args).ToArray()))) return false;
+        if (m == 1) return await RunOp(L("スタッシュをポップ"), () => Repo.StashPopAsync("stash@{0}"));
+        ShowNotice(L($"✓ 変更をスタッシュして '{target}' に切り替えました。戻すときはサイドバーのスタッシュから「適用」"), new());
         return true;
     }
 
@@ -108,8 +108,8 @@ public partial class RepoView
         if (locals.Count == 1) name = locals[0].Name;
         else if (locals.Count > 1)
         {
-            var d = new PromptDialog(Owner, "チェックアウト", "チェックアウト");
-            d.AddText("このコミットには複数のブランチがあります。切り替えるブランチを選んでください。");
+            var d = new PromptDialog(Owner, L("チェックアウト"), L("チェックアウト"));
+            d.AddText(L("このコミットには複数のブランチがあります。切り替えるブランチを選んでください。"));
             var pick = d.AddRadios(locals.Select(l => (l.Name, "")).ToList(), 0, translate: false);
             if (!await ShowDialogAsync(d)) return;
             name = locals[pick()].Name;
@@ -118,6 +118,6 @@ public partial class RepoView
 
         var remote = c.Refs.Where(r => r.Kind == RefKind.RemoteBranch).Select(r => _refs.Remotes.FirstOrDefault(x => x.Name == r.Name)).FirstOrDefault(b => b != null);
         if (remote != null) { await CheckoutRemoteAsync(remote); return; }
-        SetStatus("このコミットにはブランチがありません (右クリック →「このコミットをチェックアウト (切り離し)」で取り出せます)", busy: false);
+        SetStatus(L("このコミットにはブランチがありません (右クリック →「このコミットをチェックアウト (切り離し)」で取り出せます)"), busy: false);
     }
 }

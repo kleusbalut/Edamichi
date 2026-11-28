@@ -68,7 +68,7 @@ public sealed class StashInfo
     /// <summary>スタッシュした時点の HEAD (1 番目の親)。「Edamichi 退避」ではブランチの先端。</summary>
     public string? BaseSha { get; init; }
     /// <summary>分岐の解決などで作った「Edamichi 退避」(変更ではなく、ブランチの状態の記録)。</summary>
-    public bool IsBackup => Message.Contains(GitRepo.BackupPrefix) || Message.Contains(GitRepo.LegacyBackupPrefix);
+    public bool IsBackup => GitRepo.AllBackupPrefixes.Any(Message.Contains);
 }
 
 public sealed class RefsSnapshot

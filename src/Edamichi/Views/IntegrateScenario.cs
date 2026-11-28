@@ -31,7 +31,7 @@ public sealed class IntegrateScenario
 {
     public List<PFrame> Frames { get; } = new();
     public List<(string Text, string Kind)> Chips { get; } = new();
-    public string OkText { get; set; } = "実行";
+    public string OkText { get; set; } = L("実行");
     public bool Disabled { get; set; }
 
     private const int MaxRows = 3;
@@ -57,7 +57,7 @@ public sealed class IntegrateScenario
         }
         if (d.MineCount > Math.Min(MaxRows, d.Mine.Count))
         {
-            f.Nodes.Add(new PNode { Id = "mMore", R = r++, L = 1, More = true, Subject = $"… ほか {d.MineCount - Math.Min(MaxRows, d.Mine.Count)} 件", Color = MineColor });
+            f.Nodes.Add(new PNode { Id = "mMore", R = r++, L = 1, More = true, Subject = L($"… ほか {d.MineCount - Math.Min(MaxRows, d.Mine.Count)} 件"), Color = MineColor });
             mineIds.Add("mMore");
         }
         var incIds = new List<string>();
@@ -69,7 +69,7 @@ public sealed class IntegrateScenario
         }
         if (d.IncomingCount > Math.Min(MaxRows, d.Incoming.Count))
         {
-            f.Nodes.Add(new PNode { Id = "iMore", R = r++, L = 0, More = true, Subject = $"… ほか {d.IncomingCount - Math.Min(MaxRows, d.Incoming.Count)} 件", Color = OtherColor });
+            f.Nodes.Add(new PNode { Id = "iMore", R = r++, L = 0, More = true, Subject = L($"… ほか {d.IncomingCount - Math.Min(MaxRows, d.Incoming.Count)} 件"), Color = OtherColor });
             incIds.Add("iMore");
         }
         if (d.Base is { } b) f.Nodes.Add(new PNode { Id = "B", R = r, L = 0, Subject = b.Subject, Sha = Short(b.Sha), Color = OtherColor });
@@ -141,21 +141,21 @@ public sealed class IntegrateScenario
 
     private void FollowMerge(IntegrateData d, MergeMode mode)
     {
-        OkText = "マージ";
+        OkText = L("マージ");
         var f0 = Start(d, curIsCurrent: true);
         if (d.IncomingCount == 0)
         {
-            f0.Caption = $"**{d.Other}** の変更はすべて **{d.Cur}** に入っています。取り込むものはありません";
+            f0.Caption = L($"**{d.Other}** の変更はすべて **{d.Cur}** に入っています。取り込むものはありません");
             Frames.Add(f0);
-            Chips.Add(("取り込むものはありません", ""));
+            Chips.Add((L("取り込むものはありません"), ""));
             Disabled = true;
             return;
         }
-        f0.Caption = $"いまのブランチは **{d.Cur}**。**{d.Other}** に新しいコミットが {d.IncomingCount} 件あります";
+        f0.Caption = L($"いまのブランチは **{d.Cur}**。**{d.Other}** に新しいコミットが {d.IncomingCount} 件あります");
         var f1 = f0.Clone();
         foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("i"))) n.Glow = 1;
         EditBadge(f1, d.Other, b => b.Lock = true);
-        f1.Caption = $"取り込むのは **{d.Other} の {d.IncomingCount} 件**。{d.Other} は変わりません";
+        f1.Caption = L($"取り込むのは **{d.Other} の {d.IncomingCount} 件**。{d.Other} は変わりません");
         f1.Dur = 600;
         Frames.Add(f0);
         Frames.Add(f1);
@@ -167,25 +167,25 @@ public sealed class IntegrateScenario
             foreach (var n in f2.Nodes) n.Glow = 0;
             MoveBadge(f2, d.Cur, OtherTip(f2));
             f2.Head = OtherTip(f2);
-            f2.Caption = $"**fast-forward**: 新しいコミットは作らず、{d.Cur} の位置を進めるだけです";
+            f2.Caption = L($"**fast-forward**: 新しいコミットは作らず、{d.Cur} の位置を進めるだけです");
             f2.Dur = 900;
             Frames.Add(f2);
-            Chips.Add(("コミットは増えない", "ok"));
-            Chips.Add(("履歴は一直線のまま", "ok"));
+            Chips.Add((L("コミットは増えない"), "ok"));
+            Chips.Add((L("履歴は一直線のまま"), "ok"));
         }
         else if (mode == MergeMode.Squash)
         {
             var curTip = CurTip(f2);
             ShiftDown(f2);
             f2.Nodes.Insert(0, new PNode { Id = "X", R = 0, L = d.MineCount == 0 ? 0 : 1, Staged = true, Color = MineColor,
-                Subject = $"{d.Other} の {d.IncomingCount} 件をまとめた変更 (ステージ済み・まだコミットではない)" });
+                Subject = L($"{d.Other} の {d.IncomingCount} 件をまとめた変更 (ステージ済み・まだコミットではない)") });
             f2.Edges.Add(("X", curTip, 1));
             f2.Head = "X";
-            f2.Caption = $"{d.Other} の変更を **1 つにまとめてステージ** します。コミットは自分で行います";
+            f2.Caption = L($"{d.Other} の変更を **1 つにまとめてステージ** します。コミットは自分で行います");
             f2.Dur = 1000;
             Frames.Add(f2);
-            Chips.Add(("あとで自分でコミット", "warn"));
-            Chips.Add(($"{d.Other} と合流した記録は残らない", ""));
+            Chips.Add((L("あとで自分でコミット"), "warn"));
+            Chips.Add((L($"{d.Other} と合流した記録は残らない"), ""));
         }
         else
         {
@@ -193,59 +193,59 @@ public sealed class IntegrateScenario
             var otherTip = OtherTip(f2);
             ShiftDown(f2);
             f2.Nodes.Insert(0, new PNode { Id = "X", R = 0, L = 1, Merge = true, Bold = true, Color = MineColor,
-                Subject = MergeMessage(d.Other, d.OtherRemote, d.Cur), Sha = "(新規)" });
+                Subject = MergeMessage(d.Other, d.OtherRemote, d.Cur), Sha = L("(新規)") });
             MoveBadge(f2, d.Cur, "X", b => b.Current = true);
             f2.Edges.Add(("X", curTip, 1));
             f2.Edges.Add(("X", otherTip, 1));
             f2.Head = "X";
-            f2.Caption = "**マージコミットが 1 つ** 増えて、2 本の線が合流します";
+            f2.Caption = L("**マージコミットが 1 つ** 増えて、2 本の線が合流します");
             f2.Dur = 1100;
             Frames.Add(f2);
-            Chips.Add(("コミット +1 (マージコミット)", "ok"));
-            Chips.Add(("既存のコミットの SHA は変わらない", "ok"));
-            Chips.Add(("履歴は分岐したまま残る", ""));
+            Chips.Add((L("コミット +1 (マージコミット)"), "ok"));
+            Chips.Add((L("既存のコミットの SHA は変わらない"), "ok"));
+            Chips.Add((L("履歴は分岐したまま残る"), ""));
         }
         var f3 = Frames[^1].Clone();
         f3.Caption = mode == MergeMode.Squash
-            ? "完了後: ローカル変更の画面でメッセージを確認して **コミット** してください"
-            : $"完了: **{d.Cur}** に {d.Other} の変更が入りました。{(ff ? "" : "既存のコミットはそのままです")}";
+            ? L("完了後: ローカル変更の画面でメッセージを確認して **コミット** してください")
+            : L($"完了: **{d.Cur}** に {d.Other} の変更が入りました。{(ff ? "" : L("既存のコミットはそのままです"))}");
         f3.Dur = 300;
         f3.Hold = 1200;
         Frames.Add(f3);
-        Chips.Add(($"{d.Other} は変わらない", "lock"));
+        Chips.Add((L($"{d.Other} は変わらない"), "lock"));
     }
 
     private void FollowRebase(IntegrateData d)
     {
-        OkText = "リベース";
+        OkText = L("リベース");
         var f0 = Start(d, curIsCurrent: true);
         if (d.IncomingCount == 0)
         {
-            f0.Caption = $"**{d.Cur}** はすでに **{d.Other}** の先頭の上にあります。付け替えるものはありません";
+            f0.Caption = L($"**{d.Cur}** はすでに **{d.Other}** の先頭の上にあります。付け替えるものはありません");
             Frames.Add(f0);
-            Chips.Add(("付け替えるものはありません", ""));
+            Chips.Add((L("付け替えるものはありません"), ""));
             Disabled = true;
             return;
         }
-        f0.Caption = $"いまのブランチは **{d.Cur}**。**{d.Other}** に新しいコミットが {d.IncomingCount} 件あります";
+        f0.Caption = L($"いまのブランチは **{d.Cur}**。**{d.Other}** に新しいコミットが {d.IncomingCount} 件あります");
         Frames.Add(f0);
         if (d.MineCount == 0)
         {
             var g = f0.Clone();
             MoveBadge(g, d.Cur, OtherTip(g));
             g.Head = OtherTip(g);
-            g.Caption = $"自分のコミットがないので、{d.Cur} の位置を **{d.Other} の先頭へ進める** だけです";
+            g.Caption = L($"自分のコミットがないので、{d.Cur} の位置を **{d.Other} の先頭へ進める** だけです");
             Frames.Add(g);
-            Chips.Add(("コミットは作り直されない", "ok"));
-            Chips.Add(("履歴は一直線", "ok"));
-            Chips.Add(($"{d.Other} は変わらない", "lock"));
+            Chips.Add((L("コミットは作り直されない"), "ok"));
+            Chips.Add((L("履歴は一直線"), "ok"));
+            Chips.Add((L($"{d.Other} は変わらない"), "lock"));
             return;
         }
 
         var f1 = f0.Clone();
         foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("m"))) n.Lift = 1;
         EditBadge(f1, d.Other, b => b.Lock = true);
-        f1.Caption = $"**自分のコミット {d.MineCount} 件** を持ち上げます";
+        f1.Caption = L($"**自分のコミット {d.MineCount} 件** を持ち上げます");
         f1.Dur = 600;
         Frames.Add(f1);
 
@@ -260,7 +260,7 @@ public sealed class IntegrateScenario
         foreach (var n in mine)
         {
             n.R = r++; n.L = 0; n.Lift = 0; n.Color = OtherColor;
-            if (!n.More) { n.Sha = "新しい SHA"; n.ShaHi = true; }
+            if (!n.More) { n.Sha = L("新しい SHA"); n.ShaHi = true; }
             n.Badges.RemoveAll(b => b.Text == d.CurUpstream);
         }
         foreach (var n in inc) { n.R = r++; n.Glow = 0; }
@@ -284,7 +284,7 @@ public sealed class IntegrateScenario
         for (int i = 0; i + 1 < chainG.Count; i++) f2.Edges.Add((chainG[i], chainG[i + 1], 1));
         if (d.Base != null) f2.Edges.Add((chainG[^1], "B", 1));
         f2.Head = chainMine[0];
-        f2.Caption = $"{d.Other} の先頭に付け替えて **作り直し** ます。**SHA が変わります**";
+        f2.Caption = L($"{d.Other} の先頭に付け替えて **作り直し** ます。**SHA が変わります**");
         f2.Dur = 1300;
         Frames.Add(f2);
 
@@ -293,54 +293,54 @@ public sealed class IntegrateScenario
         if (pushed)
         {
             foreach (var gnode in f3.Nodes.Where(n => n.Ghost)) foreach (var b in gnode.Badges) b.Warn = true;
-            f3.Caption = $"リモート ({d.CurUpstream}) には元のコミットが残るので、**強制プッシュ** が必要になります";
+            f3.Caption = L($"リモート ({d.CurUpstream}) には元のコミットが残るので、**強制プッシュ** が必要になります");
         }
         else
         {
             foreach (var gnode in f3.Nodes.Where(n => n.Ghost)) gnode.O = 0;
             f3.Edges = f3.Edges.Where(e => !e.From.StartsWith("g")).ToList();
             if (f3.Find("B") is { } b3) b3.R = chainMine.Count + chainInc.Count;
-            f3.Caption = $"完了: 履歴が **1 本の線** になりました ({d.Cur} の {d.MineCount} 件は作り直し)";
+            f3.Caption = L($"完了: 履歴が **1 本の線** になりました ({d.Cur} の {d.MineCount} 件は作り直し)");
         }
         f3.Dur = 700;
         f3.Hold = 1200;
         Frames.Add(f3);
 
-        Chips.Add(("履歴が一直線になる", "ok"));
-        Chips.Add(($"自分の {d.MineCount} 件の SHA が変わる", "warn"));
-        if (d.Published > 0) Chips.Add(($"プッシュ済み {d.Published} 件 → 強制プッシュが必要", "bad"));
-        Chips.Add(($"{d.Other} は変わらない", "lock"));
+        Chips.Add((L("履歴が一直線になる"), "ok"));
+        Chips.Add((L($"自分の {d.MineCount} 件の SHA が変わる"), "warn"));
+        if (d.Published > 0) Chips.Add((L($"プッシュ済み {d.Published} 件 → 強制プッシュが必要"), "bad"));
+        Chips.Add((L($"{d.Other} は変わらない"), "lock"));
     }
 
     // ---------------------------------------------------------------- 入れる (いまのブランチを相手に)
 
     private void DeliverMerge(IntegrateData d, MergeMode mode)
     {
-        OkText = $"{d.Other} に切り替えてマージ";
+        OkText = L($"{d.Other} に切り替えてマージ");
         var f0 = Start(d, curIsCurrent: true);
         if (d.MineCount == 0)
         {
-            f0.Caption = $"**{d.Cur}** の変更はすべて **{d.Other}** に入っています。入れるものはありません";
+            f0.Caption = L($"**{d.Cur}** の変更はすべて **{d.Other}** に入っています。入れるものはありません");
             Frames.Add(f0);
-            Chips.Add(("入れるものはありません", ""));
+            Chips.Add((L("入れるものはありません"), ""));
             Disabled = true;
             return;
         }
-        f0.Caption = $"**{d.Cur}** の作業 ({d.MineCount} 件) を **{d.Other}** に入れます";
+        f0.Caption = L($"**{d.Cur}** の作業 ({d.MineCount} 件) を **{d.Other}** に入れます");
         Frames.Add(f0);
 
         var f1 = f0.Clone();
         EditBadge(f1, d.Cur, b => b.Current = false);
         EditBadge(f1, d.Other, b => b.Current = true);
         f1.Head = OtherTip(f1);
-        f1.Caption = $"まず **{d.Other} に切り替え** ます";
+        f1.Caption = L($"まず **{d.Other} に切り替え** ます");
         f1.Dur = 700;
         Frames.Add(f1);
 
         var f2 = f1.Clone();
         foreach (var n in f2.Nodes.Where(n => n.Id.StartsWith("m"))) n.Glow = 1;
         EditBadge(f2, d.Cur, b => b.Lock = true);
-        f2.Caption = $"取り込むのは **{d.Cur} の {d.MineCount} 件**。{d.Cur} は変わりません";
+        f2.Caption = L($"取り込むのは **{d.Cur} の {d.MineCount} 件**。{d.Cur} は変わりません");
         f2.Dur = 600;
         Frames.Add(f2);
 
@@ -351,19 +351,19 @@ public sealed class IntegrateScenario
             foreach (var n in f3.Nodes) n.Glow = 0;
             MoveBadge(f3, d.Other, CurTip(f3), b => b.Current = true);
             f3.Head = CurTip(f3);
-            f3.Caption = $"**fast-forward**: {d.Other} の位置を {d.Cur} の先頭まで進めるだけです";
-            Chips.Add(("コミットは増えない", "ok"));
+            f3.Caption = L($"**fast-forward**: {d.Other} の位置を {d.Cur} の先頭まで進めるだけです");
+            Chips.Add((L("コミットは増えない"), "ok"));
         }
         else if (mode == MergeMode.Squash)
         {
             var otherTip = OtherTip(f3);
             ShiftDown(f3);
             f3.Nodes.Insert(0, new PNode { Id = "X", R = 0, L = 0, Staged = true, Color = OtherColor,
-                Subject = $"{d.Cur} の {d.MineCount} 件をまとめた変更 (ステージ済み・まだコミットではない)" });
+                Subject = L($"{d.Cur} の {d.MineCount} 件をまとめた変更 (ステージ済み・まだコミットではない)") });
             f3.Edges.Add(("X", otherTip, 1));
             f3.Head = "X";
-            f3.Caption = $"{d.Cur} の変更を **1 つにまとめてステージ** します。コミットは自分で行います";
-            Chips.Add(("あとで自分でコミット", "warn"));
+            f3.Caption = L($"{d.Cur} の変更を **1 つにまとめてステージ** します。コミットは自分で行います");
+            Chips.Add((L("あとで自分でコミット"), "warn"));
         }
         else
         {
@@ -371,31 +371,31 @@ public sealed class IntegrateScenario
             var otherTip = OtherTip(f3);
             ShiftDown(f3);
             f3.Nodes.Insert(0, new PNode { Id = "X", R = 0, L = 0, Merge = true, Bold = true, Color = OtherColor,
-                Subject = MergeMessage(d.Cur, false, d.Other), Sha = "(新規)" });
+                Subject = MergeMessage(d.Cur, false, d.Other), Sha = L("(新規)") });
             MoveBadge(f3, d.Other, "X", b => b.Current = true);
             f3.Edges.Add(("X", otherTip, 1));
             f3.Edges.Add(("X", curTip, 1));
             f3.Head = "X";
-            f3.Caption = $"{d.Other} に **マージコミット** ができて、{d.Cur} の線が合流します";
-            Chips.Add(("コミット +1 (マージコミット)", "ok"));
+            f3.Caption = L($"{d.Other} に **マージコミット** ができて、{d.Cur} の線が合流します");
+            Chips.Add((L("コミット +1 (マージコミット)"), "ok"));
         }
         f3.Dur = 1100;
         Frames.Add(f3);
         var f4 = f3.Clone();
-        f4.Caption = $"完了: **{d.Other}** に {d.Cur} の変更が入りました。次はプッシュ (または PR でマージ)";
+        f4.Caption = L($"完了: **{d.Other}** に {d.Cur} の変更が入りました。次はプッシュ (または PR でマージ)");
         f4.Dur = 300;
         f4.Hold = 1200;
         Frames.Add(f4);
-        Chips.Insert(0, ($"{d.Other} に切り替える", "warn"));
-        Chips.Add(($"{d.Cur} は変わらない", "lock"));
+        Chips.Insert(0, (L($"{d.Other} に切り替える"), "warn"));
+        Chips.Add((L($"{d.Cur} は変わらない"), "lock"));
     }
 
     private void DeliverRebase(IntegrateData d)
     {
-        OkText = "実行できません";
+        OkText = L("実行できません");
         Disabled = true;
         var f0 = Start(d, curIsCurrent: true);
-        f0.Caption = $"**{d.Cur}** を **{d.Other}** に入れる、をリベースで行うと…";
+        f0.Caption = L($"**{d.Cur}** を **{d.Other}** に入れる、をリベースで行うと…");
         Frames.Add(f0);
         var f1 = f0.Clone();
         EditBadge(f1, d.Cur, b => b.Current = false);
@@ -404,9 +404,9 @@ public sealed class IntegrateScenario
         foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("i"))) n.Lift = 1;
         f1.Danger = 1;
         f1.Dur = 700;
-        f1.Caption = $"⛔ 共有の **{d.Other}** のコミットを作り直すことになります。ふつうは使いません。マージにするか、追従でリベースしてから PR でマージしてください";
+        f1.Caption = L($"⛔ 共有の **{d.Other}** のコミットを作り直すことになります。ふつうは使いません。マージにするか、追従でリベースしてから PR でマージしてください");
         Frames.Add(f1);
-        Chips.Add(($"{d.Other} の履歴を書き換える", "bad"));
-        Chips.Add(("同じブランチを使う全員に影響", "bad"));
+        Chips.Add((L($"{d.Other} の履歴を書き換える"), "bad"));
+        Chips.Add((L("同じブランチを使う全員に影響"), "bad"));
     }
 }

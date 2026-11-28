@@ -39,12 +39,12 @@ public sealed class QuickRow
 public partial class QuickLaunch : UserControl
 {
     public static readonly string[] GroupOrder =
-        { "ブランチ", "リモートブランチ", "操作", "コマンド", "タブ", "タグ", "コミット", "最近使ったリポジトリ", "フォルダのリポジトリ" };
+        { L("ブランチ"), L("リモートブランチ"), L("操作"), L("コマンド"), L("タブ"), L("タグ"), L("コミット"), L("最近使ったリポジトリ"), L("フォルダのリポジトリ") };
 
     private static readonly Dictionary<string, int> GroupLimit = new()
     {
-        ["ブランチ"] = 8, ["リモートブランチ"] = 6, ["操作"] = 6, ["コマンド"] = 12,
-        ["タブ"] = 6, ["タグ"] = 5, ["コミット"] = 12, ["最近使ったリポジトリ"] = 5,
+        [L("ブランチ")] = 8, [L("リモートブランチ")] = 6, [L("操作")] = 6, [L("コマンド")] = 12,
+        [L("タブ")] = 6, [L("タグ")] = 5, [L("コミット")] = 12, [L("最近使ったリポジトリ")] = 5,
     };
 
     private List<QuickItem> _items = new();
@@ -85,13 +85,13 @@ public partial class QuickLaunch : UserControl
         var raw = Query.Text;
         bool commandsOnly = raw.TrimStart().StartsWith('>');
         var q = commandsOnly ? raw.TrimStart()[1..].Trim() : raw.Trim();
-        ModeText.Text = commandsOnly ? "コマンドのみ" : "すべて";
+        ModeText.Text = commandsOnly ? L("コマンドのみ") : L("すべて");
 
         var rows = new List<QuickRow>();
         foreach (var group in GroupOrder)
         {
             // 入力が空のときはコミット・タグ・リモートは出さない (一覧が長くなるため)
-            if (q.Length == 0 && group is "コミット" or "タグ" or "リモートブランチ" && !commandsOnly) continue;
+            if (q.Length == 0 && (group == L("コミット") || group == L("タグ") || group == L("リモートブランチ")) && !commandsOnly) continue;
             var matches = new List<(QuickRow Row, int Rank)>();
             int order = 0;
             foreach (var it in _items.Where(i => i.Group == group))

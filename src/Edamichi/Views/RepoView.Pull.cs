@@ -14,18 +14,18 @@ public partial class RepoView
 {
     private static readonly (PullFastForward Ff, string Label, string Tip)[] PullFfOptions =
     {
-        (PullFastForward.Allow, "fast-forward を許可 (既定)", "自分のコミットがなければ、マージコミットを作らずに位置を進めるだけ。あればマージコミットを作ります"),
-        (PullFastForward.Never, "常にマージコミットを作る (--no-ff)", "fast-forward できるときもマージコミットを作ります"),
-        (PullFastForward.Only, "fast-forward だけ (--ff-only)", "自分のコミットがあって fast-forward できないときは、プルを中止します"),
+        (PullFastForward.Allow, L("fast-forward を許可 (既定)"), L("自分のコミットがなければ、マージコミットを作らずに位置を進めるだけ。あればマージコミットを作ります")),
+        (PullFastForward.Never, L("常にマージコミットを作る (--no-ff)"), L("fast-forward できるときもマージコミットを作ります")),
+        (PullFastForward.Only, L("fast-forward だけ (--ff-only)"), L("自分のコミットがあって fast-forward できないときは、プルを中止します")),
     };
 
     public async Task PullAsync()
     {
         var cur = _refs.Current;
-        if (cur == null) { MessageDialog.Show(Owner, "プル", "ブランチがチェックアウトされていません (HEAD が切り離されています)。"); return; }
+        if (cur == null) { MessageDialog.Show(Owner, L("プル"), L("ブランチがチェックアウトされていません (HEAD が切り離されています)。")); return; }
         if (cur.Upstream == null)
         {
-            MessageDialog.Show(Owner, "プル", $"'{cur.Name}' には追跡するリモートブランチ (上流) が設定されていません。\n先にプッシュして上流を設定してください。");
+            MessageDialog.Show(Owner, L("プル"), L($"'{cur.Name}' には追跡するリモートブランチ (上流) が設定されていません。\n先にプッシュして上流を設定してください。"));
             return;
         }
         var d = CreatePullDialog(cur, out var load, out var result);
@@ -34,24 +34,24 @@ public partial class RepoView
         AppSettings.PullRebase = rebase;
         AppSettings.PullFastForward = ff;
         AppSettings.Save();
-        await RunOp("プル", () => Repo.PullAsync(rebase, ff));
+        await RunOp(L("プル"), () => Repo.PullAsync(rebase, ff));
     }
 
     private PromptDialog CreatePullDialog(BranchInfo cur, out Func<Task> load, out Func<(bool Rebase, PullFastForward Ff)> result)
     {
         var upstream = cur.Upstream!;
-        var d = new PromptDialog(Owner, "プル", "プル", width: 780);
-        d.AddText($"{upstream} の最新を {cur.Name} に取り込みます。先にフェッチしてから取り込むので、下の図 (最後のフェッチ時点) より新しいコミットが入ることもあります。", dim: true);
+        var d = new PromptDialog(Owner, L("プル"), L("プル"), width: 780);
+        d.AddText(L($"{upstream} の最新を {cur.Name} に取り込みます。先にフェッチしてから取り込むので、下の図 (最後のフェッチ時点) より新しいコミットが入ることもあります。"), dim: true);
 
         // やり方 (マージ / リベース) と fast-forward の扱い
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var replay = new Button { Content = "↻ もう一度", Style = (Style)FindResource("LinkButton"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, ToolTip = "プレビューを最初から再生します" };
+        var replay = new Button { Content = L("↻ もう一度"), Style = (Style)FindResource("LinkButton"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, ToolTip = L("プレビューを最初から再生します") };
         DockPanel.SetDock(replay, Dock.Right);
         row.Children.Add(replay);
-        row.Children.Add(new TextBlock { Text = "やり方", Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+        row.Children.Add(new TextBlock { Text = L("やり方"), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
         var group = "p" + Guid.NewGuid().ToString("N");
-        var mergeRb = new RadioButton { Style = (Style)FindResource("SegItem"), GroupName = group, IsChecked = !AppSettings.PullRebase, Content = new TextBlock { Text = Terms.T("マージ"), FontSize = 12 }, ToolTip = Terms.Tip("マージ", "git pull --no-rebase") };
-        var rebaseRb = new RadioButton { Style = (Style)FindResource("SegItem"), GroupName = group, IsChecked = AppSettings.PullRebase, Content = new TextBlock { Text = Terms.T("リベース"), FontSize = 12 }, ToolTip = Terms.Tip("リベース", "git pull --rebase") };
+        var mergeRb = new RadioButton { Style = (Style)FindResource("SegItem"), GroupName = group, IsChecked = !AppSettings.PullRebase, Content = new TextBlock { Text = Terms.T(L("マージ")), FontSize = 12 }, ToolTip = Terms.Tip(L("マージ"), "git pull --no-rebase") };
+        var rebaseRb = new RadioButton { Style = (Style)FindResource("SegItem"), GroupName = group, IsChecked = AppSettings.PullRebase, Content = new TextBlock { Text = Terms.T(L("リベース")), FontSize = 12 }, ToolTip = Terms.Tip(L("リベース"), "git pull --rebase") };
         row.Children.Add(new Border
         {
             CornerRadius = new CornerRadius(5), BorderBrush = (Brush)FindResource("BorderBrush"), BorderThickness = new Thickness(1),
@@ -73,11 +73,11 @@ public partial class RepoView
         {
             var link = new Button
             {
-                Content = Terms.T("迷ったら: 分岐を解決… (原因と対応を確認する)"),
+                Content = Terms.T(L("迷ったら: 分岐を解決… (原因と対応を確認する)")),
                 Style = (Style)FindResource("LinkButton"),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(-4, 0, 0, 6),
-                ToolTip = Terms.T("手元とリモートのコミットを並べて、歴史の書き換えかどうかと、おすすめの対応を表示します"),
+                ToolTip = Terms.T(L("手元とリモートのコミットを並べて、歴史の書き換えかどうかと、おすすめの対応を表示します")),
             };
             link.Click += (_, _) =>
             {
@@ -114,19 +114,19 @@ public partial class RepoView
             {
                 // --ff-only で分岐しているとき: 取り込まずに止まる
                 var f = sc.Frames[0].Clone();
-                f.Caption = $"**{cur.Name}** に自分のコミットが {data.MineCount} 件あるため fast-forward できず、**プルは中止** されます";
+                f.Caption = L($"**{cur.Name}** に自分のコミットが {data.MineCount} 件あるため fast-forward できず、**プルは中止** されます");
                 f.Danger = 1;
                 preview.Play(new List<PFrame> { sc.Frames[0], f });
-                Chip("fast-forward できないので中止される", "bad");
-                Chip("マージかリベースを選ぶと取り込めます", "");
+                Chip(L("fast-forward できないので中止される"), "bad");
+                Chip(L("マージかリベースを選ぶと取り込めます"), "");
             }
             else
             {
                 preview.Play(sc.Frames);
                 foreach (var (text, kind) in sc.Chips) Chip(text, kind);
-                if (data.IncomingCount == 0) Chip("フェッチすると新しいコミットが見つかるかもしれません", "");
+                if (data.IncomingCount == 0) Chip(L("フェッチすると新しいコミットが見つかるかもしれません"), "");
             }
-            d.OkButton.Content = Terms.T(Rebase() ? "プル (リベース)" : "プル (マージ)");
+            d.OkButton.Content = Terms.T(Rebase() ? L("プル (リベース)") : L("プル (マージ)"));
         }
 
         load = async () =>

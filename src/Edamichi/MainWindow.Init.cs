@@ -37,17 +37,17 @@ public partial class MainWindow
         if (defaultBranch.Length == 0) defaultBranch = "main";
         var allNames = await GitignoreTemplates.ListAsync();
 
-        var d = new PromptDialog(this, "Git リポジトリとして初期化", "初期化", width: 620);
-        d.AddText($"このフォルダは Git リポジトリではありません:\n{path}");
-        d.AddText("Git リポジトリとして初期化 (git init) すると、Edamichi で変更の記録 (コミット) を始められます。フォルダの中のファイルは変更しません。", dim: true);
-        var branch = d.AddTextBox("最初のブランチ名", defaultBranch, null,
+        var d = new PromptDialog(this, L("Git リポジトリとして初期化"), L("初期化"), width: 620);
+        d.AddText(L($"このフォルダは Git リポジトリではありません:\n{path}"));
+        d.AddText(L("Git リポジトリとして初期化 (git init) すると、Edamichi で変更の記録 (コミット) を始められます。フォルダの中のファイルは変更しません。"), dim: true);
+        var branch = d.AddTextBox(L("最初のブランチ名"), defaultBranch, null,
             s => string.IsNullOrWhiteSpace(s) || s.Any(c => char.IsWhiteSpace(c) || "~^:?*[\\".Contains(c)) || s.StartsWith('-') || s.EndsWith('/') || s.Contains("..")
-                ? "ブランチ名に使えない文字が含まれています。" : null);
+                ? L("ブランチ名に使えない文字が含まれています。") : null);
 
-        d.AddText(".gitignore (Git で管理しないファイル)").FontWeight = FontWeights.SemiBold;
+        d.AddText(L(".gitignore (Git で管理しないファイル)")).FontWeight = FontWeights.SemiBold;
         d.AddText(hasIgnore
-            ? "このフォルダにはすでに .gitignore があります。テンプレートを選ぶと、今の内容の後ろに追加します。"
-            : "フォルダの中身から合いそうなテンプレートを選びました。GitHub 公式のテンプレート集 (github/gitignore) から取得します。", dim: true);
+            ? L("このフォルダにはすでに .gitignore があります。テンプレートを選ぶと、今の内容の後ろに追加します。")
+            : L("フォルダの中身から合いそうなテンプレートを選びました。GitHub 公式のテンプレート集 (github/gitignore) から取得します。"), dim: true);
         var checks = new List<(CheckBox Box, string Path)>();
         foreach (var s in suggestions)
         {
@@ -56,13 +56,13 @@ public partial class MainWindow
             checks.Add((cb, s.Path));
         }
         if (suggestions.Count <= 1)
-            d.AddText("言語やツールに合うテンプレートは見つかりませんでした。必要なら下から選んでください。", dim: true).Margin = new Thickness(0, 4, 0, 6);
-        var others = new List<string> { "(追加しない)" };
+            d.AddText(L("言語やツールに合うテンプレートは見つかりませんでした。必要なら下から選んでください。"), dim: true).Margin = new Thickness(0, 4, 0, 6);
+        var others = new List<string> { L("(追加しない)") };
         others.AddRange(allNames.Where(n => !suggestions.Any(s => s.Path == n)));
         others.AddRange(GitignoreTemplates.Globals.Where(g => !suggestions.Any(s => s.Path == g.Path)).Select(g => g.Path));
-        var extra = d.AddCombo("ほかのテンプレートを追加", others, others[0]);
+        var extra = d.AddCombo(L("ほかのテンプレートを追加"), others, others[0]);
         extra.Margin = new Thickness(0, 0, 0, 10);
-        var commit = d.AddCheckBox("初期化したら .gitignore だけを最初のコミットにする (ほかのファイルはローカル変更で確認してからコミット)", false);
+        var commit = d.AddCheckBox(L("初期化したら .gitignore だけを最初のコミットにする (ほかのファイルはローカル変更で確認してからコミット)"), false);
         var cmd = d.AddText("", dim: true, mono: true);
         if (!PromptDialog.ShowCommandPreview) cmd.Visibility = Visibility.Collapsed;   // 実行するコマンドは表示しない
         void Update() => cmd.Text = "$ " + GitRunner.Display(new[] { "init", "-b", branch.Text.Trim() });
@@ -83,7 +83,7 @@ public partial class MainWindow
             }
             catch (InvalidOperationException ex)
             {
-                if (!PromptDialog.Confirm(this, "Git リポジトリとして初期化", ex.Message + "\n\n.gitignore を作らずに初期化しますか？", "初期化する")) return false;
+                if (!PromptDialog.Confirm(this, L("Git リポジトリとして初期化"), ex.Message + L("\n\n.gitignore を作らずに初期化しますか？"), L("初期化する"))) return false;
             }
         }
 
@@ -97,7 +97,7 @@ public partial class MainWindow
         }
         if (!r.Ok)
         {
-            MessageDialog.Show(this, "Git リポジトリとして初期化", "初期化できませんでした: " + r.Message);
+            MessageDialog.Show(this, L("Git リポジトリとして初期化"), L("初期化できませんでした: ") + r.Message);
             return false;
         }
         if (ignoreText != null)
@@ -114,12 +114,12 @@ public partial class MainWindow
         {
             await GitRunner.RunAsync(path, new[] { "add", "--", ".gitignore" });
             var c = await GitRunner.RunAsync(path, new[] { "commit", "-m", "Add .gitignore", "--", ".gitignore" });
-            if (!c.Ok) MessageDialog.Show(this, "最初のコミット", "初期化はできましたが、.gitignore をコミットできませんでした (名前とメールアドレスの設定 user.name / user.email が必要な場合があります)。", c.Message);
+            if (!c.Ok) MessageDialog.Show(this, L("最初のコミット"), L("初期化はできましたが、.gitignore をコミットできませんでした (名前とメールアドレスの設定 user.name / user.email が必要な場合があります)。"), c.Message);
         }
 
         if (!await OpenRepoAsync(path, showErrors: false))
         {
-            MessageDialog.Show(this, "Git リポジトリとして初期化", $"初期化しましたが、開けませんでした:\n{path}");
+            MessageDialog.Show(this, L("Git リポジトリとして初期化"), L($"初期化しましたが、開けませんでした:\n{path}"));
             return false;
         }
         _active?.View?.NotifyInitialized(paths.Count);

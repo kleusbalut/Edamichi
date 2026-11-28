@@ -54,30 +54,30 @@ public static class GitignoreTemplates
 
     private static readonly Rule[] Rules =
     {
-        new("VisualStudio", "VisualStudio", "*.sln / *.csproj などがある (Visual Studio・.NET)", s => s.Any(".sln", ".csproj", ".vbproj", ".fsproj", ".vcxproj", ".slnx")),
-        new("Node", "Node", "package.json がある (Node.js)", s => s.Any("package.json")),
-        new("Python", "Python", "*.py / requirements.txt / pyproject.toml がある", s => s.Any(".py", "requirements.txt", "pyproject.toml", "setup.py", "Pipfile")),
-        new("Maven", "Maven", "pom.xml がある", s => s.Any("pom.xml")),
-        new("Gradle", "Gradle", "build.gradle がある", s => s.Any("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts")),
-        new("Java", "Java", "*.java がある", s => s.Any(".java", "pom.xml", "build.gradle")),
-        new("Go", "Go", "go.mod / *.go がある", s => s.Any("go.mod", ".go")),
-        new("Rust", "Rust", "Cargo.toml がある", s => s.Any("Cargo.toml")),
-        new("Unity", "Unity", "Assets と ProjectSettings フォルダがある (Unity)", s => s.Dirs.Contains("Assets") && s.Dirs.Contains("ProjectSettings")),
-        new("UnrealEngine", "UnrealEngine", "*.uproject がある (Unreal Engine)", s => s.Any(".uproject")),
-        new("CMake", "CMake", "CMakeLists.txt がある", s => s.Any("CMakeLists.txt")),
-        new("C++", "C++", "*.cpp / *.hpp がある", s => s.Any(".cpp", ".cc", ".cxx", ".hpp", ".hh")),
-        new("C", "C", "*.c がある", s => s.Any(".c") && !s.Any(".cpp", ".cc")),
-        new("Android", "Android", "AndroidManifest.xml がある", s => s.Any("AndroidManifest.xml")),
-        new("Swift", "Swift", "*.swift / Package.swift がある", s => s.Any(".swift", "Package.swift")),
-        new("Ruby", "Ruby", "Gemfile / *.rb がある", s => s.Any("Gemfile", ".rb")),
-        new("Dart", "Dart", "pubspec.yaml がある (Dart / Flutter)", s => s.Any("pubspec.yaml")),
-        new("Composer", "Composer", "composer.json がある (PHP)", s => s.Any("composer.json")),
-        new("Terraform", "Terraform", "*.tf がある", s => s.Any(".tf")),
-        new("Qt", "Qt", "*.pro / *.ui がある (Qt)", s => s.Any(".pro", ".ui")),
-        new("Delphi", "Delphi", "*.dpr / *.dproj がある", s => s.Any(".dpr", ".dproj")),
-        new("R", "R", "*.R / *.Rproj がある", s => s.Any(".R", ".Rproj")),
-        new("VisualStudioCode", "Global/VisualStudioCode", ".vscode フォルダがある", s => s.Dirs.Contains(".vscode")),
-        new("JetBrains", "Global/JetBrains", ".idea フォルダがある (JetBrains の IDE)", s => s.Dirs.Contains(".idea")),
+        new("VisualStudio", "VisualStudio", L("*.sln / *.csproj などがある (Visual Studio・.NET)"), s => s.Any(".sln", ".csproj", ".vbproj", ".fsproj", ".vcxproj", ".slnx")),
+        new("Node", "Node", L("package.json がある (Node.js)"), s => s.Any("package.json")),
+        new("Python", "Python", L("*.py / requirements.txt / pyproject.toml がある"), s => s.Any(".py", "requirements.txt", "pyproject.toml", "setup.py", "Pipfile")),
+        new("Maven", "Maven", L("pom.xml がある"), s => s.Any("pom.xml")),
+        new("Gradle", "Gradle", L("build.gradle がある"), s => s.Any("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts")),
+        new("Java", "Java", L("*.java がある"), s => s.Any(".java", "pom.xml", "build.gradle")),
+        new("Go", "Go", L("go.mod / *.go がある"), s => s.Any("go.mod", ".go")),
+        new("Rust", "Rust", L("Cargo.toml がある"), s => s.Any("Cargo.toml")),
+        new("Unity", "Unity", L("Assets と ProjectSettings フォルダがある (Unity)"), s => s.Dirs.Contains("Assets") && s.Dirs.Contains("ProjectSettings")),
+        new("UnrealEngine", "UnrealEngine", L("*.uproject がある (Unreal Engine)"), s => s.Any(".uproject")),
+        new("CMake", "CMake", L("CMakeLists.txt がある"), s => s.Any("CMakeLists.txt")),
+        new("C++", "C++", L("*.cpp / *.hpp がある"), s => s.Any(".cpp", ".cc", ".cxx", ".hpp", ".hh")),
+        new("C", "C", L("*.c がある"), s => s.Any(".c") && !s.Any(".cpp", ".cc")),
+        new("Android", "Android", L("AndroidManifest.xml がある"), s => s.Any("AndroidManifest.xml")),
+        new("Swift", "Swift", L("*.swift / Package.swift がある"), s => s.Any(".swift", "Package.swift")),
+        new("Ruby", "Ruby", L("Gemfile / *.rb がある"), s => s.Any("Gemfile", ".rb")),
+        new("Dart", "Dart", L("pubspec.yaml がある (Dart / Flutter)"), s => s.Any("pubspec.yaml")),
+        new("Composer", "Composer", L("composer.json がある (PHP)"), s => s.Any("composer.json")),
+        new("Terraform", "Terraform", L("*.tf がある"), s => s.Any(".tf")),
+        new("Qt", "Qt", L("*.pro / *.ui がある (Qt)"), s => s.Any(".pro", ".ui")),
+        new("Delphi", "Delphi", L("*.dpr / *.dproj がある"), s => s.Any(".dpr", ".dproj")),
+        new("R", "R", L("*.R / *.Rproj がある"), s => s.Any(".R", ".Rproj")),
+        new("VisualStudioCode", "Global/VisualStudioCode", L(".vscode フォルダがある"), s => s.Dirs.Contains(".vscode")),
+        new("JetBrains", "Global/JetBrains", L(".idea フォルダがある (JetBrains の IDE)"), s => s.Dirs.Contains(".idea")),
     };
 
     private static readonly HashSet<string> SkipDirs = new(StringComparer.OrdinalIgnoreCase)
@@ -111,7 +111,7 @@ public static class GitignoreTemplates
 
         var list = Rules.Where(r => r.Match(scan)).Select(r => new GitignoreSuggestion(r.Name, r.Path, r.Reason, true)).ToList();
         // Java は Maven / Gradle があればそちらに含まれるものが多いが、GitHub でも併用されるので両方を候補に残す
-        list.Add(new GitignoreSuggestion("Windows", "Global/Windows", "Windows が作るファイル (Thumbs.db, desktop.ini など)", true));
+        list.Add(new GitignoreSuggestion("Windows", "Global/Windows", L("Windows が作るファイル (Thumbs.db, desktop.ini など)"), true));
         return list;
     }
 
@@ -135,7 +135,7 @@ public static class GitignoreTemplates
         try { return await Http.GetStringAsync(url); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new InvalidOperationException($"テンプレート {path} を取得できませんでした ({ex.Message})。ネットワークを確認してください", ex);
+            throw new InvalidOperationException(L($"テンプレート {path} を取得できませんでした ({ex.Message})。ネットワークを確認してください"), ex);
         }
     }
 
@@ -143,7 +143,7 @@ public static class GitignoreTemplates
     public static string Compose(IEnumerable<(string Path, string Text)> parts)
     {
         var sb = new System.Text.StringBuilder();
-        sb.Append("# Edamichi で作成: ").Append(SourceUrl).Append(" のテンプレートを組み合わせています\n");
+        sb.Append(L("# Edamichi で作成: ")).Append(SourceUrl).Append(L(" のテンプレートを組み合わせています\n"));
         foreach (var (path, text) in parts)
         {
             sb.Append("\n# ==================== ").Append(path).Append(".gitignore ====================\n");

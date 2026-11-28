@@ -31,7 +31,7 @@ public static class MarkdownHtml
 
     /// <summary>Markdown の断片 1 つ (プレビュー用)。</summary>
     public static string Fragment(string? html, string? raw, bool dark) =>
-        Page("<div class=\"markdown-body solo\">" + Content(html, raw, "プレビューする内容がありません") + "</div>", dark);
+        Page("<div class=\"markdown-body solo\">" + Content(html, raw, L("プレビューする内容がありません")) + "</div>", dark);
 
     /// <summary>GitHub の会話タブのような並び (本文 → コメント)。</summary>
     public static string Timeline(IEnumerable<TimelineEntry> entries, bool dark, string? emptyComments)
@@ -46,17 +46,17 @@ public static class MarkdownHtml
             sb.Append("<div class=\"comment-header\">");
             if (review) sb.Append("<span class=\"review-icon\">").Append(e.ReviewKind switch { "ok" => "✓", "fail" => "±", _ => "💬" }).Append("</span>");
             sb.Append(AuthorLink(e.Author));
-            sb.Append("<span>").Append(Esc(e.Action ?? (e.IsBody ? "が作成" : "がコメント"))).Append("</span>");
+            sb.Append("<span>").Append(Esc(e.Action ?? (e.IsBody ? L("が作成") : L("がコメント")))).Append("</span>");
             sb.Append("<span class=\"time\" title=\"").Append(e.At.LocalDateTime.ToString("yyyy/MM/dd HH:mm")).Append("\">")
               .Append(Esc(RelativeTime.Format(e.At))).Append("</span>");
             sb.Append("<span class=\"spacer\"></span>");
             if (e.ReviewLabel != null) sb.Append("<span class=\"state state-").Append(e.ReviewKind).Append("\">").Append(Esc(e.ReviewLabel)).Append("</span>");
-            if (e.IsItemAuthor && !e.IsBody) sb.Append("<span class=\"badge\">作成者</span>");
-            if (e.EditCommand != null) sb.Append("<a class=\"edit\" href=\"edamichi:").Append(e.EditCommand).Append("\">編集</a>");
+            if (e.IsItemAuthor && !e.IsBody) sb.Append(L("<span class=\"badge\">作成者</span>"));
+            if (e.EditCommand != null) sb.Append("<a class=\"edit\" href=\"edamichi:").Append(e.EditCommand).Append(L("\">編集</a>"));
             sb.Append("</div>");
             // レビューは本文が空でも行コメントがあれば本文欄を出さない
             if (!review || !string.IsNullOrWhiteSpace(e.RawText) || e.Threads is not { Count: > 0 })
-                sb.Append("<div class=\"markdown-body\">").Append(Content(e.Html, e.RawText, review ? "(まとめのコメントなし)" : "説明はありません")).Append("</div>");
+                sb.Append("<div class=\"markdown-body\">").Append(Content(e.Html, e.RawText, review ? L("(まとめのコメントなし)") : L("説明はありません"))).Append("</div>");
             if (e.Threads is { Count: > 0 })
                 foreach (var t in e.Threads) AppendThread(sb, t);
             sb.Append("</div>");
@@ -69,9 +69,9 @@ public static class MarkdownHtml
     /// <summary>行コメントのスレッド: ファイル名と行、差分の抜粋 (最後の 4 行)、コメントと返信。</summary>
     private static void AppendThread(StringBuilder sb, ReviewThreadView t)
     {
-        sb.Append("<div class=\"thread\"><div class=\"thread-file\"><a href=\"edamichi:goto:").Append(t.RootId).Append("\" title=\"変更ファイルで開く\">")
+        sb.Append("<div class=\"thread\"><div class=\"thread-file\"><a href=\"edamichi:goto:").Append(t.RootId).Append(L("\" title=\"変更ファイルで開く\">"))
           .Append(Esc(t.Path)).Append("</a><span class=\"line\">").Append(Esc(t.LineText)).Append("</span>");
-        if (t.Outdated) sb.Append("<span class=\"badge\">古い差分</span>");
+        if (t.Outdated) sb.Append(L("<span class=\"badge\">古い差分</span>"));
         sb.Append("</div>");
         if (!string.IsNullOrEmpty(t.DiffHunk))
         {
@@ -91,7 +91,7 @@ public static class MarkdownHtml
               .Append(Esc(RelativeTime.Format(c.At))).Append("</span></div>")
               .Append("<div class=\"markdown-body\">").Append(Content(c.Html, c.RawText, "")).Append("</div></div>");
         }
-        sb.Append("<div class=\"thread-actions\"><a href=\"edamichi:reply:").Append(t.RootId).Append("\">返信する</a></div></div>");
+        sb.Append("<div class=\"thread-actions\"><a href=\"edamichi:reply:").Append(t.RootId).Append(L("\">返信する</a></div></div>"));
     }
 
     private static string Content(string? html, string? raw, string empty)
@@ -103,7 +103,7 @@ public static class MarkdownHtml
 
     /// <summary>アカウント名: クリックするとその人が作成したものを検索する (edamichi:author:名前)。</summary>
     private static string AuthorLink(string login) => login.Length == 0 ? "" :
-        $"<a class=\"author\" href=\"edamichi:author:{Uri.EscapeDataString(login)}\" title=\"{Esc(login)} が作成したものを検索\">{Esc(login)}</a>";
+        L($"<a class=\"author\" href=\"edamichi:author:{Uri.EscapeDataString(login)}\" title=\"{Esc(login)} が作成したものを検索\">{Esc(login)}</a>");
 
     private static string Esc(string s) => WebUtility.HtmlEncode(s);
 

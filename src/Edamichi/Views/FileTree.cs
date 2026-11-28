@@ -21,7 +21,7 @@ public sealed class FolderRow
     public string Key => List + ":" + Path;
     public string Chevron => IsExpanded ? "" : "";
     public string CountText => Files.Count.ToString();
-    public string ToolTip => $"{Path}/  ({Files.Count} ファイル)\nクリックで選ぶとフォルダの中のファイルをまとめて操作、▸ で開く / 閉じる";
+    public string ToolTip => L($"{Path}/  ({Files.Count} ファイル)\nクリックで選ぶとフォルダの中のファイルをまとめて操作、▸ で開く / 閉じる");
 }
 
 /// <summary>

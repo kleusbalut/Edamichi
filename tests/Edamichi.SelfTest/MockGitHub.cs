@@ -12,6 +12,10 @@ using System.Text.RegularExpressions;
 public sealed class MockGitHub
 {
     private readonly HttpListener _listener = new();
+    /// <summary>true: 中身 (PR・Issue・コメント・通知・テンプレート) を英語にする (README.en.md のスクリーンショット用。--serve-mock 番号 --english)。</summary>
+    public static bool English { get; set; }
+    private static string E(string ja, string en) => English ? en : ja;
+
     private readonly string _base;
     private readonly List<JsonObject> _items = new();
     private readonly Dictionary<int, List<JsonObject>> _comments = new();
@@ -20,7 +24,7 @@ public sealed class MockGitHub
     /// <summary>リポジトリのファイル (contents API 用。Issue テンプレート)。</summary>
     public Dictionary<string, string> RepoFiles { get; } = new()
     {
-        [".github/ISSUE_TEMPLATE/bug_report.yml"] = """
+        [".github/ISSUE_TEMPLATE/bug_report.yml"] = E("""
             name: バグ報告
             description: 不具合を報告します。再現手順を書いてください
             title: "[Bug]: "
@@ -72,8 +76,60 @@ public sealed class MockGitHub
                     - label: 同じ内容の Issue がないか検索しました
                       required: true
                     - label: 最新版でも起きることを確認しました
-            """,
-        [".github/ISSUE_TEMPLATE/feature_request.md"] = """
+            """, """
+            name: Bug report
+            description: Report a problem. Please include steps to reproduce
+            title: "[Bug]: "
+            labels: ["bug", "triage"]
+            assignees:
+              - you-dev
+            body:
+              - type: markdown
+                attributes:
+                  value: |
+                    Thanks for the report. **Steps to reproduce** help us fix it faster.
+              - type: input
+                id: version
+                attributes:
+                  label: Version
+                  description: Shown at the bottom of the Settings screen
+                  placeholder: e.g. 1.4.2
+                validations:
+                  required: true
+              - type: textarea
+                id: steps
+                attributes:
+                  label: Steps to reproduce
+                  value: |
+                    1.
+                    2.
+                validations:
+                  required: true
+              - type: dropdown
+                id: os
+                attributes:
+                  label: OS
+                  options:
+                    - Windows 11
+                    - Windows 10
+                    - macOS
+                  default: 0
+              - type: textarea
+                id: logs
+                attributes:
+                  label: Logs
+                  description: Paste any error output
+                  render: shell
+              - type: checkboxes
+                id: terms
+                attributes:
+                  label: Checks
+                  options:
+                    - label: I searched for existing issues about this
+                      required: true
+                    - label: I confirmed it also happens in the latest version
+            """),
+        [".github/ISSUE_TEMPLATE/feature_request.md"] = E("""
             ---
             name: 機能の要望
             about: 新しい機能や改善の提案
@@ -87,14 +143,34 @@ public sealed class MockGitHub
             ## 提案
 
             ## 代わりの方法
-            """,
-        [".github/ISSUE_TEMPLATE/config.yml"] = """
+            """, """
+            ---
+            name: Feature request
+            about: Suggest a new feature or improvement
+            title: "[Request] "
+            labels: enhancement
+            assignees: ''
+            ---
+
+            ## Problem
+
+            ## Proposal
+
+            ## Alternatives
+            """),
+        [".github/ISSUE_TEMPLATE/config.yml"] = E("""
             blank_issues_enabled: true
             contact_links:
               - name: 使い方の質問 (Discussions)
                 url: https://github.com/sample-org/sample-app/discussions
                 about: 使い方の質問はこちらへ。Issue はバグと要望のみです
-            """,
+            """, """
+            blank_issues_enabled: true
+            contact_links:
+              - name: Usage questions (Discussions)
+                url: https://github.com/sample-org/sample-app/discussions
+                about: Ask usage questions here. Issues are for bugs and requests only
+            """),
     };
     private readonly Dictionary<int, List<JsonObject>> _reviewComments = new();
     private long _reviewId = 5000;
@@ -168,26 +244,26 @@ public sealed class MockGitHub
         var app = $"{Owner}/{Name}";
         _notifs[Me] = new()
         {
-            Notif("3001", true, "mention", 0.2, app, 12, true, "ログイン画面にバリデーションを追加", "hanako",
-                "@you-dev 送信前チェックの件、メールアドレスが空のときのメッセージもこの PR で直しますか？"),
-            Notif("3002", true, "author", 1.3, app, 7, false, "CSV エクスポートの文字コードを選べるようにする", "taro",
-                "Shift_JIS と UTF-8 (BOM 付き) の 2 つを選べれば十分そうです。"),
-            Notif("3003", true, "comment", 3.5, app, 10, false, "パスワードに記号を含めるとログインできない", "hanako",
-                "再現しました。`#` だけでなく `&` でも起きます。"),
-            Notif("3004", true, "review_requested", 6, "sample-org/sample-api", 31, true, "API のレート制限の値を見直す", "jiro",
-                "設定値をまとめて見直しました。レビューをお願いします。"),
-            Notif("3008", true, "mention", 7, app, 3, false, "リリースの進め方について", "taro", "@you-dev 意見をください", type: "Discussion"),
-            Notif("3005", false, "author", 20, app, 9, true, "設定画面のレイアウト調整 (WIP)", "jiro",
-                "スクリーンショットを見ました。余白はこれで良さそうです 👍"),
-            Notif("3007", false, "comment", 26, app, 11, true, "README にセットアップ手順を追記", "taro", "マージしました。ありがとうございます！"),
-            Notif("3006", false, "mention", 50, "sample-org/docs", 5, false, "社内向けのセットアップ手順を更新する", "taro",
-                "@you-dev Windows の手順の確認をお願いできますか"),
+            Notif("3001", true, "mention", 0.2, app, 12, true, E("ログイン画面にバリデーションを追加", "Add validation to the login screen"), "hanako",
+                E("@you-dev 送信前チェックの件、メールアドレスが空のときのメッセージもこの PR で直しますか？", "@you-dev About the pre-submit check — will this PR also fix the message for an empty email address?")),
+            Notif("3002", true, "author", 1.3, app, 7, false, E("CSV エクスポートの文字コードを選べるようにする", "Allow choosing the encoding for CSV export"), "taro",
+                E("Shift_JIS と UTF-8 (BOM 付き) の 2 つを選べれば十分そうです。", "Choosing between Shift_JIS and UTF-8 (with BOM) should be enough.")),
+            Notif("3003", true, "comment", 3.5, app, 10, false, E("パスワードに記号を含めるとログインできない", "Can't log in when the password contains symbols"), "hanako",
+                E("再現しました。`#` だけでなく `&` でも起きます。", "Reproduced. It happens with `&` too, not just `#`.")),
+            Notif("3004", true, "review_requested", 6, "sample-org/sample-api", 31, true, E("API のレート制限の値を見直す", "Review the API rate limit values"), "jiro",
+                E("設定値をまとめて見直しました。レビューをお願いします。", "I reviewed all the settings together. Please take a look.")),
+            Notif("3008", true, "mention", 7, app, 3, false, E("リリースの進め方について", "How we run releases"), "taro", E("@you-dev 意見をください", "@you-dev I'd like your opinion"), type: "Discussion"),
+            Notif("3005", false, "author", 20, app, 9, true, E("設定画面のレイアウト調整 (WIP)", "Adjust the settings screen layout (WIP)"), "jiro",
+                E("スクリーンショットを見ました。余白はこれで良さそうです 👍", "Saw the screenshots. The spacing looks good now 👍")),
+            Notif("3007", false, "comment", 26, app, 11, true, E("README にセットアップ手順を追記", "Add setup steps to README"), "taro", E("マージしました。ありがとうございます！", "Merged. Thank you!")),
+            Notif("3006", false, "mention", 50, "sample-org/docs", 5, false, E("社内向けのセットアップ手順を更新する", "Update the internal setup guide"), "taro",
+                E("@you-dev Windows の手順の確認をお願いできますか", "@you-dev Could you check the Windows steps?")),
         };
         _notifs["you-work"] = new()
         {
-            Notif("4001", true, "review_requested", 0.8, "sample-org/infra", 4, true, "CI のキャッシュを有効にする", "yamada",
-                "ビルド時間が半分になりました。確認お願いします。"),
-            Notif("4002", false, "mention", 30, "sample-org/infra", 2, false, "ステージング環境の証明書の更新", "yamada", "@you-work 期限は来月末です"),
+            Notif("4001", true, "review_requested", 0.8, "sample-org/infra", 4, true, E("CI のキャッシュを有効にする", "Enable caching in CI"), "yamada",
+                E("ビルド時間が半分になりました。確認お願いします。", "Build time is cut in half. Please check.")),
+            Notif("4002", false, "mention", 30, "sample-org/infra", 2, false, E("ステージング環境の証明書の更新", "Renew the staging certificate"), "yamada", E("@you-work 期限は来月末です", "@you-work It expires at the end of next month")),
         };
         foreach (var k in _notifs.Keys) _notifModified[k] = DateTime.UtcNow.AddMinutes(-5);
     }
@@ -318,35 +394,35 @@ public sealed class MockGitHub
 
     private void Seed()
     {
-        _items.Add(Item(12, "ログイン画面にバリデーションを追加", "hanako", "open", 2,
-            "## 変更内容\n- メールアドレスの形式チェックを追加\n- 未入力時のエラーメッセージを表示 (#10 の対応の一部)\n\n" +
-            "## 確認方法\n1. ログイン画面を開く\n2. 空のまま送信してエラーが出ることを確認\n\n" +
-            "| 入力 | 期待する表示 |\n| --- | --- |\n| 空 | `パスワードを入力してください` |\n| a@b | ログインできる |\n\n" +
+        _items.Add(Item(12, E("ログイン画面にバリデーションを追加", "Add validation to the login screen"), "hanako", "open", 2,
+            E("## 変更内容\n- メールアドレスの形式チェックを追加\n- 未入力時のエラーメッセージを表示 (#10 の対応の一部)\n\n", "## Changes\n- Validate the email address format\n- Show an error message for empty fields (part of #10)\n\n") +
+            E("## 確認方法\n1. ログイン画面を開く\n2. 空のまま送信してエラーが出ることを確認\n\n", "## How to test\n1. Open the login screen\n2. Submit it empty and check that an error appears\n\n") +
+            E("| 入力 | 期待する表示 |\n| --- | --- |\n| 空 | `パスワードを入力してください` |\n| a@b | ログインできる |\n\n", "| Input | Expected |\n| --- | --- |\n| empty | `Please enter your password` |\n| a@b | can log in |\n\n") +
             "```csharp\npublic bool CanSubmit => IsValidEmail(Email) && Password.Length > 0;\n```\n\n" +
-            "### チェックリスト\n- [x] 単体テストを追加\n- [ ] 画面のスクリーンショットを添付\n\n@taro レビューお願いします。",
+            E("### チェックリスト\n- [x] 単体テストを追加\n- [ ] 画面のスクリーンショットを添付\n\n@taro レビューお願いします。", "### Checklist\n- [x] Add unit tests\n- [ ] Attach a screenshot\n\n@taro please review."),
             new[] { "enhancement" }, pull: true, head: "feature/login-validation", @base: "main", comments: 2));
-        _items.Add(Item(11, "README にセットアップ手順を追記", "taro", "closed", 26, "セットアップ手順を追記しました。", new[] { "docs" },
+        _items.Add(Item(11, E("README にセットアップ手順を追記", "Add setup steps to README"), "taro", "closed", 26, E("セットアップ手順を追記しました。", "Added the setup steps."), new[] { "docs" },
             pull: true, head: "docs/setup", @base: "main", merged: true));
-        _items.Add(Item(9, "設定画面のレイアウト調整 (WIP)", "you-dev", "open", 50, "まだ作業中です。", Array.Empty<string>(),
+        _items.Add(Item(9, E("設定画面のレイアウト調整 (WIP)", "Adjust the settings screen layout (WIP)"), "you-dev", "open", 50, E("まだ作業中です。", "Still in progress."), Array.Empty<string>(),
             pull: true, head: "feature/settings-layout", @base: "main", draft: true));
-        _items.Add(Item(10, "パスワードに記号を含めるとログインできない", "hanako", "open", 5,
-            "### 再現手順\n1. パスワードに `#` を含むアカウントでログイン\n2. 「認証に失敗しました」と表示される\n\n### 期待する動作\nログインできること",
+        _items.Add(Item(10, E("パスワードに記号を含めるとログインできない", "Can't log in when the password contains symbols"), "hanako", "open", 5,
+            E("### 再現手順\n1. パスワードに `#` を含むアカウントでログイン\n2. 「認証に失敗しました」と表示される\n\n### 期待する動作\nログインできること", "### Steps to reproduce\n1. Log in with an account whose password contains `#`\n2. \"Authentication failed\" is shown\n\n### Expected behavior\nYou can log in"),
             new[] { "bug" }, comments: 1));
-        _items.Add(Item(8, "ダークテーマのコントラストを改善したい", "taro", "closed", 80, "一部の文字が読みにくいです。", new[] { "enhancement" }));
-        _items.Add(Item(7, "CSV エクスポートの文字コードを選べるようにする", "you-dev", "open", 120, "Shift_JIS で出力したいという要望があります。", new[] { "enhancement", "question" }));
+        _items.Add(Item(8, E("ダークテーマのコントラストを改善したい", "Improve dark theme contrast"), "taro", "closed", 80, E("一部の文字が読みにくいです。", "Some text is hard to read."), new[] { "enhancement" }));
+        _items.Add(Item(7, E("CSV エクスポートの文字コードを選べるようにする", "Allow choosing the encoding for CSV export"), "you-dev", "open", 120, E("Shift_JIS で出力したいという要望があります。", "We've had requests to export as Shift_JIS."), new[] { "enhancement", "question" }));
 
         _items.First(i => (int)i["number"]! == 12)["requested_reviewers"] = new JsonArray(new JsonObject { ["login"] = Me });
         _items.First(i => (int)i["number"]! == 12)["mergeable_state"] = "unstable";   // CI のチェックが 1 件失敗している
 
         // 古い Issue をたくさん (一覧のスクロールでの続きの読み込み・検索の確認用)。番号は 100 から、#7 より古い
-        string[] areas = { "ログイン", "CSV 出力", "設定画面", "通知", "印刷", "検索", "ヘルプ", "インストーラー" };
-        string[] kinds = { "で文字化けする", "が遅い", "の表示が崩れる", "にショートカットがほしい", "でエラーになる" };
+        string[] areas = { E("ログイン", "Login"), E("CSV 出力", "CSV export"), E("設定画面", "Settings screen"), E("通知", "Notifications"), E("印刷", "Printing"), E("検索", "Search"), E("ヘルプ", "Help"), E("インストーラー", "Installer") };
+        string[] kinds = { E("で文字化けする", " shows garbled text"), E("が遅い", " is slow"), E("の表示が崩れる", " layout is broken"), E("にショートカットがほしい", " needs a shortcut"), E("でエラーになる", " shows an error") };
         for (int k = 0; k < 120; k++)
         {
             int n = 100 + k;
             var it = Item(n, $"{areas[k % areas.Length]}{kinds[k % kinds.Length]} ({n})", k % 3 == 0 ? "jiro" : "taro",
                 k % 4 == 3 ? "closed" : "open", 150 + (119 - k) * 6,
-                k == 37 ? "Windows のロケールが英語のときだけ発生します。古い帳票レイアウトが原因です。" : "以前から報告されている件です。",
+                k == 37 ? E("Windows のロケールが英語のときだけ発生します。古い帳票レイアウトが原因です。", "Only happens when the Windows locale is English. Caused by the old report layout.") : E("以前から報告されている件です。", "This has been reported before."),
                 new[] { k % 2 == 0 ? "bug" : "enhancement" });
             it["created_at"] = Ago(150 + (119 - k) * 6 + 30);
             _items.Add(it);
@@ -355,10 +431,10 @@ public sealed class MockGitHub
 
         _comments[12] = new()
         {
-            Comment(12, "taro", 1.5, "未入力チェックは送信前にも必要だと思います。"),
-            Comment(12, Me, 1, "送信前のチェックも追加しました。確認お願いします。\n\n- [x] 送信前チェック\n- [x] **エラーメッセージ**の文言を統一"),
+            Comment(12, "taro", 1.5, E("未入力チェックは送信前にも必要だと思います。", "I think the empty check is needed before submitting too.")),
+            Comment(12, Me, 1, E("送信前のチェックも追加しました。確認お願いします。\n\n- [x] 送信前チェック\n- [x] **エラーメッセージ**の文言を統一", "I added the pre-submit check as well. Please take a look.\n\n- [x] Pre-submit check\n- [x] Consistent **error message** wording")),
         };
-        _comments[10] = new() { Comment(10, "taro", 4, "URL エンコードの漏れが原因のようです。") };
+        _comments[10] = new() { Comment(10, "taro", 4, E("URL エンコードの漏れが原因のようです。", "Looks like a missing URL encoding.")) };
 
         _files[12] = new JsonArray(
             new JsonObject
@@ -369,16 +445,16 @@ public sealed class MockGitHub
             new JsonObject
             {
                 ["filename"] = "src/Login/Messages.ja.json", ["status"] = "added", ["additions"] = 12, ["deletions"] = 0,
-                ["patch"] = "@@ -0,0 +1,4 @@\n+{\n+  \"email.invalid\": \"メールアドレスの形式が正しくありません\",\n+  \"password.empty\": \"パスワードを入力してください\"\n+}\n",
+                ["patch"] = E("@@ -0,0 +1,4 @@\n+{\n+  \"email.invalid\": \"メールアドレスの形式が正しくありません\",\n+  \"password.empty\": \"パスワードを入力してください\"\n+}\n", "@@ -0,0 +1,4 @@\n+{\n+  \"email.invalid\": \"The email address is not valid\",\n+  \"password.empty\": \"Please enter your password\"\n+}\n"),
             });
 
         // PR #12 のレビュー: taro が変更を要求 (行コメント + 作成者の返信)、jiro が承認
-        var r1 = Review(12, "taro", "CHANGES_REQUESTED", 1.2, "入力チェックの方向性は良いと思います。1 点だけ確認させてください。");
+        var r1 = Review(12, "taro", "CHANGES_REQUESTED", 1.2, E("入力チェックの方向性は良いと思います。1 点だけ確認させてください。", "The direction of the input checks looks good. Just one thing to confirm."));
         var root = ReviewComment(12, (long)r1["id"]!, "taro", 1.2, "src/Login/LoginForm.cs", 16, "RIGHT",
-            "この正規表現だと `a@b` のようなアドレスも通ります。ドメインに `.` を必須にしませんか？");
+            E("この正規表現だと `a@b` のようなアドレスも通ります。ドメインに `.` を必須にしませんか？", "This regex also accepts addresses like `a@b`. Shall we require a `.` in the domain?"));
         ReviewComment(12, (long)Review(12, "hanako", "COMMENTED", 1.1, "")["id"]!, "hanako", 1.1, "src/Login/LoginForm.cs", 16, "RIGHT",
-            "社内アカウントに `user@host` 形式があるため、意図的にゆるくしています。", inReplyTo: (long)root["id"]!);
-        Review(12, "jiro", "APPROVED", 0.8, "LGTM 👍 テストも確認しました。");
+            E("社内アカウントに `user@host` 形式があるため、意図的にゆるくしています。", "Internal accounts use the `user@host` form, so it is loose on purpose."), inReplyTo: (long)root["id"]!);
+        Review(12, "jiro", "APPROVED", 0.8, E("LGTM 👍 テストも確認しました。", "LGTM 👍 Checked the tests too."));
     }
 
     private JsonObject Review(int n, string user, string state, double hoursAgo, string body)
@@ -563,7 +639,7 @@ public sealed class MockGitHub
             if (m.Groups[1].Value == "head012")
                 statuses.Add(new JsonObject
                 {
-                    ["context"] = "ci/legacy-check", ["state"] = "success", ["description"] = "社内 CI: すべて合格",
+                    ["context"] = "ci/legacy-check", ["state"] = "success", ["description"] = E("社内 CI: すべて合格", "Internal CI: all passed"),
                     ["target_url"] = "https://ci.example.com/build/42",
                     ["created_at"] = Ago(0.6), ["updated_at"] = Ago(0.5),
                 });

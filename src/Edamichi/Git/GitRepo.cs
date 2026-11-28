@@ -802,9 +802,9 @@ public sealed class GitRepo
         DivergenceAnalyzer.AnalyzeAsync(Root, local, upstream, remote);
 
     /// <summary>スタッシュ一覧で「退避」を見分ける目印。</summary>
-    public const string BackupPrefix = "Edamichi 退避:";
-    /// <summary>旧名のときに作った退避の目印 (今も退避として扱う)。</summary>
-    public const string LegacyBackupPrefix = "Sprig 退避:";
+    public static string BackupPrefix => L("Edamichi 退避:");
+    /// <summary>退避として扱う目印 (日本語・英語の表示で作ったもの、旧名のときのもの)。</summary>
+    public static readonly string[] AllBackupPrefixes = { "Edamichi 退避:", "Edamichi backup:", "Sprig 退避:" };
 
     /// <summary>
     /// ブランチの先端を「Edamichi 退避」としてスタッシュに記録する (ブランチは増やさない・作業ツリーには触れない)。

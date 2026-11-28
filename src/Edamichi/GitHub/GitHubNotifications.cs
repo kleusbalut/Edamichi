@@ -53,14 +53,14 @@ public sealed class GhNotification
 
     public static string ReasonLabel(string reason) => reason switch
     {
-        "author" => "あなたが作成",
-        "comment" => "コメントした",
-        "mention" => "メンション",
-        "team_mention" => "チームへのメンション",
-        "review_requested" => "レビュー依頼",
-        "assign" => "担当",
-        "state_change" => "状態を変更した",
-        "manual" or "subscribed" => "購読中",
+        "author" => L("あなたが作成"),
+        "comment" => L("コメントした"),
+        "mention" => L("メンション"),
+        "team_mention" => L("チームへのメンション"),
+        "review_requested" => L("レビュー依頼"),
+        "assign" => L("担当"),
+        "state_change" => L("状態を変更した"),
+        "manual" or "subscribed" => L("購読中"),
         "ci_activity" => "CI",
         _ => reason,
     };
@@ -189,15 +189,15 @@ public sealed class GitHubNotificationClient
     private async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage req)
     {
         try { return await _http.SendAsync(req); }
-        catch (HttpRequestException ex) { throw new GitHubException($"{Host} に接続できません", null, ex.Message); }
-        catch (TaskCanceledException) { throw new GitHubException($"{Host} からの応答がありません (タイムアウト)"); }
+        catch (HttpRequestException ex) { throw new GitHubException(L($"{Host} に接続できません"), null, ex.Message); }
+        catch (TaskCanceledException) { throw new GitHubException(L($"{Host} からの応答がありません (タイムアウト)")); }
     }
 
     private GitHubException Error(HttpStatusCode status, string body) => (int)status switch
     {
-        401 => new GitHubException($"{User} の認証に失敗しました。アカウントの管理からログインし直してください", status, body),
-        403 or 404 => new GitHubException($"{User} の通知を読む権限がありません (トークンに notifications または repo の権限が必要です)", status, body),
-        _ => new GitHubException($"{User} の通知を取得できませんでした ({(int)status})", status, body),
+        401 => new GitHubException(L($"{User} の認証に失敗しました。アカウントの管理からログインし直してください"), status, body),
+        403 or 404 => new GitHubException(L($"{User} の通知を読む権限がありません (トークンに notifications または repo の権限が必要です)"), status, body),
+        _ => new GitHubException(L($"{User} の通知を取得できませんでした ({(int)status})"), status, body),
     };
 }
 

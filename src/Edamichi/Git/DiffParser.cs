@@ -44,7 +44,7 @@ public sealed class DiffNote
     /// <summary>呼び出し側が使う識別情報 (返信・編集の対象など)。</summary>
     public object? Tag { get; init; }
 
-    public string Header => IsPending ? "未送信 (レビューの送信時に送られます)"
+    public string Header => IsPending ? L("未送信 (レビューの送信時に送られます)")
         : At is { } t ? Views.RelativeTime.Format(t) : "";
     public System.Windows.Thickness Indent => new(IsReply ? 18 : 0, 0, 0, 0);
 }
@@ -206,7 +206,7 @@ public static class DiffParser
                 if (StartsWith(raw, "Binary files") || StartsWith(raw, "GIT binary patch"))
                 {
                     cur.IsBinary = true;
-                    cur.Lines.Add(new DiffLine { Kind = DiffLineKind.Info, Text = "バイナリファイルのため差分は表示できません" });
+                    cur.Lines.Add(new DiffLine { Kind = DiffLineKind.Info, Text = L("バイナリファイルのため差分は表示できません") });
                 }
                 else if (StartsWith(raw, "new file mode"))
                 {
@@ -228,7 +228,7 @@ public static class DiffParser
                     cur.Lines.Add(new DiffLine { Kind = DiffLineKind.Delete, OldNo = oldNo++, Text = body, HunkIndex = hunk.Index, RawIndex = hunk.Raw.Count - 1 });
                     break;
                 case '\\':
-                    cur.Lines.Add(new DiffLine { Kind = DiffLineKind.Info, Text = "(ファイル末尾に改行なし)", HunkIndex = hunk.Index, RawIndex = hunk.Raw.Count - 1 });
+                    cur.Lines.Add(new DiffLine { Kind = DiffLineKind.Info, Text = L("(ファイル末尾に改行なし)"), HunkIndex = hunk.Index, RawIndex = hunk.Raw.Count - 1 });
                     break;
                 default:
                     cur.Lines.Add(new DiffLine { Kind = DiffLineKind.Context, OldNo = oldNo++, NewNo = newNo++, Text = body, HunkIndex = hunk.Index, RawIndex = hunk.Raw.Count - 1 });
@@ -240,9 +240,9 @@ public static class DiffParser
         {
             if (f.Lines.Count == 0 && f.Header.Count > 0)
             {
-                var info = f.Header.Any(h => StartsWith(h, "rename from")) ? "名前の変更のみ (内容の変更なし)"
-                         : f.Header.Any(h => StartsWith(h, "old mode")) ? "ファイルモードの変更のみ"
-                         : "内容の変更なし";
+                var info = f.Header.Any(h => StartsWith(h, "rename from")) ? L("名前の変更のみ (内容の変更なし)")
+                         : f.Header.Any(h => StartsWith(h, "old mode")) ? L("ファイルモードの変更のみ")
+                         : L("内容の変更なし");
                 f.Lines.Add(new DiffLine { Kind = DiffLineKind.Info, Text = info });
             }
         }

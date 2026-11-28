@@ -42,14 +42,14 @@
                     <WrapPanel>
                         <TextBlock Text="{Binding Text}" FontFamily="{StaticResource UiFont}" FontWeight="SemiBold" FontSize="12"
                                    VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{StaticResource St.Conflict}"/>
-                        <Button Style="{StaticResource SmallButton}" Content="自分を使う" Tag="ours" Click="OnBlockButton"
+                        <Button Style="{StaticResource SmallButton}" Content="{l:T '自分を使う'}" Tag="ours" Click="OnBlockButton"
                                 ToolTip="{Binding OursTip}"/>
-                        <Button Style="{StaticResource SmallButton}" Content="相手を使う" Tag="theirs" Click="OnBlockButton"
+                        <Button Style="{StaticResource SmallButton}" Content="{l:T '相手を使う'}" Tag="theirs" Click="OnBlockButton"
                                 ToolTip="{Binding TheirsTip}"/>
-                        <Button Style="{StaticResource SmallButton}" Content="両方 (自分 → 相手)" Tag="both1" Click="OnBlockButton"
-                                ToolTip="自分の内容のあとに相手の内容を続けて、両方を残します"/>
-                        <Button Style="{StaticResource SmallButton}" Content="両方 (相手 → 自分)" Tag="both2" Click="OnBlockButton"
-                                ToolTip="相手の内容のあとに自分の内容を続けて、両方を残します"/>
+                        <Button Style="{StaticResource SmallButton}" Content="{l:T '両方 (自分 → 相手)'}" Tag="both1" Click="OnBlockButton"
+                                ToolTip="{l:T '自分の内容のあとに相手の内容を続けて、両方を残します'}"/>
+                        <Button Style="{StaticResource SmallButton}" Content="{l:T '両方 (相手 → 自分)'}" Tag="both2" Click="OnBlockButton"
+                                ToolTip="{l:T '相手の内容のあとに自分の内容を続けて、両方を残します'}"/>
                     </WrapPanel>
                 </Border>
             </Grid>
@@ -110,14 +110,14 @@
                     <Button x:Name="ResolvedBtn" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{l:T '解決済みにする (ステージ)'}"
                             Click="OnMarkResolved" ToolTip="{l:Tip ステージ, Extra='このファイルのコンフリクトを解決済みとして記録します'}"/>
                     <WrapPanel x:Name="WholeButtons">
-                        <Button x:Name="AllOursBtn" Style="{StaticResource SmallButton}" Content="ファイル全体を自分の内容に" Click="OnAllOurs"/>
-                        <Button x:Name="AllTheirsBtn" Style="{StaticResource SmallButton}" Content="ファイル全体を相手の内容に" Click="OnAllTheirs"/>
-                        <Button Style="{StaticResource SmallButton}" Content="エディタで開く" Click="OnOpenEditor"
-                                ToolTip="ファイルを既定のアプリで開いて直接編集します。保存すると自動で表示が更新されます"/>
+                        <Button x:Name="AllOursBtn" Style="{StaticResource SmallButton}" Content="{l:T 'ファイル全体を自分の内容に'}" Click="OnAllOurs"/>
+                        <Button x:Name="AllTheirsBtn" Style="{StaticResource SmallButton}" Content="{l:T 'ファイル全体を相手の内容に'}" Click="OnAllTheirs"/>
+                        <Button Style="{StaticResource SmallButton}" Content="{l:T 'エディタで開く'}" Click="OnOpenEditor"
+                                ToolTip="{l:T 'ファイルを既定のアプリで開いて直接編集します。保存すると自動で表示が更新されます'}"/>
                     </WrapPanel>
                     <WrapPanel x:Name="DeleteButtons" Visibility="Collapsed">
-                        <Button Style="{StaticResource SmallButton}" Content="ファイルを残す" Click="OnKeepFile"/>
-                        <Button Style="{StaticResource SmallButton}" Content="ファイルを削除" Click="OnDeleteFile"/>
+                        <Button Style="{StaticResource SmallButton}" Content="{l:T 'ファイルを残す'}" Click="OnKeepFile"/>
+                        <Button Style="{StaticResource SmallButton}" Content="{l:T 'ファイルを削除'}" Click="OnDeleteFile"/>
                     </WrapPanel>
                 </DockPanel>
             </StackPanel>

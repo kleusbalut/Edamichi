@@ -89,9 +89,9 @@ public sealed record GhSort(string Key, bool Desc)
     public static readonly GhSort Default = new("updated", true);
     public static readonly IReadOnlyList<GhSortOption> Options = new GhSortOption[]
     {
-        new("updated-desc", "更新が新しい順"), new("updated-asc", "更新が古い順"),
-        new("created-desc", "作成が新しい順"), new("created-asc", "作成が古い順"),
-        new("number-desc", "番号の大きい順"), new("number-asc", "番号の小さい順"),
+        new("updated-desc", L("更新が新しい順")), new("updated-asc", L("更新が古い順")),
+        new("created-desc", L("作成が新しい順")), new("created-asc", L("作成が古い順")),
+        new("number-desc", L("番号の大きい順")), new("number-asc", L("番号の小さい順")),
     };
 
     public static GhSort Parse(string? id)
@@ -159,21 +159,21 @@ public sealed class GhItem
     [JsonIgnore] public string StateKey => IsMerged ? "merged" : State == "closed" ? "closed" : Draft ? "draft" : "open";
     [JsonIgnore] public string StateText => StateKey switch
     {
-        "merged" => "マージ済み",
-        "closed" => "クローズ",
-        "draft" => "下書き",
-        _ => "オープン",
+        "merged" => L("マージ済み"),
+        "closed" => L("クローズ"),
+        "draft" => L("下書き"),
+        _ => L("オープン"),
     };
     /// <summary>一覧で強調する日時 (並び順に合わせる: created / updated)。</summary>
     [JsonIgnore] public string SortKey { get; set; } = "updated";
     /// <summary>このプルリクエストに残っている未送信の行コメント数 (Edamichi に保存されている分)。</summary>
     [JsonIgnore] public int Drafts { get; set; }
     [JsonIgnore] public string Meta => (SortKey == "created"
-        ? $"{User?.Login} ・ {CreatedAt.LocalDateTime:yyyy/MM/dd HH:mm} に作成 ・ {RelativeTime.Format(UpdatedAt)}に更新" + (Comments > 0 ? $" ・ 💬 {Comments}" : "")
-        : $"{User?.Login} ・ {RelativeTime.Format(UpdatedAt)}に更新 ・ {CreatedAt.LocalDateTime:yyyy/MM/dd} 作成" + (Comments > 0 ? $" ・ 💬 {Comments}" : ""))
-        + (Drafts > 0 ? $" ・ 📝 未送信 {Drafts}" : "");
-    [JsonIgnore] public string DatesTip => $"作成: {CreatedAt.LocalDateTime:yyyy/MM/dd HH:mm}\n更新: {UpdatedAt.LocalDateTime:yyyy/MM/dd HH:mm}" +
-                                            (ClosedAt is { } c ? $"\nクローズ: {c.LocalDateTime:yyyy/MM/dd HH:mm}" : "");
+        ? L($"{User?.Login} ・ {CreatedAt.LocalDateTime:yyyy/MM/dd HH:mm} に作成 ・ {RelativeTime.Format(UpdatedAt)}に更新") + (Comments > 0 ? L($" ・ 💬 {Comments}") : "")
+        : L($"{User?.Login} ・ {RelativeTime.Format(UpdatedAt)}に更新 ・ {CreatedAt.LocalDateTime:yyyy/MM/dd} 作成") + (Comments > 0 ? L($" ・ 💬 {Comments}") : ""))
+        + (Drafts > 0 ? L($" ・ 📝 未送信 {Drafts}") : "");
+    [JsonIgnore] public string DatesTip => L($"作成: {CreatedAt.LocalDateTime:yyyy/MM/dd HH:mm}\n更新: {UpdatedAt.LocalDateTime:yyyy/MM/dd HH:mm}") +
+                                            (ClosedAt is { } c ? L($"\nクローズ: {c.LocalDateTime:yyyy/MM/dd HH:mm}") : "");
     [JsonIgnore] public string BranchText => IsPull && Head != null && Base != null ? $"{Head.Ref} → {Base.Ref}" : "";
     [JsonIgnore] public bool HasBranchText => BranchText.Length > 0;
     [JsonIgnore] public string LabelText => string.Join("  ", Labels.Select(l => l.Name));
@@ -203,18 +203,18 @@ public sealed class GhReview
 
     [JsonIgnore] public string StateText => State switch
     {
-        "APPROVED" => "承認",
-        "CHANGES_REQUESTED" => "変更を要求",
-        "DISMISSED" => "取り下げ",
-        "PENDING" => "保留中",
-        _ => "コメント",
+        "APPROVED" => L("承認"),
+        "CHANGES_REQUESTED" => L("変更を要求"),
+        "DISMISSED" => L("取り下げ"),
+        "PENDING" => L("保留中"),
+        _ => L("コメント"),
     };
     [JsonIgnore] public string ActionText => State switch
     {
-        "APPROVED" => "が承認しました",
-        "CHANGES_REQUESTED" => "が変更を要求しました",
-        "DISMISSED" => "のレビュー (取り下げ済み)",
-        _ => "がレビューしました",
+        "APPROVED" => L("が承認しました"),
+        "CHANGES_REQUESTED" => L("が変更を要求しました"),
+        "DISMISSED" => L("のレビュー (取り下げ済み)"),
+        _ => L("がレビューしました"),
     };
     [JsonIgnore] public string Kind => State switch { "APPROVED" => "ok", "CHANGES_REQUESTED" => "fail", _ => "none" };
 }
@@ -238,7 +238,7 @@ public sealed class GhReviewComment
     public string HtmlUrl { get; set; } = "";
 
     [JsonIgnore] public bool IsOutdated => Line == null;
-    [JsonIgnore] public string LineText => (StartLine is { } s && Line is { } l && s != l ? $"{s}〜{l}" : $"{Line ?? OriginalLine}") + " 行目";
+    [JsonIgnore] public string LineText => L($"{(StartLine is { } s && Line is { } l && s != l ? L($"{s}〜{l}") : $"{Line ?? OriginalLine}")} 行目");
 }
 
 /// <summary>まだ送信していない (このレビューで送る) 行コメント。</summary>
@@ -250,7 +250,7 @@ public sealed class PendingReviewComment
     public int? StartLine { get; init; }
     public string? StartSide { get; init; }
     public string Body { get; set; } = "";
-    [JsonIgnore] public string LineText => (StartLine is { } s && s != Line ? $"{s}〜{Line}" : $"{Line}") + " 行目" + (Side == "LEFT" ? " (変更前)" : "");
+    [JsonIgnore] public string LineText => L($"{(StartLine is { } s && s != Line ? L($"{s}〜{Line}") : $"{Line}")} 行目") + (Side == "LEFT" ? L(" (変更前)") : "");
 }
 
 /// <summary>CI のチェック 1 件 (GitHub Actions のチェックラン、または従来のコミットステータス)。</summary>
@@ -280,13 +280,13 @@ public sealed class GhCheck
     [JsonIgnore] public string Icon => Kind switch { "ok" => "✓", "fail" => "✗", "running" => "●", _ => "–" };
     [JsonIgnore] public string ResultText => Kind switch
     {
-        "ok" => "成功",
-        "fail" => Conclusion switch { "cancelled" => "キャンセル", "timed_out" => "タイムアウト", "action_required" => "対応が必要", _ => "失敗" },
-        "running" => Status == "queued" ? "待機中" : "実行中",
-        _ => Conclusion switch { "skipped" => "スキップ", "neutral" => "中立", _ => Conclusion ?? "" },
+        "ok" => L("成功"),
+        "fail" => Conclusion switch { "cancelled" => L("キャンセル"), "timed_out" => L("タイムアウト"), "action_required" => L("対応が必要"), _ => L("失敗") },
+        "running" => Status == "queued" ? L("待機中") : L("実行中"),
+        _ => Conclusion switch { "skipped" => L("スキップ"), "neutral" => L("中立"), _ => Conclusion ?? "" },
     };
     [JsonIgnore] public string Duration => StartedAt is { } s && CompletedAt is { } c && c > s
-        ? (c - s).TotalMinutes >= 1 ? $"{(int)(c - s).TotalMinutes} 分 {(c - s).Seconds} 秒" : $"{(int)(c - s).TotalSeconds} 秒"
+        ? (c - s).TotalMinutes >= 1 ? L($"{(int)(c - s).TotalMinutes} 分 {(c - s).Seconds} 秒") : L($"{(int)(c - s).TotalSeconds} 秒")
         : "";
     [JsonIgnore] public string Source => App?.Name ?? "";
 }
@@ -302,10 +302,10 @@ public sealed record GhCheckSummary(List<GhCheck> Checks)
     public int Ok => Checks.Count(c => c.Kind == "ok");
     public int Fail => Checks.Count(c => c.Kind == "fail");
     public int Running => Checks.Count(c => c.Kind == "running");
-    public string Text => Checks.Count == 0 ? "チェックなし"
-        : Fail > 0 ? $"✗ チェック {Fail} 件失敗" + (Running > 0 ? $" ・ {Running} 件実行中" : "")
-        : Running > 0 ? $"● チェック実行中 ({Running} / {Checks.Count})"
-        : $"✓ チェック {Ok} 件成功";
+    public string Text => Checks.Count == 0 ? L("チェックなし")
+        : Fail > 0 ? L($"✗ チェック {Fail} 件失敗") + (Running > 0 ? L($" ・ {Running} 件実行中") : "")
+        : Running > 0 ? L($"● チェック実行中 ({Running} / {Checks.Count})")
+        : L($"✓ チェック {Ok} 件成功");
     public string Key => Checks.Count == 0 ? "none" : Fail > 0 ? "fail" : Running > 0 ? "running" : "ok";
 }
 

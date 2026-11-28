@@ -27,7 +27,7 @@ public partial class RepoView
     {
         if (w.IsPrunable || !Directory.Exists(w.Path))
         {
-            MessageDialog.Show(Owner, "ワークツリーを開く", $"フォルダが見つかりません:\n{w.Path}\n\nサイドバーの「ワークツリー」を右クリック →「記録を整理」で、なくなったワークツリーの記録を消せます。");
+            MessageDialog.Show(Owner, L("ワークツリーを開く"), L($"フォルダが見つかりません:\n{w.Path}\n\nサイドバーの「ワークツリー」を右クリック →「記録を整理」で、なくなったワークツリーの記録を消せます。"));
             return;
         }
         OpenRepoRequested?.Invoke(w.Path);
@@ -36,8 +36,8 @@ public partial class RepoView
     /// <summary>ほかのワークツリーでチェックアウト中のブランチに切り替えようとしたとき: そのワークツリーを開くか確認する。</summary>
     private bool OfferOpenWorktree(string branch, WorktreeInfo w)
     {
-        var msg = $"ブランチ '{branch}' はワークツリー {w.Name} でチェックアウト中のため、ここでは切り替えられません (同じブランチは 1 か所でしかチェックアウトできません)。\n\n{w.Path}\n\nそのワークツリーをタブで開きますか？";
-        if (!PromptDialog.Confirm(Owner, "チェックアウト", msg, "ワークツリーを開く")) return false;
+        var msg = L($"ブランチ '{branch}' はワークツリー {w.Name} でチェックアウト中のため、ここでは切り替えられません (同じブランチは 1 か所でしかチェックアウトできません)。\n\n{w.Path}\n\nそのワークツリーをタブで開きますか？");
+        if (!PromptDialog.Confirm(Owner, L("チェックアウト"), msg, L("ワークツリーを開く"))) return false;
         OpenWorktree(w);
         return true;
     }
@@ -45,9 +45,9 @@ public partial class RepoView
     /// <summary>サイドバーの「ワークツリー」(メインだけのときも出して、右クリックから追加できるようにする)。</summary>
     private SidebarNode BuildWorktreeSection(Func<string, bool> match)
     {
-        var section = Section("ワークツリー", "worktrees");
+        var section = Section(L("ワークツリー"), "worktrees");
         foreach (var w in _refs.Worktrees.Where(w => match(w.Name) || (w.Branch != null && match(w.Branch))))
-            section.Children.Add(new SidebarNode(w.Name + (w.IsMain ? " (メイン)" : ""), NodeKind.Worktree, 1, "worktrees/" + w.Path) { Worktree = w });
+            section.Children.Add(new SidebarNode(w.Name + (w.IsMain ? L(" (メイン)") : ""), NodeKind.Worktree, 1, "worktrees/" + w.Path) { Worktree = w });
         section.Count = _refs.Worktrees.Count;
         return section;
     }
@@ -56,19 +56,19 @@ public partial class RepoView
     {
         if (n.Worktree is { } w)
         {
-            Add(menu, w.IsCurrent ? "いま開いています" : "タブで開く", () => OpenWorktree(w), !w.IsCurrent && !w.IsPrunable);
-            Add(menu, "エクスプローラーで開く", () => { try { Process.Start("explorer.exe", w.Path); } catch { } }, !w.IsPrunable);
-            if (w.Head != null) Add(menu, "チェックアウト中のコミットを表示", () => JumpTo(w.Head));
+            Add(menu, w.IsCurrent ? L("いま開いています") : L("タブで開く"), () => OpenWorktree(w), !w.IsCurrent && !w.IsPrunable);
+            Add(menu, L("エクスプローラーで開く"), () => { try { Process.Start("explorer.exe", w.Path); } catch { } }, !w.IsPrunable);
+            if (w.Head != null) Add(menu, L("チェックアウト中のコミットを表示"), () => JumpTo(w.Head));
             menu.Items.Add(new Separator());
-            if (w.IsLocked) Add(menu, "ロックを解除", () => RunOp("ワークツリーのロックを解除", () => Repo.UnlockWorktreeAsync(w.Path)));
-            Add(menu, "削除…", () => RemoveWorktreeAsync(w), !w.IsMain && !w.IsCurrent);
+            if (w.IsLocked) Add(menu, L("ロックを解除"), () => RunOp(L("ワークツリーのロックを解除"), () => Repo.UnlockWorktreeAsync(w.Path)));
+            Add(menu, L("削除…"), () => RemoveWorktreeAsync(w), !w.IsMain && !w.IsCurrent);
             menu.Items.Add(new Separator());
-            Add(menu, "パスをコピー", () => Copy(w.Path));
+            Add(menu, L("パスをコピー"), () => Copy(w.Path));
             return;
         }
         // セクション
-        Add(menu, "ワークツリーを追加…", () => AddWorktreeAsync(null, null));
-        Add(menu, "記録を整理 (フォルダがなくなったものを消す)", () => RunOp("ワークツリーの記録を整理", Repo.PruneWorktreesAsync),
+        Add(menu, L("ワークツリーを追加…"), () => AddWorktreeAsync(null, null));
+        Add(menu, L("記録を整理 (フォルダがなくなったものを消す)"), () => RunOp(L("ワークツリーの記録を整理"), Repo.PruneWorktreesAsync),
             _refs.Worktrees.Any(w => w.IsPrunable));
         menu.Items.Add(new Separator());
         AddTreeExpandItems(menu, n);
@@ -92,8 +92,8 @@ public partial class RepoView
     public async Task AddWorktreeAsync(string? branch, string? startPoint)
     {
         var free = _refs.Locals.Where(b => !b.IsCurrent && WorktreeOf(b.Name) == null).Select(b => b.Name).ToList();
-        var d = new PromptDialog(Owner, "ワークツリーを追加", "追加", width: 600);
-        d.AddText("別のフォルダにブランチをチェックアウトして、いまの作業はそのままに並行して作業できます (git worktree)。", dim: true);
+        var d = new PromptDialog(Owner, L("ワークツリーを追加"), L("追加"), width: 600);
+        d.AddText(L("別のフォルダにブランチをチェックアウトして、いまの作業はそのままに並行して作業できます (git worktree)。"), dim: true);
 
         bool startNew = startPoint != null || branch == null && free.Count == 0;
         Func<int>? mode = null;
@@ -103,20 +103,20 @@ public partial class RepoView
         List<UIElement> existingGroup = new(), newGroup = new();
         mode = d.AddRadios(new[]
         {
-            ("既存のブランチをチェックアウト", "チェックアウトしていないローカルブランチを選びます"),
-            ("新しいブランチを作成", startPoint != null ? $"{(startPoint.Length == 40 ? startPoint[..8] : startPoint)} から作成します" : "現在の HEAD (または指定した起点) から作成します"),
+            (L("既存のブランチをチェックアウト"), L("チェックアウトしていないローカルブランチを選びます")),
+            (L("新しいブランチを作成"), startPoint != null ? L($"{(startPoint.Length == 40 ? startPoint[..8] : startPoint)} から作成します") : L("現在の HEAD (または指定した起点) から作成します")),
         }, startNew ? 1 : 0, _ => update?.Invoke());
         if (free.Count == 0 && branch == null) d.LastRadios[0].IsEnabled = false;
-        existingGroup = d.AddGroup(() => existing = d.AddCombo("ブランチ", free, branch ?? free.FirstOrDefault()));
+        existingGroup = d.AddGroup(() => existing = d.AddCombo(L("ブランチ"), free, branch ?? free.FirstOrDefault()));
         string? newStart = startPoint;
         newGroup = d.AddGroup(() =>
         {
-            newName = d.AddTextBox("新しいブランチ名", "", "例: feature/login", s => mode() == 1 ? ValidateRefName(s) : null);
+            newName = d.AddTextBox(L("新しいブランチ名"), "", L("例: feature/login"), s => mode() == 1 ? ValidateRefName(s) : null);
         });
-        var path = d.AddTextBox("作成するフォルダ", DefaultWorktreePath(branch ?? free.FirstOrDefault() ?? "worktree"), null,
-            s => string.IsNullOrWhiteSpace(s) ? "フォルダを入力してください。"
-               : Directory.Exists(s.Trim()) && Directory.EnumerateFileSystemEntries(s.Trim()).Any() ? "フォルダが空ではありません。別のフォルダを指定してください。" : null);
-        var open = d.AddCheckBox("追加したらタブで開く", true);
+        var path = d.AddTextBox(L("作成するフォルダ"), DefaultWorktreePath(branch ?? free.FirstOrDefault() ?? "worktree"), null,
+            s => string.IsNullOrWhiteSpace(s) ? L("フォルダを入力してください。")
+               : Directory.Exists(s.Trim()) && Directory.EnumerateFileSystemEntries(s.Trim()).Any() ? L("フォルダが空ではありません。別のフォルダを指定してください。") : null);
+        var open = d.AddCheckBox(L("追加したらタブで開く"), true);
         bool pathEdited = false;
         path.TextChanged += (_, _) => { if (path.IsKeyboardFocusWithin) pathEdited = true; };
 
@@ -137,24 +137,24 @@ public partial class RepoView
         var target = path.Text.Trim();
         var name = Branch();
         bool ok = mode() == 1
-            ? await RunOp("ワークツリーを追加", () => Repo.AddWorktreeAsync(target, newStart ?? "HEAD", name))
-            : await RunOp("ワークツリーを追加", () => Repo.AddWorktreeAsync(target, name, null));
+            ? await RunOp(L("ワークツリーを追加"), () => Repo.AddWorktreeAsync(target, newStart ?? "HEAD", name))
+            : await RunOp(L("ワークツリーを追加"), () => Repo.AddWorktreeAsync(target, name, null));
         if (!ok) return;
-        SetStatus($"✓ ワークツリーを追加しました: {target} ({name})", busy: false);
+        SetStatus(L($"✓ ワークツリーを追加しました: {target} ({name})"), busy: false);
         if (open.IsChecked == true) OpenRepoRequested?.Invoke(target);
     }
 
     private async Task RemoveWorktreeAsync(WorktreeInfo w)
     {
-        var d = new PromptDialog(Owner, "ワークツリーを削除", "削除", danger: true, width: 560);
-        d.AddText($"ワークツリー {w.Name} を削除します。フォルダも削除されます (ブランチ{(w.Branch != null ? $" '{w.Branch}'" : "")} とコミットは残ります)。");
+        var d = new PromptDialog(Owner, L("ワークツリーを削除"), L("削除"), danger: true, width: 560);
+        d.AddText(L($"ワークツリー {w.Name} を削除します。フォルダも削除されます (ブランチ{(w.Branch != null ? $" '{w.Branch}'" : "")} とコミットは残ります)。"));
         d.AddText(w.Path, dim: true, mono: true);
-        var force = d.AddCheckBox("コミットしていない変更があっても削除する (--force)", false,
-            "ワークツリーに未コミットの変更や未追跡のファイルがあると、通常は削除が止まります。チェックすると、それらも含めて削除します。元に戻せません。");
+        var force = d.AddCheckBox(L("コミットしていない変更があっても削除する (--force)"), false,
+            L("ワークツリーに未コミットの変更や未追跡のファイルがあると、通常は削除が止まります。チェックすると、それらも含めて削除します。元に戻せません。"));
         if (d.ShowDialog() != true) return;
         bool f = force.IsChecked == true;
-        if (!await RunOp("ワークツリーを削除", () => Repo.RemoveWorktreeAsync(w.Path, f))) return;
+        if (!await RunOp(L("ワークツリーを削除"), () => Repo.RemoveWorktreeAsync(w.Path, f))) return;
         WorktreeRemoved?.Invoke(w.Path);
-        SetStatus($"✓ ワークツリーを削除しました: {w.Path}", busy: false);
+        SetStatus(L($"✓ ワークツリーを削除しました: {w.Path}"), busy: false);
     }
 }
