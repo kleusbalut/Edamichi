@@ -2,13 +2,14 @@
 
 <h1 align="center">Edamichi</h1>
 
-<p align="center">A Git client for Windows that shows you what a merge or rebase will do — before you press the button.<br>Lightweight and fast. The UI is in Japanese; Git terms can be shown in English.</p>
+<p align="center">A lightweight Git client for Windows that lets you check the result of a merge or rebase before you run it.<br>Light, fast and easy to find your way around. The UI is in Japanese; Git terms can be shown in English.</p>
 
 <p align="center">
   <a href="https://github.com/kleusbalut/Edamichi/releases"><img src="https://img.shields.io/github/v/release/kleusbalut/Edamichi?label=release" alt="release"></a>
   <a href="https://github.com/kleusbalut/Edamichi/actions/workflows/ci.yml"><img src="https://github.com/kleusbalut/Edamichi/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-blue" alt="Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
+  <a href="https://ko-fi.com/kleusbalut"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi"></a>
 </p>
 
 <p align="center"><a href="README.md">日本語</a> | <b>English</b></p>
@@ -23,7 +24,7 @@ The name *Edamichi* (枝道) is Japanese for a side path that branches off a mai
 
 ## Highlights
 
-### See a merge or rebase as a picture before you run it
+### Check a merge or rebase before you run it
 
 This dialog exists to answer the question *"When I follow main, which side do I merge (or rebase) from?"*.
 First choose the **goal** (bring the other branch's latest changes in / put the current branch into the other one), then the **method** (merge / rebase). Edamichi then plays an animation, built from your real commits, of what will happen when you press the button.
