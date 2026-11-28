@@ -95,15 +95,12 @@ public partial class MainWindow : Window
         }
         else
         {
-            if (!double.IsNaN(_settings.WindowLeft) && !double.IsNaN(_settings.WindowTop))
-            {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Left = _settings.WindowLeft;
-                Top = _settings.WindowTop;
-            }
-            else WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Width = _settings.WindowWidth;
             Height = _settings.WindowHeight;
+            // 画面に収まる位置とサイズにする。
+            // (既定のサイズより小さい画面や、別の環境で保存した位置だと、
+            //  タイトルバー代わりのタブバーが画面の外に出て操作できなくなるため)
+            NativeMethods.FitToWorkArea(this, _settings.WindowLeft, _settings.WindowTop);
             if (_settings.WindowMaximized) WindowState = WindowState.Maximized;
         }
 
@@ -398,6 +395,8 @@ public partial class MainWindow : Window
         var o = max ? NativeMethods.MaximizedOverhang(this) : 0;
         RootFrame.Margin = new Thickness(o);
         RootFrame.BorderThickness = new Thickness(max ? 0 : 1);
+        // 元のサイズに戻したときに、画面の外 (特に上) にはみ出さないようにする
+        if (WindowState == WindowState.Normal && IsLoaded) NativeMethods.FitToWorkArea(this, Left, Top);
     }
 
     // ---- ドラッグで並べ替え
