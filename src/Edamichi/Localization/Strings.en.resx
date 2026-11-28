@@ -1628,17 +1628,11 @@ Double-click to open that worktree</value>
   <data name="すべてステージ" xml:space="preserve">
     <value>Stage all</value>
   </data>
-  <data name="すべてステージ ↓" xml:space="preserve">
-    <value>Stage all ↓</value>
-  </data>
   <data name="すべてステージしてコミット" xml:space="preserve">
     <value>Stage all and commit</value>
   </data>
   <data name="すべて展開" xml:space="preserve">
     <value>Expand all</value>
-  </data>
-  <data name="すべて戻す ↑" xml:space="preserve">
-    <value>Unstage all ↑</value>
   </data>
   <data name="すべて折りたたむ" xml:space="preserve">
     <value>Collapse all</value>
@@ -4651,5 +4645,71 @@ Uncommitted changes made after that will be lost.</value>
   </data>
   <data name="🔔 {0} {1} 「{2}」{3}" xml:space="preserve">
     <value>🔔 {0} {1} "{2}"{3}</value>
+  </data>
+  <data name="すべて戻す" xml:space="preserve">
+    <value>Unstage all</value>
+  </data>
+  <data name="表示中のタブだけ (既定)" xml:space="preserve">
+    <value>Only the visible tab (default)</value>
+  </data>
+  <data name="コミット欄の位置" xml:space="preserve">
+    <value>Commit box position</value>
+  </data>
+  <data name="ローカル変更の、コミットメッセージを入力する欄の位置です。" xml:space="preserve">
+    <value>Where the commit message box is placed in Local changes.</value>
+  </data>
+  <data name="差分の下 (既定)" xml:space="preserve">
+    <value>Below the diff (default)</value>
+  </data>
+  <data name="差分を見ながらメッセージを書けます。ファイル一覧を縦に広く使えます" xml:space="preserve">
+    <value>Write the message while looking at the diff. The file lists get more height</value>
+  </data>
+  <data name="ファイル一覧の下" xml:space="preserve">
+    <value>Below the file list</value>
+  </data>
+  <data name="ステージしたファイルのすぐ下で書けます。差分を縦に広く使えます" xml:space="preserve">
+    <value>Write it right below the staged files. The diff gets more height</value>
+  </data>
+  <data name="ここにエクスプローラーからフォルダをドラッグ＆ドロップしても追加できます" xml:space="preserve">
+    <value>You can also drag and drop folders here from Explorer</value>
+  </data>
+  <data name="{0} で開く" xml:space="preserve">
+    <value>Open in {0}</value>
+  </data>
+  <data name="このファイルだけを開きます" xml:space="preserve">
+    <value>Opens just this file</value>
+  </data>
+  <data name="{0} で開く (フォルダ)" xml:space="preserve">
+    <value>Open in {0} (folder)</value>
+  </data>
+  <data name="リポジトリのフォルダを開き、このファイルを表示します" xml:space="preserve">
+    <value>Opens the repository folder and shows this file</value>
+  </data>
+  <data name="エディタを起動できませんでした" xml:space="preserve">
+    <value>Could not start the editor</value>
+  </data>
+  <data name="{0} で Diff を表示" xml:space="preserve">
+    <value>Show diff in {0}</value>
+  </data>
+  <data name="このファイルの差分を {0} で開きます (設定 → ツール・その他 → 差分を表示するエディタ)" xml:space="preserve">
+    <value>Opens this file's diff in {0} (Settings → Tools and more → Diff editor)</value>
+  </data>
+  <data name="差分を表示するエディタ" xml:space="preserve">
+    <value>Diff editor</value>
+  </data>
+  <data name="選ぶと、差分の「統合 / 左右」の横に「～で Diff を表示」が出て、そのエディタで差分を開けます。ファイルの右クリックメニューには、見つかったエディタで開く項目が出ます。" xml:space="preserve">
+    <value>When chosen, a "Show diff in …" button appears next to Unified / Split so you can open the diff in that editor. The file context menu also offers to open files in the editors that were found.</value>
+  </data>
+  <data name="使わない" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="エディタ" xml:space="preserve">
+    <value>Editor</value>
+  </data>
+  <data name="対応しているエディタ (VS Code) が見つかりません。インストールすると選べるようになります。" xml:space="preserve">
+    <value>No supported editor (VS Code) was found. Install one to choose it here.</value>
+  </data>
+  <data name="直前のコミットを修正します" xml:space="preserve">
+    <value>Modifies the last commit</value>
   </data>
 </root>

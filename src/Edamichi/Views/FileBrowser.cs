@@ -112,7 +112,9 @@ public sealed class FileBrowser : UserControl
 
         var filterHost = new Grid { Margin = new Thickness(8, 6, 8, 6) };
         _filter.Tag = L("ファイル名で絞り込み");
-        _filter.Padding = new Thickness(24, 3, 6, 3);
+        _filter.Padding = new Thickness(24, 0, 6, 0);
+        _filter.Height = 26;   // ほかの検索欄・ボタンと同じ高さ
+        _filter.VerticalContentAlignment = VerticalAlignment.Center;
         _filter.ToolTip = L("ファイル名・パスの一部で絞り込み (Esc でクリア、↓ で一覧へ)");
         _filter.TextChanged += (_, _) => Rebuild();
         _filter.PreviewKeyDown += OnFilterKey;
@@ -494,6 +496,8 @@ public sealed class FileBrowser : UserControl
             menu.Items.Add(new Separator());
             Item(L("エクスプローラーで表示"), () => RevealInExplorer(n.Path));
             if (!n.IsDir) Item(L("既定のアプリで開く"), () => OpenWithDefault(n.Path));
+            if (!n.IsDir && File.Exists(FullPath(n.Path)))
+                EditorMenu.Add(menu, _repo!.Root, FullPath(n.Path), ex => MessageBox.Show(ex.Message));
         }
         if (n.IsDir)
         {

@@ -272,6 +272,9 @@
                         </RadioButton>
                     </StackPanel>
                 </Border>
+                <!-- 設定した外部のエディタ (VS Code など) で差分を表示 -->
+                <Button x:Name="ExternalDiffBtn" DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Visibility="Collapsed"
+                        Click="OnExternalDiff" Margin="8,0,0,0" VerticalAlignment="Center"/>
                 <!-- 行単位の操作 (変更行を選択すると表示) -->
                 <StackPanel x:Name="LineActions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                     <Button x:Name="StageLinesBtn" Style="{StaticResource HunkButton}" Content="{l:T 選択行をステージ}" Click="OnLineButton" Tag="stage"
