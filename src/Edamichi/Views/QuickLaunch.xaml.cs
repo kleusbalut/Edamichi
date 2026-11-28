@@ -39,7 +39,7 @@ public sealed class QuickRow
 public partial class QuickLaunch : UserControl
 {
     public static readonly string[] GroupOrder =
-        { "ブランチ", "リモートブランチ", "操作", "コマンド", "タブ", "タグ", "コミット", "最近使ったリポジトリ" };
+        { "ブランチ", "リモートブランチ", "操作", "コマンド", "タブ", "タグ", "コミット", "最近使ったリポジトリ", "フォルダのリポジトリ" };
 
     private static readonly Dictionary<string, int> GroupLimit = new()
     {

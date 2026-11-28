@@ -77,6 +77,10 @@ public partial class MainWindow : Window
         if (App.TestSideBySide) _settings.DiffSideBySide = true;
         if (App.TestSidebarCollapsed) _settings.SidebarCollapsed = true;
         if (App.TestDefaultAccount is { } da) _settings.SetDefaultAccount("github.com", da);
+        _settings.RepoFolders.AddRange(App.TestRepoFolders);
+        _settings.RecentRepos.AddRange(App.TestRecent);
+        if (App.TestHideQuickBar) _settings.ShowQuickLaunchBar = false;
+        ApplyQuickBarVisibility();
         TabStrip.ItemsSource = _tabs;
         // コミット欄の「作成者」: ログインしているアカウントと、名前とメールを変えたときの反映
         RepoView.AccountsForHost = host => _ghAccounts.Where(a => a.Ok && string.Equals(a.Host, host, StringComparison.OrdinalIgnoreCase)).Select(a => a.User).ToList();
@@ -156,6 +160,8 @@ public partial class MainWindow : Window
         }
         else ShowWelcome();
 
+        // リポジトリのフォルダの中を裏で探しておく (クイック起動の一覧に使う)
+        if (!_foldersScanned && _settings.RepoFolders.Count > 0) _folderScan = ScanRepoFoldersAsync();
         await LoadAccountsAsync();   // タイトルバーのアカウントのアイコン
         await StartNotificationsAsync();   // タイトルバーのベル (GitHub の通知)
         if (App.ScreenshotPath != null) await TakeScreenshotAndExitAsync();
@@ -288,6 +294,7 @@ public partial class MainWindow : Window
         Welcome.Visibility = Visibility.Visible;
         RecentList.ItemsSource = _settings.RecentRepos.Where(Directory.Exists)
             .Select(p => new RecentItem(System.IO.Path.GetFileName(p.TrimEnd('\\')), p)).ToList();
+        ShowRepoFolders();
     }
 
     private void UpdateTitle()
@@ -517,6 +524,7 @@ public partial class MainWindow : Window
             ("Ctrl+O / Ctrl+T / Ctrl+W", "リポジトリを開く / 新しいタブ / タブを閉じる"),
             ("Ctrl+Tab / Ctrl+Shift+Tab", "次 / 前のタブ"),
             ("Ctrl+1 / Ctrl+2", "ローカル変更 / すべてのコミット"),
+            ("Ctrl+3 / Ctrl+4 / Ctrl+5", "プルリクエスト / Issue / ファイル"),
             ("Ctrl+L / Ctrl+B", "レイアウト切替 / サイドバーの折りたたみ"),
             ("Ctrl+F", "コミットを検索 (Enter: 次、Shift+Enter: 前)"),
             ("J / K", "コミット一覧で下 / 上へ"),
@@ -592,6 +600,12 @@ public partial class MainWindow : Window
         {
             var path = p;
             items.Add(new QuickItem { Group = "最近使ったリポジトリ", Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
+        }
+        foreach (var p in FolderRepos().Where(p => !_settings.RecentRepos.Contains(p, StringComparer.OrdinalIgnoreCase)
+                     && !_tabs.Any(t => string.Equals(t.Path, p, StringComparison.OrdinalIgnoreCase))))
+        {
+            var path = p;
+            items.Add(new QuickItem { Group = "フォルダのリポジトリ", Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
         }
         _active?.View?.SetWebHidden(true);
         Quick.Open(items, query);
@@ -703,6 +717,49 @@ public partial class MainWindow : Window
         d.AddText("ローカル変更とコミットの変更ファイルの一覧で、ファイルをどう並べるか。ファイル一覧の「表示 ▾」からも切り替えられます。", dim: true);
         var (pathCards, pathMode) = Views.FileModePicker.Cards(_settings.FilePathMode, this);
         d.AddElement(pathCards);
+        Heading("タイトルバー");
+        var quickBar = d.AddCheckBox("クイック起動の入力欄を表示する", _settings.ShowQuickLaunchBar,
+            "タイトルバーの「クイック起動」の欄です。表示しないときも Ctrl+P (サイドバーを折りたたんでいるときはアイコン) で開けます。");
+
+        // ---- リポジトリのフォルダ
+        Page("リポジトリのフォルダ", "");
+        d.AddText("Git リポジトリをまとめて置いているフォルダです。新しいタブ (Ctrl+T) とクイック起動 (Ctrl+P) で、この中のリポジトリを一覧から開けます。"
+                  + $"フォルダの中は {Git.RepoScanner.DefaultDepth} 階層まで探します。", dim: true);
+        var folders = _settings.RepoFolders.ToList();
+        var folderList = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
+        void RefreshFolders()
+        {
+            folderList.Children.Clear();
+            if (folders.Count == 0)
+                folderList.Children.Add(new TextBlock { Text = "まだありません", Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(2, 4, 0, 4) });
+            foreach (var f in folders.ToList())
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                var remove = new Button { Content = "外す", Style = (Style)FindResource("LinkButton"), Cursor = Cursors.Hand, Margin = new Thickness(10, 0, 0, 0), ToolTip = "一覧から外します (フォルダは消えません)" };
+                remove.Click += (_, _) => { folders.Remove(f); RefreshFolders(); };
+                DockPanel.SetDock(remove, Dock.Right);
+                row.Children.Add(remove);
+                row.Children.Add(new TextBlock { Text = "", Style = (Style)FindResource("Icon"), FontSize = 13, Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = f, FontFamily = (FontFamily)FindResource("MonoFont"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                folderList.Children.Add(new Border
+                {
+                    Background = (Brush)FindResource("Bg1"), BorderBrush = (Brush)FindResource("BorderBrush"), BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 4), Child = row,
+                });
+            }
+        }
+        RefreshFolders();
+        d.AddElement(folderList);
+        var addFolder = new Button { Content = "フォルダを追加… (複数選べます)", Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
+        addFolder.Click += (_, _) =>
+        {
+            var dlg = new OpenFolderDialog { Title = "Git リポジトリが入っているフォルダを選択 (複数選べます)", Multiselect = true };
+            if (dlg.ShowDialog(d) != true) return;
+            foreach (var f in dlg.FolderNames.Select(f => f.TrimEnd('\\')))
+                if (!folders.Contains(f, StringComparer.OrdinalIgnoreCase)) folders.Add(f);
+            RefreshFolders();
+        };
+        d.AddElement(addFolder);
 
         // ---- フェッチ・プル
         Page("フェッチ・プル", "\uE895");
@@ -773,6 +830,14 @@ public partial class MainWindow : Window
         d.SetTarget(null);
         applyAccounts = () =>
         {
+            _settings.ShowQuickLaunchBar = quickBar.IsChecked == true;
+            ApplyQuickBarVisibility();
+            if (!folders.SequenceEqual(_settings.RepoFolders))
+            {
+                _settings.RepoFolders = folders;
+                if (Welcome.Visibility == Visibility.Visible) _folderScan = ScanRepoFoldersAsync();
+                else _foldersScanned = false;
+            }
             _settings.IntegrateAnimation = anim.IsChecked == true;
             Views.IntegratePreview.Animate = _settings.IntegrateAnimation;
             _settings.AutoFetchAllTabs = scope() == 0;
@@ -785,6 +850,9 @@ public partial class MainWindow : Window
         };
         return d;
     }
+
+    private void ApplyQuickBarVisibility() =>
+        QuickBar.Visibility = _settings.ShowQuickLaunchBar ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>テーマ・用語表示の変更: 配色を差し替えてウィンドウを作り直す (開いているタブは設定から復元)。</summary>
     private void RecreateWindow(string theme)
@@ -918,6 +986,7 @@ public partial class MainWindow : Window
         else if (ctrl && !shift && key == Key.D2) { e.Handled = true; v.ShowHistory(); }
         else if (ctrl && !shift && key == Key.D3) { e.Handled = true; v.ShowPullRequests(); }
         else if (ctrl && !shift && key == Key.D4) { e.Handled = true; v.ShowIssues(); }
+        else if (ctrl && !shift && key == Key.D5) { e.Handled = true; v.ShowFiles(); }
         else if (ctrl && !shift && key == Key.F) { e.Handled = true; v.FocusSearch(); }
         else if (ctrl && !shift && key == Key.L) { e.Handled = true; ToggleLayout(); v.ShowHistory(); }
         else if (ctrl && shift && key == Key.F) { e.Handled = true; await v.FetchAsync(); }
@@ -1086,6 +1155,7 @@ public partial class MainWindow : Window
                     await Task.Delay(500);
                     ToggleLayout();
                 }
+                if (App.TestCommitFile is { } cf) { v.SelectCommitFileForTest(cf); await Task.Delay(1500); }
                 if (App.ScreenshotView == "changes")
                 {
                     v.ShowChanges();
@@ -1098,6 +1168,8 @@ public partial class MainWindow : Window
                 }
             }
             if (App.ScreenshotNewTab) NewTab();
+            if (_folderScan != null) { await _folderScan; await Task.Delay(300); }
+            if (App.ScreenshotView == "files" && v != null) { await v.ShowFilesForTestAsync(App.TestBrowseFile); await Task.Delay(600); }
             if (App.ScreenshotGitHubView is { } ghv && v != null)
             {
                 // pulls / pulls:12 / pulls:12:files / pulls:12:checks / issues:7 / history  (+ --github-mine review|author|assignee)
@@ -1109,7 +1181,11 @@ public partial class MainWindow : Window
             if (App.ScreenshotTryPush && v != null) await v.TryPushForTestAsync();
             if (App.ScreenshotTryMerge != null && v != null) await v.TryMergeForTestAsync(App.ScreenshotTryMerge);
             if (App.ScreenshotConflictIndex > 0 && v != null) v.SelectConflictForTest(App.ScreenshotConflictIndex);
-            if (App.ScreenshotQuick != null) OpenQuickLaunch(App.ScreenshotQuick);
+            if (App.ScreenshotQuick != null)
+            {
+                if (_folderScan != null) await _folderScan;
+                OpenQuickLaunch(App.ScreenshotQuick);
+            }
             if (App.ScreenshotSearch != null && v != null) { v.SetSearchForTest(App.ScreenshotSearch); await Task.Delay(400); }
             if (App.ScreenshotDialog != null)
             {
@@ -1226,9 +1302,22 @@ public partial class MainWindow : Window
                     await v.EditIdentityAsync(spec[9..]);
                     return;
                 }
+                if (spec.StartsWith("branchmenu:") && v?.BuildBranchMenuForTest(spec[11..]) is { } bm)
+                {
+                    Views.MenuIcons.Apply(bm);
+                    SaveElementImage(bm, App.ScreenshotPath!);
+                    return;
+                }
                 if (spec == "pathmenu" && v != null)
                 {
-                    SaveElementImage(v.BuildPathModeMenu(), App.ScreenshotPath!);
+                    var pm = v.BuildPathModeMenu();
+                    if (App.TestHighlightItem is { } hi && pm.Items[hi] is MenuItem hmi)
+                    {
+                        // 選択中 (マウスが乗った状態) の見た目を確かめる
+                        var key = typeof(MenuItem).GetField("IsHighlightedPropertyKey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null) as DependencyPropertyKey;
+                        if (key != null) hmi.SetValue(key, true);
+                    }
+                    SaveElementImage(pm, App.ScreenshotPath!);
                     return;
                 }
                 if (spec == "webmenu" && v != null)

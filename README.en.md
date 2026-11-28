@@ -65,6 +65,8 @@ Lists, search, bodies rendered like on GitHub, comments, reviews (queue line com
 ### And more
 
 - **Tab groups** — group tabs under a name and color, click the label to collapse
+- **Repository folders** — register the folders where you keep your repositories (as many as you like) and open any Git repository inside them from a tree on the new tab or from quick launch
+- **File browser** — browse the repository's files as a folder tree and view their contents (working folder or any commit)
 - **Pinned branches** — keep the branches you use most at the top of the sidebar
 - **Quick launch (Ctrl+P)** — switch branches, merge, run commands, find commits and recent repositories from one box
 - **Worktrees** — check out another branch in another folder at the same time and open it in a tab
@@ -75,6 +77,10 @@ Lists, search, bodies rendered like on GitHub, comments, reviews (queue line com
 - If a required tool (git, gh, WebView2) is missing, Edamichi explains how to install it
 
 ![Tab groups](docs/screenshots/tab-groups.png)
+
+| Repository folders (new tab) | File browser |
+|---|---|
+| ![Repository folders](docs/screenshots/repo-folders.png) | ![File browser](docs/screenshots/files.png) |
 
 | Quick launch | Light theme |
 |---|---|
@@ -118,9 +124,10 @@ To build from source or run the tests, see the [developer guide](docs/DEVELOPMEN
 | History (all commits) | Graph with colored lanes for every branch, branch / tag badges, commit search (Ctrl+F filters the list, × / Esc clears), commit details, changed files and diff (click an author to filter by them; click «<…>» to reveal the email). Absolute dates in the list; click the date in the details to toggle relative / absolute |
 | Layout | **A stacked** (details and diff below the list, default) / **B three columns** (to the right, for wide monitors). Toggle at the right end of the toolbar or with Ctrl+L. Splitter positions are saved per layout |
 | Local changes | Unstaged / staged lists (grouped by folder, folders first), double-click / Enter to stage or unstage, display mode **file name first / full path / folder tree** (from 「表示 ▾」 above the list or in Settings, chosen with icons and previews; also used for a commit's changed files; tree folders open and close with ▸ or ← →; selecting a folder stages / unstages / discards everything in it), **stage / unstage / discard by hunk or by line** (Shift/Ctrl+click to select lines), commit (Ctrl+Enter, or Enter if you prefer), amend |
-| Diff | **Each hunk is framed** (unified and side-by-side). Toggle unified / side-by-side at the top right; the choice is remembered everywhere. Side-by-side wraps long lines. Right-click a line to copy that line / change block / hunk (new, old or patch format) |
+| Diff | **Each hunk is framed** (unified and side-by-side). For Markdown, HTML, SVG and images, 「プレビュー」 shows the file itself instead of the diff (as of the commit, or the working folder for local changes; images start in preview). Toggle unified / side-by-side at the top right; the choice is remembered everywhere. Side-by-side wraps long lines. Right-click a line to copy that line / change block / hunk (new, old or patch format) |
 | Sidebar | Branches (feature/xxx shown as folders), remotes, tags, stashes, worktrees, ↑↓ (ahead / behind), filter. Right-click folders and headings to expand / collapse everything below |
-| Branches | Checkout (double-click), create, rename, delete (including remote), merge, rebase. **Pin** (right-click → 「上部にピン留め」 keeps it at the top of the sidebar; remote branches go to the top of their remote) |
+| Branches | Checkout (double-click), create, rename, delete (including remote), merge, rebase. **Pin** (「上部にピン留め」 at the top of the right-click menu keeps it at the top of the sidebar; remote branches go to the top of their remote) |
+| Files | 「ファイル」 in the sidebar (Ctrl+5). Shows the repository's files as a **folder tree** (tracked files and untracked files that are not ignored), with M / A / U marks for uncommitted changes (folders too). Filter by file name or path; the selected file is shown with line numbers (UTF-8 / Shift-JIS, binaries are not shown). **Markdown, HTML, SVG and images are previewed** as they look (switch to 「ソース」 for the source). Markdown is converted locally, relative images and CSS come from the same version of the repository, and scripts in HTML are not run. Right-click a commit → 「この時点のファイルを表示」 to browse the files as of that commit |
 | Merge / rebase | Choose the goal first (**follow the other branch** / **deliver the current branch into the other one**), then the method (merge / rebase, --no-ff / --squash) and see **an animated preview made from your real commits** (only the current branch moves; rebased commits get new SHAs; pushed commits need a force push). Key results are shown as chips (commit +1, SHAs change, predicted conflicts via git merge-tree, …). Rebasing the other branch is blocked. With animation turned off in Settings, only the final state is shown |
 | Conflicts | Local changes open automatically with a resolver per file. Choose ours / theirs / both per block, take a whole file from either side, keep or delete for modify/delete conflicts. What "ours" and "theirs" mean (they swap during a rebase) is explained in plain words. A banner shows the remaining count and continue / commit merge / abort |
 | Divergence helper | A dedicated screen when a fast-forward is impossible or a push is rejected. After fetching, it lists local-only and remote-only commits, matches equal changes (patch-id) and messages, and tells **ordinary divergence / history rewritten on the remote / history rewritten locally** apart, then recommends an action. The previous state is recorded as a stash named 「Edamichi 退避: branch @ SHA」 (no extra branches; right-click the stash → restore the branch), uncommitted changes are stashed temporarily, and the operation can be undone. Force pushes stop if the remote changed since it was checked |
@@ -135,11 +142,12 @@ To build from source or run the tests, see the [developer guide](docs/DEVELOPMEN
 | New repositories | Opening a folder that is not a Git repository offers **git init**. **.gitignore is created from the official GitHub templates (github/gitignore) chosen by what the folder contains**. **Remote setup**: create a repository on GitHub with gh / pick an existing one / enter a URL. **Remote management**: change URLs (including a separate push URL), rename, remove. Passwords and tokens in URLs are masked |
 | Checkout | Double-click a commit to check out its branch (choose if there are several; create a tracking branch for remote-only ones). If local changes block switching, choose stash first / stash and re-apply after switching / discard |
 | Tabs | Integrated into the title bar. Drag empty space to move the window, right-click for the system menu. Reorder by dragging, 「+」 / Ctrl+T for a new tab. **Tab groups** (right-click a tab → add to a new group, name and 9 colors, click the label to collapse, drag tabs in and out; restored next time) |
-| Settings | Pages on the left (表示 Display / フェッチ・プル Fetch & pull / 入力 Input / マージ・リベース Merge & rebase / GitHub / ツール・その他 Tools & more). Theme (dark / light), Git terms (English / Japanese), how changed files are listed, and more |
-| Quick launch | Ctrl+P. Search and run branch switching, remote branches, merge / rebase, commands, commits, tags, tabs and recent repositories from one box. Start with `>` for commands only |
+| Settings | Pages on the left (表示 Display / リポジトリのフォルダ Repository folders / フェッチ・プル Fetch & pull / 入力 Input / マージ・リベース Merge & rebase / GitHub / ツール・その他 Tools & more). Theme (dark / light), Git terms (English / Japanese), how changed files are listed, whether the quick launch box is shown in the title bar, and more |
+| Repository folders | Register the folders where you keep repositories (several are fine; 「フォルダを追加…」 on the new tab or in settings). Edamichi looks for Git repositories up to 4 levels deep and **shows them as a folder tree on the new tab** (filter by name, double-click / Enter to open, right-click for Explorer, rescan and remove). The last results appear immediately while it rescans in the background |
+| Quick launch | Ctrl+P. Search and run branch switching, remote branches, merge / rebase, commands, commits, tags, tabs, recent repositories and repositories in your repository folders from one box. Start with `>` for commands only. The box in the title bar can be hidden in settings (Ctrl+P still works) |
 | Errors | Failures are shown in red in the status bar. Common ones are explained in plain words with details and a fix button (e.g. push rejected → pull; changes would be overwritten → stash) |
 | Tool check | At startup, checks for git, the GitHub CLI (gh) and the WebView2 runtime, and shows an install guide (winget commands, download pages) for anything missing |
-| Other | Stash, merge / rebase in progress banners (continue / abort), clone, open in Explorer / terminal / browser, open folders by drag and drop, automatic detection of file changes, restore the previous tabs, collapsible sidebar (Ctrl+B) |
+| Other | Icons on right-click menu items, stash, merge / rebase in progress banners (continue / abort), clone, open in Explorer / terminal / browser, open folders by drag and drop, automatic detection of file changes, restore the previous tabs, collapsible sidebar (Ctrl+B) |
 
 Japanese file names, Japanese commit messages and diffs of Shift-JIS files are supported.
 
@@ -150,6 +158,7 @@ Japanese file names, Japanese commit messages and diffs of Shift-JIS files are s
 | Ctrl+O / Ctrl+T / Ctrl+W / Ctrl+Tab | Open repository / new tab / close tab / next tab |
 | Ctrl+1 / Ctrl+2 | Local changes / all commits |
 | Ctrl+3 / Ctrl+4 | Pull requests / issues (GitHub repositories) |
+| Ctrl+5 | Files (file browser) |
 | F5 (Ctrl+R) | Refresh (also the list and the open item on PR / issue screens) |
 | Ctrl+F | Search commits (filters as you type; Enter next, Shift+Enter previous, Esc clear) |
 | Ctrl+L | Toggle layout (stacked ⇔ three columns) |

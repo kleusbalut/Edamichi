@@ -214,6 +214,6 @@ public static class FileModePicker
         preview.Width = 170;
         if (isChecked) { preview.BorderBrush = Res(owner, "Accent"); preview.BorderThickness = new Thickness(1.5); }
         row.Children.Add(preview);
-        return new MenuItem { Header = row };
+        return new MenuItem { Header = row, Tag = "soft" };   // 選択中も説明が読めるように薄い選択色 (Controls.xaml)
     }
 }

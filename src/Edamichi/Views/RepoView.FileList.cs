@@ -99,6 +99,13 @@ public partial class RepoView
 
     private bool _suppressCommitFileSelection;
 
+    /// <summary>テスト用: コミットの変更ファイルから path を選ぶ。</summary>
+    public void SelectCommitFileForTest(string path)
+    {
+        var f = _detail?.Files.FirstOrDefault(x => x.Path == path);
+        if (f != null) CommitFiles.SelectedItem = f;
+    }
+
     /// <summary>一覧の最初のファイル (フォルダの行は飛ばす) を選ぶ。</summary>
     private static void SelectFirstFile(ListBox lb)
     {

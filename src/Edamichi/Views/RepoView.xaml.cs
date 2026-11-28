@@ -717,13 +717,39 @@ public partial class RepoView : UserControl
         var menu = SideTree.ContextMenu!;
         menu.Items.Clear();
         if (SideTree.SelectedItem is not SidebarNode n) { e.Handled = true; return; }
+        FillTreeMenu(menu, n);
+    }
 
+    /// <summary>テスト用: サイドバーのブランチ (ローカル、なければリモート) の右クリックメニュー。</summary>
+    public ContextMenu? BuildBranchMenuForTest(string name)
+    {
+        SidebarNode? found = null;
+        void Walk(IEnumerable<SidebarNode> ns)
+        {
+            foreach (var x in ns)
+            {
+                if (found == null && x.Kind is NodeKind.LocalBranch or NodeKind.RemoteBranch && x.Branch?.Name == name) found = x;
+                Walk(x.Children);
+            }
+        }
+        Walk(SideTree.ItemsSource as IEnumerable<SidebarNode> ?? Array.Empty<SidebarNode>());
+        if (found == null) return null;
+        var menu = new ContextMenu();
+        FillTreeMenu(menu, found);
+        return menu;
+    }
+
+    private void FillTreeMenu(ContextMenu menu, SidebarNode n)
+    {
         var cur = _refs.CurrentBranch;
         switch (n.Kind)
         {
             case NodeKind.LocalBranch:
             {
                 var b = n.Branch!;
+                // ピン留めはよく使うので一番上に
+                Add(menu, IsPinned(b) ? "ピン留めを外す" : "上部にピン留め", () => TogglePin(b));
+                menu.Items.Add(new Separator());
                 if (WorktreeOf(b.Name) is { } wt)
                     Add(menu, $"ワークツリー {wt.Name} を開く (ここでチェックアウト中)", () => OpenWorktree(wt));
                 else
@@ -746,13 +772,14 @@ public partial class RepoView : UserControl
                 Add(menu, "削除…", () => DeleteBranchAsync(b), !b.IsCurrent);
                 menu.Items.Add(new Separator());
                 Add(menu, "ブランチ名をコピー", () => Copy(b.Name));
-                menu.Items.Add(new Separator());
-                Add(menu, IsPinned(b) ? "ピン留めを外す" : "上部にピン留め", () => TogglePin(b));
                 break;
             }
             case NodeKind.RemoteBranch:
             {
                 var b = n.Branch!;
+                // ピン留めはよく使うので一番上に
+                Add(menu, IsPinned(b) ? "ピン留めを外す" : "上部にピン留め", () => TogglePin(b));
+                menu.Items.Add(new Separator());
                 Add(menu, "チェックアウト (ローカルブランチを作成)", () => CheckoutRemoteAsync(b));
                 menu.Items.Add(new Separator());
                 Add(menu, $"'{b.Name}' を '{cur}' にマージ…", () => MergeAsync(b.Name), cur != null);
@@ -762,7 +789,6 @@ public partial class RepoView : UserControl
                 Add(menu, "リモートから削除…", () => DeleteRemoteBranchAsync(b));
                 menu.Items.Add(new Separator());
                 Add(menu, "ブランチ名をコピー", () => Copy(b.Name));
-                Add(menu, IsPinned(b) ? "ピン留めを外す" : "上部にピン留め", () => TogglePin(b));
                 break;
             }
             case NodeKind.Tag:
@@ -987,6 +1013,7 @@ public partial class RepoView : UserControl
         yield return Cmd("分岐を解決… (fast-forward できないとき)", "diverge diverged rewrite force fast-forward reset", "\uE8AB", ResolveDivergenceAsync);
         yield return Cmd("ローカル変更を表示", "changes local status", "", () => { ShowChanges(); return Task.CompletedTask; }, "Ctrl+1");
         yield return Cmd("すべてのコミットを表示", "history log commits", "", () => { ShowHistory(); return Task.CompletedTask; }, "Ctrl+2");
+        yield return Cmd("ファイルを表示 (フォルダのツリー)", "files browse tree explorer file browser", "", () => { ShowFiles(); return Task.CompletedTask; }, "Ctrl+5");
         yield return Cmd("コミットを検索", "search find", "", () => { FocusSearch(); return Task.CompletedTask; }, "Ctrl+F");
         yield return Cmd("更新", "refresh reload", "", RefreshEverythingAsync, "F5");
         yield return Cmd(AppSettings.DiffSideBySide ? "差分を統合表示にする" : "差分を左右表示にする", "diff side by side unified", "",
@@ -1133,6 +1160,9 @@ public partial class RepoView : UserControl
         var detail = _detail;
         var bytes = await Repo.GetCommitFileDiffAsync(detail.Sha, detail.Parents.FirstOrDefault(), f);
         if (req != _diffReq) return;
+        // プレビューはそのコミットの時点のファイル (削除されたファイルは削除前)
+        var rev = f.Status == 'D' ? detail.Parents.FirstOrDefault() : detail.Sha;
+        CommitDiff.SetPreviewSource(rev != null ? f.Path : null, async p => (await Repo.ReadFileAsync(rev, p, 32 * 1024 * 1024))?.Bytes);
         CommitDiff.Show(f, bytes, DiffMode.ReadOnly);
     }
 
@@ -1193,6 +1223,7 @@ public partial class RepoView : UserControl
         Add(menu, "ここから新しいブランチ…", () => NewBranchAsync(c.Sha, null), null, "Ctrl+Shift+B");
         Add(menu, "ここから新しいワークツリー (新しいブランチ)…", () => AddWorktreeAsync(null, c.Sha));
         Add(menu, "タグを作成…", () => NewTagAsync(c.Sha));
+        Add(menu, "この時点のファイルを表示", () => ShowFilesAtAsync(c));
         menu.Items.Add(new Separator());
 
         var target = locals.FirstOrDefault(l => !l.IsCurrent)?.Name ?? remotes.FirstOrDefault()?.Name ?? c.Sha;
@@ -1381,9 +1412,11 @@ public partial class RepoView : UserControl
         if (HistoryPanel == null || ChangesPanel == null || GitHubPanel == null || NavPulls == null) return;
         bool changes = NavChanges.IsChecked == true;
         bool pulls = NavPulls.IsChecked == true, issues = NavIssues.IsChecked == true;
-        HistoryPanel.Visibility = !changes && !pulls && !issues ? Visibility.Visible : Visibility.Collapsed;
+        bool files = NavFiles?.IsChecked == true;
+        HistoryPanel.Visibility = !changes && !pulls && !issues && !files ? Visibility.Visible : Visibility.Collapsed;
         ChangesPanel.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;
         GitHubPanel.Visibility = pulls || issues ? Visibility.Visible : Visibility.Collapsed;
+        if (FilesPanel != null) FilesPanel.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
         // レイアウトの切替は「すべての Commit」画面だけ (ほかの画面ではグレーアウト)
         bool history = HistoryPanel.Visibility == Visibility.Visible;
         LayoutSwitch.IsEnabled = history;
@@ -1392,6 +1425,11 @@ public partial class RepoView : UserControl
         if (pulls || issues)
         {
             _ = GitHubPanel.ShowKindAsync(pulls);
+            return;
+        }
+        if (files)
+        {
+            _ = RefreshFilesAsync();
             return;
         }
         if (changes)
@@ -1408,6 +1446,36 @@ public partial class RepoView : UserControl
     public bool IsHistoryView => HistoryPanel.Visibility == Visibility.Visible;
     public void ShowChanges() => NavChanges.IsChecked = true;
     public void ShowHistory() => NavHistory.IsChecked = true;
+    public void ShowFiles() => NavFiles.IsChecked = true;
+    public bool IsFilesView => FilesPanel.Visibility == Visibility.Visible;
+
+    /// <summary>ファイルブラウザを読み込み直す (作業フォルダを表示中なら、いまの変更の印も付け直す)。</summary>
+    public Task RefreshFilesAsync()
+    {
+        if (FilesPanel.HasRepo && FilesPanel.Rev != null) return FilesPanel.ShowAsync(Repo, FilesPanel.Rev, _filesRevLabel);
+        var status = new Dictionary<string, string>();
+        foreach (var f in _unstaged.Concat(_staged))
+            status[f.Path] = f.Untracked ? "?" : f.Status == 'A' ? "A" : "M";
+        return FilesPanel.ShowAsync(Repo, null, null, status);
+    }
+
+    private string _filesRevLabel = "";
+
+    /// <summary>コミットの時点のファイルをファイルブラウザで見る。</summary>
+    private async Task ShowFilesAtAsync(CommitInfo c)
+    {
+        _filesRevLabel = c.ShortSha;
+        await FilesPanel.ShowAsync(Repo, c.Sha, c.ShortSha);
+        NavFiles.IsChecked = true;
+    }
+
+    /// <summary>テスト用: ファイルブラウザを開いてファイルを選ぶ。</summary>
+    public async Task ShowFilesForTestAsync(string? path)
+    {
+        ShowFiles();
+        await RefreshFilesAsync();
+        if (path != null) FilesPanel.Select(path);
+    }
 
     private async void OnChangeSelected(object sender, SelectionChangedEventArgs e)
     {
@@ -1440,6 +1508,8 @@ public partial class RepoView : UserControl
         ChangesDiff.Visibility = Visibility.Visible;
         var bytes = await Repo.GetWorkingDiffAsync(f);
         if (req != _changeDiffReq) return;
+        // プレビューは作業フォルダのファイル (削除したファイルはなし)
+        ChangesDiff.SetPreviewSource(f.Status == 'D' ? null : f.Path, async p => (await Repo.ReadFileAsync(null, p, 32 * 1024 * 1024))?.Bytes);
         ChangesDiff.Show(f, bytes, f.Staged ? DiffMode.Staged : DiffMode.Unstaged);
     }
 
@@ -2468,7 +2538,13 @@ public partial class RepoView : UserControl
     }
 
     /// <summary>WebView2 は WPF の上に描画されるので、クイック起動を出す間は隠す。</summary>
-    public void SetWebHidden(bool hidden) => GitHubPanel.SetWebHidden(hidden);
+    public void SetWebHidden(bool hidden)
+    {
+        GitHubPanel.SetWebHidden(hidden);
+        FilesPanel.SetWebHidden(hidden);
+        CommitDiff.SetWebHidden(hidden);
+        ChangesDiff.SetWebHidden(hidden);
+    }
 
 
 
@@ -3017,6 +3093,8 @@ public partial class RepoView : UserControl
         mi.Click += (_, _) => action();
         menu.Items.Add(mi);
     }
+
+    public static T? FindAncestorOf<T>(DependencyObject? d) where T : DependencyObject => FindAncestor<T>(d);
 
     private static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
     {
