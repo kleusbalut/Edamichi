@@ -89,12 +89,12 @@ public sealed class MainWindow : Window
         FontSize = 13;
         try { Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://Edamichi.Linux/Assets/Edamichi.png"))); } catch { }
 
-        _fetchBtn = Palette.ToolButton("⟳", Terms.T(L("フェッチ")), Terms.Tip(L("フェッチ")));
-        _pullBtn = Palette.ToolButton("↓", Terms.T(L("プル")), Terms.Tip(L("プル")));
-        _pushBtn = Palette.ToolButton("↑", Terms.T(L("プッシュ")), Terms.Tip(L("プッシュ")));
-        _mergeBtn = Palette.ToolButton("⑂", Terms.T(L("マージ")), Terms.T(L("ブランチを取り込む")));
-        _refreshBtn = Palette.ToolButton("↻", L("更新"));
-        var openBtn = Palette.ToolButton("📂", L("開く"), Terms.T(L("リポジトリを開く")));
+        _fetchBtn = Palette.ToolButton("fetch", Terms.T(L("フェッチ")), Terms.Tip(L("フェッチ")));
+        _pullBtn = Palette.ToolButton("pull", Terms.T(L("プル")), Terms.Tip(L("プル")));
+        _pushBtn = Palette.ToolButton("push", Terms.T(L("プッシュ")), Terms.Tip(L("プッシュ")));
+        _mergeBtn = Palette.ToolButton("merge", Terms.T(L("マージ")), Terms.T(L("ブランチを取り込む")));
+        _refreshBtn = Palette.ToolButton("refresh", L("更新"));
+        var openBtn = Palette.ToolButton("open", L("開く"), Terms.T(L("リポジトリを開く")));
         openBtn.Click += async (_, _) => await OpenWithPromptAsync();
         _fetchBtn.Click += async (_, _) => await RunOp(L("フェッチ"), () => _repo!.FetchAsync());
         _pullBtn.Click += async (_, _) => await PullAsync();
@@ -102,7 +102,12 @@ public sealed class MainWindow : Window
         _mergeBtn.Click += async (_, _) => await IntegrateAsync(null, rebase: false);
         _refreshBtn.Click += async (_, _) => await RefreshAllAsync();
 
-        var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 220, Margin = new Thickness(16, 0, 12, 0), Children = { _repoName, _branchText } };
+        var branchLine = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children = { new Border { Margin = new Thickness(0, 0, 5, 0), Child = Icons.Create("branch", 11, Palette.StAdded) }, _branchText },
+        };
+        var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 220, Margin = new Thickness(16, 0, 12, 0), Children = { _repoName, branchLine } };
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -346,7 +351,7 @@ public sealed class MainWindow : Window
     private Control NavRow(NavItem n)
     {
         var text = n.Kind == NavKind.Changes ? Terms.T(L("ローカル変更")) : Terms.T(L("すべてのコミット"));
-        var glyph = n.Kind == NavKind.Changes ? "✎" : "◷";
+        var icon = n.Kind == NavKind.Changes ? "changes" : "history";
         var row = new DockPanel { Height = 32, Margin = new Thickness(8, 0) };
         if (n.Kind == NavKind.Changes && n.Count > 0)
         {
@@ -361,7 +366,7 @@ public sealed class MainWindow : Window
         row.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
-            Children = { new TextBlock { Text = glyph, Width = 22, Foreground = Palette.Text }, new TextBlock { Text = text, Foreground = Palette.Text, FontSize = 13.5 } },
+            Children = { new Border { Width = 22, Child = Icons.Create(icon, 14, Palette.Text), HorizontalAlignment = HorizontalAlignment.Left }, new TextBlock { Text = text, Foreground = Palette.Text, FontSize = 13.5 } },
         });
         return row;
     }
@@ -383,7 +388,7 @@ public sealed class MainWindow : Window
         }
         var b = s.Branch;
         bool current = b?.IsCurrent == true;
-        var glyph = s.Kind switch { SideKind.Remote => "☁", SideKind.Tag => "⌂", _ => "⑂" };
+        var icon = s.Kind switch { SideKind.Remote => "remote", SideKind.Tag => "tag", _ => "branch" };
         var row = new DockPanel { Height = 26, Margin = new Thickness(8 + s.Depth * 16, 0, 8, 0) };
         if (b != null && s.Kind == SideKind.LocalBranch && (b.Ahead > 0 || b.Behind > 0))
         {
@@ -396,7 +401,7 @@ public sealed class MainWindow : Window
             Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new TextBlock { Text = glyph, Width = 18, Foreground = current ? Palette.StAdded : Palette.TextDim, VerticalAlignment = VerticalAlignment.Center },
+                new Border { Width = 18, Child = Icons.Create(icon, 12, current ? Palette.StAdded : Palette.TextDim), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center },
                 new TextBlock
                 {
                     Text = s.Text, Foreground = current ? Palette.StAdded : Palette.Text, FontWeight = current ? FontWeight.Bold : FontWeight.Normal,
@@ -642,7 +647,7 @@ public sealed class MainWindow : Window
                 if (idx >= 0) _commitList.SelectedIndex = idx;
             }
 
-            _branchText.Text = "⑂ " + (refs.CurrentBranch ?? (refs.HeadSha != null ? L("HEAD (切り離し) ") + refs.HeadSha[..8] : Terms.T(L("(コミットなし)"))));
+            _branchText.Text = (refs.CurrentBranch ?? (refs.HeadSha != null ? L("HEAD (切り離し) ") + refs.HeadSha[..8] : Terms.T(L("(コミットなし)"))));
             _countText.Text = Terms.T(commits.Count >= MaxCommits ? L($"{commits.Count:N0}+ コミット") : L($"{commits.Count:N0} コミット"));
             BuildBranches();
             await RefreshStatusAsync();

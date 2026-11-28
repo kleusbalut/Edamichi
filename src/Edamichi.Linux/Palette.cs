@@ -82,8 +82,8 @@ public static class Palette
         Child = text,
     };
 
-    /// <summary>ツールバーのボタン (記号 + 文言を縦に並べる。Windows 版のツールバーと同じ並び)。</summary>
-    public static Button ToolButton(string glyph, string text, string? tip = null)
+    /// <summary>ツールバーのボタン (アイコン + 文言を縦に並べる。Windows 版のツールバーと同じ並び)。icon は Views.Icons の名前 (なければ記号の文字)。</summary>
+    public static Button ToolButton(string icon, string text, string? tip = null)
     {
         var b = new Button
         {
@@ -92,7 +92,9 @@ public static class Palette
             {
                 Children =
                 {
-                    new TextBlock { Text = glyph, FontSize = 17, Foreground = Text, HorizontalAlignment = HorizontalAlignment.Center },
+                    Views.Icons.Has(icon)
+                        ? new Border { Height = 21, Child = Views.Icons.Create(icon, 17, Text) }
+                        : new TextBlock { Text = icon, FontSize = 17, Foreground = Text, HorizontalAlignment = HorizontalAlignment.Center },
                     new TextBlock { Text = text, FontSize = 11.5, Foreground = Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 1, 0, 0) },
                 },
             },
