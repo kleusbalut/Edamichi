@@ -1,0 +1,9 @@
+<Application x:Class="Edamichi.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+    <!-- テーマ (Themes/Colors.{Dark|Light}.xaml + Themes/Controls.xaml) は App.ApplyTheme() でコードから読み込む -->
+    <Application.Resources>
+        <ResourceDictionary/>
+    </Application.Resources>
+</Application>

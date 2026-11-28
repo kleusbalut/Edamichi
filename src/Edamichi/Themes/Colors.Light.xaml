@@ -1,0 +1,72 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ============ ライトテーマの配色 (Colors.Dark.xaml とキーをそろえること) ============ -->
+    <Color x:Key="C.Bg0">#FFFFFF</Color>
+    <Color x:Key="C.Bg1">#F4F5F7</Color>
+    <Color x:Key="C.Bg2">#ECEEF1</Color>
+    <Color x:Key="C.Bg3">#E1E4E8</Color>
+    <Color x:Key="C.Border">#D3D7DD</Color>
+    <Color x:Key="C.Text">#1F2328</Color>
+    <Color x:Key="C.TextDim">#5F6670</Color>
+    <Color x:Key="C.Accent">#2F6FD8</Color>
+    <Color x:Key="C.Select">#CFE1FB</Color>
+    <Color x:Key="C.SelectInactive">#E3E7EE</Color>
+    <Color x:Key="C.Hover">#EBEEF2</Color>
+
+    <SolidColorBrush x:Key="Bg0" Color="{StaticResource C.Bg0}"/>
+    <SolidColorBrush x:Key="Bg1" Color="{StaticResource C.Bg1}"/>
+    <SolidColorBrush x:Key="Bg2" Color="{StaticResource C.Bg2}"/>
+    <SolidColorBrush x:Key="Bg3" Color="{StaticResource C.Bg3}"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource C.Border}"/>
+    <SolidColorBrush x:Key="Text" Color="{StaticResource C.Text}"/>
+    <SolidColorBrush x:Key="TextDim" Color="{StaticResource C.TextDim}"/>
+    <SolidColorBrush x:Key="Accent" Color="{StaticResource C.Accent}"/>
+    <SolidColorBrush x:Key="Select" Color="{StaticResource C.Select}"/>
+    <SolidColorBrush x:Key="SelectInactive" Color="{StaticResource C.SelectInactive}"/>
+    <SolidColorBrush x:Key="Hover" Color="{StaticResource C.Hover}"/>
+
+    <SolidColorBrush x:Key="Diff.AddBg" Color="#E3F5E7"/>
+    <SolidColorBrush x:Key="Diff.DelBg" Color="#FCE7E9"/>
+    <SolidColorBrush x:Key="Diff.AddNo" Color="#D3EDDA"/>
+    <SolidColorBrush x:Key="Diff.DelNo" Color="#F7D6DA"/>
+    <SolidColorBrush x:Key="Diff.HunkBg" Color="#E8EFFA"/>
+    <SolidColorBrush x:Key="Diff.HunkFg" Color="#3A5C90"/>
+    <SolidColorBrush x:Key="Diff.HunkFrame" Color="#8FB0DD"/>
+
+    <SolidColorBrush x:Key="St.Added" Color="#2F9A4C"/>
+    <SolidColorBrush x:Key="St.Modified" Color="#C08A16"/>
+    <SolidColorBrush x:Key="St.Deleted" Color="#D6434B"/>
+    <SolidColorBrush x:Key="St.Renamed" Color="#2A86C8"/>
+    <SolidColorBrush x:Key="St.Conflict" Color="#D2552E"/>
+
+    <SolidColorBrush x:Key="Badge.Local" Color="#3B73C4"/>
+    <SolidColorBrush x:Key="Badge.Current" Color="#2E8B57"/>
+    <SolidColorBrush x:Key="Badge.Remote" Color="#7A5FB0"/>
+    <SolidColorBrush x:Key="Badge.Tag" Color="#A8781E"/>
+    <SolidColorBrush x:Key="Badge.Head" Color="#B04A4A"/>
+
+    <SolidColorBrush x:Key="Banner.Warn" Color="#FFF1CC"/>
+    <SolidColorBrush x:Key="Banner.Error" Color="#FDE6E8"/>
+
+    <!-- コンフリクト: 自分 (ours) = 青 / 相手 (theirs) = 橙 -->
+    <SolidColorBrush x:Key="Conflict.OursBg" Color="#E6EFFC"/>
+    <SolidColorBrush x:Key="Conflict.OursHead" Color="#CADDF8"/>
+    <SolidColorBrush x:Key="Conflict.TheirsBg" Color="#FCF1DE"/>
+    <SolidColorBrush x:Key="Conflict.TheirsHead" Color="#F2DCB2"/>
+    <SolidColorBrush x:Key="Conflict.BlockBg" Color="#EEF0F3"/>
+
+    <!-- 部品用 -->
+    <SolidColorBrush x:Key="Diff.AddFg" Color="#1C7A38"/>
+    <SolidColorBrush x:Key="Diff.DelFg" Color="#B32630"/>
+    <SolidColorBrush x:Key="Scroll.Thumb" Color="#C5C9CF"/>
+    <SolidColorBrush x:Key="Scroll.ThumbHover" Color="#A9AEB5"/>
+    <SolidColorBrush x:Key="Scroll.ThumbDrag" Color="#8E949C"/>
+    <SolidColorBrush x:Key="Btn.Hover" Color="#D8DCE2"/>
+    <SolidColorBrush x:Key="Btn.Pressed" Color="#CBD0D7"/>
+    <SolidColorBrush x:Key="Check.Border" Color="#9AA1AA"/>
+    <SolidColorBrush x:Key="Check.BorderHover" Color="#6F7680"/>
+    <SolidColorBrush x:Key="Badge.Fg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="StatusBadge.Fg" Color="#FFFFFF"/>
+
+</ResourceDictionary>

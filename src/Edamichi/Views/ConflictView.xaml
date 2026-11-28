@@ -1,0 +1,133 @@
+<UserControl x:Class="Edamichi.Views.ConflictView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Edamichi"
+             Background="{StaticResource Bg0}">
+    <UserControl.Resources>
+        <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="Height" Value="23"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style x:Key="RowItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="RowTemplate">
+            <Grid x:Name="row" MinHeight="19">
+                <!-- 通常の行 / 自分・相手の行 -->
+                <DockPanel x:Name="line">
+                    <TextBlock x:Name="side" DockPanel.Dock="Left" Width="26" Text="{Binding SideMark}" TextAlignment="Center"
+                               Foreground="{StaticResource TextDim}" FontFamily="{StaticResource UiFont}" FontSize="11" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Text}" TextTrimming="None" Padding="4,0,24,0" VerticalAlignment="Center"
+                               Foreground="{StaticResource Text}"/>
+                </DockPanel>
+                <!-- 自分 / 相手 の見出し -->
+                <TextBlock x:Name="head" Text="{Binding Text}" Visibility="Collapsed" FontFamily="{StaticResource UiFont}" FontSize="11.5"
+                           FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="10,3" VerticalAlignment="Center"/>
+                <!-- コンフリクト ブロックの見出しとボタン -->
+                <Border x:Name="block" Visibility="Collapsed" Background="{StaticResource Conflict.BlockBg}" Padding="10,6"
+                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0">
+                    <WrapPanel>
+                        <TextBlock Text="{Binding Text}" FontFamily="{StaticResource UiFont}" FontWeight="SemiBold" FontSize="12"
+                                   VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{StaticResource St.Conflict}"/>
+                        <Button Style="{StaticResource SmallButton}" Content="自分を使う" Tag="ours" Click="OnBlockButton"
+                                ToolTip="{Binding OursTip}"/>
+                        <Button Style="{StaticResource SmallButton}" Content="相手を使う" Tag="theirs" Click="OnBlockButton"
+                                ToolTip="{Binding TheirsTip}"/>
+                        <Button Style="{StaticResource SmallButton}" Content="両方 (自分 → 相手)" Tag="both1" Click="OnBlockButton"
+                                ToolTip="自分の内容のあとに相手の内容を続けて、両方を残します"/>
+                        <Button Style="{StaticResource SmallButton}" Content="両方 (相手 → 自分)" Tag="both2" Click="OnBlockButton"
+                                ToolTip="相手の内容のあとに自分の内容を続けて、両方を残します"/>
+                    </WrapPanel>
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="Ours">
+                    <Setter TargetName="row" Property="Background" Value="{StaticResource Conflict.OursBg}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Theirs">
+                    <Setter TargetName="row" Property="Background" Value="{StaticResource Conflict.TheirsBg}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Base">
+                    <Setter TargetName="row" Property="Background" Value="{StaticResource Bg1}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="OursHead">
+                    <Setter TargetName="row" Property="Background" Value="{StaticResource Conflict.OursHead}"/>
+                    <Setter TargetName="line" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="head" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="TheirsHead">
+                    <Setter TargetName="row" Property="Background" Value="{StaticResource Conflict.TheirsHead}"/>
+                    <Setter TargetName="line" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="head" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="BaseHead">
+                    <Setter TargetName="row" Property="Background" Value="{StaticResource Bg2}"/>
+                    <Setter TargetName="line" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="head" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Block">
+                    <Setter TargetName="line" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="block" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- 説明と、ファイル全体への操作 -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Banner.Warn}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="14,10,14,10">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock x:Name="RemainText" DockPanel.Dock="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="13.5"/>
+                </DockPanel>
+                <TextBlock x:Name="ExplainText" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,0" LineHeight="19"/>
+                <WrapPanel Margin="0,8,0,0">
+                    <Border Background="{StaticResource Conflict.OursHead}" CornerRadius="3" Padding="7,2" Margin="0,0,8,0">
+                        <TextBlock x:Name="OursLegend" FontSize="11.5"/>
+                    </Border>
+                    <Border Background="{StaticResource Conflict.TheirsHead}" CornerRadius="3" Padding="7,2">
+                        <TextBlock x:Name="TheirsLegend" FontSize="11.5"/>
+                    </Border>
+                </WrapPanel>
+                <TextBlock x:Name="SideNote" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,0" FontSize="11.5"
+                           Foreground="{StaticResource TextDim}" Visibility="Collapsed"/>
+                <DockPanel Margin="0,10,0,0">
+                    <Button x:Name="ResolvedBtn" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{l:T '解決済みにする (ステージ)'}"
+                            Click="OnMarkResolved" ToolTip="{l:Tip ステージ, Extra='このファイルのコンフリクトを解決済みとして記録します'}"/>
+                    <WrapPanel x:Name="WholeButtons">
+                        <Button x:Name="AllOursBtn" Style="{StaticResource SmallButton}" Content="ファイル全体を自分の内容に" Click="OnAllOurs"/>
+                        <Button x:Name="AllTheirsBtn" Style="{StaticResource SmallButton}" Content="ファイル全体を相手の内容に" Click="OnAllTheirs"/>
+                        <Button Style="{StaticResource SmallButton}" Content="エディタで開く" Click="OnOpenEditor"
+                                ToolTip="ファイルを既定のアプリで開いて直接編集します。保存すると自動で表示が更新されます"/>
+                    </WrapPanel>
+                    <WrapPanel x:Name="DeleteButtons" Visibility="Collapsed">
+                        <Button Style="{StaticResource SmallButton}" Content="ファイルを残す" Click="OnKeepFile"/>
+                        <Button Style="{StaticResource SmallButton}" Content="ファイルを削除" Click="OnDeleteFile"/>
+                    </WrapPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+        <Grid>
+            <ListBox x:Name="Rows" ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource RowItem}"
+                     FontFamily="{StaticResource MonoFont}" FontSize="12.5" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     VirtualizingPanel.ScrollUnit="Pixel"/>
+            <TextBlock x:Name="Placeholder" Foreground="{StaticResource TextDim}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextWrapping="Wrap" MaxWidth="460" TextAlignment="Center" Visibility="Collapsed"/>
+        </Grid>
+    </DockPanel>
+</UserControl>

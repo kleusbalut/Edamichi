@@ -1,0 +1,5 @@
+# 改行は git に任せる (リポジトリには LF、Windows の作業ツリーには CRLF)
+* text=auto
+*.png binary
+*.gif binary
+*.ico binary

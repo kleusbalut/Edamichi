@@ -1,0 +1,168 @@
+using System.Text;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace Edamichi;
+
+public partial class App : Application
+{
+    /// <summary>--screenshot 指定時の出力先 (テスト用。ウィンドウは画面外・非アクティブで開く)。</summary>
+    public static string? ScreenshotPath { get; private set; }
+    public static string? ScreenshotView { get; private set; }
+    public static List<string> StartupRepos { get; } = new();
+    /// <summary>--layout a|b で起動時のレイアウトを指定 (設定より優先)。</summary>
+    public static HistoryLayout? LayoutOverride { get; private set; }
+    /// <summary>テスト用: 読み込み後にレイアウトを切り替えてから撮影する。</summary>
+    public static bool ScreenshotToggleLayout { get; private set; }
+    /// <summary>テスト用: 読み込み後に新しいタブ (スタートページ) を開いてから撮影する。</summary>
+    public static bool ScreenshotNewTab { get; private set; }
+    /// <summary>テスト用: テストモードでも自動フェッチを有効にする (通常テストでは無効)。</summary>
+    public static bool TestAutoFetch { get; private set; }
+    /// <summary>テスト用: --dialog pull|settings でダイアログの中身だけを撮影する。</summary>
+    public static string? ScreenshotDialog { get; private set; }
+    /// <summary>テスト用: --dialog で開いたダイアログを既定の選択のまま実行する。</summary>
+    public static bool TestRunDialog { get; private set; }
+    /// <summary>テスト用: GitHub API の URL を差し替える (ローカルの偽サーバー)。</summary>
+    public static string? GitHubApiOverride { get; private set; }
+    /// <summary>テスト用: ファイル名の表示方法 (name / full)。</summary>
+    public static string? PathModeOverride { get; private set; }
+    /// <summary>テスト用: 開いたリポジトリで使うアカウント (リポジトリごとの設定の代わり)。</summary>
+    public static string? TestRepoAccount { get; private set; }
+    /// <summary>テスト用: Edamichi の既定のアカウント (github.com)。</summary>
+    public static string? TestDefaultAccount { get; private set; }
+    /// <summary>テスト用: GitHub のリポジトリ (owner/name) を指定する。</summary>
+    public static string? GitHubRepoOverride { get; private set; }
+    /// <summary>テスト用: pulls[:番号] / issues[:番号] / pulls:番号:files を開いて撮影する。</summary>
+    public static string? ScreenshotGitHubView { get; private set; }
+    /// <summary>テスト用: 自分の作業の絞り込み (review / author / assignee)。</summary>
+    public static string? ScreenshotGitHubMine { get; private set; }
+    /// <summary>テスト用: 一覧の並び順 (例: created-asc / number-desc)。</summary>
+    public static string? ScreenshotGitHubSort { get; private set; }
+    /// <summary>テスト用: Issue 作成で n 番目 (0 始まり) のテンプレートを選んだことにする。</summary>
+    public static int? TestIssueTemplate { get; private set; }
+    /// <summary>テスト用: 起動後にテーマを切り替え (ウィンドウ作り直し)、新しいウィンドウを撮影する。</summary>
+    public static bool ScreenshotSwitchTheme { get; set; }
+    /// <summary>--theme dark|light (テスト用、設定より優先)。</summary>
+    public static string? ThemeOverride { get; private set; }
+
+    /// <summary>テスト用: 取り込みのプレビューをテストでもアニメーションさせる (途中の状態を撮る)。</summary>
+    public static bool TestAnimate { get; private set; }
+    /// <summary>テスト用: タブのグループ ("名前:色:タブの番号,番号[:collapsed]")。</summary>
+    public static List<string> TestTabGroups { get; } = new();
+    /// <summary>テスト用: ピン留めするブランチ (--pin main --pin remote:origin/main)。</summary>
+    public static List<string> TestPins { get; } = new();
+    /// <summary>テスト用: ダイアログを n 枚の連番画像で撮る (アニメーションの GIF 作成用。--screenshot は frame-{0:000}.png のような書式)。</summary>
+    public static int GifFrames { get; private set; }
+    /// <summary>テスト用: コミットの検索欄にこの文字列を入れてから撮影する。</summary>
+    public static string? ScreenshotSearch { get; private set; }
+    /// <summary>テスト用: クイック起動をこの文字列で開いてから撮影する。</summary>
+    public static string? ScreenshotQuick { get; private set; }
+    /// <summary>テスト用: サイドバーを折りたたんだ状態で開く。</summary>
+    public static bool TestSidebarCollapsed { get; private set; }
+    /// <summary>テスト用: 現在のブランチをプッシュしてみる (拒否されたときのエラー表示を確認)。</summary>
+    public static bool ScreenshotTryPush { get; private set; }
+    /// <summary>テスト用: 指定ブランチをマージしてみる (コンフリクト表示の確認)。</summary>
+    public static string? ScreenshotTryMerge { get; private set; }
+    /// <summary>テスト用: n 番目 (0 始まり) のコンフリクトファイルを選んで撮影する。</summary>
+    public static int ScreenshotConflictIndex { get; private set; }
+    /// <summary>テスト用: 差分を左右表示で開く。</summary>
+    public static bool TestSideBySide { get; private set; }
+    /// <summary>テスト用: ローカル変更の差分で変更行を n 行選択してから撮影する。</summary>
+    public static int ScreenshotSelectLines { get; private set; }
+
+    /// <summary>--terms en|ja (テスト用、設定より優先)。</summary>
+    public static bool? TermsOverride { get; private set; }
+
+    public static bool IsDark { get; private set; } = true;
+
+    /// <summary>配色を読み込む。切り替え後は MainWindow を作り直して反映する (StaticResource のため)。</summary>
+    public static void ApplyTheme(string theme)
+    {
+        var name = string.Equals(theme, "Light", StringComparison.OrdinalIgnoreCase) ? "Light" : "Dark";
+        IsDark = name == "Dark";
+        var md = Current.Resources.MergedDictionaries;
+        md.Clear();
+        md.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/Edamichi;component/Themes/Colors.{name}.xaml") });
+        md.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Edamichi;component/Themes/Controls.xaml") });
+        Graph.GraphCell.RefreshTheme();
+    }
+    public static bool TestMode { get; private set; }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+        for (int i = 0; i < e.Args.Length; i++)
+        {
+            var a = e.Args[i];
+            if (a == "--screenshot" && i + 1 < e.Args.Length) ScreenshotPath = e.Args[++i];
+            else if (a == "--view" && i + 1 < e.Args.Length) ScreenshotView = e.Args[++i];
+            else if (a == "--layout" && i + 1 < e.Args.Length)
+                LayoutOverride = e.Args[++i].ToLowerInvariant() is "b" or "columns" ? HistoryLayout.Columns : HistoryLayout.Stacked;
+            else if (a == "--toggle-layout") ScreenshotToggleLayout = true;
+            else if (a == "--theme" && i + 1 < e.Args.Length) ThemeOverride = e.Args[++i];
+            else if (a == "--new-tab") ScreenshotNewTab = true;
+            else if (a == "--auto-fetch") TestAutoFetch = true;
+            else if (a == "--switch-theme") ScreenshotSwitchTheme = true;
+            else if (a == "--diff-side") TestSideBySide = true;
+            else if (a == "--quick" && i + 1 < e.Args.Length) ScreenshotQuick = e.Args[++i];
+            else if (a == "--search" && i + 1 < e.Args.Length) ScreenshotSearch = e.Args[++i];
+            else if (a == "--animate") TestAnimate = true;
+            else if (a == "--settings-page" && i + 1 < e.Args.Length) Edamichi.MainWindow.SettingsStartPage = int.Parse(e.Args[++i]);
+            else if (a == "--tab-group" && i + 1 < e.Args.Length) TestTabGroups.Add(e.Args[++i]);
+            else if (a == "--pin" && i + 1 < e.Args.Length) TestPins.Add(e.Args[++i]);
+            else if (a == "--frames" && i + 1 < e.Args.Length) { GifFrames = int.Parse(e.Args[++i]); TestAnimate = true; }
+            else if (a == "--sidebar-collapsed") TestSidebarCollapsed = true;
+            else if (a == "--try-push") ScreenshotTryPush = true;
+            else if (a == "--try-merge" && i + 1 < e.Args.Length) ScreenshotTryMerge = e.Args[++i];
+            else if (a == "--conflict-index" && i + 1 < e.Args.Length) ScreenshotConflictIndex = int.Parse(e.Args[++i]);
+            else if (a == "--select-lines" && i + 1 < e.Args.Length) ScreenshotSelectLines = int.Parse(e.Args[++i]);
+            else if (a == "--terms" && i + 1 < e.Args.Length) TermsOverride = e.Args[++i].ToLowerInvariant() != "ja";
+            else if (a == "--dialog" && i + 1 < e.Args.Length) ScreenshotDialog = e.Args[++i];
+            else if (a == "--run-dialog") TestRunDialog = true;
+            else if (a == "--path-mode" && i + 1 < e.Args.Length) PathModeOverride = e.Args[++i];
+            else if (a == "--repo-account" && i + 1 < e.Args.Length) TestRepoAccount = e.Args[++i];
+            else if (a == "--default-account" && i + 1 < e.Args.Length) TestDefaultAccount = e.Args[++i];
+            else if (a == "--github-api" && i + 1 < e.Args.Length) GitHubApiOverride = e.Args[++i];
+            else if (a == "--github-repo" && i + 1 < e.Args.Length) GitHubRepoOverride = e.Args[++i];
+            else if (a == "--github-view" && i + 1 < e.Args.Length) ScreenshotGitHubView = e.Args[++i];
+            else if (a == "--github-mine" && i + 1 < e.Args.Length) ScreenshotGitHubMine = e.Args[++i];
+            else if (a == "--github-sort" && i + 1 < e.Args.Length) ScreenshotGitHubSort = e.Args[++i];
+            else if (a == "--issue-template" && i + 1 < e.Args.Length) TestIssueTemplate = int.Parse(e.Args[++i]);
+            else if (!a.StartsWith("--")) StartupRepos.Add(a);
+        }
+        TestMode = ScreenshotPath != null || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";
+        if (TestMode)
+        {
+            // テストでは本物の GitHub CLI・GitHub に触らない (gh は偽物、gitignore のテンプレートは偽の API から。なければ取得しない)
+            Git.GhCli.Fake = Git.GhCliFake.RunAsync;
+            var api = GitHubApiOverride ?? "http://127.0.0.1:9";
+            Git.GitignoreTemplates.ApiBase = api;
+            Git.GitignoreTemplates.RawBase = api.TrimEnd('/') + "/gitignore/raw";
+        }
+
+        DispatcherUnhandledException += OnUnhandled;
+        var settings = TestMode ? new Settings() : Settings.Load();
+        ApplyTheme(ThemeOverride ?? settings.Theme);
+        Terms.English = TermsOverride ?? settings.GitTermsEnglish;
+        Views.SubmitKey.EnterSends = settings.EnterToSend;
+        Views.IntegratePreview.Animate = settings.IntegrateAnimation;
+        base.OnStartup(e);
+
+        var w = new MainWindow(); // テスト時の画面外・非アクティブ配置は MainWindow のコンストラクタで行う
+        MainWindow = w;
+        w.Show();
+    }
+
+    private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
+        if (TestMode)
+        {
+            Console.Error.WriteLine(e.Exception);
+            try { File.AppendAllText(Path.Combine(Settings.Dir, "error.log"), DateTime.Now + " " + e.Exception + "\n"); } catch { }
+            return;
+        }
+        Dialogs.MessageDialog.Show(MainWindow, "予期しないエラー", e.Exception.Message, e.Exception.ToString());
+    }
+}

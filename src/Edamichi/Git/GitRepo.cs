@@ -1,0 +1,818 @@
+using System.Globalization;
+using System.Text;
+
+namespace Edamichi.Git;
+
+/// <summary>1つのリポジトリに対する git 操作。すべて git CLI 経由。</summary>
+public sealed class GitRepo
+{
+    public const string EmptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+    private const char US = '\x1f';
+    private const char RS = '\x1e';
+
+    private GitRepo(string root, string gitDir)
+    {
+        Root = root;
+        GitDir = gitDir;
+    }
+
+    public string Root { get; }
+    public string GitDir { get; }
+
+    /// <summary>このリポジトリの git に毎回付ける設定 (-c key=value …)。Edamichi の既定の GitHub のアカウントを git の認証に使うため。</summary>
+    public IReadOnlyList<string> ConfigArgs { get; set; } = Array.Empty<string>();
+    private string[] WithConfig(string[] args) => ConfigArgs.Count == 0 ? args : ConfigArgs.Concat(args).ToArray();
+
+    /// <summary>
+    /// 既定のアカウント (ホスト → ユーザー) を git の認証に使う -c の並び。
+    /// リポジトリの git の設定でユーザー名を決めているホストは除く (-c はリポジトリの設定より強いので、上書きしないように)。
+    /// </summary>
+    public static async Task<string[]> DefaultCredentialArgsAsync(string root, IReadOnlyDictionary<string, string> defaults)
+    {
+        if (defaults.Count == 0) return Array.Empty<string>();
+        var r = await GitRunner.RunAsync(root, new[] { "config", "--local", "--get-regexp", @"^credential\.https://.*\.username$" });
+        var local = r.Ok
+            ? r.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(l => l.Split(' ', 2)[0]).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return GitRunner.CredentialArgs(defaults.Where(kv => !local.Contains($"credential.https://{kv.Key}.username")));
+    }
+    /// <summary>
+    /// コミットの名前とメールを git に渡す -c の並び (コミット・マージ・リベース・チェリーピック・スタッシュ・タグなど、Edamichi が動かすすべての git に効く)。
+    /// overrideLocal = false (既定のアカウント) のときは、このリポジトリの git の設定に user.email があればそちらを使う (空の並びを返す)。
+    /// </summary>
+    public static async Task<string[]> IdentityArgsAsync(string root, CommitIdentity? id, bool overrideLocal)
+    {
+        if (id is not { IsComplete: true }) return Array.Empty<string>();
+        if (!overrideLocal && await LocalConfigAsync(root, "user.email") != null) return Array.Empty<string>();
+        return id.ConfigArgs();
+    }
+
+    /// <summary>このリポジトリの git の設定 (--local) の値 (なければ null)。</summary>
+    public static async Task<string?> LocalConfigAsync(string root, string key)
+    {
+        var r = await GitRunner.RunAsync(root, new[] { "config", "--local", "--get", key });
+        var v = r.Ok ? r.Stdout.Trim() : "";
+        return v.Length > 0 ? v : null;
+    }
+
+    /// <summary>git が実際に使う値 (Edamichi が渡す -c を含む。例: user.name)。</summary>
+    public async Task<string?> EffectiveConfigAsync(string key)
+    {
+        var r = await GitRunner.RunAsync(Root, WithConfig(new[] { "config", "--get", key }));
+        var v = r.Ok ? r.Stdout.Trim() : "";
+        return v.Length > 0 ? v : null;
+    }
+
+    public string Name => System.IO.Path.GetFileName(Root.TrimEnd('\\', '/'));
+
+    /// <summary>コマンド開始 (表示用文字列)。</summary>
+    public event Action<string>? CommandStarted;
+    /// <summary>コマンド終了 (表示用文字列, 結果)。</summary>
+    public event Action<string, GitResult>? CommandFinished;
+
+    public static async Task<GitRepo?> OpenAsync(string path)
+    {
+        if (!Directory.Exists(path)) return null;
+        var r = await GitRunner.RunAsync(path, new[] { "rev-parse", "--show-toplevel", "--absolute-git-dir" });
+        if (!r.Ok) return null;
+        var lines = r.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length < 2) return null;
+        return new GitRepo(System.IO.Path.GetFullPath(lines[0]), System.IO.Path.GetFullPath(lines[1]));
+    }
+
+    // ------------------------------------------------------------------ 実行
+
+    public async Task<GitResult> RunAsync(params string[] args) => await RunCoreAsync(args, null, quiet: false);
+    private Task<GitResult> QueryAsync(params string[] args) => RunCoreAsync(args, null, quiet: true);
+
+    /// <summary>
+    /// 終了コードで答えが返るコマンド (失敗としてステータスバーに出さない)。
+    /// 例: rev-parse --verify (なければ 1)、merge-tree (コンフリクトがあれば 1)、diff --no-index (差分があれば 1)。
+    /// </summary>
+    private async Task<GitResult> ProbeAsync(params string[] args) => await GitRunner.RunAsync(Root, WithConfig(args));
+
+    /// <summary>コミットがどれかのリモート追跡ブランチに含まれているか (= プッシュ済みか)。</summary>
+    /// <summary>リモートの一覧と URL (git remote -v)。PushUrl はフェッチと同じなら同じ値。</summary>
+    public async Task<List<(string Name, string FetchUrl, string PushUrl)>> RemoteUrlsAsync()
+    {
+        var r = await QueryAsync("remote", "-v");
+        var map = new Dictionary<string, (string Fetch, string Push)>();
+        var order = new List<string>();
+        foreach (var line in r.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            // origin\thttps://github.com/a/b.git (fetch)
+            var tab = line.IndexOf('\t');
+            var sp = line.LastIndexOf(" (", StringComparison.Ordinal);
+            if (tab < 0 || sp < tab) continue;
+            var name = line[..tab];
+            var url = line[(tab + 1)..sp];
+            if (!map.ContainsKey(name)) { map[name] = ("", ""); order.Add(name); }
+            var cur = map[name];
+            map[name] = line.EndsWith("(push)") ? (cur.Fetch, url) : (url, cur.Push);
+        }
+        return order.Select(n => (n, map[n].Fetch, map[n].Push.Length > 0 ? map[n].Push : map[n].Fetch)).ToList();
+    }
+
+    /// <summary>URL のパスワード・トークン部分を伏せる (https://user:xxxx@host → https://user:••••@host)。表示用。</summary>
+    public static string MaskUrl(string url) =>
+        System.Text.RegularExpressions.Regex.Replace(url, @"^(\w+://[^/:@]+:)[^@/]+@", "$1••••@");
+
+    public async Task<bool> IsOnRemoteAsync(string sha)
+    {
+        var r = await QueryAsync("branch", "-r", "--contains", sha);
+        return r.Ok && r.Stdout.Trim().Length > 0;
+    }
+
+    private async Task<GitResult> RunCoreAsync(string[] args, byte[]? stdin, bool quiet)
+    {
+        var display = GitRunner.Display(args);
+        if (!quiet) CommandStarted?.Invoke(display);
+        var r = await GitRunner.RunAsync(Root, WithConfig(args), stdin);
+        if (!quiet || !r.Ok) CommandFinished?.Invoke(display, r);
+        return r;
+    }
+
+    /// <summary>変更系コマンド。失敗したら GitException。</summary>
+    public async Task<GitResult> ExecAsync(params string[] args)
+    {
+        var r = await RunCoreAsync(args, null, quiet: false);
+        if (!r.Ok) throw new GitException(GitRunner.Display(args), r);
+        return r;
+    }
+
+    private async Task<GitResult> ExecWithInputAsync(byte[] stdin, params string[] args)
+    {
+        var r = await RunCoreAsync(args, stdin, quiet: false);
+        if (!r.Ok) throw new GitException(GitRunner.Display(args), r);
+        return r;
+    }
+
+    // ------------------------------------------------------------------ 参照
+
+    public async Task<RefsSnapshot> GetRefsAsync()
+    {
+        var snap = new RefsSnapshot();
+
+        var remotesTask = QueryAsync("remote");
+        var refsTask = QueryAsync("for-each-ref",
+            "--format=%(refname)%1f%(objectname)%1f%(*objectname)%1f%(upstream:short)%1f%(upstream:track)%1f%(HEAD)",
+            "refs/heads", "refs/remotes", "refs/tags");
+        var stashTask = QueryAsync("stash", "list", "--format=%gd%x1f%H%x1f%gs%x1f%P");
+        var headTask = ProbeAsync("rev-parse", "-q", "--verify", "HEAD");
+        var worktreeTask = QueryAsync("worktree", "list", "--porcelain");
+
+        await Task.WhenAll(remotesTask, refsTask, stashTask, headTask, worktreeTask);
+        if (worktreeTask.Result.Ok) snap.Worktrees.AddRange(ParseWorktrees(worktreeTask.Result.Stdout, Root));
+
+        foreach (var line in remotesTask.Result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            snap.RemoteNames.Add(line);
+
+        if (headTask.Result.Ok) snap.HeadSha = headTask.Result.Stdout.Trim();
+
+        foreach (var line in refsTask.Result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var f = line.Split(US);
+            if (f.Length < 6) continue;
+            var refname = f[0];
+            var sha = string.IsNullOrEmpty(f[2]) ? f[1] : f[2];
+            if (refname.StartsWith("refs/heads/"))
+            {
+                ParseTrack(f[4], out var ahead, out var behind);
+                var b = new BranchInfo
+                {
+                    Name = refname["refs/heads/".Length..],
+                    FullRef = refname,
+                    Sha = sha,
+                    Kind = RefKind.LocalBranch,
+                    Upstream = string.IsNullOrEmpty(f[3]) ? null : f[3],
+                    Ahead = ahead,
+                    Behind = behind,
+                    IsCurrent = f[5].Trim() == "*",
+                };
+                snap.Locals.Add(b);
+                if (b.IsCurrent) snap.CurrentBranch = b.Name;
+            }
+            else if (refname.StartsWith("refs/remotes/"))
+            {
+                var name = refname["refs/remotes/".Length..];
+                if (name.EndsWith("/HEAD")) continue;
+                var remote = snap.RemoteNames.Where(rn => name.StartsWith(rn + "/")).OrderByDescending(rn => rn.Length).FirstOrDefault()
+                             ?? name.Split('/')[0];
+                snap.Remotes.Add(new BranchInfo { Name = name, FullRef = refname, Sha = sha, Kind = RefKind.RemoteBranch, Remote = remote });
+            }
+            else if (refname.StartsWith("refs/tags/"))
+            {
+                snap.Tags.Add(new BranchInfo { Name = refname["refs/tags/".Length..], FullRef = refname, Sha = sha, Kind = RefKind.Tag });
+            }
+        }
+
+        foreach (var line in stashTask.Result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var f = line.Split(US);
+            if (f.Length < 3) continue;
+            snap.Stashes.Add(new StashInfo
+            {
+                Name = f[0], Sha = f[1], Message = f[2],
+                BaseSha = f.Length > 3 ? f[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() : null,
+            });
+        }
+
+        // タグはバージョン順っぽく新しいものを上に
+        snap.Tags.Reverse();
+        return snap;
+    }
+
+    private static void ParseTrack(string track, out int ahead, out int behind)
+    {
+        ahead = behind = 0;
+        if (string.IsNullOrEmpty(track)) return;
+        var t = track.Trim('[', ']');
+        foreach (var part in t.Split(',', StringSplitOptions.TrimEntries))
+        {
+            if (part.StartsWith("ahead ")) int.TryParse(part[6..], out ahead);
+            else if (part.StartsWith("behind ")) int.TryParse(part[7..], out behind);
+        }
+    }
+
+    // ------------------------------------------------------------------ ワークツリー
+
+    /// <summary>
+    /// git worktree list --porcelain を読む。ブロックは空行区切りで、先頭のブロックがメインのワークツリー。
+    /// 例: "worktree C:/src/app\nHEAD 1234…\nbranch refs/heads/main\n\nworktree C:/src/app-fix\nHEAD …\ndetached\n"
+    /// </summary>
+    public static List<WorktreeInfo> ParseWorktrees(string porcelain, string currentRoot)
+    {
+        var list = new List<WorktreeInfo>();
+        var blocks = porcelain.Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+        foreach (var block in blocks)
+        {
+            string? path = null, head = null, branch = null;
+            bool bare = false, detached = false, locked = false, prunable = false;
+            foreach (var raw in block.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var line = raw.TrimEnd();
+                if (line.StartsWith("worktree ")) path = line[9..];
+                else if (line.StartsWith("HEAD ")) head = line[5..];
+                else if (line.StartsWith("branch ")) branch = line[7..].StartsWith("refs/heads/") ? line[(7 + "refs/heads/".Length)..] : line[7..];
+                else if (line == "bare") bare = true;
+                else if (line == "detached") detached = true;
+                else if (line == "locked" || line.StartsWith("locked ")) locked = true;
+                else if (line == "prunable" || line.StartsWith("prunable ")) prunable = true;
+            }
+            if (path == null) continue;
+            string full;
+            try { full = System.IO.Path.GetFullPath(path); } catch { full = path; }
+            list.Add(new WorktreeInfo
+            {
+                Path = full,
+                Head = head,
+                Branch = branch,
+                IsMain = list.Count == 0,
+                IsCurrent = string.Equals(full.TrimEnd('\\', '/'), currentRoot.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase),
+                IsBare = bare,
+                IsDetached = detached,
+                IsLocked = locked,
+                IsPrunable = prunable,
+            });
+        }
+        return list;
+    }
+
+    /// <summary>このフォルダがメインではない (git worktree add で作った) ワークツリーか。</summary>
+    public bool IsLinkedWorktree =>
+        GitDir.Replace('\\', '/').Contains("/worktrees/", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>git worktree add の引数。newBranch を渡すと、commitish から新しいブランチを作ってチェックアウトする。</summary>
+    public static string[] AddWorktreeArgs(string path, string commitish, string? newBranch) =>
+        newBranch != null
+            ? new[] { "worktree", "add", "-b", newBranch, path, commitish }
+            : new[] { "worktree", "add", path, commitish };
+
+    public Task AddWorktreeAsync(string path, string commitish, string? newBranch) =>
+        ExecAsync(AddWorktreeArgs(path, commitish, newBranch));
+
+    /// <summary>ワークツリーを削除する (フォルダも消える)。force: 未コミットの変更があっても削除する。</summary>
+    public Task RemoveWorktreeAsync(string path, bool force) =>
+        ExecAsync(force ? new[] { "worktree", "remove", "--force", path } : new[] { "worktree", "remove", path });
+
+    /// <summary>フォルダがなくなったワークツリーの記録を消す。</summary>
+    public Task PruneWorktreesAsync() => ExecAsync("worktree", "prune", "--verbose");
+
+    public Task UnlockWorktreeAsync(string path) => ExecAsync("worktree", "unlock", path);
+
+    public RepoState GetState()
+    {
+        if (File.Exists(System.IO.Path.Combine(GitDir, "MERGE_HEAD"))) return RepoState.Merging;
+        if (Directory.Exists(System.IO.Path.Combine(GitDir, "rebase-merge")) ||
+            Directory.Exists(System.IO.Path.Combine(GitDir, "rebase-apply"))) return RepoState.Rebasing;
+        if (File.Exists(System.IO.Path.Combine(GitDir, "CHERRY_PICK_HEAD"))) return RepoState.CherryPicking;
+        if (File.Exists(System.IO.Path.Combine(GitDir, "REVERT_HEAD"))) return RepoState.Reverting;
+        return RepoState.Normal;
+    }
+
+    // ------------------------------------------------------------------ 履歴
+
+    public async Task<List<CommitInfo>> GetLogAsync(int max, RefsSnapshot refs)
+    {
+        var r = await QueryAsync("log", "--exclude=refs/stash", "--all", "--date-order", $"-n{max}",
+            "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%D%x1f%s%x1e");
+        if (!r.Ok) return new List<CommitInfo>();
+
+        var text = r.Stdout;
+        return await Task.Run(() => ParseLog(text, refs));
+    }
+
+    private static List<CommitInfo> ParseLog(string text, RefsSnapshot refs)
+    {
+        var list = new List<CommitInfo>(4096);
+        foreach (var rec in text.Split(RS))
+        {
+            var s = rec.TrimStart('\n', '\r');
+            if (s.Length == 0) continue;
+            var f = s.Split(US);
+            if (f.Length < 7) continue;
+            var c = new CommitInfo
+            {
+                Sha = f[0],
+                Parents = f[1].Length == 0 ? Array.Empty<string>() : f[1].Split(' '),
+                Author = f[2],
+                AuthorEmail = f[3],
+                Date = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[4], CultureInfo.InvariantCulture)),
+                Refs = ParseDecorations(f[5], refs),
+                Subject = f[6],
+            };
+            c.IsHead = c.Sha == refs.HeadSha;
+            list.Add(c);
+        }
+        return list;
+    }
+
+    private static List<RefBadge> ParseDecorations(string d, RefsSnapshot refs)
+    {
+        var list = new List<RefBadge>();
+        if (string.IsNullOrWhiteSpace(d)) return list;
+        foreach (var raw in d.Split(", "))
+        {
+            var p = raw.Trim();
+            if (p.StartsWith("HEAD -> "))
+            {
+                list.Add(new RefBadge(p[8..], RefKind.LocalBranch, isCurrent: true));
+            }
+            else if (p == "HEAD")
+            {
+                list.Add(new RefBadge("HEAD", RefKind.Head, isCurrent: true));
+            }
+            else if (p.StartsWith("tag: "))
+            {
+                list.Add(new RefBadge(p[5..], RefKind.Tag));
+            }
+            else if (p.EndsWith("/HEAD"))
+            {
+                // origin/HEAD は表示しない
+            }
+            else if (refs.RemoteNames.Any(rn => p.StartsWith(rn + "/")) && !refs.Locals.Any(l => l.Name == p))
+            {
+                list.Add(new RefBadge(p, RefKind.RemoteBranch));
+            }
+            else
+            {
+                list.Add(new RefBadge(p, RefKind.LocalBranch));
+            }
+        }
+        // 現在 → ローカル → リモート → タグ の順
+        return list.OrderBy(b => b.IsCurrent ? 0 : b.Kind switch { RefKind.LocalBranch => 1, RefKind.RemoteBranch => 2, _ => 3 }).ToList();
+    }
+
+    public async Task<CommitDetail?> GetCommitDetailAsync(string sha)
+    {
+        var r = await QueryAsync("show", "-s", "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%cn%x1f%ct%x1f%B", sha);
+        if (!r.Ok) return null;
+        var f = r.Stdout.Split(US);
+        if (f.Length < 8) return null;
+        var parents = f[1].Length == 0 ? Array.Empty<string>() : f[1].Split(' ');
+        var baseRev = parents.Length > 0 ? parents[0] : EmptyTree;
+
+        var files = await GetDiffFilesAsync(baseRev, sha);
+        return new CommitDetail
+        {
+            Sha = f[0],
+            Parents = parents,
+            Author = f[2],
+            AuthorEmail = f[3],
+            AuthorDate = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[4], CultureInfo.InvariantCulture)),
+            Committer = f[5],
+            CommitDate = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[6], CultureInfo.InvariantCulture)),
+            Message = f[7].TrimEnd(),
+            Files = files,
+        };
+    }
+
+    private async Task<List<FileItem>> GetDiffFilesAsync(string from, string to)
+    {
+        var r = await QueryAsync("diff", "--name-status", "-z", "-M", from, to);
+        var list = new List<FileItem>();
+        if (!r.Ok) return list;
+        var parts = r.Stdout.Split('\0');
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var st = parts[i];
+            if (st.Length == 0) continue;
+            var code = st[0];
+            if ((code == 'R' || code == 'C') && i + 2 < parts.Length)
+            {
+                list.Add(new FileItem { Status = code, OrigPath = parts[i + 1], Path = parts[i + 2] });
+                i += 2;
+            }
+            else if (i + 1 < parts.Length)
+            {
+                list.Add(new FileItem { Status = code, Path = parts[i + 1] });
+                i += 1;
+            }
+        }
+        return list;
+    }
+
+    public async Task<byte[]> GetCommitFileDiffAsync(string sha, string? parent, FileItem file)
+    {
+        var args = new List<string> { "diff", "--no-color", "--no-ext-diff", "-M", "-U3", parent ?? EmptyTree, sha, "--" };
+        if (file.OrigPath != null) args.Add(file.OrigPath);
+        args.Add(file.Path);
+        var r = await QueryAsync(args.ToArray());
+        return r.StdoutBytes;
+    }
+
+    public async Task<string> GetCommitMessageAsync(string rev)
+    {
+        var r = await QueryAsync("log", "-1", "--format=%B", rev);
+        return r.Ok ? r.Stdout.TrimEnd() : "";
+    }
+
+    // ------------------------------------------------------------------ 作業ツリー
+
+    public async Task<List<StatusEntry>> GetStatusAsync()
+    {
+        var r = await QueryAsync("status", "--porcelain=v1", "-z", "-uall");
+        var list = new List<StatusEntry>();
+        if (!r.Ok) return list;
+        var parts = r.Stdout.Split('\0');
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var e = parts[i];
+            if (e.Length < 4) continue;
+            char x = e[0], y = e[1];
+            var path = e[3..];
+            string? orig = null;
+            if ((x == 'R' || x == 'C') && i + 1 < parts.Length)
+            {
+                orig = parts[i + 1];
+                i++;
+            }
+            list.Add(new StatusEntry { Path = path, OrigPath = orig, Index = x, Work = y });
+        }
+        return list;
+    }
+
+    public async Task<byte[]> GetWorkingDiffAsync(FileItem file)
+    {
+        GitResult r;
+        if (file.Untracked)
+        {
+            // 未追跡のファイル: 空のファイルとの差分。--no-index は差分があると終了コード 1 を返す (diff コマンドと同じ) ので失敗ではない。
+            // core.autocrlf のときの「LF will be replaced by CRLF」も警告なので、差分が取れていれば表示する
+            r = await ProbeAsync("diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", file.Path);
+            if (r.ExitCode > 1) CommandFinished?.Invoke(GitRunner.Display(new[] { "diff", "--no-index", "--", "/dev/null", file.Path }), r);
+        }
+        else if (file.Staged)
+        {
+            var args = new List<string> { "diff", "--cached", "--no-color", "--no-ext-diff", "-M", "-U3", "--" };
+            if (file.OrigPath != null) args.Add(file.OrigPath);
+            args.Add(file.Path);
+            r = await QueryAsync(args.ToArray());
+        }
+        else
+        {
+            r = await QueryAsync("diff", "--no-color", "--no-ext-diff", "-U3", "--", file.Path);
+        }
+        return r.StdoutBytes;
+    }
+
+    public Task StageAsync(IEnumerable<string> paths) => ExecAsync(Concat(new[] { "add", "-A", "--" }, paths));
+
+    public async Task UnstageAsync(IEnumerable<string> paths)
+    {
+        var hasHead = (await ProbeAsync("rev-parse", "-q", "--verify", "HEAD")).Ok;
+        if (hasHead) await ExecAsync(Concat(new[] { "reset", "-q", "HEAD", "--" }, paths));
+        else await ExecAsync(Concat(new[] { "rm", "--cached", "-r", "-q", "--" }, paths));
+    }
+
+    public Task StageAllAsync() => ExecAsync("add", "-A");
+
+    public async Task UnstageAllAsync()
+    {
+        var hasHead = (await ProbeAsync("rev-parse", "-q", "--verify", "HEAD")).Ok;
+        if (hasHead) await ExecAsync("reset", "-q");
+        else await ExecAsync("rm", "--cached", "-r", "-q", ".");
+    }
+
+    public async Task DiscardAsync(IEnumerable<FileItem> files)
+    {
+        var list = files.ToList();
+        var untracked = list.Where(f => f.Untracked).Select(f => f.Path).ToList();
+        var tracked = list.Where(f => !f.Untracked).Select(f => f.Path).ToList();
+        if (tracked.Count > 0) await ExecAsync(Concat(new[] { "checkout", "--" }, tracked));
+        if (untracked.Count > 0) await ExecAsync(Concat(new[] { "clean", "-f", "-q", "--" }, untracked));
+    }
+
+    public Task ApplyPatchAsync(byte[] patch, bool cached, bool reverse, bool recount = false)
+    {
+        var args = new List<string> { "apply", "--whitespace=nowarn" };
+        if (recount) args.Add("--recount");
+        if (cached) args.Add("--cached");
+        if (reverse) args.Add("--reverse");
+        args.Add("-");
+        return ExecWithInputAsync(patch, args.ToArray());
+    }
+
+    /// <param name="author">このコミットだけ別のアカウントの名前とメールで作る (null = いつもの設定)。アメンドでは作成者もそれに変える</param>
+    public async Task CommitAsync(string message, bool amend, CommitIdentity? author = null)
+    {
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"edamichi-msg-{Guid.NewGuid():N}.txt");
+        await File.WriteAllTextAsync(tmp, message, new UTF8Encoding(false));
+        try
+        {
+            var args = new List<string>();
+            if (author is { IsComplete: true }) args.AddRange(author.ConfigArgs());   // ConfigArgs より後ろなので、こちらが優先される
+            args.AddRange(new[] { "commit", "-F", tmp, "--cleanup=strip" });
+            if (amend) args.Add("--amend");
+            if (amend && author is { IsComplete: true }) args.Add("--reset-author");
+            await ExecAsync(args.ToArray());
+        }
+        finally
+        {
+            try { File.Delete(tmp); } catch { }
+        }
+    }
+
+    // ------------------------------------------------------------------ ブランチ等
+
+    public Task CheckoutAsync(string name) => ExecAsync("checkout", name);
+
+    /// <summary>リモートブランチから同名のローカル追跡ブランチを作成してチェックアウト。</summary>
+    public Task CheckoutTrackingAsync(string remoteBranch, string localName) =>
+        ExecAsync("checkout", "-b", localName, "--track", remoteBranch);
+
+    public Task CreateBranchAsync(string name, string startPoint, bool checkout) =>
+        checkout ? ExecAsync("checkout", "-b", name, startPoint) : ExecAsync("branch", name, startPoint);
+
+    public Task DeleteBranchAsync(string name, bool force) => ExecAsync("branch", force ? "-D" : "-d", name);
+    public Task DeleteRemoteBranchAsync(string remote, string branch) => ExecAsync("push", remote, "--delete", branch);
+    public Task RenameBranchAsync(string oldName, string newName) => ExecAsync("branch", "-m", oldName, newName);
+
+    public Task MergeAsync(string rev, bool noFf) => MergeAsync(rev, noFf ? MergeMode.NoFf : MergeMode.Default);
+
+    public Task MergeAsync(string rev, MergeMode mode) => ExecAsync(MergeArgs(rev, mode));
+
+    public static string[] MergeArgs(string rev, MergeMode mode) => mode switch
+    {
+        MergeMode.NoFf => new[] { "merge", "--no-ff", "--no-edit", rev },
+        MergeMode.Squash => new[] { "merge", "--squash", rev },
+        _ => new[] { "merge", "--no-edit", rev },
+    };
+
+    // ------------------------------------------------------------------ コンフリクト
+
+    /// <summary>
+    /// マージした場合にコンフリクトするファイルを予測する (git merge-tree --write-tree, git 2.38 以降)。
+    /// Supported=false なら予測できない (古い git)。
+    /// </summary>
+    public async Task<(bool Supported, List<string> Files)> PredictConflictsAsync(string ours, string theirs)
+    {
+        var r = await ProbeAsync("merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs);
+        if (r.ExitCode == 0) return (true, new List<string>());
+        if (r.ExitCode != 1) return (false, new List<string>());
+        // 1 行目はツリーの ID、続いてコンフリクトしたファイル名 (空行まで)
+        var files = r.Stdout.Split('\n').Skip(1).TakeWhile(l => l.Trim().Length > 0).Select(l => l.Trim()).Distinct().ToList();
+        return (true, files);
+    }
+
+    public async Task<int> CountCommitsAsync(params string[] revs)
+    {
+        var r = await QueryAsync(new[] { "rev-list", "--count" }.Concat(revs).ToArray());
+        return r.Ok && int.TryParse(r.Stdout.Trim(), out var n) ? n : 0;
+    }
+
+    /// <summary>範囲のコミット (新しい順、最大 max 件)。例: ListCommitsAsync(5, "main..HEAD")。取り込みのプレビュー用。</summary>
+    public async Task<List<(string Sha, string Subject)>> ListCommitsAsync(int max, params string[] revs)
+    {
+        var r = await QueryAsync(new[] { "log", $"--max-count={max}", "--format=%H%x1f%s" }.Concat(revs).Append("--").ToArray());
+        var list = new List<(string, string)>();
+        if (!r.Ok) return list;
+        foreach (var line in r.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var f = line.TrimEnd('\r').Split(US, 2);
+            if (f.Length == 2) list.Add((f[0], f[1]));
+        }
+        return list;
+    }
+
+    /// <summary>ancestor が descendant の祖先 (またはそのもの) か (git merge-base --is-ancestor)。</summary>
+    public async Task<bool> IsAncestorAsync(string ancestor, string descendant) =>
+        (await ProbeAsync("merge-base", "--is-ancestor", ancestor, descendant)).ExitCode == 0;
+
+    /// <summary>コミットの変更の量 (追加した行・削除した行)。マージコミットは第 1 親との差。</summary>
+    public async Task<(int Added, int Deleted)> ShortStatAsync(string sha)
+    {
+        var r = await QueryAsync("diff", "--shortstat", sha + "^1", sha);
+        if (!r.Ok) r = await QueryAsync("show", "--shortstat", "--format=", sha);
+        int Num(string word)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(r.Stdout, @"(\d+) " + word);
+            return m.Success ? int.Parse(m.Groups[1].Value) : 0;
+        }
+        return (Num("insertion"), Num("deletion"));
+    }
+
+    /// <summary>2 つのコミットの共通の祖先 (なければ null)。</summary>
+    public async Task<(string Sha, string Subject)?> MergeBaseAsync(string a, string b)
+    {
+        var r = await ProbeAsync("merge-base", a, b);
+        var sha = r.Ok ? r.Stdout.Trim() : "";
+        if (sha.Length == 0) return null;
+        var c = await ListCommitsAsync(1, sha);
+        return c.Count > 0 ? c[0] : (sha, "");
+    }
+
+    public async Task<int> CountChangedFilesAsync(string from, string to)
+    {
+        var r = await QueryAsync("diff", "--name-only", $"{from}...{to}");
+        return r.Ok ? r.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length : 0;
+    }
+
+    /// <summary>ファイル全体を自分側 (ours) / 相手側 (theirs) の内容にして解決済みにする。</summary>
+    public async Task TakeSideAsync(string path, bool ours)
+    {
+        await ExecAsync("checkout", ours ? "--ours" : "--theirs", "--", path);
+        await ExecAsync("add", "--", path);
+    }
+
+    /// <summary>変更/削除のコンフリクト: ファイルを残す (add) か削除する (rm)。</summary>
+    public Task KeepFileAsync(string path) => ExecAsync("add", "--", path);
+    public Task RemoveFileAsync(string path) => ExecAsync("rm", "-q", "--", path);
+
+    /// <summary>マージ中なら取り込むブランチ名、リベース中なら元のブランチ名など、コンフリクト相手の名前。</summary>
+    public string? GetIncomingName()
+    {
+        try
+        {
+            var mergeMsg = System.IO.Path.Combine(GitDir, "MERGE_MSG");
+            if (File.Exists(mergeMsg))
+            {
+                var first = File.ReadLines(mergeMsg).FirstOrDefault() ?? "";
+                var m = System.Text.RegularExpressions.Regex.Match(first, @"Merge (?:remote-tracking )?branch(?:es)? '([^']+)'");
+                if (m.Success) return m.Groups[1].Value;
+            }
+            foreach (var dir in new[] { "rebase-merge", "rebase-apply" })
+            {
+                var head = System.IO.Path.Combine(GitDir, dir, "head-name");
+                if (File.Exists(head)) return File.ReadAllText(head).Trim().Replace("refs/heads/", "");
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    public Task RebaseAsync(string onto) => ExecAsync("rebase", onto);
+    public Task CherryPickAsync(string sha) => ExecAsync("cherry-pick", sha);
+    public Task RevertAsync(string sha, bool isMerge) =>
+        isMerge ? ExecAsync("revert", "--no-edit", "-m", "1", sha) : ExecAsync("revert", "--no-edit", sha);
+    public Task ResetAsync(string sha, string mode) => ExecAsync("reset", "--" + mode, sha);
+
+    public Task CreateTagAsync(string name, string sha, string? message) =>
+        string.IsNullOrWhiteSpace(message) ? ExecAsync("tag", name, sha) : ExecAsync("tag", "-a", name, "-m", message, sha);
+    public Task DeleteTagAsync(string name) => ExecAsync("tag", "-d", name);
+
+    public Task AbortAsync(RepoState state) => state switch
+    {
+        RepoState.Merging => ExecAsync("merge", "--abort"),
+        RepoState.Rebasing => ExecAsync("rebase", "--abort"),
+        RepoState.CherryPicking => ExecAsync("cherry-pick", "--abort"),
+        RepoState.Reverting => ExecAsync("revert", "--abort"),
+        _ => Task.CompletedTask,
+    };
+
+    public Task ContinueAsync(RepoState state) => state switch
+    {
+        RepoState.Rebasing => ExecAsync("rebase", "--continue"),
+        RepoState.CherryPicking => ExecAsync("cherry-pick", "--continue"),
+        RepoState.Reverting => ExecAsync("revert", "--continue"),
+        RepoState.Merging => ExecAsync("commit", "--no-edit"),
+        _ => Task.CompletedTask,
+    };
+
+    // ------------------------------------------------------------------ リモート / スタッシュ
+
+    public Task FetchAsync() => ExecAsync("fetch", "--all", "--prune", "--tags");
+
+    public Task PullAsync(bool rebase, PullFastForward ff = PullFastForward.Allow)
+    {
+        if (rebase) return ExecAsync("pull", "--rebase");
+        return ff switch
+        {
+            PullFastForward.Never => ExecAsync("pull", "--no-rebase", "--no-ff"),
+            PullFastForward.Only => ExecAsync("pull", "--no-rebase", "--ff-only"),
+            _ => ExecAsync("pull", "--no-rebase", "--ff"),
+        };
+    }
+
+    /// <summary>自動フェッチ用: 現在のブランチの追跡先だけを非対話でフェッチする (失敗しても例外にしない)。</summary>
+    public Task<GitResult> FetchBranchQuietAsync(string remote, string remoteBranch) =>
+        GitRunner.RunAsync(Root, WithConfig(new[] { "fetch", "--no-tags", remote, remoteBranch }), env: GitRunner.NonInteractiveEnv);
+
+    public Task PushAsync(string remote, string branch, bool setUpstream, bool force) =>
+        ExecAsync(PushArgs(remote, branch, branch, setUpstream, force, followTags: false));
+
+    public Task PushAsync(string remote, string branch, string remoteBranch, bool setUpstream, bool force, bool followTags) =>
+        ExecAsync(PushArgs(remote, branch, remoteBranch, setUpstream, force, followTags));
+
+    public static string[] PushArgs(string remote, string branch, string remoteBranch, bool setUpstream, bool force, bool followTags)
+    {
+        var args = new List<string> { "push" };
+        if (setUpstream) args.Add("-u");
+        if (force) args.Add("--force-with-lease");
+        if (followTags) args.Add("--follow-tags");
+        args.Add(remote);
+        args.Add($"{branch}:{remoteBranch}");
+        return args.ToArray();
+    }
+
+    public static string[] PullArgs(bool rebase, PullFastForward ff) =>
+        rebase ? new[] { "pull", "--rebase" }
+        : ff switch
+        {
+            PullFastForward.Never => new[] { "pull", "--no-rebase", "--no-ff" },
+            PullFastForward.Only => new[] { "pull", "--no-rebase", "--ff-only" },
+            _ => new[] { "pull", "--no-rebase", "--ff" },
+        };
+
+    public Task PushTagAsync(string remote, string tag) => ExecAsync("push", remote, "refs/tags/" + tag);
+
+    // ------------------------------------------------------------------ 分岐の解決
+
+    public Task<DivergenceInfo?> AnalyzeDivergenceAsync(string local, string upstream, string remote) =>
+        DivergenceAnalyzer.AnalyzeAsync(Root, local, upstream, remote);
+
+    /// <summary>スタッシュ一覧で「退避」を見分ける目印。</summary>
+    public const string BackupPrefix = "Edamichi 退避:";
+    /// <summary>旧名のときに作った退避の目印 (今も退避として扱う)。</summary>
+    public const string LegacyBackupPrefix = "Sprig 退避:";
+
+    /// <summary>
+    /// ブランチの先端を「Edamichi 退避」としてスタッシュに記録する (ブランチは増やさない・作業ツリーには触れない)。
+    /// 記録した先端は stash の 1 番目の親 (^1) になり、そこへ reset すれば元に戻せる。戻り値は退避コミットの SHA。
+    /// </summary>
+    public async Task<string> CreateBackupStashAsync(string branch, string tipSha, string reason)
+    {
+        var tree = (await ExecAsync("rev-parse", tipSha + "^{tree}")).Stdout.Trim();
+        var msg = $"{BackupPrefix} {branch} @ {tipSha[..8]} ({reason}) {DateTime.Now:yyyy-MM-dd HH:mm}";
+        var index = (await ExecAsync("commit-tree", tree, "-p", tipSha, "-m", $"index on {branch}: {tipSha[..8]}")).Stdout.Trim();
+        var w = (await ExecAsync("commit-tree", tree, "-p", tipSha, "-p", index, "-m", msg)).Stdout.Trim();
+        await ExecAsync("stash", "store", "-m", msg, w);
+        return w;
+    }
+
+    /// <summary>複数のコミットを古い順にチェリーピックする。</summary>
+    public Task CherryPickManyAsync(IReadOnlyList<string> shasOldestFirst) =>
+        ExecAsync(new[] { "cherry-pick" }.Concat(shasOldestFirst).ToArray());
+
+    /// <summary>
+    /// 強制プッシュ。リモートのブランチが expectedRemoteSha のままの時だけ上書きする
+    /// (確認した後に他の人がプッシュしていたら止まる)。
+    /// </summary>
+    public Task ForcePushWithLeaseAsync(string remote, string local, string remoteBranch, string expectedRemoteSha) =>
+        ExecAsync(ForcePushArgs(remote, local, remoteBranch, expectedRemoteSha));
+
+    public static string[] ForcePushArgs(string remote, string local, string remoteBranch, string expectedRemoteSha) =>
+        new[] { "push", $"--force-with-lease={remoteBranch}:{expectedRemoteSha}", remote, $"{local}:{remoteBranch}" };
+
+    public Task StashAsync(string? message, bool includeUntracked)
+    {
+        var args = new List<string> { "stash", "push" };
+        if (includeUntracked) args.Add("-u");
+        if (!string.IsNullOrWhiteSpace(message)) { args.Add("-m"); args.Add(message); }
+        return ExecAsync(args.ToArray());
+    }
+
+    public Task StashPopAsync(string name) => ExecAsync("stash", "pop", name);
+    public Task StashApplyAsync(string name) => ExecAsync("stash", "apply", name);
+    public Task StashDropAsync(string name) => ExecAsync("stash", "drop", name);
+
+    public static async Task<GitResult> CloneAsync(string url, string dest, IReadOnlyList<string>? configArgs = null)
+    {
+        var parent = System.IO.Path.GetDirectoryName(dest) ?? dest;
+        Directory.CreateDirectory(parent);
+        return await GitRunner.RunAsync(parent, (configArgs ?? Array.Empty<string>()).Concat(new[] { "clone", "--progress", url, dest }).ToArray());
+    }
+
+    private static string[] Concat(string[] head, IEnumerable<string> tail) => head.Concat(tail).ToArray();
+}

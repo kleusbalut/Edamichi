@@ -1,0 +1,209 @@
+<Window x:Class="Edamichi.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Edamichi"
+        xmlns:v="clr-namespace:Edamichi.Views"
+        Title="Edamichi" Icon="/Assets/Edamichi.ico" Width="1360" Height="860" MinWidth="900" MinHeight="560"
+        Background="{StaticResource Bg0}" Foreground="{StaticResource Text}"
+        FontFamily="{StaticResource UiFont}" FontSize="12.5"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
+        StateChanged="OnWindowStateChanged">
+    <!-- タブをタイトルバーに統合する。移動・最大化・リサイズは自前で処理 -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource Hover}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource Bg3}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CloseButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#C42B1C"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#A32417"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="TabTemplate">
+            <StackPanel Orientation="Horizontal">
+            <!-- グループのラベル (グループの最初のタブの前。クリックで折りたたむ) -->
+            <Border Tag="chip" Visibility="{Binding ChipVisibility}" Background="{Binding GroupBrush}" CornerRadius="9" Height="18"
+                    MinWidth="{Binding ChipMinWidth}" Padding="{Binding ChipPadding}" Margin="6,0,4,7" VerticalAlignment="Bottom" Cursor="Hand"
+                    MouseLeftButtonUp="OnGroupChipClick" ContextMenuOpening="OnGroupChipContextMenu" ToolTip="{Binding ChipToolTip}">
+                <Border.ContextMenu><ContextMenu/></Border.ContextMenu>
+                <TextBlock Text="{Binding ChipText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#1E1F22" VerticalAlignment="Center"/>
+            </Border>
+            <Grid Visibility="{Binding TabVisibility}">
+            <Border x:Name="tab" Background="Transparent" Padding="12,0,6,0" Height="32" Margin="0,0,1,0" Cursor="Hand"
+                    MouseLeftButtonDown="OnTabMouseDown" MouseUp="OnTabMouseUp" ToolTip="{Binding Path}"
+                    ContextMenuOpening="OnTabContextMenu">
+                <Border.ContextMenu><ContextMenu/></Border.ContextMenu>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Foreground="{StaticResource TextDim}" Margin="0,0,7,0"/>
+                    <TextBlock x:Name="name" Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="200" Foreground="{StaticResource TextDim}"/>
+                    <Border x:Name="dot" Width="6" Height="6" CornerRadius="3" Background="{StaticResource Accent}" Margin="6,0,0,0"
+                            VerticalAlignment="Center" Visibility="{Binding DirtyVisibility}"/>
+                    <Button Style="{StaticResource LinkButton}" Margin="6,0,0,0" Click="OnTabClose" ToolTip="閉じる (Ctrl+W)" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="9" Foreground="{StaticResource TextDim}" Margin="2"/>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <!-- グループの色の線 (タブの下に) -->
+            <Border Height="2.5" VerticalAlignment="Bottom" Background="{Binding GroupBrush}" Visibility="{Binding GroupLineVisibility}" Margin="0,0,1,0" IsHitTestVisible="False"/>
+            </Grid>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter TargetName="tab" Property="Background" Value="{StaticResource Bg2}"/>
+                    <Setter TargetName="name" Property="Foreground" Value="{StaticResource Text}"/>
+                    <Setter TargetName="name" Property="FontWeight" Value="SemiBold"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border x:Name="RootFrame" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- タブバー -->
+        <Border Grid.Row="0" Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" MinHeight="36">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Style="{StaticResource CaptionButton}" Click="OnMinimize" ToolTip="最小化">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE921;" FontSize="10" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Button Style="{StaticResource CaptionButton}" Click="OnMaximizeRestore" x:Name="MaxButton" ToolTip="最大化">
+                        <TextBlock x:Name="MaxGlyph" Style="{StaticResource Icon}" Text="&#xE922;" FontSize="10" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Button Style="{StaticResource CloseButton}" Click="OnCloseWindow" ToolTip="閉じる">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8BB;" FontSize="10" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,6,0" VerticalAlignment="Center">
+                    <!-- クイック起動 (Ctrl+P) の入口 -->
+                    <Border Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5"
+                            Height="24" Width="260" Margin="0,0,8,0" VerticalAlignment="Center" Cursor="IBeam"
+                            MouseLeftButtonDown="OnQuickBoxClick" ToolTip="{l:T 'ブランチの切替・マージ・コマンド・コミットを検索して実行'}">
+                        <DockPanel Margin="8,0">
+                            <Border DockPanel.Dock="Right" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,1,1,2" CornerRadius="3"
+                                    Padding="4,0" VerticalAlignment="Center">
+                                <TextBlock Text="Ctrl+P" FontSize="10" Foreground="{StaticResource TextDim}" FontFamily="{StaticResource MonoFont}"/>
+                            </Border>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="11" Foreground="{StaticResource TextDim}" Margin="0,0,6,0"/>
+                            <TextBlock Text="クイック起動" Foreground="{StaticResource TextDim}" FontSize="12" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+                    <!-- 通知センター: 自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼 (未読の数をバッジで表示) -->
+                    <Button x:Name="NotifButton" Style="{StaticResource LinkButton}" Click="OnNotifButton" VerticalAlignment="Center" Margin="0,0,2,0"
+                            Padding="4" Cursor="Hand" ToolTip="通知">
+                        <Grid Width="26" Height="24">
+                            <TextBlock x:Name="NotifGlyph" Style="{StaticResource Icon}" Text="&#xEA8F;" FontSize="15" Foreground="{StaticResource TextDim}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border x:Name="NotifBadge" Background="{StaticResource Accent}" CornerRadius="7" MinWidth="14" Height="14" Padding="3,0"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,-3,0" Visibility="Collapsed"
+                                    BorderBrush="{StaticResource Bg0}" BorderThickness="1">
+                                <TextBlock x:Name="NotifCount" Text="0" FontSize="9" FontWeight="Bold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                    </Button>
+                    <!-- GitHub のアカウント (開いているリポジトリで使うもの)。クリックで切り替え・ログイン -->
+                    <Button x:Name="AccountButton" Style="{StaticResource LinkButton}" Click="OnAccountButton" VerticalAlignment="Center" Margin="0,0,2,0"
+                            Padding="4" Cursor="Hand" ToolTip="GitHub のアカウント"/>
+                    <Button Style="{StaticResource LinkButton}" Click="OnSettingsClick" ToolTip="{l:T '設定 (テーマ・Git 用語の表示・自動フェッチ)'}" VerticalAlignment="Center" Margin="2,0">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="13" Foreground="{StaticResource TextDim}" Margin="4"/>
+                    </Button>
+                </StackPanel>
+                <!-- タブ + 「+」(最後のタブの隣)。タブはドラッグで並べ替え -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <ItemsControl x:Name="TabStrip" ItemTemplate="{StaticResource TabTemplate}" Focusable="False"
+                                  PreviewMouseLeftButtonDown="OnTabStripMouseDown" PreviewMouseMove="OnTabStripMouseMove"
+                                  PreviewMouseLeftButtonUp="OnTabStripMouseUp" LostMouseCapture="OnTabStripLostCapture">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <Button Style="{StaticResource LinkButton}" Click="OnNewTabClick" ToolTip="新しいタブ (Ctrl+T)" VerticalAlignment="Center" Margin="4,0">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Foreground="{StaticResource TextDim}" Margin="4"/>
+                    </Button>
+                </StackPanel>
+                <!-- 空き領域: ダブルクリックで新しいタブ -->
+                <Border Background="Transparent" MouseLeftButtonDown="OnTabBarEmptyMouseDown" MouseMove="OnTabBarEmptyMouseMove"
+                        MouseRightButtonUp="OnTabBarEmptyRightUp"
+                        ToolTip="ドラッグでウィンドウを移動 ・ ダブルクリックで新しいタブ"/>
+            </DockPanel>
+        </Border>
+
+        <Grid x:Name="Host" Grid.Row="1"/>
+
+        <!-- ようこそ画面 -->
+        <Grid x:Name="Welcome" Grid.Row="1" Visibility="Collapsed">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="520">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <Path Data="{StaticResource Icon.Branch}" Stroke="{StaticResource St.Added}" StrokeThickness="2" Width="30" Height="30"
+                          Stretch="Uniform" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="Edamichi" FontSize="30" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Text="軽量な Git クライアント" Foreground="{StaticResource TextDim}" Margin="0,0,0,22"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,24">
+                    <Button Style="{StaticResource AccentButton}" Content="{l:T 'リポジトリを開く…  (Ctrl+O)'}" Click="OnOpenClick" Padding="16,7"/>
+                    <Button Style="{StaticResource FlatButton}" Content="{l:T クローン…}" ToolTip="{l:Tip クローン}" Click="OnCloneClick" Padding="16,7" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock Text="{l:T 最近使ったリポジトリ}" Style="{StaticResource SectionHeader}" Margin="2,0,0,6"/>
+                <ListBox x:Name="RecentList" MaxHeight="320" MouseDoubleClick="OnRecentOpen" KeyDown="OnRecentKey">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="2,3">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Path}" Foreground="{StaticResource TextDim}" FontSize="11.5"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="フォルダをウィンドウにドラッグ＆ドロップしても開けます" Foreground="{StaticResource TextDim}" FontSize="11.5" Margin="2,10,0,0"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- クイック起動 (Ctrl+P) -->
+        <v:QuickLaunch x:Name="Quick" Grid.RowSpan="2"/>
+    </Grid>
+</Border>
+</Window>

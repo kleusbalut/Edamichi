@@ -1,0 +1,1145 @@
+// GUI を使わずに Edamichi の git 操作層を検証する簡易テスト。
+// 使い方: dotnet run --project tests/Edamichi.SelfTest
+//        dotnet run --project tests/Edamichi.SelfTest -- --serve-mock 8765   (画面確認用の偽 GitHub API を起動したままにする)
+using System.IO;
+using System.Text;
+using Edamichi.Git;
+using Edamichi.GitHub;
+using Edamichi.Graph;
+
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+if (args.Length >= 2 && args[0] == "--serve-mock")
+{
+    var server = new MockGitHub(int.Parse(args[1]));
+    server.Start();
+    Console.WriteLine($"偽 GitHub API: http://localhost:{args[1]}  (Ctrl+C で終了)");
+    await Task.Delay(Timeout.Infinite);
+    return 0;
+}
+int failures = 0;
+void Check(bool cond, string name)
+{
+    Console.WriteLine((cond ? "  OK   " : "  FAIL ") + name);
+    if (!cond) failures++;
+}
+
+var dir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-" + Guid.NewGuid().ToString("N")[..8]);
+Directory.CreateDirectory(dir);
+async Task<string> Git(params string[] args)
+{
+    var r = await GitRunner.RunAsync(dir, args);
+    if (!r.Ok) throw new Exception("git " + string.Join(' ', args) + ": " + r.Stderr);
+    return r.Stdout;
+}
+
+try
+{
+    await Git("init", "-q", "-b", "main");
+    await Git("config", "user.name", "Test");
+    await Git("config", "user.email", "test@example.com");
+    await Git("config", "core.autocrlf", "false");
+    var lines = Enumerable.Range(1, 30).Select(i => $"line {i}").ToList();
+    File.WriteAllText(Path.Combine(dir, "a.txt"), string.Join("\n", lines) + "\n");
+    await Git("add", "-A");
+    await Git("commit", "-qm", "init");
+
+    var opened = await GitRepo.OpenAsync(dir);
+    Check(opened != null, "リポジトリを開ける");
+    var repo = opened!;
+
+    // ---- ハンク単位のステージ
+    lines[1] = "line 2 CHANGED";
+    lines[27] = "line 28 CHANGED";
+    File.WriteAllText(Path.Combine(dir, "a.txt"), string.Join("\n", lines) + "\n");
+    var file = new FileItem { Path = "a.txt", Status = 'M' };
+    var diff = DiffParser.Parse(await repo.GetWorkingDiffAsync(file)).Single();
+    Check(diff.Hunks.Count == 2, $"2 つのハンクに分かれる ({diff.Hunks.Count})");
+    await repo.ApplyPatchAsync(diff.BuildHunkPatch(1), cached: true, reverse: false);
+    var cached = await Git("diff", "--cached");
+    Check(cached.Contains("line 28 CHANGED") && !cached.Contains("line 2 CHANGED"), "2 番目のハンクだけステージされる");
+
+    var stagedFile = new FileItem { Path = "a.txt", Status = 'M', Staged = true };
+    var sdiff = DiffParser.Parse(await repo.GetWorkingDiffAsync(stagedFile)).Single();
+    await repo.ApplyPatchAsync(sdiff.BuildHunkPatch(0), cached: true, reverse: true);
+    Check((await Git("diff", "--cached")).Length == 0, "ハンクのステージ解除");
+
+    var udiff = DiffParser.Parse(await repo.GetWorkingDiffAsync(file)).Single();
+    await repo.ApplyPatchAsync(udiff.BuildHunkPatch(0), cached: false, reverse: true);
+    var work = File.ReadAllText(Path.Combine(dir, "a.txt"));
+    Check(!work.Contains("line 2 CHANGED") && work.Contains("line 28 CHANGED"), "ハンクの破棄 (1 番目のみ)");
+
+    // ---- 行単位のステージ / ステージ解除 / 破棄
+    var lfile = Path.Combine(dir, "lines.txt");
+    var ll = Enumerable.Range(1, 10).Select(i => $"row {i}").ToList();
+    File.WriteAllText(lfile, string.Join("\n", ll) + "\n");
+    await Git("add", "lines.txt");
+    await Git("commit", "-qm", "lines");
+    ll[2] = "row 3 EDIT";
+    ll[3] = "row 4 EDIT";
+    File.WriteAllText(lfile, string.Join("\n", ll) + "\n");
+    var lf = new FileItem { Path = "lines.txt", Status = 'M' };
+    var ld = DiffParser.Parse(await repo.GetWorkingDiffAsync(lf)).Single();
+    Check(ld.Hunks.Count == 1 && ld.SupportsLineOps, "隣接した変更は 1 ハンク");
+    // row 3 の削除と追加だけを選ぶ
+    var pick3 = ld.Lines.Where(l => l.IsChange && l.Text.StartsWith("row 3")).ToList();
+    await repo.ApplyPatchAsync(ld.BuildLinesPatch(pick3, reverse: false)!, cached: true, reverse: false, recount: true);
+    var cachedL = await Git("diff", "--cached", "--", "lines.txt");
+    Check(cachedL.Contains("+row 3 EDIT") && !cachedL.Contains("row 4 EDIT"), "選択行だけステージ (row 3 のみ)");
+
+    var sdL = DiffParser.Parse(await repo.GetWorkingDiffAsync(new FileItem { Path = "lines.txt", Status = 'M', Staged = true })).Single();
+    var addOnly = sdL.Lines.Where(l => l.Kind == DiffLineKind.Add).ToList();
+    var delOnly = sdL.Lines.Where(l => l.Kind == DiffLineKind.Delete).ToList();
+    await repo.ApplyPatchAsync(sdL.BuildLinesPatch(addOnly.Concat(delOnly), reverse: true)!, cached: true, reverse: true, recount: true);
+    Check((await Git("diff", "--cached", "--", "lines.txt")).Length == 0, "選択行のステージ解除");
+
+    ld = DiffParser.Parse(await repo.GetWorkingDiffAsync(lf)).Single();
+    var pick4 = ld.Lines.Where(l => l.IsChange && l.Text.StartsWith("row 4")).ToList();
+    await repo.ApplyPatchAsync(ld.BuildLinesPatch(pick4, reverse: true)!, cached: false, reverse: true, recount: true);
+    var lwork = File.ReadAllText(lfile);
+    Check(lwork.Contains("row 3 EDIT") && !lwork.Contains("row 4 EDIT") && lwork.Contains("row 4\n"), "選択行の破棄 (row 4 だけ元に戻る)");
+
+    // 追加行だけ選んでステージ → 元の行は残ったまま新しい行が入る
+    ld = DiffParser.Parse(await repo.GetWorkingDiffAsync(lf)).Single();
+    var add3 = ld.Lines.Where(l => l.Kind == DiffLineKind.Add).ToList();
+    await repo.ApplyPatchAsync(ld.BuildLinesPatch(add3, reverse: false)!, cached: true, reverse: false, recount: true);
+    var idx = await Git("show", ":lines.txt");
+    Check(idx.Contains("row 3\n") && idx.Contains("row 3 EDIT\n"), "追加行だけのステージ (削除行は残る)");
+    await Git("checkout", "--", "lines.txt");
+    await Git("reset", "-q", "--", "lines.txt");
+    await Git("checkout", "--", "lines.txt");
+
+    // ---- コンフリクト: 予測 / ブロック単位の解決 / ファイル全体 / 変更・削除
+    {
+        var cdir = dir + "-conflict";
+        Directory.CreateDirectory(cdir);
+        async Task<GitResult> G(params string[] a) => await GitRunner.RunAsync(cdir, a);
+        await G("init", "-q", "-b", "main");
+        await G("config", "user.name", "T"); await G("config", "user.email", "t@example.com"); await G("config", "core.autocrlf", "false");
+        File.WriteAllText(Path.Combine(cdir, "g.txt"), "head\r\none\r\nmid1\r\nmid2\r\nmid3\r\nmid4\r\ntwo\r\ntail\r\n");
+        File.WriteAllText(Path.Combine(cdir, "h.txt"), "x\n");
+        File.WriteAllText(Path.Combine(cdir, "d.txt"), "keep me\n");
+        await G("add", "-A"); await G("commit", "-qm", "base");
+        await G("checkout", "-q", "-b", "feat");
+        File.WriteAllText(Path.Combine(cdir, "g.txt"), "head\r\nONE-feat\r\nmid1\r\nmid2\r\nmid3\r\nmid4\r\nTWO-feat\r\ntail\r\n");
+        File.WriteAllText(Path.Combine(cdir, "h.txt"), "x-feat\n");
+        File.Delete(Path.Combine(cdir, "d.txt"));
+        await G("add", "-A"); await G("commit", "-qm", "feat");
+        await G("checkout", "-q", "main");
+        File.WriteAllText(Path.Combine(cdir, "g.txt"), "head\r\nONE-main\r\nmid1\r\nmid2\r\nmid3\r\nmid4\r\nTWO-main\r\ntail\r\n");
+        File.WriteAllText(Path.Combine(cdir, "h.txt"), "x-main\n");
+        File.WriteAllText(Path.Combine(cdir, "d.txt"), "keep me (main)\n");
+        await G("add", "-A"); await G("commit", "-qm", "main");
+
+        var crepo = (await GitRepo.OpenAsync(cdir))!;
+        var (supported, predicted) = await crepo.PredictConflictsAsync("HEAD", "feat");
+        Check(supported && predicted.Count == 3, $"コンフリクトの予測 ({string.Join(",", predicted)})");
+
+        bool failed = false;
+        try { await crepo.MergeAsync("feat", MergeMode.Default); } catch (GitException ex) { failed = ex.Result.Message.Contains("CONFLICT"); }
+        Check(failed && crepo.GetState() == RepoState.Merging, "マージでコンフリクト → マージ中の状態");
+        Check(crepo.GetIncomingName() == "feat", $"取り込むブランチ名 ({crepo.GetIncomingName()})");
+
+        var st = await crepo.GetStatusAsync();
+        Check(st.Any(e => e.Path == "d.txt" && e.IsConflict && $"{e.Index}{e.Work}" == "UD"), "変更/削除のコンフリクト (UD)");
+
+        var gpath = Path.Combine(cdir, "g.txt");
+        var cf = ConflictFile.Load(gpath)!;
+        Check(cf.ConflictCount == 2 && cf.Conflicts.First().Ours[0] == "ONE-main\r\n" && cf.Conflicts.First().Theirs[0] == "ONE-feat\r\n",
+            $"マーカーの解析 (2 ブロック, {cf.ConflictCount})");
+        cf.Save(gpath, cf.Resolve(0, ConflictChoice.Theirs));
+        cf = ConflictFile.Load(gpath)!;
+        Check(cf.ConflictCount == 1, "1 ブロック目を相手で解決 → 残り 1");
+        cf.Save(gpath, cf.Resolve(cf.Conflicts.First().ConflictIndex, ConflictChoice.OursThenTheirs));
+        var gtext = File.ReadAllText(gpath);
+        Check(gtext == "head\r\nONE-feat\r\nmid1\r\nmid2\r\nmid3\r\nmid4\r\nTWO-main\r\nTWO-feat\r\ntail\r\n", "両方を残す・改行コード (CRLF) を保持");
+        await crepo.StageAsync(new[] { "g.txt" });
+
+        await crepo.TakeSideAsync("h.txt", ours: false);
+        Check(File.ReadAllText(Path.Combine(cdir, "h.txt")) == "x-feat\n", "ファイル全体を相手の内容に");
+        await crepo.KeepFileAsync("d.txt");
+        st = await crepo.GetStatusAsync();
+        Check(!st.Any(e => e.IsConflict), "すべて解決 (コンフリクトなし)");
+        await crepo.ContinueAsync(RepoState.Merging);
+        Check(crepo.GetState() == RepoState.Normal, "マージをコミットして完了");
+        var mlog = await crepo.GetLogAsync(3, await crepo.GetRefsAsync());
+        Check(mlog[0].IsMerge, "マージコミットができる");
+
+        // スカッシュ
+        await G("checkout", "-q", "-b", "sq", "HEAD~1");
+        File.WriteAllText(Path.Combine(cdir, "s.txt"), "s\n");
+        await G("add", "-A"); await G("commit", "-qm", "sq1");
+        await G("checkout", "-q", "main");
+        await crepo.MergeAsync("sq", MergeMode.Squash);
+        var sst = await crepo.GetStatusAsync();
+        Check(sst.Any(e => e.Path == "s.txt" && e.HasStaged) && crepo.GetState() == RepoState.Normal, "--squash: 変更がステージされ、コミットはまだ");
+        try { foreach (var f in Directory.EnumerateFiles(cdir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(cdir, true); } catch { }
+    }
+
+    // ---- 分岐の解決: 普通の分岐 / リモートで書き換え / 手元で書き換え
+    {
+        var future = new Dictionary<string, string> { ["GIT_COMMITTER_DATE"] = "2030-01-01T00:00:00" };
+        var made = new List<string>();
+        async Task<(string A, string B, GitRepo Repo)> Setup(string name)
+        {
+            var bare = $"{dir}-{name}.git"; var a = $"{dir}-{name}-a"; var b = $"{dir}-{name}-b";
+            made.AddRange(new[] { bare, a, b });
+            await GitRunner.RunAsync(dir, new[] { "init", "-q", "--bare", "-b", "main", bare });
+            await GitRunner.RunAsync(dir, new[] { "clone", "-q", bare, a });
+            foreach (var w in new[] { a })
+            {
+                await GitRunner.RunAsync(w, new[] { "config", "user.name", "A" });
+                await GitRunner.RunAsync(w, new[] { "config", "user.email", "a@example.com" });
+            }
+            foreach (var n in new[] { "c1", "c2", "c3" })
+            {
+                File.WriteAllText(Path.Combine(a, n + ".txt"), n + "\n");
+                await GitRunner.RunAsync(a, new[] { "add", "-A" });
+                await GitRunner.RunAsync(a, new[] { "commit", "-qm", n });
+            }
+            await GitRunner.RunAsync(a, new[] { "push", "-q", "-u", "origin", "main" });
+            await GitRunner.RunAsync(dir, new[] { "clone", "-q", bare, b });
+            await GitRunner.RunAsync(b, new[] { "config", "user.name", "B" });
+            await GitRunner.RunAsync(b, new[] { "config", "user.email", "b@example.com" });
+            return (a, b, (await GitRepo.OpenAsync(a))!);
+        }
+        async Task Commit(string w, string file, string msg)
+        {
+            File.WriteAllText(Path.Combine(w, file), msg + "\n");
+            await GitRunner.RunAsync(w, new[] { "add", "-A" });
+            await GitRunner.RunAsync(w, new[] { "commit", "-qm", msg });
+        }
+
+        // 1. 普通の分岐
+        var (a1, b1, r1) = await Setup("div-normal");
+        await Commit(b1, "r.txt", "remote work"); await GitRunner.RunAsync(b1, new[] { "push", "-q" });
+        await Commit(a1, "l.txt", "local work"); await r1.FetchAsync();
+        var d1 = (await r1.AnalyzeDivergenceAsync("main", "origin/main", "origin"))!;
+        Check(d1.IsDiverged && d1.Kind == DivergenceKind.Normal && d1.LocalUnique == 1 && d1.RemoteUnique == 1, $"分岐: 普通の分岐と判定 ({d1.Kind})");
+
+        // 2. リモートで書き換え (B が c3 を作り直して強制プッシュ) + 手元に新しいコミット
+        var (a2, b2, r2) = await Setup("div-remote");
+        await GitRunner.RunAsync(b2, new[] { "reset", "-q", "--hard", "HEAD~1" });
+        await GitRunner.RunAsync(b2, new[] { "cherry-pick", "origin/main" }, env: future);              // c3 と同じ変更の別コミット
+        await GitRunner.RunAsync(b2, new[] { "commit", "-q", "--amend", "-m", "c3 (reworded)" }, env: future);
+        await GitRunner.RunAsync(b2, new[] { "push", "-q", "--force" });
+        await Commit(a2, "mine.txt", "my new work");
+        await r2.FetchAsync();
+        var d2 = (await r2.AnalyzeDivergenceAsync("main", "origin/main", "origin"))!;
+        Check(d2.Kind == DivergenceKind.RemoteRewritten && d2.Matched == 1 && d2.LocalUnique == 1 && d2.RemoteUnique == 0,
+            $"分岐: リモートで書き換えと判定 ({d2.Kind}, 対応 {d2.Matched}, 手元だけ {d2.LocalUnique})");
+        Check(d2.LocalCommits.Single(c => c.Subject == "c3").Relation == CommitRelation.SamePatch, "分岐: 作り直されたコミットを同じ変更と認識");
+        Check(d2.LocalCommits.Single(c => c.Subject == "my new work").Selected && !d2.LocalCommits.Single(c => c.Subject == "c3").Selected,
+            "分岐: 手元だけの新しいコミットだけが既定で選ばれる");
+        // 3. 選んだコミットだけを載せ直す
+        var backupSha = await r2.CreateBackupStashAsync("main", d2.LocalSha, "テスト");
+        await r2.ExecAsync("reset", "--hard", "origin/main");
+        await r2.CherryPickManyAsync(d2.LocalCommits.Where(c => c.Selected).Reverse().Select(c => c.Sha).ToList());
+        var refs2 = await r2.GetRefsAsync();
+        var log2 = await r2.GetLogAsync(10, refs2);
+        Check(refs2.Current!.Ahead == 1 && refs2.Current.Behind == 0 && log2[0].Subject == "my new work" && log2[1].Subject == "c3 (reworded)",
+            "分岐: 載せ直し後はリモート + 自分の 1 件 (↑1 ↓0)");
+        Check(refs2.Locals.Count == 1 && refs2.Stashes.Any(s => s.IsBackup && s.BaseSha == d2.LocalSha && s.Sha == backupSha),
+            "分岐: 退避はブランチを増やさず、スタッシュに「Edamichi 退避」として残る");
+        Check((await r2.GetStatusAsync()).Count == 0, "分岐: 退避しても作業ツリーは変わらない");
+        await r2.ExecAsync("reset", "--hard", backupSha + "^1");
+        Check((await r2.GetRefsAsync()).HeadSha == d2.LocalSha, "分岐: 退避から元の状態に戻せる");
+        await r2.ExecAsync("reset", "--hard", refs2.HeadSha!);
+
+        // 4. 手元で書き換え (プッシュ済みの c3 をアメンド)
+        var (a3, b3, r3) = await Setup("div-local");
+        await GitRunner.RunAsync(a3, new[] { "commit", "-q", "--amend", "-m", "c3 (fixed message)" }, env: future);
+        await r3.FetchAsync();
+        var d3 = (await r3.AnalyzeDivergenceAsync("main", "origin/main", "origin"))!;
+        Check(d3.Kind == DivergenceKind.LocalRewritten && d3.RemoteUnique == 0, $"分岐: 手元で書き換えと判定 ({d3.Kind})");
+        // 確認した後に他の人がプッシュしたら、強制プッシュは止まる
+        await GitRunner.RunAsync(b3, new[] { "pull", "-q" });
+        await Commit(b3, "late.txt", "someone pushed later"); await GitRunner.RunAsync(b3, new[] { "push", "-q" });
+        bool leaseStopped = false;
+        try { await r3.ForcePushWithLeaseAsync("origin", "main", "main", d3.UpstreamSha); } catch (GitException) { leaseStopped = true; }
+        Check(leaseStopped, "分岐: 確認後に他の人がプッシュしていたら強制プッシュは止まる");
+        await r3.FetchAsync();
+        var d3b = (await r3.AnalyzeDivergenceAsync("main", "origin/main", "origin"))!;
+        Check(d3b.RemoteUnique == 1, "分岐: 再確認するとリモートだけの新しいコミットが 1 件");
+        // 6. リモートの新しいコミットを取り込んでから上書き
+        await r3.CherryPickManyAsync(d3b.RemoteCommits.Where(c => c.Selected).Reverse().Select(c => c.Sha).ToList());
+        await r3.ForcePushWithLeaseAsync("origin", "main", "main", d3b.UpstreamSha);
+        await r3.FetchAsync();
+        var refs3 = await r3.GetRefsAsync();
+        var remoteLog = await GitRunner.RunAsync(a3, new[] { "log", "--format=%s", "origin/main" });
+        Check(refs3.Current!.Ahead == 0 && refs3.Current.Behind == 0 && remoteLog.Stdout.Contains("someone pushed later") && remoteLog.Stdout.Contains("c3 (fixed message)"),
+            "分岐: 取り込んでから上書き → 他の人のコミットも残る");
+
+        foreach (var m in made)
+        {
+            try { foreach (var f in Directory.EnumerateFiles(m, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(m, true); } catch { }
+        }
+    }
+
+    // ---- GitHub 連携 (偽の GitHub API に対して実行。本物の GitHub にはアクセスしない)
+    {
+        var p1 = GitHubRepoRef.Parse("https://github.com/sample-org/sample-app.git");
+        var p2 = GitHubRepoRef.Parse("git@github.com:sample-org/sample-app.git");
+        var p3 = GitHubRepoRef.Parse("ssh://git@github.example.co.jp:2222/team/app");
+        var p4 = GitHubRepoRef.Parse("https://user@github.com/sample-org/sample-app");
+        Check(p1?.FullName == "sample-org/sample-app" && p2?.FullName == "sample-org/sample-app" && p4?.FullName == "sample-org/sample-app" && p1.IsGitHubCom,
+            "GitHub: remote の URL を解析 (https / scp 形式 / ユーザー名付き)");
+        Check(p3 != null && !p3.IsGitHubCom && p3.ApiBase == "https://github.example.co.jp/api/v3", $"GitHub: Enterprise の API URL ({p3?.ApiBase})");
+
+        // 初期化したばかりのリポジトリ (コミットなし・core.autocrlf=true・LF のファイル):
+        // 未追跡ファイルの差分 (diff --no-index は差分があると終了コード 1) や HEAD の確認で、失敗を報告しない
+        {
+            var fresh = Path.Combine(Path.GetTempPath(), "edamichi-selftest-fresh-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(fresh);
+            await GitRunner.RunAsync(fresh, new[] { "init", "-b", "main" });
+            await GitRunner.RunAsync(fresh, new[] { "config", "core.autocrlf", "true" });
+            File.WriteAllText(Path.Combine(fresh, "app.manifest"), "<assembly>\n  <trustInfo/>\n</assembly>\n");
+            var frepo = (await GitRepo.OpenAsync(fresh))!;
+            var freshFailures = new List<string>();
+            frepo.CommandFinished += (cmd, r) => { if (!r.Ok) freshFailures.Add(cmd + " — " + r.Message); };
+            var refs0 = await frepo.GetRefsAsync();
+            var st0 = await frepo.GetStatusAsync();
+            var untracked = new FileItem { Path = "app.manifest", Status = '?' };
+            var freshDiff = Encoding.UTF8.GetString(await frepo.GetWorkingDiffAsync(untracked));
+            await frepo.StageAsync(new[] { "app.manifest" });
+            await frepo.UnstageAsync(new[] { "app.manifest" });   // コミットがないときは rm --cached
+            Check(refs0.HeadSha == null && st0.Any(e => e.Path == "app.manifest") && freshDiff.Contains("+<assembly>") && freshFailures.Count == 0,
+                "新しいリポジトリ: 未追跡ファイルの差分・ステージ・解除で失敗を報告しない" + (freshFailures.Count > 0 ? " (" + string.Join(" / ", freshFailures) + ")" : ""));
+            try { Directory.Delete(fresh, true); } catch { }
+        }
+
+        // ローカルの変更で切り替えられないチェックアウト: git の出力から判定し、止めたファイルを取り出す
+        {
+            var cd = Path.Combine(Path.GetTempPath(), "edamichi-selftest-co-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(cd);
+            async Task G(params string[] a) => await GitRunner.RunAsync(cd, a);
+            await G("init", "-b", "main");
+            await G("config", "user.name", "t"); await G("config", "user.email", "t@example.com");
+            File.WriteAllText(Path.Combine(cd, "a.txt"), "1\n");
+            await G("add", "."); await G("commit", "-m", "1");
+            await G("checkout", "-b", "other");
+            File.WriteAllText(Path.Combine(cd, "a.txt"), "2\n");
+            await G("commit", "-am", "2");
+            await G("checkout", "main");
+            File.WriteAllText(Path.Combine(cd, "a.txt"), "local\n");      // other と重なる変更
+            var co = await GitRunner.RunAsync(cd, new[] { "checkout", "other" });
+            Check(!co.Ok && Edamichi.Views.RepoView.IsBlockedByLocalChanges(co.Message) && Edamichi.Views.RepoView.BlockingFiles(co.Message).SequenceEqual(new[] { "a.txt" })
+                  && !Edamichi.Views.RepoView.IsBlockedByLocalChanges("error: pathspec 'nope' did not match any file(s) known to git"),
+                "チェックアウト: ローカルの変更で止められたことと、そのファイルを判定");
+            try { Directory.Delete(cd, true); } catch { }
+        }
+
+        // gh のアカウント (gh auth status の JSON / 文字の出力、切り替え・ログアウト)
+        {
+            var json = "{\"hosts\":{\"github.com\":[{\"state\":\"success\",\"active\":false,\"host\":\"github.com\",\"login\":\"you-work\",\"tokenSource\":\"keyring\",\"gitProtocol\":\"https\"}," +
+                       "{\"state\":\"success\",\"active\":true,\"host\":\"github.com\",\"login\":\"you-dev\",\"tokenSource\":\"keyring\",\"gitProtocol\":\"ssh\"}]," +
+                       "\"ghe.example.co.jp\":[{\"state\":\"error\",\"error\":\"token is invalid\",\"active\":true,\"host\":\"ghe.example.co.jp\",\"login\":\"taro\",\"tokenSource\":\"keyring\",\"gitProtocol\":\"https\"}]}}";
+            var acc = GhAuth.ParseJson(json);
+            Check(acc.Select(x => $"{x.Host}/{x.User}/{x.Active}/{x.Ok}").SequenceEqual(new[] { "github.com/you-dev/True/True", "github.com/you-work/False/True", "ghe.example.co.jp/taro/True/False" })
+                  && acc[0].Protocol == "ssh" && acc[2].Error == "token is invalid", "gh アカウント: --json の解析 (使用中を先に、ホストごと)");
+            var text = "github.com\n  ✓ Logged in to github.com account you-dev (keyring)\n  - Active account: true\n  - Git operations protocol: https\n  - Token: gho_****\n\n" +
+                       "  X Failed to log in to github.com account old-me (keyring)\n  - Active account: false\n  - The token in keyring is invalid.\n  - To re-authenticate, run: gh auth login -h github.com\n";
+            var acc2 = GhAuth.ParseText(text);
+            var acc3 = GhAuth.ParseText("github.com\n  ✓ Logged in to github.com as legacy (oauth_token)\n  ✓ Git operations for github.com configured to use https protocol.\n");
+            Check(acc2.Count == 2 && acc2[0].User == "you-dev" && acc2[0].Active && acc2[0].Protocol == "https" && !acc2[1].Ok && !acc2[1].Active && acc2[1].Error == "The token in keyring is invalid."
+                  && acc3.Single().User == "legacy" && acc3[0].Active, "gh アカウント: 文字の出力 (新旧の gh) の解析");
+
+            // ブラウザでのログイン: gh の出力からワンタイムコードと URL を読む (いまの gh / 古い gh)
+            var (c1, u1) = GhLogin.ParseCode("\n! One-time code (07D5-166B) copied to clipboard\nOpen this URL to continue in your web browser: https://github.com/login/device\n");
+            var (c2, u2) = GhLogin.ParseCode("! First copy your one-time code: AB12-CD34\nPress Enter to open github.com in your browser...");
+            Check(c1 == "07D5-166B" && u1 == "https://github.com/login/device" && c2 == "AB12-CD34" && u2 == null
+                  && GhLogin.ParseUser("✓ Authentication complete.\n✓ Logged in as you-dev\n") == "you-dev", "ログイン: ワンタイムコード・URL・ログインしたアカウントを読む");
+            Edamichi.Git.GhCli.Fake = Edamichi.Git.GhCliFake.RunAsync;
+            Edamichi.Git.GhCliFake.LoginDelayMs = 50;
+            var savedAccounts = Edamichi.Git.GhCliFake.Accounts.ToList();
+            try
+            {
+                string? gotCode = null;
+                var gl = new GhLogin();
+                gl.CodeReady += (c, u) => gotCode = c + " " + u;
+                var lr = await gl.RunAsync(Path.GetTempPath(), "github.com", CancellationToken.None);
+                var env = await GhAuth.EnvForAsync(Path.GetTempPath(), "github.com", "you-work");
+                var asWork = await Edamichi.Git.GhCli.StatusAsync(Path.GetTempPath(), env);
+                var asActive = await Edamichi.Git.GhCli.StatusAsync(Path.GetTempPath());
+                Check(lr.Ok && lr.User == "new-user" && gotCode == "ABCD-1234 https://github.com/login/device"
+                      && asWork.Login == "you-work" && asActive.Login == "new-user", "ログイン (偽の gh): コードを知らせてログイン、リポジトリごとのアカウントで gh を動かす");
+            }
+            finally
+            {
+                Edamichi.Git.GhCli.Fake = null;
+                Edamichi.Git.GhCliFake.Accounts.Clear();
+                Edamichi.Git.GhCliFake.Accounts.AddRange(savedAccounts);   // ほかのテストのために元に戻す
+            }
+
+            // Edamichi の既定のアカウント: 設定 (ホストは大文字小文字を区別しない) と、git の認証のユーザー名
+            {
+                var st = new Edamichi.Settings();
+                st.SetDefaultAccount("GitHub.com", "you-work");
+                st.SetDefaultAccount("ghe.example.com", "corp-me");
+                st.SetDefaultAccount("github.com", "you-dev");   // 上書き (キーは 1 つ)
+                var defOk = st.DefaultAccountFor("github.com") == "you-dev" && st.DefaultAccounts.Count == 2 && st.DefaultAccountFor("other.example") == null;
+                st.SetDefaultAccount("ghe.example.com", null);
+                defOk &= st.DefaultAccounts.Count == 1;
+
+                var adir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-acct-" + Guid.NewGuid().ToString("N")[..8]);
+                Directory.CreateDirectory(adir);
+                await GitRunner.RunAsync(adir, new[] { "init", "-q" });
+                var arepo = (await GitRepo.OpenAsync(adir))!;
+                var defaults = new Dictionary<string, string> { ["github.com"] = "you-dev", ["ghe.example.com"] = "corp-me" };
+                // リポジトリの設定がなければ既定のユーザー名が git に渡る
+                arepo.ConfigArgs = await GitRepo.DefaultCredentialArgsAsync(adir, defaults);
+                var cu1 = (await arepo.RunAsync("config", "--get", "credential.https://github.com.username")).Stdout.Trim();
+                var cu2 = (await arepo.RunAsync("config", "--get", "credential.https://ghe.example.com.username")).Stdout.Trim();
+                // リポジトリごとの設定 (git の設定ファイル) があるホストは、既定で上書きしない
+                await GitRunner.RunAsync(adir, new[] { "config", "--local", "credential.https://github.com.username", "you-work" });
+                arepo.ConfigArgs = await GitRepo.DefaultCredentialArgsAsync(adir, defaults);
+                var cu3 = (await arepo.RunAsync("config", "--get", "credential.https://github.com.username")).Stdout.Trim();
+                var cu4 = (await arepo.RunAsync("config", "--get", "credential.https://ghe.example.com.username")).Stdout.Trim();
+                var none = await GitRepo.DefaultCredentialArgsAsync(adir, new Dictionary<string, string>());
+                Check(defOk && cu1 == "you-dev" && cu2 == "corp-me" && cu3 == "you-work" && cu4 == "corp-me" && none.Length == 0,
+                      "既定のアカウント: 設定と git の認証のユーザー名 (リポジトリごとの設定が優先)");
+                try { Directory.Delete(adir, true); } catch { }
+
+                // 既定は必ず 1 つ: 未設定なら gh の使用中、ログアウトしたアカウントが既定なら残ったもの、設定済みならそのまま
+                GhAccount Acc(string host, string user, bool active) => new(host, user, active, true, "keyring", "https", null);
+                var n = new Edamichi.Settings();
+                var list1 = new[] { Acc("github.com", "you-dev", true), Acc("github.com", "you-work", false), Acc("ghe.example.com", "corp-me", false) };
+                var ch1 = n.NormalizeDefaultAccounts(list1);
+                var nOk = ch1 && n.DefaultAccountFor("github.com") == "you-dev" && n.DefaultAccountFor("ghe.example.com") == "corp-me";
+                n.SetDefaultAccount("github.com", "you-work");
+                nOk &= !n.NormalizeDefaultAccounts(list1) && n.DefaultAccountFor("github.com") == "you-work";   // ログインしても既定は変わらない
+                var list2 = new[] { Acc("github.com", "you-dev", true), Acc("ghe.example.com", "corp-me", false) };   // you-work をログアウト
+                nOk &= n.NormalizeDefaultAccounts(list2) && n.DefaultAccountFor("github.com") == "you-dev";
+                Check(nOk, "既定のアカウント: 常に 1 つに決まる (未設定・ログアウト時は gh の使用中、設定済みは保つ)");
+            }
+
+            // 本物の gh があれば、空の設定フォルダ (GH_CONFIG_DIR) で切り替え・ログアウトを確かめる (ネットワークにもふだんのログインにも触らない)
+            var cfg = Path.Combine(Path.GetTempPath(), "edamichi-selftest-ghcfg-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(cfg);
+            File.WriteAllText(Path.Combine(cfg, "hosts.yml"),
+                "example.invalid:\n    users:\n        test-user:\n            oauth_token: fake-1\n        other-user:\n            oauth_token: fake-2\n    git_protocol: https\n    user: test-user\n    oauth_token: fake-1\n");
+            var oldCfg = Environment.GetEnvironmentVariable("GH_CONFIG_DIR");
+            Environment.SetEnvironmentVariable("GH_CONFIG_DIR", cfg);
+            try
+            {
+                var sw = await GhAuth.SwitchAsync(cfg, "example.invalid", "other-user");
+                if (sw.ExitCode == -1) Console.WriteLine("  SKIP gh アカウント: gh がないので本物での確認は省略");
+                else
+                {
+                    var afterSwitch = File.ReadAllText(Path.Combine(cfg, "hosts.yml"));
+                    var lo = await GhAuth.LogoutAsync(cfg, "example.invalid", "test-user");
+                    var afterLogout = File.ReadAllText(Path.Combine(cfg, "hosts.yml"));
+                    Check(sw.Ok && afterSwitch.Contains("user: other-user") && lo.Ok && !afterLogout.Contains("test-user:"),
+                        "gh アカウント: 本物の gh で切り替え・ログアウト (分離した設定)");
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("GH_CONFIG_DIR", oldCfg);
+                try { Directory.Delete(cfg, true); } catch { }
+            }
+        }
+
+        int port = 18000 + Random.Shared.Next(1000);
+        var mock = new MockGitHub(port);
+        mock.Start();
+        var repoRef = new GitHubRepoRef("github.com", MockGitHub.Owner, MockGitHub.Name);
+        var gh = new GitHubClient(repoRef, "test-token", $"http://localhost:{port}");
+        try
+        {
+            // ---- コミットの名前とメール (アカウントごと) とリポジトリのページの URL
+            {
+                var api = $"http://localhost:{port}";
+                var idWork = await AccountIdentities.FromApiAsync("github.com", api, "test-you-work");
+                var idDev = await AccountIdentities.FromApiAsync("github.com", api, "test-you-dev");
+                Check(idWork is { Name: "Work Account", Email: "you-work@example.co.jp" } && idDev is { Name: "Dev Account", Email: "1001+you-dev@users.noreply.github.com" }
+                      && CommitIdentity.FromGitHubUser("ghe.example.com", "corp-me", 5, null, null) == null
+                      && CommitIdentity.FromGitHubUser("github.com", "nameless", 7, null, null) is { Name: "nameless", Email: "7+nameless@users.noreply.github.com" },
+                    "コミットの名前とメール: GitHub のプロフィール (公開メール、なければ noreply。GHE で公開メールがなければ決めない)");
+
+                var st = new Edamichi.Settings();
+                st.SetIdentity("GitHub.com", "You-Work", idWork);
+                Check(st.IdentityFor("github.com", "you-work")?.Email == "you-work@example.co.jp" && st.IdentityFor("github.com", "you-dev") == null,
+                    "コミットの名前とメール: アカウントごとに保存 (ホスト・ユーザーの大文字小文字は区別しない)");
+
+                var idir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-ident-" + Guid.NewGuid().ToString("N")[..8]);
+                Directory.CreateDirectory(idir);
+                await GitRunner.RunAsync(idir, new[] { "init", "-q" });
+                // テスト用のリポジトリの名前とメール (グローバルの設定がない環境でも動くように)
+                await GitRunner.RunAsync(idir, new[] { "config", "--local", "user.name", "Local Person" });
+                await GitRunner.RunAsync(idir, new[] { "config", "--local", "user.email", "local@example.com" });
+                var irepo = (await GitRepo.OpenAsync(idir))!;
+                async Task<string> Author() => (await irepo.RunAsync("log", "-1", "--format=%an <%ae>|%cn <%ce>")).Stdout.Trim();
+                async Task CommitFile(string name, CommitIdentity? author = null, bool amend = false)
+                {
+                    File.WriteAllText(Path.Combine(idir, name), name);
+                    await irepo.StageAllAsync();
+                    await irepo.CommitAsync("add " + name, amend, author);
+                }
+                // 既定のアカウント: リポジトリの git の設定 (user.email) があればそちら
+                irepo.ConfigArgs = await GitRepo.IdentityArgsAsync(idir, idWork, overrideLocal: false);
+                await CommitFile("a.txt");
+                var a1 = await Author();
+                // リポジトリ用のアカウント: リポジトリの設定より優先 (コミットした人も同じ)
+                irepo.ConfigArgs = await GitRepo.IdentityArgsAsync(idir, idWork, overrideLocal: true);
+                await CommitFile("b.txt");
+                var a2 = await Author();
+                // このコミットだけ別のアカウント
+                await CommitFile("c.txt", idDev);
+                var a3 = await Author();
+                // マージなどほかの操作も同じ名前とメール (-c はすべての git に付く)
+                await irepo.ExecAsync("tag", "-a", "v1", "-m", "tag");
+                var tagger = (await irepo.RunAsync("for-each-ref", "refs/tags/v1", "--format=%(taggername) %(taggeremail)")).Stdout.Trim();
+                // アメンド: いつもの設定なら作成者は保つ、別のアカウントを選んだら作成者も変える
+                await CommitFile("d.txt", null, amend: true);
+                var a4 = await Author();
+                await CommitFile("e.txt", idWork, amend: true);
+                var a5 = await Author();
+                Check(a1 == "Local Person <local@example.com>|Local Person <local@example.com>"
+                      && a2 == "Work Account <you-work@example.co.jp>|Work Account <you-work@example.co.jp>"
+                      && a3 == "Dev Account <1001+you-dev@users.noreply.github.com>|Dev Account <1001+you-dev@users.noreply.github.com>"
+                      && tagger == "Work Account <you-work@example.co.jp>"
+                      && a4 == "Dev Account <1001+you-dev@users.noreply.github.com>|Work Account <you-work@example.co.jp>"
+                      && a5 == "Work Account <you-work@example.co.jp>|Work Account <you-work@example.co.jp>",
+                    $"コミットの名前とメール: リポジトリのアカウントで作成 (既定はリポジトリの設定を尊重)・このコミットだけ別のアカウント・タグ・アメンド ({a1} / {a2} / {a3} / {tagger} / {a4} / {a5})");
+                try { Directory.Delete(idir, true); } catch { }
+
+                var webOk = RemoteUrl.ToWebUrl("https://github.com/sample-org/sample-app.git") == "https://github.com/sample-org/sample-app"
+                    && RemoteUrl.ToWebUrl("git@github.com:sample-org/sample-app.git") == "https://github.com/sample-org/sample-app"
+                    && RemoteUrl.ToWebUrl("ssh://git@ssh.github.com:443/sample-org/sample-app.git") == "https://github.com/sample-org/sample-app"
+                    && RemoteUrl.ToWebUrl("https://user:secret@gitlab.example.com/group/sub/app.git") == "https://gitlab.example.com/group/sub/app"
+                    && RemoteUrl.ToWebUrl("git@ssh.dev.azure.com:v3/org/proj/repo") == "https://dev.azure.com/org/proj/_git/repo"
+                    && RemoteUrl.ToWebUrl("http://intranet.local/scm/app.git/") == "http://intranet.local/scm/app"
+                    && RemoteUrl.ToWebUrl(@"C:\repos\app") == null && RemoteUrl.ToWebUrl("C:/repos/app") == null && RemoteUrl.ToWebUrl(@"\\server\share\app.git") == null;
+                Check(webOk, "リポジトリのページ: リモートの URL (HTTPS / SSH / 認証情報付き / Azure DevOps) → ブラウザの URL、ローカルのパスは対象外");
+            }
+
+            // ---- 通知センター (Notifications API)
+            {
+                var api = $"http://localhost:{port}";
+                var cDev = new GitHubNotificationClient("github.com", "you-dev", "test-you-dev", api);
+                var cWork = new GitHubNotificationClient("github.com", "you-work", "test-you-work", api);
+                var store = new NotificationStore();
+                var fresh0 = await store.RefreshAsync(new[] { cDev, cWork });
+                Check(store.Items.Count == 9 && store.UnreadCount == 5 && fresh0.Count == 0 && store.Errors.Count == 0,
+                    $"通知: 2 アカウント分をまとめる (PR / Issue だけ 9 件、未読 5 件、初回は新着として知らせない) ({store.Items.Count}, {store.UnreadCount}, {fresh0.Count})");
+                var n12 = store.Items.First(n => n.Id == "3001");
+                var n7 = store.Items.First(n => n.Id == "3002");
+                Check(n12.Number == 12 && n12.IsPull && n12.ReasonText == "メンション" && n12.HtmlUrl == "https://github.com/sample-org/sample-app/pull/12"
+                      && n7.Number == 7 && !n7.IsPull && n7.ReasonText == "あなたが作成" && n7.HtmlUrl == "https://github.com/sample-org/sample-app/issues/7"
+                      && store.Items.First(n => n.Id == "4001").Account == "you-work",
+                    "通知: 番号・種類・理由 (日本語)・ブラウザの URL・受け取ったアカウント");
+                Check(store.Items.Count(n => GhNotification.MatchesFilter(n, "mention")) == 3
+                      && store.Items.Count(n => GhNotification.MatchesFilter(n, "author")) == 2
+                      && store.Items.Count(n => GhNotification.MatchesFilter(n, "comment")) == 2
+                      && store.Items.Select(n => n.UpdatedAt).SequenceEqual(store.Items.Select(n => n.UpdatedAt).OrderByDescending(t => t)),
+                    "通知: 絞り込み (メンション・作成した・コメントした) と新しい順");
+
+                int before304 = mock.NotifNotModified;
+                var fresh1 = await store.RefreshAsync(new[] { cDev, cWork });
+                Check(mock.NotifNotModified == before304 + 2 && fresh1.Count == 0 && store.Items.Count == 9,
+                    "通知: 2 回目からは差分の確認 (If-Modified-Since → 304 で読み直さない)");
+
+                mock.BumpNotification("you-dev", "3005", "jiro", "もう 1 点だけ: 保存ボタンの位置を右に揃えてください。");
+                var fresh2 = await store.RefreshAsync(new[] { cDev, cWork });
+                Check(fresh2.Count == 1 && fresh2[0].Id == "3005" && fresh2[0].Unread && store.UnreadCount == 6,
+                    $"通知: 新しい返信が来たスレッドは新着として返し、未読に戻る ({fresh2.Count})");
+
+                await store.LoadLatestCommentsAsync();
+                Check(n12.LatestAuthor == null && store.Items.First(n => n.Id == "3001").LatestAuthor == "hanako"
+                      && store.Items.First(n => n.Id == "3005").LatestBody!.Contains("保存ボタン"),
+                    "通知: 最新のコメント (投稿者と本文) を読み込む");
+                var (foreignUser, _) = await cDev.GetLatestCommentAsync("https://example.invalid/repos/x/y/issues/comments/1");
+                Check(foreignUser == null && !cDev.SameOrigin(new Uri("https://example.invalid/")) && cDev.SameOrigin(new Uri(api + "/x")),
+                    "通知: API 以外のサーバーにはトークンを送らない");
+
+                await store.MarkReadAsync(store.Items.First(n => n.Id == "3001"));
+                Check(!mock.IsNotificationUnread("you-dev", "3001") && store.UnreadCount == 5, "通知: 開くと既読 (GitHub 側も既読)");
+                await store.RefreshAsync(new[] { cDev, cWork });
+                Check(!store.Items.First(n => n.Id == "3001").Unread && store.UnreadCount == 5, "通知: 既読にしたあとの取得でも既読のまま");
+
+                await store.MarkAllReadAsync();
+                Check(store.UnreadCount == 0 && !mock.IsNotificationUnread("you-work", "4001") && !mock.IsNotificationUnread("you-dev", "3003"),
+                    "通知: すべて既読 (両方のアカウント)");
+
+                var expired = new GitHubNotificationClient("github.com", "old-me", "test-expired", api);
+                await store.RefreshAsync(new[] { cDev, expired });
+                Check(store.Errors.Count == 1 && store.Errors[0].Contains("old-me") && store.Items.All(n => n.Account == "you-dev"),
+                    "通知: 取得できないアカウントはエラーを出し、ほかのアカウントの通知は出す (外したアカウントの通知は消える)");
+            }
+
+            var pulls = await gh.ListPullsAsync("open");
+            Check(pulls.Count == 2 && pulls.All(p => p.IsPull) && pulls.Any(p => p.Draft), $"GitHub: オープンな PR の一覧 ({pulls.Count} 件, 下書きを含む)");
+            var issues = await gh.ListIssuesAsync("open");
+            Check(issues.Count is > 0 and < GitHubClient.PageSize && issues.All(i => !i.IsPull) && issues.Any(i => i.Number == 10) && !issues.Any(i => i.Number is 12 or 9),
+                $"GitHub: Issue の一覧から PR を除く (1 ページ目 {issues.Count} 件)");
+            var all = await gh.ListPullsAsync("all");
+            Check(all.Any(p => p.IsMerged && p.StateText == "マージ済み"), "GitHub: マージ済みの PR を判定");
+
+            var pr = await gh.GetPullAsync(12);
+            Check(pr.Head?.Ref == "feature/login-validation" && pr.Base?.Ref == "main" && pr.BranchText == "feature/login-validation → main", "GitHub: PR の詳細 (ブランチ)");
+            var comments = await gh.ListCommentsAsync(12);
+            Check(comments.Count == 2 && comments[1].User?.Login == MockGitHub.Me, "GitHub: コメントの取得");
+            var files = await gh.ListPullFilesAsync(12);
+            Check(files.Count == 2 && files[0].Patch!.StartsWith("@@"), "GitHub: PR の変更ファイル");
+
+            var issue = await gh.CreateIssueAsync("テストの Issue", "本文です", new[] { "bug" });
+            Check(issue.Number == 13 && issue.Labels.Single().Name == "bug", $"GitHub: Issue を作成 (#{issue.Number})");
+            var newPr = await gh.CreatePullAsync("テストの PR", "feature/x", "main", "説明", draft: true);
+            Check(newPr.IsPull && newPr.Draft && newPr.Number == 14, $"GitHub: PR を作成 (#{newPr.Number}, 下書き)");
+
+            var edited = await gh.UpdateAsync(issue, title: "テストの Issue (修正)", body: "本文を修正", labels: new[] { "bug", "urgent" });
+            Check(edited.Title == "テストの Issue (修正)" && edited.Body == "本文を修正" && edited.Labels.Count == 2, "GitHub: タイトル・本文・ラベルを編集");
+            var c = await gh.AddCommentAsync(issue.Number, "コメントします");
+            var c2 = await gh.EditCommentAsync(c.Id, "コメントを修正");
+            Check(c2.Body == "コメントを修正" && (await gh.ListCommentsAsync(issue.Number)).Single().Body == "コメントを修正", "GitHub: コメントの追加と編集");
+            var closed = await gh.UpdateAsync(edited, state: "closed");
+            Check(closed.State == "closed" && closed.StateText == "クローズ", "GitHub: クローズ");
+
+            // G5: 自分の作業
+            var review = await gh.SearchAsync(true, "review-requested:@me", "open");
+            Check(review.Count == 1 && review[0].Number == 12 && review[0].IsPull, $"GitHub: レビュー依頼された PR を検索 ({string.Join(",", review.Select(r => r.Number))})");
+            var assigned = await gh.SearchAsync(false, "assignee:@me", "open");
+            Check(assigned.Count == 1 && assigned[0].Number == 10 && !assigned[0].IsPull, "GitHub: 担当の Issue を検索 (PR を含まない)");
+            Check(await gh.SearchCountAsync(true, "review-requested:@me", "open") == 1 && await gh.SearchCountAsync(true, "review-requested:@me", "closed") == 0,
+                "GitHub: 検索の件数 (状態で絞り込み)");
+
+            // G3: CI のチェック
+            var prDetail = await gh.GetPullAsync(12);
+            var checks = await gh.GetChecksAsync(prDetail.Head!.Sha!);
+            Check(checks.Checks.Count == 5 && checks.Fail == 1 && checks.Running == 1 && checks.Ok == 3 && checks.Key == "fail",
+                $"GitHub: チェックの集計 ({checks.Text})");
+            Check(checks.Checks[0].Kind == "fail" && checks.Checks[1].Kind == "running" && checks.Checks.Any(c => c.Name == "ci/legacy-check" && c.Kind == "ok"),
+                "GitHub: 失敗 → 実行中 → 成功の順、従来のステータスも含む");
+            Check((await gh.GetChecksAsync("head009")).Key == "none", "GitHub: チェックのないコミット");
+
+            // Markdown (GitHub と同じ表示)
+            var before = mock.RequestLog.Count(l => l == "POST /markdown");
+            var html1 = await gh.RenderMarkdownAsync(prDetail.Body!);
+            var html2 = await gh.RenderMarkdownAsync(prDetail.Body!);
+            Check(html1.Contains("<table>") && html1.Contains("task-list-item-checkbox") && html1.Contains("class=\"issue-link\"") && html1.Contains("user-mention"),
+                "GitHub: Markdown を HTML に (表・タスクリスト・#番号・@メンション)");
+            Check(html1 == html2 && mock.RequestLog.Count(l => l == "POST /markdown") == before + 1, "GitHub: 同じ本文の Markdown は再取得しない");
+            var page = Edamichi.Views.MarkdownHtml.Page(html1, dark: true);
+            Check(page.Contains("<html") && page.Contains("markdown-body") && page.Contains(html1), "GitHub: 表示用 HTML ページを組み立てる");
+
+            // G2: レビュー
+            var reviews = await gh.ListReviewsAsync(12);
+            var rcs = await gh.ListReviewCommentsAsync(12);
+            var rootRc = rcs.Single(c => c.InReplyToId == null);
+            Check(reviews.Any(r => r.State == "CHANGES_REQUESTED" && r.Kind == "fail") && reviews.Any(r => r.State == "APPROVED" && r.StateText == "承認"),
+                "GitHub: レビューの一覧 (変更を要求・承認)");
+            Check(rootRc.Path == "src/Login/LoginForm.cs" && rootRc.Line == 16 && rootRc.Side == "RIGHT" && rootRc.DiffHunk!.EndsWith("$\");")
+                  && rcs.Single(c => c.InReplyToId != null).InReplyToId == rootRc.Id, "GitHub: 行コメントとスレッドの返信 (行・差分の抜粋)");
+            var pend = new List<PendingReviewComment>
+            {
+                new() { Path = "src/Login/LoginForm.cs", Line = 13, Side = "RIGHT", Body = "空白だけも弾きませんか" },
+                new() { Path = "src/Login/LoginForm.cs", Line = 13, Side = "LEFT", Body = "元の実装はここ" },
+                new() { Path = "src/Login/LoginForm.cs", Line = 15, Side = "RIGHT", StartLine = 13, StartSide = "RIGHT", Body = "範囲へのコメント" },
+            };
+            var sent = await gh.SubmitReviewAsync(12, prDetail.Head!.Sha!, "APPROVE", "良さそうです", pend);
+            var rcs2 = await gh.ListReviewCommentsAsync(12);
+            Check(sent.State == "APPROVED" && rcs2.Count(c => c.PullRequestReviewId == sent.Id) == 3
+                  && rcs2.Any(c => c.Side == "LEFT" && c.Line == 13) && rcs2.Any(c => c.StartLine == 13 && c.Line == 15 && c.LineText == "13〜15 行目"),
+                "GitHub: 行コメントをまとめてレビューとして送信 (変更前の行・範囲を含む)");
+            var reply = await gh.ReplyReviewCommentAsync(12, rootRc.Id, "了解です");
+            Check(reply.InReplyToId == rootRc.Id && reply.Path == rootRc.Path, "GitHub: 行コメントに返信");
+            bool notInDiff = false;
+            try { await gh.SubmitReviewAsync(12, "x", "COMMENT", "", new[] { new PendingReviewComment { Path = "src/Login/LoginForm.cs", Line = 99, Side = "RIGHT", Body = "x" } }); }
+            catch (GitHubException ex) { notInDiff = ex.Message.Contains("差分にありません"); }
+            Check(notInDiff, "GitHub: 差分にない行へのコメントは日本語で説明");
+            bool ownApprove = false;
+            try { await gh.SubmitReviewAsync(9, "x", "APPROVE", "", Array.Empty<PendingReviewComment>()); }
+            catch (GitHubException ex) { ownApprove = ex.Message.Contains("自分のプルリクエストは承認できません"); }
+            Check(ownApprove, "GitHub: 自分の PR の承認は日本語で説明");
+            var tl = Edamichi.Views.MarkdownHtml.Timeline(new[]
+            {
+                new Edamichi.Views.TimelineEntry("taro", DateTimeOffset.Now, "<p>確認</p>", "確認", false, false, null)
+                {
+                    Action = "が変更を要求しました", ReviewKind = "fail", ReviewLabel = "変更を要求",
+                    Threads = new[] { new Edamichi.Views.ReviewThreadView(1, "a.cs", "3 行目", false, "@@ -1 +1 @@\n-old\n+new",
+                        new[] { new Edamichi.Views.ReviewThreadComment("taro", DateTimeOffset.Now, "<p>ここ</p>", "ここ") }) },
+                },
+            }, true, null);
+            Check(tl.Contains("review-fail") && tl.Contains("edamichi:reply:1") && tl.Contains("edamichi:goto:1") && tl.Contains("class=\"del\">-old"),
+                "GitHub: 会話タブにレビューとスレッド (差分の抜粋・返信リンク)");
+
+            // 一覧の並び順
+            var byCreatedAsc = await gh.ListIssuesAsync("all", GhSort.Parse("created-asc"));
+            Check(mock.LastListQuery == "sort=created&direction=asc" && byCreatedAsc.Zip(byCreatedAsc.Skip(1)).All(p => p.First.CreatedAt <= p.Second.CreatedAt)
+                  && byCreatedAsc.All(i => i.SortKey == "created"), $"並び順: 作成が古い順 ({string.Join(",", byCreatedAsc.Select(i => i.Number))})");
+            var byNumber = await gh.ListIssuesAsync("all", GhSort.Parse("number-desc"));
+            Check(mock.LastListQuery == "sort=created&direction=desc" && byNumber.Select(i => i.Number).SequenceEqual(byNumber.Select(i => i.Number).OrderByDescending(n => n)),
+                $"並び順: 番号の大きい順 ({string.Join(",", byNumber.Select(i => i.Number))})");
+            var byUpdated = await gh.ListPullsAsync("all", GhSort.Parse("updated-asc"));
+            Check(mock.LastListQuery == "sort=updated&direction=asc" && byUpdated.Zip(byUpdated.Skip(1)).All(p => p.First.UpdatedAt <= p.Second.UpdatedAt),
+                "並び順: 更新が古い順 (PR)");
+            Check(GhSort.Parse("bogus").Id == "updated-desc" && GhSort.Parse("number-asc").ApiSort == "created", "並び順: 設定値の解析");
+            Check(GhSort.Options.All(o => o.ToString() == o.Label && !o.ToString().Contains('{') && GhSort.Parse(o.Id).Id == o.Id),
+                "並び順: 選択欄の表示は日本語の名前 ({ Id = … } にならない)");
+
+            // 未送信のレビューコメントの保存 (Q13)
+            var storePath = Path.Combine(Path.GetTempPath(), "edamichi-selftest-" + Guid.NewGuid().ToString("N"), "pending-reviews.json");
+            var storeRepo = new GitHubRepoRef("github.com", "Sample-Org", "sample-app");
+            var key = PendingReviewStore.Key(storeRepo, 12);
+            var store1 = new PendingReviewStore(storePath);
+            store1.Get(key).Add(new PendingReviewComment { Path = "src/LoginForm.cs", Line = 16, Side = "RIGHT", StartLine = 14, StartSide = "RIGHT", Body = "保存のテスト" });
+            store1.Save();
+            var store2 = new PendingReviewStore(storePath);   // 次回の起動
+            var restored = store2.Get(key);
+            Check(File.Exists(storePath) && restored.Count == 1 && restored[0].Body == "保存のテスト" && restored[0].StartLine == 14
+                  && restored[0].LineText == "14〜16 行目" && store2.Count(PendingReviewStore.Key(storeRepo, 13)) == 0
+                  && key == "github.com/sample-org/sample-app#12", "未送信のレビューコメント: 保存して次回も読める");
+            store2.Remove(key);
+            Check(!File.Exists(storePath) && new PendingReviewStore(storePath).CountAll == 0, "未送信のレビューコメント: 送信後に消える");
+            try { Directory.Delete(Path.GetDirectoryName(storePath)!, true); } catch { }
+
+            // Issue テンプレート
+            var set = await gh.GetIssueTemplatesAsync();
+            Check(set.Templates.Select(t => t.FileName).SequenceEqual(new[] { "bug_report.yml", "feature_request.md" }) && set.BlankIssuesEnabled
+                  && set.ContactLinks.Single().Name.StartsWith("使い方の質問"), $"テンプレート: 一覧と config.yml ({set.Source})");
+            var bug = set.Templates[0];
+            var feat = set.Templates[1];
+            Check(bug.IsForm && bug.Name == "バグ報告" && bug.Title == "[Bug]: " && bug.Labels.SequenceEqual(new[] { "bug", "triage" }) && bug.Assignees.Single() == "you-dev"
+                  && bug.Form!.Select(f => f.Type).SequenceEqual(new[] { "markdown", "input", "textarea", "dropdown", "textarea", "checkboxes" })
+                  && bug.Form[1].Required && bug.Form[3].Options.Count == 3 && bug.Form[3].Default == 0 && bug.Form[4].Render == "shell"
+                  && bug.Form[5].Checks[0].Required && !bug.Form[5].Checks[1].Required, "テンプレート: Issue フォーム (.yml) の解析");
+            Check(!feat.IsForm && feat.Title == "[要望] " && feat.Labels.SequenceEqual(new[] { "enhancement" }) && feat.Assignees.Count == 0
+                  && feat.Body.StartsWith("## 困っていること"), "テンプレート: Markdown テンプレートの前付けと本文");
+            var values = new Dictionary<int, object> { [1] = "1.4.2", [2] = "1. 開く\n2. 押す\n", [3] = "Windows 11", [4] = "", [5] = (IReadOnlyList<bool>)new[] { true, false } };
+            var composed = IssueTemplateParser.ComposeBody(bug.Form, values);
+            Check(composed == "### バージョン\n\n1.4.2\n\n### 再現手順\n\n1. 開く\n2. 押す\n\n### OS\n\nWindows 11\n\n### ログ\n\n_No response_\n\n" +
+                              "### 確認事項\n\n- [x] 同じ内容の Issue がないか検索しました\n- [ ] 最新版でも起きることを確認しました\n",
+                "テンプレート: 入力から本文を組み立てる (GitHub と同じ形式)");
+            values[4] = "error: x";
+            Check(IssueTemplateParser.ComposeBody(bug.Form, values).Contains("### ログ\n\n```shell\nerror: x\n```"), "テンプレート: render 指定はコードブロック");
+            Check(IssueTemplateParser.Validate(bug.Form, values) == null
+                  && IssueTemplateParser.Validate(bug.Form, new Dictionary<int, object>(values) { [1] = " " })!.Contains("「バージョン」は必須")
+                  && IssueTemplateParser.Validate(bug.Form, new Dictionary<int, object>(values) { [5] = (IReadOnlyList<bool>)new[] { false, true } })!.Contains("チェックを入れて"),
+                "テンプレート: 必須項目の確認");
+            var fromTemplate = await gh.CreateIssueAsync("[Bug]: 保存できない", composed, bug.Labels, bug.Assignees);
+            Check(fromTemplate.Labels.Count == 2 && fromTemplate.Assignees.Single().Login == "you-dev", "テンプレート: ラベル・担当者付きで作成");
+            var noFront = IssueTemplateParser.ParseMarkdown("ISSUE_TEMPLATE.md", "### 内容\n");
+            var badYaml = IssueTemplateParser.ParseForm("x.yml", "name: [壊れた");
+            Check(noFront!.Name == "ISSUE_TEMPLATE" && noFront.Body == "### 内容\n" && badYaml == null, "テンプレート: 前付けなし・壊れた YAML");
+            var saved = new Dictionary<string, string>(mock.RepoFiles);
+            mock.RepoFiles.Clear();
+            mock.RepoFiles[".github/ISSUE_TEMPLATE.md"] = "---\nname: 旧形式\n---\n本文";
+            var legacy = await gh.GetIssueTemplatesAsync();
+            mock.RepoFiles.Clear();
+            var none = await gh.GetIssueTemplatesAsync();
+            foreach (var kv in saved) mock.RepoFiles[kv.Key] = kv.Value;
+            Check(legacy.Templates.Single().Name == "旧形式" && none.IsEmpty, "テンプレート: 旧形式の 1 ファイル / テンプレートなし");
+
+            // コミットのファイルの GitHub URL
+            Check(Edamichi.Views.RepoView.GitHubFileUrl(repoRef, "abc123", "docs/設計 メモ.md") ==
+                  "https://github.com/sample-org/sample-app/blob/abc123/docs/%E8%A8%AD%E8%A8%88%20%E3%83%A1%E3%83%A2.md",
+                "GitHub: ファイルの URL (日本語・空白をエスケープ)");
+
+            bool explained = false;
+            try { await gh.CreatePullAsync("同じブランチ", "main", "main", "", false); }
+            catch (GitHubException ex) { explained = ex.Message.Contains("コミットがありません") && ex.Status == System.Net.HttpStatusCode.UnprocessableEntity; }
+            Check(explained, "GitHub: エラーを日本語で説明 (コミットがない PR)");
+            bool unauth = false;
+            try { await new GitHubClient(repoRef, "", $"http://localhost:{port}").ListPullsAsync("open"); }
+            catch (GitHubException ex) { unauth = ex.Status == System.Net.HttpStatusCode.Unauthorized && ex.Message.Contains("gh auth login"); }
+            Check(unauth, "GitHub: 未ログインなら gh auth login を案内");
+
+            // 一覧のページ送り (スクロールで続きを読み込む)
+            var pg1 = await gh.ListIssuesPageAsync("open", GhSort.Default, 1);
+            var pg2 = await gh.ListIssuesPageAsync("open", GhSort.Default, 2);
+            var pg3 = await gh.ListIssuesPageAsync("open", GhSort.Default, 3);
+            var allOpen = pg1.Items.Concat(pg2.Items).Concat(pg3.Items).ToList();
+            Check(pg1.HasMore && !pg2.HasMore && pg3.Items.Count == 0 && allOpen.Select(i => i.Number).Distinct().Count() == allOpen.Count
+                  && allOpen.Count > GitHubClient.PageSize && allOpen.All(i => !i.IsPull && i.State == "open") && allOpen.Any(i => i.Number == 7),
+                $"一覧: ページ送りで全件 ({pg1.Items.Count} + {pg2.Items.Count} 件、PR は除く)");
+            var s1 = await gh.SearchPageAsync(false, "", "open", GhSort.Default, 1);
+            var s2 = await gh.SearchPageAsync(false, "", "open", GhSort.Default, 2);
+            Check(s1.HasMore && !s2.HasMore && s1.Total == allOpen.Count && s1.Items.Count + s2.Items.Count == allOpen.Count, "検索: ページ送りと総件数");
+
+            // 検索欄の文字は GitHub の検索へ (読み込んでいない古いものも、本文の文字でも見つかる)
+            var hits = await gh.SearchPageAsync(false, "ロケール", "all", GhSort.Default, 1);
+            Check(hits.Items.Select(i => i.Number).SequenceEqual(new[] { 137 }) && !pg1.Items.Any(i => i.Number == 137)
+                  && mock.LastSearch == "repo:sample-org/sample-app is:issue ロケール",
+                "検索: 1 ページ目にない古い Issue を本文の文字で見つける");
+            var labelHits = await gh.SearchPageAsync(false, "label:bug 文字化け", "open", GhSort.Default, 1);
+            Check(labelHits.Items.Count > 0 && labelHits.Items.All(i => i.Labels.Any(l => l.Name == "bug") && i.Title.Contains("文字化け")),
+                "検索: GitHub の検索条件 (label:) も使える");
+
+            // PR のマージ (Q10)
+            var repoInfo = await gh.GetRepoAsync();
+            var pr12 = await gh.GetPullAsync(12);
+            Check(repoInfo.AllowMergeCommit == true && repoInfo.AllowSquashMerge == true && repoInfo.AllowRebaseMerge == false
+                  && pr12.Mergeable == true && pr12.MergeableState == "unstable" && pr12.Commits == 3, "マージ: リポジトリの許可とマージできるかの状態");
+            string? Fail(Func<Task> a) { try { a().GetAwaiter().GetResult(); return null; } catch (GitHubException ex) { return $"{(int?)ex.Status}:{ex.Message}"; } }
+            var rebaseErr = Fail(() => gh.MergePullAsync(12, "rebase", pr12.Head!.Sha, null, null));
+            var staleErr = Fail(() => gh.MergePullAsync(12, "squash", "oldsha", null, null));
+            var draftErr = Fail(() => gh.MergePullAsync(9, "merge", null, null, null));
+            Check(rebaseErr != null && rebaseErr.StartsWith("405:") && rebaseErr.Contains("リベースマージが許可されていません")
+                  && staleErr != null && staleErr.StartsWith("409:") && staleErr.Contains("読み直して")
+                  && draftErr != null && draftErr.StartsWith("405:"), "マージ: 許可されていない方法・古い表示・下書きは日本語で説明");
+            var merged = await gh.MergePullAsync(12, "squash", pr12.Head!.Sha, "ログイン画面にバリデーションを追加 (#12)", "");
+            await gh.DeleteBranchAsync("feature/login-validation");
+            var after = await gh.GetPullAsync(12);
+            Check(merged.Merged && after.IsMerged && after.State == "closed" && mock.LastMerge == (12, "squash", "ログイン画面にバリデーションを追加 (#12)")
+                  && mock.DeletedBranches.SequenceEqual(new[] { "feature/login-validation" }), "マージ: スカッシュでマージしてブランチを削除");
+
+            // git init 用の .gitignore テンプレート (フォルダの中身から選ぶ・偽の API から取得)
+            var initDir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-init-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(Path.Combine(initDir, "src", "App"));
+            Directory.CreateDirectory(Path.Combine(initDir, ".vscode"));
+            Directory.CreateDirectory(Path.Combine(initDir, "web", "node_modules", "x"));
+            File.WriteAllText(Path.Combine(initDir, "src", "App", "App.csproj"), "<Project/>");
+            File.WriteAllText(Path.Combine(initDir, "web", "package.json"), "{}");
+            File.WriteAllText(Path.Combine(initDir, "web", "node_modules", "x", "setup.py"), "");   // node_modules の中は見ない
+            var sugg = Edamichi.Git.GitignoreTemplates.Detect(initDir);
+            Check(sugg.Select(x => x.Path).SequenceEqual(new[] { "VisualStudio", "Node", "Global/VisualStudioCode", "Global/Windows" }),
+                $"gitignore: フォルダの中身から候補 ({string.Join(", ", sugg.Select(x => x.Name))})");
+            Edamichi.Git.GitignoreTemplates.ApiBase = $"http://localhost:{port}";
+            Edamichi.Git.GitignoreTemplates.RawBase = $"http://localhost:{port}/gitignore/raw";
+            var names = await Edamichi.Git.GitignoreTemplates.ListAsync();
+            var vs = await Edamichi.Git.GitignoreTemplates.FetchAsync("VisualStudio");
+            var win = await Edamichi.Git.GitignoreTemplates.FetchAsync("Global/Windows");
+            var composed2 = Edamichi.Git.GitignoreTemplates.Compose(new[] { ("VisualStudio", vs), ("Global/Windows", win) });
+            Check(names.Contains("VisualStudio") && !names.Contains("Global/Windows") && composed2.Contains("[Bb]in/") && composed2.Contains("Thumbs.db")
+                  && composed2.Contains("# ==================== Global/Windows.gitignore") && composed2.StartsWith("# Edamichi で作成: https://github.com/github/gitignore"),
+                "gitignore: テンプレートの一覧・取得・組み合わせ");
+            bool missing = false;
+            try { await Edamichi.Git.GitignoreTemplates.FetchAsync("NoSuchTemplate"); } catch (InvalidOperationException) { missing = true; }
+            Check(missing, "gitignore: 取得できないときは分かるエラー");
+            try { Directory.Delete(initDir, true); } catch { }
+
+            // gh でのリモートの設定 (引数の組み立てと、偽の gh で手元にリモートを登録)
+            var cargs = Edamichi.Git.GhCli.CreateArgs("sample-org", "my-tool", "private", "社内ツール", "origin", push: true);
+            Check(Edamichi.Git.GhCli.Display(cargs) == "gh repo create sample-org/my-tool --private --source . --remote origin --description 社内ツール --push"
+                  && Edamichi.Git.GhCli.SuggestName("設定 ツール v2") == "v2" && Edamichi.Git.GhCli.SuggestName("My Tool") == "My-Tool"
+                  && Edamichi.Git.GhCli.IsValidRepoName("my.tool_2") && !Edamichi.Git.GhCli.IsValidRepoName("my tool") && !Edamichi.Git.GhCli.IsValidRepoName(".."),
+                "gh: repo create の引数・リポジトリ名の候補と確認");
+            var parsed = Edamichi.Git.GhCli.ParseRepos("[{\"name\":\"a\",\"nameWithOwner\":\"o/a\",\"url\":\"https://github.com/o/a\",\"sshUrl\":\"git@github.com:o/a.git\",\"isPrivate\":true}]");
+            Check(parsed.Single().NameWithOwner == "o/a" && parsed[0].IsPrivate && parsed[0].SshUrl == "git@github.com:o/a.git", "gh: repo list の JSON");
+            var ghRepoDir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-gh-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(ghRepoDir);
+            await GitRunner.RunAsync(ghRepoDir, new[] { "init", "-b", "main" });
+            Edamichi.Git.GhCli.Fake = Edamichi.Git.GhCliFake.RunAsync;
+            var ghStatus = await Edamichi.Git.GhCli.StatusAsync(ghRepoDir);
+            var created = await Edamichi.Git.GhCli.RunAsync(ghRepoDir, Edamichi.Git.GhCli.CreateArgs("you-dev", "my-tool", "private", null, "origin", push: false));
+            var dup = await Edamichi.Git.GhCli.RunAsync(ghRepoDir, Edamichi.Git.GhCli.CreateArgs("you-dev", "sample-app", "private", null, "upstream", push: false));
+            var remoteUrl = (await GitRunner.RunAsync(ghRepoDir, new[] { "remote", "get-url", "origin" })).Stdout.Trim();
+            Check(ghStatus.Installed && ghStatus.Login == "you-dev" && created.Ok && remoteUrl == "https://github.com/you-dev/my-tool.git"
+                  && !dup.Ok && dup.Stderr.Contains("already exists"), "gh: 偽の gh でリポジトリを作成してリモートに登録 (本物の GitHub には触らない)");
+            Edamichi.Git.GhCli.Fake = null;
+            try { Directory.Delete(ghRepoDir, true); } catch { }
+        }
+        finally { mock.Stop(); }
+    }
+
+    // ---- Git 用語の表示
+    Edamichi.Terms.English = true;
+    Check(Edamichi.Terms.T("コミットを作成") == "Commit を作成", $"用語: 英語 ({Edamichi.Terms.T("コミットを作成")})");
+    Check(Edamichi.Terms.T("マージコミット") == "Merge Commit", $"用語: 英単語の連続は空白区切り ({Edamichi.Terms.T("マージコミット")})");
+    Check(Edamichi.Terms.T("未ステージ (2)") == "Unstaged (2)", $"用語: 複合語 ({Edamichi.Terms.T("未ステージ (2)")})");
+    Check(Edamichi.Terms.Tip("プル")?.StartsWith("Pull（プル）") == true, "用語: 説明 (英語表示)");
+    Edamichi.Terms.English = false;
+    Check(Edamichi.Terms.T("コミットを作成") == "コミットを作成" && Edamichi.Terms.Tip("プル")?.StartsWith("プル (Pull)") == true, "用語: 日本語表示");
+    Edamichi.Terms.English = true;
+    Check(Edamichi.Views.RelativeTime.Format(DateTimeOffset.Now.AddDays(-3)) == "3 日前", "相対日時");
+
+    // ---- 日本語コミット
+    await repo.StageAllAsync();
+    await repo.CommitAsync("日本語のコミットメッセージ\n\n本文です。", amend: false);
+    var refs = await repo.GetRefsAsync();
+    var log = await repo.GetLogAsync(100, refs);
+    Check(log[0].Subject == "日本語のコミットメッセージ", "日本語メッセージで履歴に出る");
+    var detail = await repo.GetCommitDetailAsync(log[0].Sha);
+    Check(detail?.Message.Contains("本文です。") == true && detail.Files.Count == 1, "コミット詳細 (本文・ファイル)");
+
+    // ---- Shift-JIS ファイルの差分
+    File.WriteAllBytes(Path.Combine(dir, "sjis.txt"), Encoding.GetEncoding(932).GetBytes("日本語テキスト\n"));
+    var status = await repo.GetStatusAsync();
+    Check(status.Any(s => s.Path == "sjis.txt" && s.IsUntracked), "未追跡ファイルの検出");
+    var sj = DiffParser.Parse(await repo.GetWorkingDiffAsync(new FileItem { Path = "sjis.txt", Status = '?' })).Single();
+    Check(sj.Lines.Any(l => l.Text == "日本語テキスト"), "Shift-JIS の行を正しく表示");
+
+    // ---- 日本語ファイル名
+    File.WriteAllText(Path.Combine(dir, "資料.md"), "x\n");
+    status = await repo.GetStatusAsync();
+    Check(status.Any(s => s.Path == "資料.md"), "日本語ファイル名 (quotepath 無効)");
+    await repo.StageAllAsync();
+    await repo.CommitAsync("add files", false);
+
+    // ---- ブランチ / マージ / グラフ
+    await repo.CreateBranchAsync("feature/x", "HEAD", checkout: true);
+    File.WriteAllText(Path.Combine(dir, "b.txt"), "b\n");
+    await repo.StageAllAsync();
+    await repo.CommitAsync("feature commit", false);
+    await repo.CheckoutAsync("main");
+    File.WriteAllText(Path.Combine(dir, "c.txt"), "c\n");
+    await repo.StageAllAsync();
+    await repo.CommitAsync("main commit", false);
+    await repo.MergeAsync("feature/x", noFf: true);
+    refs = await repo.GetRefsAsync();
+    Check(refs.CurrentBranch == "main" && refs.Locals.Any(b => b.Name == "feature/x"), "ブランチ作成・チェックアウト");
+    log = await repo.GetLogAsync(100, refs);
+    int lanes = GraphBuilder.Build(log);
+    Check(log[0].IsMerge && lanes == 2, $"マージコミットとグラフのレーン数 ({lanes})");
+    Check(log[0].Graph!.Lines.Count(l => !l.TopHalf) == 2, "マージ行から 2 本の線が出る");
+    Check(log.Last().Graph!.Lines.All(l => l.TopHalf), "最初のコミットから下に線は出ない");
+
+    // ---- スタッシュ
+    File.AppendAllText(Path.Combine(dir, "a.txt"), "stash me\n");
+    await repo.StashAsync("テスト", includeUntracked: true);
+    refs = await repo.GetRefsAsync();
+    Check(refs.Stashes.Count == 1 && refs.Stashes[0].Message.Contains("テスト"), "スタッシュの作成");
+    Check((await repo.GetStatusAsync()).Count == 0, "スタッシュ後は変更なし");
+    await repo.StashPopAsync(refs.Stashes[0].Name);
+    Check((await repo.GetStatusAsync()).Any(s => s.Path == "a.txt"), "スタッシュのポップ");
+
+    // ---- 破棄 / リセット
+    await repo.DiscardAsync(new[] { new FileItem { Path = "a.txt", Status = 'M' } });
+    Check((await repo.GetStatusAsync()).Count == 0, "変更の破棄");
+    var head1 = log[1].Sha;
+    await repo.ResetAsync(head1, "hard");
+    refs = await repo.GetRefsAsync();
+    Check(refs.HeadSha == head1, "hard リセット");
+    Check(repo.GetState() == RepoState.Normal, "リポジトリ状態は通常");
+
+    // ---- リモート: 自動フェッチ (追跡先のみ) と fast-forward の扱い
+    var bare = dir + "-remote.git";
+    var other = dir + "-other";
+    await GitRunner.RunAsync(dir, new[] { "init", "-q", "--bare", "-b", "main", bare });
+    await Git("remote", "add", "origin", bare);
+    await Git("push", "-q", "-u", "origin", "main");
+    await GitRunner.RunAsync(dir, new[] { "clone", "-q", bare, other });
+    async Task OtherCommit(string msg)
+    {
+        File.AppendAllText(Path.Combine(other, "remote.txt"), msg + "\n");
+        await GitRunner.RunAsync(other, new[] { "add", "-A" });
+        await GitRunner.RunAsync(other, new[] { "-c", "user.name=O", "-c", "user.email=o@example.com", "commit", "-qm", msg });
+        await GitRunner.RunAsync(other, new[] { "push", "-q", "origin", "main" });
+    }
+
+    await OtherCommit("remote 1");
+    var fr = await repo.FetchBranchQuietAsync("origin", "main");
+    refs = await repo.GetRefsAsync();
+    Check(fr.Ok && refs.Current?.Behind == 1, $"自動フェッチで ↓1 になる (behind={refs.Current?.Behind})");
+
+    await repo.PullAsync(rebase: false, PullFastForward.Only);
+    refs = await repo.GetRefsAsync();
+    log = await repo.GetLogAsync(5, refs);
+    Check(refs.Current?.Behind == 0 && !log[0].IsMerge, "--ff-only: fast-forward で取り込み (マージコミットなし)");
+
+    await OtherCommit("remote 2");
+    await repo.FetchAsync();
+    await repo.PullAsync(rebase: false, PullFastForward.Never);
+    log = await repo.GetLogAsync(5, await repo.GetRefsAsync());
+    Check(log[0].IsMerge, "--no-ff: fast-forward 可能でもマージコミットを作る");
+
+    await OtherCommit("remote 3");
+    File.WriteAllText(Path.Combine(dir, "local.txt"), "local\n");
+    await repo.StageAllAsync();
+    await repo.CommitAsync("local commit", false);
+    await repo.FetchAsync();
+    bool ffOnlyFailed = false;
+    try { await repo.PullAsync(rebase: false, PullFastForward.Only); }
+    catch (GitException) { ffOnlyFailed = true; }
+    Check(ffOnlyFailed, "--ff-only: 分岐しているときはプルを中止する");
+    await repo.PullAsync(rebase: false, PullFastForward.Allow);
+    log = await repo.GetLogAsync(5, await repo.GetRefsAsync());
+    Check(log[0].IsMerge && (await repo.GetRefsAsync()).Current?.Behind == 0, "--ff (既定): 分岐時はマージコミットで取り込む");
+
+    foreach (var extra in new[] { bare, other })
+    {
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(extra, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+            Directory.Delete(extra, true);
+        }
+        catch { }
+    }
+}
+catch (Exception ex)
+{
+    Console.WriteLine("  FAIL 例外: " + ex);
+    failures++;
+}
+finally
+{
+    try
+    {
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+        Directory.Delete(dir, true);
+    }
+    catch { }
+}
+
+// ---- ワークツリー (git worktree list --porcelain の読み取りと、実際の追加・削除)
+Console.WriteLine("\nワークツリー");
+{
+    var wts = GitRepo.ParseWorktrees(
+        "worktree C:/src/app\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n\n" +
+        "worktree C:/src/app-fix\nHEAD 2222222222222222222222222222222222222222\nbranch refs/heads/feature/fix\nlocked\n\n" +
+        "worktree C:/src/app-old\nHEAD 3333333333333333333333333333333333333333\ndetached\nprunable gitdir file points to non-existent location\n\n",
+        @"C:\src\app-fix");
+    Check(wts.Count == 3 && wts[0].IsMain && wts[0].Branch == "main", "メインのワークツリーとブランチを読む");
+    Check(wts[1].IsCurrent && wts[1].IsLocked && wts[1].Branch == "feature/fix" && !wts[1].IsMain, "いま開いているワークツリー・ロック・feature/xxx");
+    Check(wts[2].IsDetached && wts[2].IsPrunable && wts[2].Branch == null, "切り離し・フォルダなし (prunable)");
+
+    var wdir = Path.Combine(Path.GetTempPath(), "edamichi-wt-" + Guid.NewGuid().ToString("N")[..8]);
+    var main = Path.Combine(wdir, "app");
+    Directory.CreateDirectory(main);
+    try
+    {
+        async Task G(params string[] a) { var r = await GitRunner.RunAsync(main, a); if (!r.Ok) throw new Exception(r.Stderr); }
+        await G("init", "-q", "-b", "main");
+        await G("config", "user.name", "T"); await G("config", "user.email", "t@example.com");
+        File.WriteAllText(Path.Combine(main, "a.txt"), "a");
+        await G("add", "-A"); await G("commit", "-qm", "init");
+        var repo = (await GitRepo.OpenAsync(main))!;
+        var wtPath = Path.Combine(wdir, "app-feature");
+        await repo.AddWorktreeAsync(wtPath, "HEAD", "feature/x");
+        var refs = await repo.GetRefsAsync();
+        Check(refs.Worktrees.Count == 2 && refs.Worktrees[1].Branch == "feature/x" && refs.Worktrees[0].IsCurrent, "worktree add で新しいブランチのワークツリーを作る");
+        var linked = (await GitRepo.OpenAsync(wtPath))!;
+        Check(linked.IsLinkedWorktree && !repo.IsLinkedWorktree, "ワークツリーのフォルダを開くとワークツリーと分かる");
+        var refs2 = await linked.GetRefsAsync();
+        Check(refs2.CurrentBranch == "feature/x" && refs2.Worktrees.Single(w => w.IsCurrent).Branch == "feature/x", "ワークツリー側から見た現在のブランチ");
+        await repo.RemoveWorktreeAsync(wtPath, force: false);
+        Check(!Directory.Exists(wtPath) && (await repo.GetRefsAsync()).Worktrees.Count == 1, "worktree remove でフォルダごと削除");
+        var mb = await repo.MergeBaseAsync("main", "feature/x");
+        var list = await repo.ListCommitsAsync(3, "HEAD");
+        Check(mb != null && list.Count == 1 && list[0].Subject == "init", "共通の祖先とコミットの一覧 (取り込みのプレビュー用)");
+    }
+    catch (Exception ex) { Console.WriteLine("  FAIL 例外: " + ex.Message); failures++; }
+    finally { try { Directory.Delete(wdir, true); } catch { } }
+}
+
+// ---- 変更ファイルの並び順 (フォルダが先) とツリー・リモートの URL
+Console.WriteLine("\n変更ファイルの一覧・リモート");
+{
+    var files = new[] { "Zeta.txt", "src/b.cs", "README.md", "src/a/x.cs", ".github/ci.yml", "alpha.txt", "src/A.cs" }
+        .Select(p => new FileItem { Path = p, Status = 'M' }).ToList();
+    var sorted = Edamichi.Views.FileTree.Sort(files).Select(f => f.Path).ToList();
+    Check(sorted.SequenceEqual(new[] { ".github/ci.yml", "src/a/x.cs", "src/A.cs", "src/b.cs", "alpha.txt", "README.md", "Zeta.txt" }),
+        "並び順: フォルダが先、大文字小文字を区別しない (" + string.Join(", ", sorted) + ")");
+    var rows = Edamichi.Views.FileTree.Rows(files, "tree", "u", new HashSet<string>());
+    var names = rows.Select(r => r is Edamichi.Views.FolderRow fr ? fr.Name + "/" : ((FileItem)r).FileName).ToList();
+    Check(names.SequenceEqual(new[] { ".github/", "ci.yml", "src/", "a/", "x.cs", "A.cs", "b.cs", "alpha.txt", "README.md", "Zeta.txt" }),
+        "ツリー: フォルダの行とファイル (" + string.Join(" ", names) + ")");
+    var deep = new List<FileItem> { new() { Path = "src/Views/Dialogs/P.cs", Status = 'M' } };
+    var deepRows = Edamichi.Views.FileTree.Rows(deep, "tree", "u", new HashSet<string>());
+    Check(deepRows[0] is Edamichi.Views.FolderRow { Name: "src/Views/Dialogs" }, "ツリー: ファイルのない 1 段だけのフォルダはまとめる");
+    var collapsed = Edamichi.Views.FileTree.Rows(files, "tree", "u", new HashSet<string> { "u:src" });
+    Check(collapsed.Count == rows.Count - 4 && Edamichi.Views.FileTree.Expand(collapsed.OfType<Edamichi.Views.FolderRow>().Where(r => r.Path == "src")).Count == 3,
+        "ツリー: 閉じたフォルダは中を隠し、選ぶと中の 3 ファイルをまとめて操作");
+    Check(GitRepo.MaskUrl("https://deploy:ghp_x1@git.example.com/a.git") == "https://deploy:••••@git.example.com/a.git"
+          && GitRepo.MaskUrl("git@github.com:a/b.git") == "git@github.com:a/b.git", "リモートの URL のトークンを伏せる");
+
+    var rdir = Path.Combine(Path.GetTempPath(), "edamichi-remote-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(rdir);
+    try
+    {
+        await GitRunner.RunAsync(rdir, new[] { "init", "-q", "-b", "main" });
+        await GitRunner.RunAsync(rdir, new[] { "remote", "add", "origin", "https://github.com/a/b.git" });
+        await GitRunner.RunAsync(rdir, new[] { "remote", "add", "up", "https://example.com/x.git" });
+        await GitRunner.RunAsync(rdir, new[] { "remote", "set-url", "--push", "up", "git@example.com:x.git" });
+        var rr = (await GitRepo.OpenAsync(rdir))!;
+        var urls = await rr.RemoteUrlsAsync();
+        Check(urls.Count == 2 && urls[0] == ("origin", "https://github.com/a/b.git", "https://github.com/a/b.git")
+              && urls[1] == ("up", "https://example.com/x.git", "git@example.com:x.git"), "リモートの URL (フェッチ / 別のプッシュ先) を読む");
+    }
+    finally { try { Directory.Delete(rdir, true); } catch { } }
+}
+
+// ---- 取り込みのプレビュー: すべての組み合わせでフレームを作って補間できる
+Console.WriteLine("\n取り込みのプレビュー");
+{
+    List<(string, string)> C(string p, int n) => Enumerable.Range(1, n).Select(i => ($"{p}{i:0000000}aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", $"{p} {i}")).ToList();
+    Edamichi.Views.IntegrateData Data(int mine, int inc, bool withBase = true, int published = 0) => new()
+    {
+        Cur = "feature/login", Other = "origin/main", OtherRemote = true,
+        Mine = C("m", Math.Min(3, mine)), MineCount = mine, Incoming = C("i", Math.Min(3, inc)), IncomingCount = inc,
+        Base = withBase ? ("b000000000000000000000000000000000000000", "base") : null,
+        CurUpstream = "origin/feature/login", CurUpstreamSha = mine > 0 ? "m0000001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" : null, Published = published,
+    };
+    int built = 0;
+    bool allOk = true;
+    foreach (var (mine, inc, withBase) in new[] { (2, 2, true), (0, 3, true), (5, 0, true), (6, 7, true), (2, 2, false), (0, 0, true) })
+    foreach (var goal in new[] { Edamichi.Views.IntegrateGoal.Follow, Edamichi.Views.IntegrateGoal.Deliver })
+    foreach (var rebase in new[] { false, true })
+    foreach (var mode in new[] { MergeMode.Default, MergeMode.NoFf, MergeMode.Squash })
+    {
+        try
+        {
+            var sc = Edamichi.Views.IntegrateScenario.Build(Data(mine, inc, withBase, mine), goal, rebase, mode);
+            for (int i = 0; i + 1 < sc.Frames.Count; i++)
+                foreach (var t in new[] { 0.0, 0.3, 0.5, 0.8, 1.0 })
+                {
+                    var f = Edamichi.Views.IntegratePreview.Mix(sc.Frames[i], sc.Frames[i + 1], t);
+                    if (f.Nodes.Select(n => n.Id).Distinct().Count() != f.Nodes.Count) throw new Exception("同じ行が 2 つ");
+                }
+            if (sc.Frames.Count == 0) throw new Exception("フレームがない");
+            built++;
+        }
+        catch (Exception ex) { allOk = false; Console.WriteLine($"  FAIL {mine}/{inc}/{withBase} {goal} rebase={rebase} {mode}: {ex.Message}"); }
+    }
+    Check(allOk, $"目的・やり方・マージの方法・件数のすべての組み合わせ ({built} 通り)");
+    var rb = Edamichi.Views.IntegrateScenario.Build(Data(2, 2, published: 2), Edamichi.Views.IntegrateGoal.Follow, true, MergeMode.Default);
+    Check(rb.Chips.Any(c => c.Kind == "bad" && c.Text.Contains("強制プッシュ")) && rb.Frames[^1].Nodes.Any(n => n.Ghost && n.Badges.Any(b => b.Warn)),
+        "プッシュ済みをリベース: 抜け殻に強制プッシュの警告");
+    var ff = Edamichi.Views.IntegrateScenario.Build(Data(0, 3), Edamichi.Views.IntegrateGoal.Follow, false, MergeMode.Default);
+    Check(!ff.Frames[^1].Nodes.Any(n => n.Merge) && ff.Frames[^1].Nodes.First(n => n.Id == "i0").Badges.Any(b => b.Text == "feature/login"),
+        "自分のコミットがなければ fast-forward (マージコミットなし、バッジが進む)");
+    var mg = Edamichi.Views.IntegrateScenario.Build(Data(2, 2), Edamichi.Views.IntegrateGoal.Follow, false, MergeMode.Default);
+    Check(mg.Frames[^1].Nodes.Any(n => n.Merge && n.Badges.Any(b => b.Current && b.Text == "feature/login"))
+          && mg.Frames[^1].Nodes.SelectMany(n => n.Badges).Any(b => b.Text == "origin/main" && b.Lock), "追従のマージ: いまのブランチだけが動き、相手は「変わりません」");
+    var dr = Edamichi.Views.IntegrateScenario.Build(Data(2, 2), Edamichi.Views.IntegrateGoal.Deliver, true, MergeMode.Default);
+    Check(dr.Disabled, "相手をリベースする組み合わせは実行できない");
+    var none = Edamichi.Views.IntegrateScenario.Build(Data(2, 0), Edamichi.Views.IntegrateGoal.Follow, false, MergeMode.Default);
+    Check(none.Disabled, "取り込むものがなければ実行できない");
+}
+
+// ---- コミットの取り消し (リバート / リセット) のプレビュー
+Console.WriteLine("\nコミットの取り消し");
+{
+    Edamichi.Views.UndoData U(int above, bool onBranch = true, bool parent = true, bool pushed = false) => new()
+    {
+        Branch = "feature/x", Target = ("t000000000000000000000000000000000000000", "直したいコミット"), Added = 12, Deleted = 3,
+        Parent = parent ? ("p000000000000000000000000000000000000000", "その前") : null,
+        Above = Enumerable.Range(1, Math.Min(3, above)).Select(i => ($"a{i:000}aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", $"上 {i}")).ToList(),
+        AboveCount = above, OnBranch = onBranch, TargetPushed = pushed, HeadPushed = pushed, Upstream = "origin/feature/x",
+    };
+    bool ok = true;
+    foreach (var d in new[] { U(0), U(2), U(6), U(0, onBranch: false), U(0, parent: false), U(1, pushed: true) })
+        foreach (var sc in new[] { Edamichi.Views.UndoScenario.Revert(d), Edamichi.Views.UndoScenario.Reset(d, true), Edamichi.Views.UndoScenario.Reset(d, false) })
+        {
+            try
+            {
+                for (int i = 0; i + 1 < sc.Frames.Count; i++)
+                    foreach (var t in new[] { 0.0, 0.5, 1.0 }) Edamichi.Views.IntegratePreview.Mix(sc.Frames[i], sc.Frames[i + 1], t);
+            }
+            catch (Exception ex) { ok = false; Console.WriteLine("  FAIL " + ex.Message); }
+        }
+    Check(ok, "リバート / リセットのすべての場合でフレームを作って補間できる");
+    var rv = Edamichi.Views.UndoScenario.Revert(U(2));
+    Check(rv.Frames[^1].Nodes[0].Subject.StartsWith("↩ Revert") && rv.Frames[^1].Nodes[0].Subject.Contains("−12 +3")
+          && rv.Frames[^1].Nodes[0].Badges.Any(b => b.Current), "リバート: 一番上に打ち消すコミット (変更の量は逆) ができ、ブランチが移る");
+    var rs = Edamichi.Views.UndoScenario.Reset(U(2), true);
+    Check(rs.Frames[^1].Nodes.First(n => n.Id == "P").Badges.Any(b => b.Current) && rs.Frames[^1].Nodes.Count(n => n.Ghost) == 3,
+        "リセット: ブランチが 1 つ前に戻り、取り消すコミットと上の 2 件が履歴から外れる");
+    Check(Edamichi.Views.UndoScenario.Reset(U(0, onBranch: false), true).Disabled && Edamichi.Views.UndoScenario.Reset(U(0, parent: false), true).Disabled,
+        "ブランチの履歴にないコミット・最初のコミットはリセットできない");
+    Check(Edamichi.Views.UndoScenario.Reset(U(1, pushed: true), true).Chips.Any(c => c.Kind == "bad" && c.Text.Contains("強制プッシュ")),
+        "プッシュ済みをリセット: 強制プッシュが必要と表示");
+}
+
+// ---- 旧名 (Sprig) から引き継いだもの
+Console.WriteLine("\n旧名からの引き継ぎ");
+Check(new StashInfo { Name = "stash@{0}", Sha = "x", Message = "On main: Sprig 退避: main @ 1234abcd (分岐の解決) 2026-01-01 00:00" }.IsBackup
+      && new StashInfo { Name = "stash@{1}", Sha = "y", Message = "On main: Edamichi 退避: main @ 1234abcd (分岐の解決) 2026-01-01 00:00" }.IsBackup
+      && !new StashInfo { Name = "stash@{2}", Sha = "z", Message = "On main: WIP" }.IsBackup,
+    "旧名・新しい名前の「退避」のスタッシュを見分け、普通のスタッシュは退避にしない");
+Check(Edamichi.Views.FileModePicker.Modes.Select(m => m.Key).SequenceEqual(new[] { "name", "full", "tree" }),
+    "変更ファイルの表示方法は name / full / tree の 3 つ");
+
+Console.WriteLine(failures == 0 ? "\nすべて成功" : $"\n{failures} 件失敗");
+return failures == 0 ? 0 : 1;

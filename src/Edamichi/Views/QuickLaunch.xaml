@@ -1,0 +1,123 @@
+<UserControl x:Class="Edamichi.Views.QuickLaunch"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Edamichi"
+             Visibility="Collapsed">
+    <UserControl.Resources>
+        <Style x:Key="QuickItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="b" Background="Transparent" CornerRadius="4" Margin="4,0" Padding="10,0">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource Hover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource Select}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Kbd" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1,1,1,2"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <DataTemplate x:Key="RowTemplate">
+            <Grid MinHeight="30">
+                <!-- グループ見出し -->
+                <TextBlock x:Name="header" Text="{Binding HeaderText}" Foreground="{StaticResource TextDim}" FontSize="10.5"
+                           FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="0,8,0,2" Visibility="Collapsed"/>
+                <DockPanel x:Name="item" VerticalAlignment="Center">
+                    <Border DockPanel.Dock="Right" Style="{StaticResource Kbd}" x:Name="kbd">
+                        <TextBlock Text="{Binding Shortcut}" FontSize="10.5" Foreground="{StaticResource TextDim}"
+                                   FontFamily="{StaticResource MonoFont}"/>
+                    </Border>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Desc}" Foreground="{StaticResource TextDim}" FontSize="11.5"
+                               VerticalAlignment="Center" Margin="12,0,10,0"/>
+                    <Grid Width="18" Margin="0,0,10,0">
+                        <TextBlock x:Name="glyph" Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="13"
+                                   Foreground="{StaticResource TextDim}" HorizontalAlignment="Center"/>
+                        <Path x:Name="branch" Data="{StaticResource Icon.Branch}" Stroke="{StaticResource TextDim}" StrokeThickness="1.3"
+                              Width="14" Height="14" Stretch="Uniform" Visibility="Collapsed" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock VerticalAlignment="Center" FontSize="13">
+                        <Run Text="{Binding Pre, Mode=OneWay}"/><Run Text="{Binding Match, Mode=OneWay}" Foreground="{StaticResource Accent}" FontWeight="Bold"/><Run Text="{Binding Post, Mode=OneWay}"/>
+                    </TextBlock>
+                </DockPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                    <Setter TargetName="header" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="item" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasShortcut}" Value="False">
+                    <Setter TargetName="kbd" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding BranchIcon}" Value="True">
+                    <Setter TargetName="branch" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="glyph" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- 背景 (クリックで閉じる) -->
+    <Grid Background="#66000000" MouseLeftButtonDown="OnBackdropClick">
+        <Border Width="620" VerticalAlignment="Top" Margin="0,64,0,0" Background="{StaticResource Bg2}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8"
+                MouseLeftButtonDown="OnPanelClick">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.45"/>
+            </Border.Effect>
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Height="44">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="14" Foreground="{StaticResource TextDim}" Margin="14,0,4,0"/>
+                    <TextBox x:Name="Query" Grid.Column="1" FontSize="14" BorderThickness="0" Background="Transparent"
+                             VerticalContentAlignment="Center" Padding="4,0"
+                             Tag="{l:T 'ブランチ・コマンド・コミットを検索'}"
+                             TextChanged="OnQueryChanged" PreviewKeyDown="OnQueryKeyDown"/>
+                    <TextBlock Grid.Column="2" x:Name="ModeText" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"
+                               Margin="8,0,14,0"/>
+                </Grid>
+                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource BorderBrush}"/>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,6">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Style="{StaticResource Kbd}"><TextBlock Text="↑↓" FontSize="10.5" Foreground="{StaticResource TextDim}"/></Border>
+                        <TextBlock Text="移動" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource Kbd}"><TextBlock Text="Enter" FontSize="10.5" Foreground="{StaticResource TextDim}"/></Border>
+                        <TextBlock Text="実行" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource Kbd}"><TextBlock Text="&gt;" FontSize="10.5" Foreground="{StaticResource TextDim}"/></Border>
+                        <TextBlock Text="コマンドだけを検索" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource Kbd}"><TextBlock Text="Esc" FontSize="10.5" Foreground="{StaticResource TextDim}"/></Border>
+                        <TextBlock Text="閉じる" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <Grid>
+                    <ListBox x:Name="Results" MaxHeight="440" ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource QuickItem}"
+                             Focusable="False" Padding="0,2,0,6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             PreviewMouseLeftButtonUp="OnResultsClick"/>
+                    <TextBlock x:Name="Empty" Text="一致する項目はありません" Foreground="{StaticResource TextDim}" Margin="16,14" Visibility="Collapsed"/>
+                </Grid>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

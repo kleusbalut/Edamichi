@@ -1,0 +1,163 @@
+using System.Text.Json;
+
+namespace Edamichi;
+
+/// <summary>履歴画面のレイアウト。A = 上下分割 (既定) / B = 3カラム (ワイドモニタ向け)。</summary>
+public enum HistoryLayout { Stacked, Columns }
+
+public sealed class Settings
+{
+    public static string Dir { get; } = PrepareDir();
+
+    /// <summary>
+    /// 設定フォルダ (%APPDATA%\Edamichi)。旧名 (Sprig) の設定フォルダがあり、新しいフォルダがまだないときは中身をコピーして引き継ぐ。
+    /// </summary>
+    private static string PrepareDir()
+    {
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var dir = Path.Combine(appData, "Edamichi");
+        var legacy = Path.Combine(appData, "Sprig");
+        try
+        {
+            if (!Directory.Exists(dir) && Directory.Exists(legacy))
+            {
+                Directory.CreateDirectory(dir);
+                foreach (var f in Directory.GetFiles(legacy))
+                    File.Copy(f, Path.Combine(dir, Path.GetFileName(f)));
+            }
+        }
+        catch { }
+        return dir;
+    }
+
+    private static string FilePath => Path.Combine(Dir, "settings.json");
+
+    public List<string> OpenRepos { get; set; } = new();
+    /// <summary>タブのグループ (名前・色・折りたたみ・入っているリポジトリ)。</summary>
+    public List<TabGroupSetting> TabGroups { get; set; } = new();
+    /// <summary>ピン留めしたブランチ (キー: リポジトリのフォルダ (小文字)、値: "main" / "remote:origin/main")。</summary>
+    public Dictionary<string, List<string>> PinnedBranches { get; set; } = new();
+    public List<string> RecentRepos { get; set; } = new();
+    public int ActiveIndex { get; set; }
+    public double WindowLeft { get; set; } = double.NaN;
+    public double WindowTop { get; set; } = double.NaN;
+    public double WindowWidth { get; set; } = 1360;
+    public double WindowHeight { get; set; } = 860;
+    public bool WindowMaximized { get; set; }
+    public bool PullRebase { get; set; }
+    public Git.PullFastForward PullFastForward { get; set; } = Git.PullFastForward.Allow;
+    /// <summary>"Dark" / "Light"</summary>
+    public string Theme { get; set; } = "Dark";
+    /// <summary>Git 用語を英語で表示する (false = カタカナ)。</summary>
+    public bool GitTermsEnglish { get; set; } = true;
+    /// <summary>差分を左右に並べて表示する (false = 統合表示)。</summary>
+    public bool DiffSideBySide { get; set; }
+    /// <summary>サイドバーをアイコンだけの細い列に折りたたむ。</summary>
+    public bool SidebarCollapsed { get; set; }
+    public double SidebarWidth { get; set; } = 240;
+    /// <summary>コミット詳細の日時を相対表示 (n 日前) にする。</summary>
+    public bool DetailRelativeDate { get; set; }
+    /// <summary>現在のブランチの追跡先を自動フェッチする間隔 (分)。0 = オフ。</summary>
+    public int AutoFetchMinutes { get; set; } = 5;
+    /// <summary>自動フェッチの対象: true = 開いているすべてのタブ (既定) / false = 表示中のタブだけ (裏のタブは表示したときに追いつく)。</summary>
+    public bool AutoFetchAllTabs { get; set; } = true;
+
+    public HistoryLayout Layout { get; set; } = HistoryLayout.Stacked;
+    // 上下分割: 下段 (詳細) の高さ / 詳細左列 (情報+ファイル) の幅
+    public double StackedDetailHeight { get; set; } = 320;
+    public double StackedInfoWidth { get; set; } = 380;
+    // 3カラム: 右列 (詳細) の幅 / 右列上段 (情報+ファイル) の高さ
+    public double ColumnsDetailWidth { get; set; } = 560;
+    public double ColumnsInfoHeight { get; set; } = 300;
+    public string? CloneDirectory { get; set; }
+    /// <summary>プルリクエスト / Issue 一覧の並び順 (created / updated / number と -desc / -asc)。</summary>
+    public string GitHubSort { get; set; } = "updated-desc";
+    /// <summary>コメントの送信・コミットを Enter で行う (false = Ctrl+Enter。既定)。</summary>
+    public bool EnterToSend { get; set; }
+    /// <summary>ファイル一覧の表示: "name" = ファイル名の後ろにフォルダ (既定) / "full" = リポジトリのルートからのパス。</summary>
+    public string FilePathMode { get; set; } = "name";
+    /// <summary>リポジトリごとにメインで使う GitHub のアカウント (キー: リポジトリのフォルダ (小文字)、値: "ホスト/ユーザー")。ないリポジトリは gh の使用中のアカウント。</summary>
+    public Dictionary<string, string> RepoAccounts { get; set; } = new();
+    /// <summary>Edamichi で使う既定の GitHub のアカウント (キー: ホスト、値: ユーザー)。リポジトリごとの設定がないときに使う。ないホストは gh の使用中のアカウント。</summary>
+    public Dictionary<string, string> DefaultAccounts { get; set; } = new();
+    /// <summary>GitHub のアカウントごとの、コミットに使う名前とメール (キー: "ホスト/ユーザー" (小文字))。</summary>
+    public Dictionary<string, Git.CommitIdentity> AccountIdentities { get; set; } = new();
+    /// <summary>GitHub の通知 (自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼) を確認して、タイトルバーのベルに出す。</summary>
+    public bool GitHubNotifications { get; set; } = true;
+    /// <summary>PR のマージの方法 (前回選んだもの): merge / squash / rebase。</summary>
+    public string GitHubMergeMethod { get; set; } = "merge";
+    /// <summary>PR のマージ後にリモートの head ブランチを削除する (前回の選択)。</summary>
+    public bool GitHubDeleteBranchAfterMerge { get; set; } = true;
+    /// <summary>「必要なツール」のガイドで「次回から表示しない」にした、足りないツールの組み合わせ (例: "gh,webview2")。</summary>
+    public string? DismissedToolGuide { get; set; }
+    /// <summary>マージ / リベースのダイアログで、結果のプレビューをアニメーションで再生する (オフなら結果だけ)。</summary>
+    public bool IntegrateAnimation { get; set; } = true;
+
+    public static Settings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+        }
+        catch { }
+        return new Settings();
+    }
+
+    public void Save()
+    {
+        if (App.TestMode) return;
+        try
+        {
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { }
+    }
+
+    /// <summary>ホストの Edamichi の既定のアカウント (なければ null = gh の使用中)。</summary>
+    public string? DefaultAccountFor(string host) =>
+        DefaultAccounts.FirstOrDefault(kv => string.Equals(kv.Key, host, StringComparison.OrdinalIgnoreCase)).Value;
+
+    public void SetDefaultAccount(string host, string? user)
+    {
+        foreach (var k in DefaultAccounts.Keys.Where(k => string.Equals(k, host, StringComparison.OrdinalIgnoreCase)).ToList())
+            DefaultAccounts.Remove(k);
+        if (user != null) DefaultAccounts[host.ToLowerInvariant()] = user;
+    }
+
+    /// <summary>
+    /// ホストごとの既定のアカウントを必ず 1 つに決める: 未設定、またはログインしていないアカウントが既定のときは、
+    /// gh で使用中のアカウント (なければ最初のアカウント) にする。変えたら true。
+    /// </summary>
+    public bool NormalizeDefaultAccounts(IEnumerable<Git.GhAccount> accounts)
+    {
+        bool changed = false;
+        foreach (var g in accounts.GroupBy(a => a.Host, StringComparer.OrdinalIgnoreCase))
+        {
+            var def = DefaultAccountFor(g.Key);
+            if (def != null && g.Any(a => a.User == def)) continue;
+            SetDefaultAccount(g.Key, (g.FirstOrDefault(a => a.Active) ?? g.First()).User);
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static string IdentityKey(string host, string user) => $"{host}/{user}".ToLowerInvariant();
+
+    public Git.CommitIdentity? IdentityFor(string host, string user) =>
+        AccountIdentities.TryGetValue(IdentityKey(host, user), out var id) ? id : null;
+
+    public void SetIdentity(string host, string user, Git.CommitIdentity? id)
+    {
+        if (id == null) AccountIdentities.Remove(IdentityKey(host, user));
+        else AccountIdentities[IdentityKey(host, user)] = id;
+    }
+
+    public void AddRecent(string path)
+    {
+        RecentRepos.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        RecentRepos.Insert(0, path);
+        if (RecentRepos.Count > 20) RecentRepos.RemoveRange(20, RecentRepos.Count - 20);
+    }
+}

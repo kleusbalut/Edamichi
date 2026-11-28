@@ -1,0 +1,1337 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Edamichi.Dialogs;
+using Edamichi.Git;
+using Edamichi.Views;
+
+namespace Edamichi;
+
+/// <summary>タブ1つ分。View が null のときは「新しいタブ」(スタートページ)。</summary>
+public sealed partial class RepoTab : INotifyPropertyChanged
+{
+    private bool _isActive;
+    private bool _dirty;
+
+    public RepoTab(RepoView? view)
+    {
+        View = view;
+    }
+
+    public RepoView? View { get; }
+    public bool IsEmpty => View == null;
+    public string Name => View?.Repo.Name ?? "新しいタブ";
+    public string Path => View?.Repo.Root ?? "";
+    public string Glyph => IsEmpty ? "" : "";
+
+    public bool IsActive
+    {
+        get => _isActive;
+        set { _isActive = value; OnChanged(); }
+    }
+
+    public bool Dirty
+    {
+        get => _dirty;
+        set { if (_dirty == value) return; _dirty = value; OnChanged(nameof(DirtyVisibility)); }
+    }
+
+    public Visibility DirtyVisibility => _dirty ? Visibility.Visible : Visibility.Collapsed;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void OnChanged([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+    private void Notify(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+}
+
+public sealed record RecentItem(string Name, string Path);
+
+public partial class MainWindow : Window
+{
+    private readonly Settings _settings;
+    private readonly ObservableCollection<RepoTab> _tabs = new();
+    private RepoTab? _active;
+    private bool _recreating;
+    /// <summary>必要なツールの確認は起動時に 1 回だけ (テーマ切替でウィンドウを作り直したときは出さない)。</summary>
+    private static bool s_setupChecked;
+
+    // タブのドラッグ並べ替え
+    private RepoTab? _dragTab;
+    private Point _dragStart;
+    private bool _dragging;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        NativeMethods.UseDarkTitleBar(this);
+        _settings = App.TestMode ? new Settings() : Settings.Load();
+        if (App.LayoutOverride is { } lo) _settings.Layout = lo;
+        if (App.PathModeOverride is { } pm) _settings.FilePathMode = pm;
+        if (App.TestSideBySide) _settings.DiffSideBySide = true;
+        if (App.TestSidebarCollapsed) _settings.SidebarCollapsed = true;
+        if (App.TestDefaultAccount is { } da) _settings.SetDefaultAccount("github.com", da);
+        TabStrip.ItemsSource = _tabs;
+        // コミット欄の「作成者」: ログインしているアカウントと、名前とメールを変えたときの反映
+        RepoView.AccountsForHost = host => _ghAccounts.Where(a => a.Ok && string.Equals(a.Host, host, StringComparison.OrdinalIgnoreCase)).Select(a => a.User).ToList();
+        RepoView.IdentitiesChanged = RefreshIdentitiesAsync;
+
+        if (App.TestMode)
+        {
+            // テスト時は前面に出さない (テーマ切替で作り直したウィンドウも同じ)
+            ShowActivated = false;
+            ShowInTaskbar = false;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = -20000;
+            Top = -20000;
+            Width = 1400;
+            Height = 860;
+        }
+        else
+        {
+            if (!double.IsNaN(_settings.WindowLeft) && !double.IsNaN(_settings.WindowTop))
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = _settings.WindowLeft;
+                Top = _settings.WindowTop;
+            }
+            else WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Width = _settings.WindowWidth;
+            Height = _settings.WindowHeight;
+            if (_settings.WindowMaximized) WindowState = WindowState.Maximized;
+        }
+
+        Loaded += OnLoaded;
+        Quick.Closed += () => _active?.View?.SetWebHidden(false);
+        Loaded += (_, _) => OnWindowStateChanged(this, EventArgs.Empty);
+        // Edamichi に戻ってきたときの更新は、ウィンドウが元に戻ってから少し待って行う。
+        // (最小化から戻る途中で git などを起動すると、タスクバーの 1 回目のクリックで前面にはなるが最小化のまま残り、
+        //  2 回目のクリックでようやく開く、という状態になるため)
+        Activated += (_, _) => ScheduleActivationRefresh();
+        StateChanged += (_, _) => { if (_activationPending && WindowState != WindowState.Minimized) RunActivationRefreshSoon(); };
+        ActivationSettled += async () =>
+        {
+            if (_active?.View != null) await _active.View.OnActivatedAsync();
+        };
+        PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        // git・GitHub CLI などが見つからなければ、インストールのガイドを出す
+        if (!App.TestMode && !s_setupChecked) { s_setupChecked = true; Dialogs.SetupGuide.ShowIfNeeded(this, _settings); }
+        bool fromArgs = App.StartupRepos.Count > 0;
+        var paths = fromArgs ? App.StartupRepos.ToList() : _settings.OpenRepos.ToList();
+        if (!App.TestMode) App.StartupRepos.Clear(); // テーマ切替でウィンドウを作り直したときは設定から復元する
+        var activeIndex = fromArgs ? paths.Count - 1 : _settings.ActiveIndex;
+
+        // 前回のタブを復元: まずタブだけ並べ (git rev-parse のみ)、選択中のタブを先に読み込む
+        var repos = await Task.WhenAll(paths.Select(GitRepo.OpenAsync));
+        for (int i = 0; i < repos.Length; i++)
+        {
+            if (repos[i] is { } repo) AddRepoTab(repo, activate: false);
+            else if (fromArgs && Directory.Exists(paths[i]))
+            {
+                if (App.ScreenshotDialog == "init") _dialogHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                await OfferInitAsync(paths[i]);
+                if (App.ScreenshotDialog == "init" && !App.TestRunDialog) { Close(); return; }
+            }
+            else if (fromArgs) MessageDialog.Show(this, "リポジトリを開く", $"フォルダが見つかりません:\n{paths[i]}");
+        }
+        if (!fromArgs || App.TestMode) RestoreGroups();
+        if (_tabs.Count > 0)
+        {
+            var first = _tabs[Math.Clamp(activeIndex, 0, _tabs.Count - 1)];
+            Activate(first);
+            await first.View!.EnsureInitializedAsync();
+            // 残りのタブは順番に裏で読み込む (切り替えたタブはその場で読み込まれる)
+            foreach (var t in _tabs.ToList())
+                if (t.View != null && t != first) await t.View.EnsureInitializedAsync();
+        }
+        else ShowWelcome();
+
+        await LoadAccountsAsync();   // タイトルバーのアカウントのアイコン
+        await StartNotificationsAsync();   // タイトルバーのベル (GitHub の通知)
+        if (App.ScreenshotPath != null) await TakeScreenshotAndExitAsync();
+    }
+
+    // ================================================================== タブ
+
+    public async Task<bool> OpenRepoAsync(string path, bool activate = true, bool showErrors = true)
+    {
+        var existing = _tabs.FirstOrDefault(t => !t.IsEmpty && string.Equals(t.Path, path.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+        if (existing != null) { if (activate) ActivateExisting(existing); return true; }
+
+        var repo = await GitRepo.OpenAsync(path);
+        if (repo == null)
+        {
+            // Git リポジトリではないフォルダ: その場で初期化できるようにする
+            if (showErrors && Directory.Exists(path)) return await OfferInitAsync(path);
+            if (showErrors) MessageDialog.Show(this, "リポジトリを開く", $"フォルダが見つかりません:\n{path}");
+            return false;
+        }
+        existing = _tabs.FirstOrDefault(t => !t.IsEmpty && string.Equals(t.Path, repo.Root, StringComparison.OrdinalIgnoreCase));
+        if (existing != null) { if (activate) ActivateExisting(existing); return true; }
+
+        var tab = AddRepoTab(repo, activate);
+        await tab.View!.EnsureInitializedAsync();
+        return true;
+    }
+
+    /// <summary>タブを追加する (読み込みはまだしない。表示時か EnsureInitializedAsync で読み込む)。</summary>
+    private RepoTab AddRepoTab(GitRepo repo, bool activate)
+    {
+        var view = new RepoView(repo, _settings) { Visibility = Visibility.Collapsed };
+        var tab = new RepoTab(view);
+        view.HeaderChanged += () =>
+        {
+            tab.Dirty = view.ChangeCount > 0;
+            if (tab == _active) UpdateTitle();
+        };
+        view.LayoutChangeRequested += SetLayout;
+        view.FilePathModeRequested += SetFilePathMode;
+        view.SidebarToggleRequested += collapsed => SetSidebarCollapsed(collapsed);
+        view.QuickLaunchRequested += () => OpenQuickLaunch();
+        view.OpenRepoRequested += path => _ = OpenRepoAsync(path);
+        view.WorktreeRemoved += path =>
+        {
+            var t = _tabs.FirstOrDefault(x => !x.IsEmpty && string.Equals(x.Path, path.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
+            if (t != null) CloseTab(t);
+        };
+        Host.Children.Add(view);
+
+        // 「新しいタブ」から開いたときは、そのタブを置き換える
+        if (activate && _active is { IsEmpty: true } empty)
+        {
+            tab.Group = empty.Group;   // グループの中の「新しいタブ」から開いたら、そのグループに入る
+            _tabs[_tabs.IndexOf(empty)] = tab;
+        }
+        else
+            _tabs.Add(tab);
+
+        _settings.AddRecent(repo.Root);
+        SaveOpenRepos();
+        if (activate) Activate(tab);
+        return tab;
+    }
+
+    /// <summary>既に開いているリポジトリへ移動。「新しいタブ」から来た場合はそのタブを閉じる。</summary>
+    private void ActivateExisting(RepoTab existing)
+    {
+        if (_active is { IsEmpty: true } empty && empty != existing) _tabs.Remove(empty);
+        Activate(existing);
+    }
+
+    private void NewTab()
+    {
+        var tab = new RepoTab(null);
+        _tabs.Add(tab);   // 新しいタブは常に最後尾
+        Activate(tab);
+    }
+
+    private void Activate(RepoTab tab)
+    {
+        if (tab.Group is { Collapsed: true } cg) { cg.Collapsed = false; RefreshTabGroups(); }
+        foreach (var t in _tabs)
+        {
+            t.IsActive = t == tab;
+            if (t.View != null) t.View.Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
+        }
+        _active = tab;
+        UpdateAccountButton();
+        if (tab.IsEmpty) ShowWelcomeContent();
+        else Welcome.Visibility = Visibility.Collapsed;
+        UpdateTitle();
+        _settings.ActiveIndex = Math.Max(0, _tabs.Where(t => !t.IsEmpty).ToList().IndexOf(tab));
+        SaveOpenRepos();
+        if (tab.View != null) _ = tab.View.OnActivatedAsync();
+    }
+
+    private void CloseTab(RepoTab tab)
+    {
+        int idx = _tabs.IndexOf(tab);
+        _tabs.Remove(tab);
+        if (tab.View != null)
+        {
+            tab.View.Dispose();
+            Host.Children.Remove(tab.View);
+        }
+        if (_active == tab)
+        {
+            _active = null;
+            // 折りたたまれていないタブのうち、閉じたタブの位置に近いものへ
+            var visible = _tabs.Where(t => t.Group?.Collapsed != true).ToList();
+            var next = visible.FirstOrDefault(t => _tabs.IndexOf(t) >= idx) ?? visible.LastOrDefault();
+            if (next != null) Activate(next);
+            else if (_tabs.Count > 0) Activate(_tabs[Math.Min(idx, _tabs.Count - 1)]);
+            else ShowWelcome();
+        }
+        RefreshTabGroups();
+        SaveOpenRepos();
+    }
+
+    private void ShowWelcome()
+    {
+        _active = null;
+        ShowWelcomeContent();
+        UpdateTitle();
+    }
+
+    private void ShowWelcomeContent()
+    {
+        Welcome.Visibility = Visibility.Visible;
+        RecentList.ItemsSource = _settings.RecentRepos.Where(Directory.Exists)
+            .Select(p => new RecentItem(System.IO.Path.GetFileName(p.TrimEnd('\\')), p)).ToList();
+    }
+
+    private void UpdateTitle()
+    {
+        if (_active?.View == null) { Title = "Edamichi"; return; }
+        var b = _active.View.CurrentBranch;
+        Title = $"{_active.Name}{(b != null ? " — " + b : "")} - Edamichi";
+    }
+
+    private void SaveOpenRepos()
+    {
+        _settings.OpenRepos = _tabs.Where(t => !t.IsEmpty).Select(t => t.Path).ToList();
+        _settings.TabGroups = GroupSettings();
+        _settings.Save();
+    }
+
+    private void OnTabMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: RepoTab t }) Activate(t);
+    }
+
+    private void OnTabMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Middle && sender is FrameworkElement { DataContext: RepoTab t }) CloseTab(t);
+    }
+
+    private void OnTabClose(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: RepoTab t }) CloseTab(t);
+        e.Handled = true;
+    }
+
+    private void OnNewTabClick(object sender, RoutedEventArgs e) => NewTab();
+
+    // ---- タイトルバー (タブバー) の空き領域: ダブルクリックで新しいタブ、ドラッグで移動
+    private bool _restoreOnDrag;
+
+    private void OnTabBarEmptyMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) { NewTab(); e.Handled = true; return; }
+        e.Handled = true;
+        if (WindowState == WindowState.Maximized) { _restoreOnDrag = true; return; }
+        try { DragMove(); } catch (InvalidOperationException) { }
+    }
+
+    /// <summary>最大化中にドラッグしたら元のサイズに戻して、カーソルの位置でつかんだまま移動する。</summary>
+    private void OnTabBarEmptyMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_restoreOnDrag || e.LeftButton != MouseButtonState.Pressed) { _restoreOnDrag = false; return; }
+        _restoreOnDrag = false;
+        var pos = e.GetPosition(this);
+        double ratio = ActualWidth > 0 ? pos.X / ActualWidth : 0.5;
+        var screen = PointToScreen(pos);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        WindowState = WindowState.Normal;
+        Left = screen.X / dpi.DpiScaleX - RestoreBounds.Width * ratio;
+        Top = screen.Y / dpi.DpiScaleY - pos.Y;
+        try { DragMove(); } catch (InvalidOperationException) { }
+    }
+
+    private void OnTabBarEmptyRightUp(object sender, MouseButtonEventArgs e)
+    {
+        SystemCommands.ShowSystemMenu(this, PointToScreen(e.GetPosition(this)) is var p
+            ? new Point(p.X / VisualTreeHelper.GetDpi(this).DpiScaleX, p.Y / VisualTreeHelper.GetDpi(this).DpiScaleY) : default);
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+    private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
+
+    private void OnMaximizeRestore(object sender, RoutedEventArgs e)
+    {
+        if (WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(this);
+        else SystemCommands.MaximizeWindow(this);
+    }
+
+    private bool _activationPending;
+    private int _activationReq;
+
+    /// <summary>ウィンドウがアクティブになり、表示が落ち着いたとき (最小化からの復帰が終わってから)。</summary>
+    private event Func<Task>? ActivationSettled;
+
+    private void ScheduleActivationRefresh()
+    {
+        _activationPending = true;
+        if (WindowState == WindowState.Minimized) return;   // 復帰 (StateChanged) を待つ
+        RunActivationRefreshSoon();
+    }
+
+    private async void RunActivationRefreshSoon()
+    {
+        var req = ++_activationReq;
+        await Task.Delay(300);
+        if (req != _activationReq || !_activationPending || WindowState == WindowState.Minimized || !IsActive) return;
+        _activationPending = false;
+        if (ActivationSettled is { } h)
+            foreach (var d in h.GetInvocationList().Cast<Func<Task>>())
+            {
+                try { await d(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            }
+    }
+
+    /// <summary>最大化すると画面の外にはみ出す分 (リサイズ枠) を内側に寄せる。</summary>
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        bool max = WindowState == WindowState.Maximized;
+        MaxGlyph.Text = max ? "" : "";
+        MaxButton.ToolTip = max ? "元に戻す" : "最大化";
+        var o = max ? NativeMethods.MaximizedOverhang(this) : 0;
+        RootFrame.Margin = new Thickness(o);
+        RootFrame.BorderThickness = new Thickness(max ? 0 : 1);
+    }
+
+    // ---- ドラッグで並べ替え
+    private void OnTabStripMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        // グループのラベルからはドラッグしない (クリックで折りたたむ)
+        for (var o = e.OriginalSource as DependencyObject; o != null && o != TabStrip; o = VisualTreeHelper.GetParent(o))
+            if (o is FrameworkElement { Tag: "chip" }) { _dragTab = null; return; }
+        _dragTab = (e.OriginalSource as FrameworkElement)?.DataContext as RepoTab;
+        _dragStart = e.GetPosition(TabStrip);
+        _dragging = false;
+    }
+
+    private void OnTabStripMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragTab == null || e.LeftButton != MouseButtonState.Pressed) return;
+        var pos = e.GetPosition(TabStrip);
+        if (!_dragging)
+        {
+            if (Math.Abs(pos.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance) return;
+            _dragging = true;
+            TabStrip.CaptureMouse();
+        }
+        int target = TabIndexAt(pos.X);
+        int from = _tabs.IndexOf(_dragTab);
+        if (target >= 0 && from >= 0 && target != from) _tabs.Move(from, target);
+    }
+
+    private void OnTabStripMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_dragging)
+        {
+            e.Handled = true;
+            TabStrip.ReleaseMouseCapture();
+            if (_dragTab != null) AdoptGroupAfterDrag(_dragTab);
+            SaveOpenRepos();
+        }
+        _dragTab = null;
+        _dragging = false;
+    }
+
+    private void OnTabStripLostCapture(object sender, MouseEventArgs e)
+    {
+        if (_dragging) SaveOpenRepos();
+        _dragTab = null;
+        _dragging = false;
+    }
+
+    /// <summary>TabStrip 内の x 座標にあるタブの番号 (左端より左なら 0、右端より右なら最後)。</summary>
+    private int TabIndexAt(double x)
+    {
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            if (TabStrip.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement c) continue;
+            var left = c.TransformToAncestor(TabStrip).Transform(new Point(0, 0)).X;
+            if (x < left + c.ActualWidth) return i;
+        }
+        return _tabs.Count - 1;
+    }
+
+    // ================================================================== レイアウト / 設定
+
+    /// <summary>レイアウトはアプリ全体で共通。全タブに反映して保存する。</summary>
+    private void SetLayout(HistoryLayout layout)
+    {
+        _active?.View?.SaveLayoutSizes();
+        _settings.Layout = layout;
+        foreach (var t in _tabs) t.View?.ApplyLayout(layout);
+        _settings.Save();
+    }
+
+    /// <summary>GitHub のアカウントの管理 (既定の変更・追加・ログアウト)。変わったら、すべてのタブの GitHub の画面を読み直す。</summary>
+    public async Task ManageGitHubAccountsAsync(string? preferHost = null)
+    {
+        var dir = _active?.View?.Repo.Root ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        await AccountsDialog.ShowAsync(this, dir, preferHost ?? _active?.View?.GitHubHost, async () =>
+        {
+            await LoadAccountsAsync();   // ログアウトで既定がなくなったら、残ったアカウントを既定にする
+            foreach (var t in _tabs.ToList())
+                if (t.View != null) await t.View.OnGitHubAccountChangedAsync();
+        }, LoginInBrowserAsync, DefaultUser, SetDefaultAccountAsync);
+        await LoadAccountsAsync();
+    }
+
+    /// <summary>ファイル名の表示方法 (アプリ全体で共通。設定に保存)。</summary>
+    private void SetFilePathMode(string mode)
+    {
+        _settings.FilePathMode = mode is "full" or "tree" ? mode : "name";
+        foreach (var t in _tabs) t.View?.ApplyFilePathMode(_settings.FilePathMode);
+        _settings.Save();
+    }
+
+    /// <summary>Ctrl+L: レイアウトは「すべての Commit」画面だけのものなので、ほかの画面では何もしない。</summary>
+    private void ToggleLayout()
+    {
+        if (_active?.View is { IsHistoryView: false }) return;
+        SetLayout(_settings.Layout == HistoryLayout.Stacked ? HistoryLayout.Columns : HistoryLayout.Stacked);
+    }
+
+    // ---- サイドバーの折りたたみ (アプリ全体で共通)
+    private void ToggleSidebar() => SetSidebarCollapsed(!_settings.SidebarCollapsed);
+
+    private void SetSidebarCollapsed(bool collapsed)
+    {
+        _active?.View?.SaveSidebarWidth();
+        _settings.SidebarCollapsed = collapsed;
+        foreach (var t in _tabs) t.View?.SetSidebarCollapsed(collapsed);
+        _settings.Save();
+    }
+
+    // ---- ショートカット一覧 (F1)
+    private void ShowShortcuts()
+    {
+        var rows = new (string Key, string What)[]
+        {
+            ("Ctrl+P", "クイック起動 (ブランチ・コマンド・コミットを検索して実行)"),
+            ("Ctrl+O / Ctrl+T / Ctrl+W", "リポジトリを開く / 新しいタブ / タブを閉じる"),
+            ("Ctrl+Tab / Ctrl+Shift+Tab", "次 / 前のタブ"),
+            ("Ctrl+1 / Ctrl+2", "ローカル変更 / すべてのコミット"),
+            ("Ctrl+L / Ctrl+B", "レイアウト切替 / サイドバーの折りたたみ"),
+            ("Ctrl+F", "コミットを検索 (Enter: 次、Shift+Enter: 前)"),
+            ("J / K", "コミット一覧で下 / 上へ"),
+            ("Alt+↓ / Alt+↑", "差分で次 / 前のハンクへ"),
+            ("Ctrl+Shift+F / L / P", "フェッチ / プル / プッシュ"),
+            ("Ctrl+Shift+S / B", "スタッシュ / ブランチ作成"),
+            ("Enter / Space", "ファイル一覧でステージ・ステージ解除"),
+            ("Delete", "未ステージのファイルの変更を破棄"),
+            (Views.SubmitKey.Gesture, "コミット・コメントの送信 (入力中。設定で Ctrl+Enter / Enter を選べます)"),
+            ("Ctrl+Enter", "ダイアログの OK (複数行の入力欄でも)"),
+            ("Ctrl+C", "差分で選択した行をコピー"),
+            ("F5 / Ctrl+R", "更新 (プルリクエスト / Issue の一覧と表示中の内容も)"),
+            ("F1", "この一覧"),
+        };
+        var d = new PromptDialog(this, "キーボードショートカット", "閉じる", width: 560);
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (int i = 0; i < rows.Length; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var k = new TextBlock { Text = rows[i].Key, FontFamily = (FontFamily)FindResource("MonoFont"), FontSize = 12, Margin = new Thickness(0, 3, 8, 3) };
+            var w = new TextBlock { Text = Terms.T(rows[i].What), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3), ToolTip = Terms.Tip(rows[i].What) };
+            Grid.SetRow(k, i); Grid.SetRow(w, i); Grid.SetColumn(w, 1);
+            grid.Children.Add(k); grid.Children.Add(w);
+        }
+        d.AddElement(grid);
+        if (d.OkButton.Parent is StackPanel sp && sp.Children.Count > 1) sp.Children.RemoveAt(1);
+        d.ShowDialog();
+    }
+
+    // ---- クイック起動 (Ctrl+P)
+    private void OnQuickBoxClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        OpenQuickLaunch();
+    }
+
+    public void OpenQuickLaunch(string query = "")
+    {
+        var items = new List<QuickItem>();
+        if (_active?.View != null) items.AddRange(_active.View.GetQuickItems());
+
+        QuickItem Cmd(string title, string keywords, string glyph, Func<Task> run, string shortcut = "") => new()
+        {
+            Group = "コマンド", Title = Terms.T(title), Keywords = title + " " + keywords, Glyph = glyph,
+            Shortcut = shortcut, IsCommand = true, Run = run,
+        };
+        items.Add(Cmd("レイアウトを切り替え (上下 / 3カラム)", "layout columns", "", () => { ToggleLayout(); return Task.CompletedTask; }, "Ctrl+L"));
+        items.Add(Cmd("サイドバーの表示を切り替え", "sidebar collapse", "", () => { ToggleSidebar(); return Task.CompletedTask; }, "Ctrl+B"));
+        if (NotificationsEnabled)
+            items.Add(Cmd($"通知を開く (GitHub の返信・メンション{(_notif.UnreadCount > 0 ? $"、未読 {_notif.UnreadCount} 件" : "")})", "notifications mention reply bell tsuuchi",
+                "\uEA8F", async () => { ShowNotifPanel(); await RefreshNotificationsAsync(); await LoadNotifCommentsAsync(); }));
+        items.Add(Cmd("新しいタブ", "new tab", "", () => { NewTab(); return Task.CompletedTask; }, "Ctrl+T"));
+        items.Add(Cmd("キーボードショートカット一覧", "keyboard shortcuts help keys", "", () => { ShowShortcuts(); return Task.CompletedTask; }, "F1"));
+        items.Add(Cmd("リポジトリを開く…", "open repository folder", "", BrowseAndOpenAsync, "Ctrl+O"));
+        items.Add(Cmd("GitHub のアカウント: 既定の変更・追加・ログアウト…", "github account gh auth login switch user", "", () => ManageGitHubAccountsAsync()));
+        items.Add(Cmd(_settings.FilePathMode == "full" ? "ファイルの表示: ファイル名の後ろにフォルダ" : "ファイルの表示: リポジトリのルートからのパス",
+            "file path name folder display", "", () => { SetFilePathMode(_settings.FilePathMode == "full" ? "name" : "full"); return Task.CompletedTask; }));
+        if (_active?.View is { } av)
+            items.Add(Cmd("リモートを設定 (GitHub に作成 / 既存を選ぶ / URL)…", "remote github gh repo create add origin", "", () => av.SetupRemoteAsync()));
+        items.Add(Cmd("リポジトリをクローン…", "clone", "", () => { OnCloneClick(this, new RoutedEventArgs()); return Task.CompletedTask; }));
+        items.Add(Cmd("設定 (テーマ・Git 用語・自動フェッチ・送信キー)…", "settings theme dark light terms enter submit", "", () => { OnSettingsClick(this, new RoutedEventArgs()); return Task.CompletedTask; }));
+        if (_active != null)
+            items.Add(Cmd("タブを閉じる", "close tab", "", () => { if (_active != null) CloseTab(_active); return Task.CompletedTask; }, "Ctrl+W"));
+
+        foreach (var t in _tabs.Where(t => t != _active && !t.IsEmpty))
+        {
+            var tab = t;
+            items.Add(new QuickItem { Group = "タブ", Title = tab.Name, Desc = tab.Path, Glyph = "", Run = () => { Activate(tab); return Task.CompletedTask; } });
+        }
+        foreach (var p in _settings.RecentRepos.Where(p => Directory.Exists(p) && !_tabs.Any(t => string.Equals(t.Path, p, StringComparison.OrdinalIgnoreCase))))
+        {
+            var path = p;
+            items.Add(new QuickItem { Group = "最近使ったリポジトリ", Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
+        }
+        _active?.View?.SetWebHidden(true);
+        Quick.Open(items, query);
+    }
+
+    private static readonly (int Minutes, string Label)[] AutoFetchOptions =
+    {
+        (0, "オフ"), (1, "1 分ごと"), (5, "5 分ごと"), (10, "10 分ごと"), (30, "30 分ごと"),
+    };
+
+    private void OnSettingsClick(object sender, RoutedEventArgs e)
+    {
+        var d = CreateSettingsDialog(out var theme, out var terms, out var combo, out var submit, out var applyAccounts);
+        if (d.ShowDialog() != true) return;
+
+        applyAccounts();
+
+        _settings.AutoFetchMinutes = AutoFetchOptions[Math.Max(0, combo.SelectedIndex)].Minutes;
+        foreach (var t in _tabs) t.View?.SetAutoFetch(_settings.AutoFetchMinutes);
+        _settings.EnterToSend = submit() == 1;
+        Views.SubmitKey.EnterSends = _settings.EnterToSend;
+        foreach (var t in _tabs) t.View?.ApplySubmitKey();
+
+        var newTheme = theme() == 1 ? "Light" : "Dark";
+        var newEnglish = terms() == 0;
+        if (newTheme != _settings.Theme || newEnglish != _settings.GitTermsEnglish)
+        {
+            _settings.Theme = newTheme;
+            _settings.GitTermsEnglish = newEnglish;
+            Terms.English = newEnglish;
+            RecreateWindow(newTheme);
+        }
+        else _settings.Save();
+    }
+
+    /// <summary>テスト用: 設定画面で最初に開くページ (0 始まり)。</summary>
+    public static int SettingsStartPage { get; set; }
+
+    /// <summary>
+    /// 設定画面。左のページ (表示 / フェッチ・プル / 入力 / マージ・リベース / GitHub / ツール) を選んで、右に中身を出す。
+    /// applyAccounts は「保存」のときに呼ぶ (テーマ・用語・送信キー・自動フェッチの間隔以外の設定をまとめて反映)。
+    /// </summary>
+    private PromptDialog CreateSettingsDialog(out Func<int> theme, out Func<int> terms, out ComboBox combo, out Func<int> submit, out Action applyAccounts)
+    {
+        var d = new PromptDialog(this, "設定", "保存", width: 780);
+        d.Body.Margin = new Thickness(0);
+
+        var layout = new Grid { Height = 560 };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition());
+        var nav = new StackPanel { Margin = new Thickness(8, 12, 8, 8) };
+        var navBg = new Border { Background = (Brush)FindResource("Bg2"), Child = nav };
+        layout.Children.Add(navBg);
+        var sep = new Border { Background = (Brush)FindResource("BorderBrush") };
+        Grid.SetColumn(sep, 1);
+        layout.Children.Add(sep);
+        var pages = new Grid();
+        Grid.SetColumn(pages, 2);
+        layout.Children.Add(pages);
+        d.AddElement(layout);
+
+        var group = "s" + Guid.NewGuid().ToString("N");
+        int pageIndex = 0;
+        StackPanel Page(string title, string glyph)
+        {
+            var content = new StackPanel { Margin = new Thickness(22, 16, 22, 12) };
+            content.Children.Add(new TextBlock { Text = Terms.T(title), FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content, Visibility = Visibility.Collapsed };
+            pages.Children.Add(scroll);
+            var item = new RadioButton
+            {
+                Style = (Style)FindResource("NavItem"), GroupName = group, Margin = new Thickness(0, 0, 0, 2),
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Children =
+                    {
+                        new TextBlock { Text = glyph, Style = (Style)FindResource("Icon"), FontSize = 13, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = Terms.T(title), VerticalAlignment = VerticalAlignment.Center },
+                    },
+                },
+            };
+            item.Checked += (_, _) => { foreach (UIElement c in pages.Children) c.Visibility = c == scroll ? Visibility.Visible : Visibility.Collapsed; };
+            if (pageIndex++ == SettingsStartPage) item.IsChecked = true;
+            nav.Children.Add(item);
+            d.SetTarget(content);
+            return content;
+        }
+        void Heading(string text) => d.AddText(text).FontWeight = FontWeights.SemiBold;
+
+        // ---- 表示
+        Page("表示", "\uE790");
+        Heading("テーマ");
+        theme = d.AddRadios(new[]
+        {
+            ("ダーク", "既定のテーマ"),
+            ("ライト", "明るい背景のテーマ"),
+        }, _settings.Theme == "Light" ? 1 : 0);
+        Heading("Git 用語の表示");
+        // ここは表示言語に関係なく両方の表記をそのまま見せる (translate: false)
+        terms = d.AddRadios(new[]
+        {
+            ("英語", "Commit, Push, Branch, Merge … (それ以外の文言は日本語)"),
+            ("日本語", "コミット, プッシュ, ブランチ, マージ …"),
+        }, _settings.GitTermsEnglish ? 0 : 1, translate: false);
+        d.AddText("どちらの表示でも、Git 用語にマウスを合わせると簡単な説明が出ます。", dim: true);
+        Heading("変更ファイルの表示");
+        d.AddText("ローカル変更とコミットの変更ファイルの一覧で、ファイルをどう並べるか。ファイル一覧の「表示 ▾」からも切り替えられます。", dim: true);
+        var (pathCards, pathMode) = Views.FileModePicker.Cards(_settings.FilePathMode, this);
+        d.AddElement(pathCards);
+
+        // ---- フェッチ・プル
+        Page("フェッチ・プル", "\uE895");
+        var current = AutoFetchOptions.FirstOrDefault(o => o.Minutes == _settings.AutoFetchMinutes).Label ?? "5 分ごと";
+        combo = d.AddCombo("自動フェッチの間隔", AutoFetchOptions.Select(o => o.Label), current);
+        combo.Margin = new Thickness(0, 0, 0, 6);
+        d.AddText("チェックアウト中のブランチの追跡先 (例: origin/main) を定期的にフェッチし、"
+                  + "プルできるコミット数 (↓) とグラフを最新に保ちます。資格情報の入力画面は出さず、失敗したときはステータスバーに表示します。", dim: true);
+        Heading("自動フェッチの対象");
+        var scope = d.AddRadios(new[]
+        {
+            ("開いているすべてのタブ", "裏のタブも定期的にフェッチします。タブを切り替えたときには、すでに最新です"),
+            ("表示中のタブだけ", "裏のタブはフェッチしません (通信と負荷を減らす)。タブを表示したとき、間隔を過ぎていればその場でフェッチします"),
+        }, _settings.AutoFetchAllTabs ? 0 : 1);
+        d.AddText("プルリクエスト / Issue を表示中は、その一覧と内容も同じ間隔で更新します (Edamichi に戻ってきたときにも更新)。", dim: true);
+
+        // ---- 入力
+        Page("入力", "\uE765");
+        Heading("コミット・コメントの送信キー");
+        submit = d.AddRadios(new[]
+        {
+            ("Ctrl+Enter で送信 (既定)", "Enter は改行。コミットメッセージの概要欄で Enter を押すと説明欄へ移ります"),
+            ("Enter で送信", "改行は Shift+Enter。日本語入力の変換確定の Enter では送信しません"),
+        }, _settings.EnterToSend ? 1 : 0, translate: false);
+        d.AddText("コミットメッセージ、プルリクエスト / Issue のコメント欄、レビューのコメントで使います。ダイアログはどの欄でも Ctrl+Enter で OK です。", dim: true);
+
+        // ---- マージ・リベース
+        Page("マージ・リベース", "\uE8AB");
+        var anim = d.AddCheckBox("結果のプレビューをアニメーションで再生する", _settings.IntegrateAnimation,
+            "取り込み・プル・リバートのダイアログで、押すと履歴がどう変わるか (どのブランチが動き、どれが変わらないか) を動きで見せます。オフにすると結果の状態だけを表示します。");
+
+        // ---- GitHub
+        Page("GitHub", "\uE77B");
+        Heading("既定のアカウント");
+        var applyDefaults = AddDefaultAccountCombos(d);
+        var notif = d.AddCheckBox("GitHub の通知を確認する (タイトルバーのベル)", _settings.GitHubNotifications,
+            "ログインしているアカウントごとに、自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼を GitHub の通知から確認し、未読の数をベルに出します。");
+        var accounts = new Button
+        {
+            Content = "アカウントの管理… (既定の変更・追加・ログアウト)",
+            Style = (Style)FindResource("FlatButton"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 4, 0, 10),
+        };
+        accounts.Click += async (_, _) => await ManageGitHubAccountsAsync();
+        d.AddElement(accounts);
+
+        // ---- ツール
+        Page("ツール・その他", "\uE90F");
+        Heading("必要なツール");
+        d.AddText("Git・GitHub CLI (gh)・WebView2 ランタイムがインストールされているかを確認し、足りなければインストールの方法を表示します。", dim: true);
+        var setup = new Button
+        {
+            Content = "必要なツールを確認…",
+            Style = (Style)FindResource("FlatButton"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 14),
+        };
+        setup.Click += (_, _) => Dialogs.SetupGuide.Show(d, _settings);
+        d.AddElement(setup);
+        Heading("設定の保存先");
+        var dir = d.AddText(Settings.Dir, dim: true, mono: true);
+        Views.CopyMenu.AttachText(dir);
+        var open = new Button { Content = "フォルダを開く", Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
+        open.Click += (_, _) => { try { Directory.CreateDirectory(Settings.Dir); System.Diagnostics.Process.Start("explorer.exe", Settings.Dir); } catch { } };
+        d.AddElement(open);
+
+        d.SetTarget(null);
+        applyAccounts = () =>
+        {
+            _settings.IntegrateAnimation = anim.IsChecked == true;
+            Views.IntegratePreview.Animate = _settings.IntegrateAnimation;
+            _settings.AutoFetchAllTabs = scope() == 0;
+            var mode = pathMode();
+            if (mode != _settings.FilePathMode) SetFilePathMode(mode);
+            applyDefaults();
+            if ((notif.IsChecked == true) == _settings.GitHubNotifications) return;
+            _settings.GitHubNotifications = notif.IsChecked == true;
+            _ = ApplyNotificationSettingAsync();
+        };
+        return d;
+    }
+
+    /// <summary>テーマ・用語表示の変更: 配色を差し替えてウィンドウを作り直す (開いているタブは設定から復元)。</summary>
+    private void RecreateWindow(string theme)
+    {
+        SaveWindowState();
+        _recreating = true;
+        App.ApplyTheme(theme);
+        var w = new MainWindow();
+        Application.Current.MainWindow = w;
+        w.Show();
+        Close();
+    }
+
+    // ================================================================== 開く / クローン
+
+    private async void OnOpenClick(object sender, RoutedEventArgs e) => await BrowseAndOpenAsync();
+
+    private async Task BrowseAndOpenAsync()
+    {
+        var dlg = new OpenFolderDialog { Title = "Git リポジトリのフォルダを選択 (Git リポジトリでなければ初期化できます)" };
+        if (dlg.ShowDialog(this) == true) await OpenRepoAsync(dlg.FolderName);
+    }
+
+    private async void OnCloneClick(object sender, RoutedEventArgs e)
+    {
+        var baseDir = _settings.CloneDirectory ?? System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos");
+        var d = new PromptDialog(this, "リポジトリをクローン", "クローン", width: 560);
+        var url = d.AddTextBox("リポジトリの URL", "", "https://github.com/user/repo.git",
+            s => string.IsNullOrWhiteSpace(s) ? "URL を入力してください。" : null);
+        var parent = d.AddTextBox("保存先の親フォルダ", baseDir, null,
+            s => string.IsNullOrWhiteSpace(s) ? "保存先を入力してください。" : null);
+        var name = d.AddTextBox("フォルダ名", "", "URL から自動で決まります");
+        url.TextChanged += (_, _) =>
+        {
+            var n = url.Text.Trim().TrimEnd('/');
+            n = n[(n.LastIndexOfAny(new[] { '/', ':' }) + 1)..];
+            if (n.EndsWith(".git")) n = n[..^4];
+            name.Text = n;
+        };
+        if (d.ShowDialog() != true) return;
+
+        var dest = System.IO.Path.Combine(parent.Text.Trim(), name.Text.Trim());
+        if (Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any())
+        {
+            MessageDialog.Show(this, "クローン", $"保存先のフォルダが空ではありません:\n{dest}");
+            return;
+        }
+        _settings.CloneDirectory = parent.Text.Trim();
+        _settings.Save();
+
+        Cursor = Cursors.Wait;
+        var old = Title;
+        Title = $"クローン中… {url.Text.Trim()}";
+        // Edamichi の既定のアカウントがあれば、その資格情報でクローンする
+        var r = await GitRepo.CloneAsync(url.Text.Trim(), dest, GitRunner.CredentialArgs(_settings.DefaultAccounts));
+        Cursor = null;
+        Title = old;
+        if (!r.Ok)
+        {
+            MessageDialog.Show(this, "クローンに失敗しました", "git clone が失敗しました。", r.Stderr);
+            return;
+        }
+        await OpenRepoAsync(dest);
+    }
+
+    private async void OnRecentOpen(object sender, MouseButtonEventArgs e)
+    {
+        if (RecentList.SelectedItem is RecentItem r) await OpenRepoAsync(r.Path);
+    }
+
+    private async void OnRecentKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && RecentList.SelectedItem is RecentItem r) await OpenRepoAsync(r.Path);
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        foreach (var p in paths)
+        {
+            var dir = Directory.Exists(p) ? p : System.IO.Path.GetDirectoryName(p);
+            if (dir != null) await OpenRepoAsync(dir);
+        }
+    }
+
+    // ================================================================== ショートカット
+
+    private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var mods = Keyboard.Modifiers;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        bool ctrl = mods.HasFlag(ModifierKeys.Control), shift = mods.HasFlag(ModifierKeys.Shift);
+
+        if (Quick.IsOpen)
+        {
+            // クイック起動中は入力欄にキーを渡す (Ctrl+P でもう一度押すと閉じる)
+            if (ctrl && key == Key.P && !shift) { e.Handled = true; Quick.Close(); }
+            return;
+        }
+        if (ctrl && !shift && key == Key.P) { e.Handled = true; OpenQuickLaunch(); return; }
+        if (key == Key.F1) { e.Handled = true; ShowShortcuts(); return; }
+        if (mods == ModifierKeys.Alt && key is Key.Up or Key.Down && _active?.View != null)
+        {
+            e.Handled = true;
+            _active.View.JumpHunk(key == Key.Down ? +1 : -1);
+            return;
+        }
+        if (ctrl && !shift && key == Key.B) { e.Handled = true; ToggleSidebar(); return; }
+        if (ctrl && !shift && key == Key.O) { e.Handled = true; await BrowseAndOpenAsync(); return; }
+        if (ctrl && !shift && key == Key.T) { e.Handled = true; NewTab(); return; }
+        if (ctrl && !shift && key == Key.W && _active != null) { e.Handled = true; CloseTab(_active); return; }
+        if (ctrl && key == Key.Tab && _tabs.Count > 1 && _active != null)
+        {
+            e.Handled = true;
+            int i = _tabs.IndexOf(_active);
+            Activate(_tabs[(i + (shift ? _tabs.Count - 1 : 1)) % _tabs.Count]);
+            return;
+        }
+        var v = _active?.View;
+        if (v == null) return;
+
+        if (key == Key.F5 || (ctrl && !shift && key == Key.R)) { e.Handled = true; await v.RefreshEverythingAsync(); }
+        else if (ctrl && !shift && key == Key.D1) { e.Handled = true; v.ShowChanges(); }
+        else if (ctrl && !shift && key == Key.D2) { e.Handled = true; v.ShowHistory(); }
+        else if (ctrl && !shift && key == Key.D3) { e.Handled = true; v.ShowPullRequests(); }
+        else if (ctrl && !shift && key == Key.D4) { e.Handled = true; v.ShowIssues(); }
+        else if (ctrl && !shift && key == Key.F) { e.Handled = true; v.FocusSearch(); }
+        else if (ctrl && !shift && key == Key.L) { e.Handled = true; ToggleLayout(); v.ShowHistory(); }
+        else if (ctrl && shift && key == Key.F) { e.Handled = true; await v.FetchAsync(); }
+        else if (ctrl && shift && key == Key.L) { e.Handled = true; await v.PullAsync(); }
+        else if (ctrl && shift && key == Key.P) { e.Handled = true; await v.PushAsync(null); }
+        else if (ctrl && shift && key == Key.S) { e.Handled = true; await v.StashAsync(); }
+        else if (ctrl && shift && key == Key.B) { e.Handled = true; await v.NewBranchFromSelectionAsync(); }
+    }
+
+    private void SaveWindowState()
+    {
+        if (App.TestMode) return;
+        _active?.View?.SaveLayoutSizes();
+        _active?.View?.SaveSidebarWidth();
+        _settings.WindowMaximized = WindowState == WindowState.Maximized;
+        var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        _settings.WindowLeft = b.Left;
+        _settings.WindowTop = b.Top;
+        _settings.WindowWidth = b.Width;
+        _settings.WindowHeight = b.Height;
+        SaveOpenRepos();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (!_recreating) SaveWindowState();
+        foreach (var t in _tabs) t.View?.Dispose();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        // 作り直し以外でメインウィンドウを閉じたら、表示されていない補助ウィンドウが残っていても必ず終了する
+        if (!_recreating && Application.Current.MainWindow is var m && (m == null || m == this || !m.IsVisible))
+            Application.Current.Shutdown();
+    }
+
+    // ================================================================== テスト用スクリーンショット
+
+    /// <summary>
+    /// WebView2 は WPF の描画 (RenderTargetBitmap) に写らないため、各 WebView2 の画面を取得して同じ位置に重ねる (テスト用)。
+    /// </summary>
+    private static async Task DrawWebViewsAsync(FrameworkElement root, RenderTargetBitmap bmp, DpiScale dpi)
+    {
+        var webs = new List<Microsoft.Web.WebView2.Wpf.WebView2>();
+        void Walk(DependencyObject d)
+        {
+            if (d is Microsoft.Web.WebView2.Wpf.WebView2 w && w.IsVisible && w.ActualWidth > 0 && w.CoreWebView2 != null) webs.Add(w);
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i));
+        }
+        Walk(root);
+        if (webs.Count == 0) return;
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            foreach (var w in webs)
+            {
+                using var ms = new MemoryStream();
+                try { await w.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, ms); }
+                catch { continue; }
+                ms.Position = 0;
+                var img = new BitmapImage();
+                img.BeginInit(); img.CacheOption = BitmapCacheOption.OnLoad; img.StreamSource = ms; img.EndInit();
+                var pos = w.TransformToAncestor(root).Transform(new Point(0, 0));
+                dc.DrawImage(img, new Rect(pos.X, pos.Y, w.ActualWidth, w.ActualHeight));
+            }
+        }
+        bmp.Render(dv);
+    }
+
+    /// <summary>ポップアップ (メニュー) を画面に出さずに描画して保存する (テスト用)。</summary>
+    private void SaveElementImage(Control c, string path)
+    {
+        // メニュー (ContextMenu) はほかの要素の子にできないので、そのまま描画する
+        var host = c;
+        c.ApplyTemplate();
+        host.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        host.Arrange(new Rect(host.DesiredSize));
+        host.UpdateLayout();
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(host.ActualWidth * 1.5), (int)Math.Ceiling(host.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
+        bmp.Render(host);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+
+    /// <summary>ダイアログを表示せずに中身だけ描画して保存する (テスト用。前面に出さない)。</summary>
+    private static void SaveDialogImage(Window dlg, string path)
+    {
+        var content = (FrameworkElement)dlg.Content;
+        dlg.Content = null;
+        var host = new Border { Background = dlg.Background, Child = content, Width = dlg.Width };
+        TextElement.SetForeground(host, dlg.Foreground);
+        TextElement.SetFontFamily(host, dlg.FontFamily);
+        TextElement.SetFontSize(host, dlg.FontSize);
+        host.Measure(new Size(dlg.Width, double.PositiveInfinity));
+        host.Arrange(new Rect(host.DesiredSize));
+        host.UpdateLayout();
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(host.ActualWidth * 1.5), (int)Math.Ceiling(host.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
+        bmp.Render(host);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+
+    /// <summary>テスト用: ダイアログの中身を一定間隔で連番の画像にする (アニメーションの撮影。pattern は string.Format の書式)。</summary>
+    private static void SaveDialogFrames(Window dlg, string pattern, int count, int intervalMs)
+    {
+        var content = (FrameworkElement)dlg.Content;
+        dlg.Content = null;
+        var host = new Border { Background = dlg.Background, Child = content, Width = dlg.Width };
+        TextElement.SetForeground(host, dlg.Foreground);
+        TextElement.SetFontFamily(host, dlg.FontFamily);
+        TextElement.SetFontSize(host, dlg.FontSize);
+        // 取り込みのプレビューがあれば、時刻を指定して描く (撮影が遅くても動きが飛ばないように)
+        Views.IntegratePreview? preview = null;
+        void Find(DependencyObject o)
+        {
+            if (o is Views.IntegratePreview p) { preview = p; return; }
+            foreach (var c in LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>()) { Find(c); if (preview != null) return; }
+        }
+        Find(content);
+        double total = preview?.SeekForTest(0) ?? 0;
+        if (preview != null) count = (int)Math.Ceiling(total / intervalMs) + 1;
+        for (int i = 0; i < count; i++)
+        {
+            preview?.SeekForTest(i * intervalMs);
+            host.Measure(new Size(dlg.Width, double.PositiveInfinity));
+            host.Arrange(new Rect(host.DesiredSize));
+            host.UpdateLayout();
+            var bmp = new RenderTargetBitmap((int)Math.Ceiling(host.ActualWidth), (int)Math.Ceiling(host.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(host);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using (var fs = File.Create(string.Format(pattern, i))) enc.Save(fs);
+            if (preview != null) continue;
+            // 描画 (CompositionTarget.Rendering) を進めながら待つ
+            var frame = new DispatcherFrame();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(intervalMs) };
+            t.Tick += (_, _) => { t.Stop(); frame.Continue = false; };
+            t.Start();
+            Dispatcher.PushFrame(frame);
+        }
+    }
+
+    private async Task TakeScreenshotAndExitAsync()
+    {
+        if (App.ScreenshotSwitchTheme)
+        {
+            // テーマ切替 (ウィンドウ作り直し) を実行し、新しいウィンドウ側で撮影する
+            App.ScreenshotSwitchTheme = false;
+            await Task.Delay(800);
+            RecreateWindow(App.IsDark ? "Light" : "Dark");
+            return;
+        }
+        try
+        {
+            var v = _active?.View;
+            if (v != null)
+            {
+                if (App.ScreenshotToggleLayout)
+                {
+                    await Task.Delay(500);
+                    ToggleLayout();
+                }
+                if (App.ScreenshotView == "changes")
+                {
+                    v.ShowChanges();
+                    v.SelectFirstChangeForTest();
+                    if (App.ScreenshotSelectLines > 0)
+                    {
+                        await Task.Delay(700);
+                        v.SelectChangeLinesForTest(App.ScreenshotSelectLines);
+                    }
+                }
+            }
+            if (App.ScreenshotNewTab) NewTab();
+            if (App.ScreenshotGitHubView is { } ghv && v != null)
+            {
+                // pulls / pulls:12 / pulls:12:files / pulls:12:checks / issues:7 / history  (+ --github-mine review|author|assignee)
+                var parts = ghv.Split(':');
+                await v.OpenGitHubForTestAsync(parts[0], parts.Length > 1 && parts[1].Length > 0 ? int.Parse(parts[1]) : null,
+                    parts.Length > 2 ? parts[2] : null, App.ScreenshotGitHubMine);
+                await Task.Delay(1500);
+            }
+            if (App.ScreenshotTryPush && v != null) await v.TryPushForTestAsync();
+            if (App.ScreenshotTryMerge != null && v != null) await v.TryMergeForTestAsync(App.ScreenshotTryMerge);
+            if (App.ScreenshotConflictIndex > 0 && v != null) v.SelectConflictForTest(App.ScreenshotConflictIndex);
+            if (App.ScreenshotQuick != null) OpenQuickLaunch(App.ScreenshotQuick);
+            if (App.ScreenshotSearch != null && v != null) { v.SetSearchForTest(App.ScreenshotSearch); await Task.Delay(400); }
+            if (App.ScreenshotDialog != null)
+            {
+                await Task.Delay(800);
+                var spec = App.ScreenshotDialog;
+                if ((spec.StartsWith("merge:") || spec.StartsWith("rebase:") || spec.StartsWith("deliver:")) && v != null)
+                {
+                    v.DialogTestHook = d =>
+                    {
+                        if (App.GifFrames > 0) SaveDialogFrames(d, App.ScreenshotPath!, App.GifFrames, 40);
+                        else SaveDialogImage(d, App.ScreenshotPath!);
+                    };
+                    await v.OpenMergeDialogForTestAsync(spec[(spec.IndexOf(':') + 1)..], spec.StartsWith("rebase:"), spec.StartsWith("deliver:"));
+                    return;
+                }
+                if (spec == "diverge" && v != null)
+                {
+                    if (App.TestRunDialog)
+                    {
+                        // おすすめのまま実行し、結果の画面を撮る
+                        v.DialogTestHook = _ => { };
+                        await v.OpenDivergenceForTestAsync();
+                        await Task.Delay(1000);
+                    }
+                    else
+                    {
+                        v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                        await v.OpenDivergenceForTestAsync();
+                        return;
+                    }
+                }
+                if ((spec == "newpr" || spec == "newissue") && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    if (spec == "newpr") await v.CreatePullRequestAsync(null);
+                    else await v.CreateIssueAsync();
+                    return;
+                }
+                if (spec.StartsWith("checkout:") && v != null)
+                {
+                    // ローカルの変更があって切り替えられないときの確認 (--run-dialog: スタッシュして切り替える)
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.CheckoutWithConfirmAsync(spec[9..], spec[9..]);
+                    if (!App.TestRunDialog) return;
+                    await Task.Delay(1200);
+                }
+                if (spec.StartsWith("undo:") && v != null)
+                {
+                    // undo:<コミットの番号 (0 = 一番上)>[:revert]  このコミットを取り消す
+                    var parts = spec.Split(':');
+                    v.DialogTestHook = d =>
+                    {
+                        if (App.GifFrames > 0) SaveDialogFrames(d, App.ScreenshotPath!, App.GifFrames, 40);
+                        else SaveDialogImage(d, App.ScreenshotPath!);
+                    };
+                    await v.OpenUndoForTestAsync(int.Parse(parts[1]), parts.Length > 2 && parts[2] == "revert");
+                    return;
+                }
+                if (spec == "pull" && v != null)
+                {
+                    v.DialogTestHook = d =>
+                    {
+                        if (App.GifFrames > 0) SaveDialogFrames(d, App.ScreenshotPath!, App.GifFrames, 40);
+                        else SaveDialogImage(d, App.ScreenshotPath!);
+                    };
+                    await v.PullAsync();
+                    return;
+                }
+                if (spec == "remotes" && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.ManageRemotesForTestAsync();
+                    return;
+                }
+                if (spec == "setup")
+                {
+                    // 必要なツールのガイド (テスト用に gh と WebView2 が見つからないことにする)
+                    Dialogs.SetupGuide.TestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    Dialogs.SetupGuide.ShowForTest(this, missing: new[] { "gh", "webview2" });
+                    return;
+                }
+                if (spec == "defaultmenu")
+                {
+                    // Edamichi の既定のアカウントのメニュー (スタートページで出るもの / リポジトリのメニューの下の階層)
+                    await LoadAccountsAsync();
+                    SaveElementImage(BuildDefaultMenu(), App.ScreenshotPath!);
+                    return;
+                }
+                if (spec == "notifications" || spec.StartsWith("notifications:"))
+                {
+                    // 通知センター (ポップアップの中身だけを描画)。notifications:mention などで絞り込み
+                    var panel = await BuildNotifPanelForTestAsync(spec.Contains(':') ? spec[(spec.IndexOf(':') + 1)..] : null);
+                    var host = new ContentControl { Content = panel, Foreground = (Brush)FindResource("Text"), FontFamily = FontFamily, FontSize = FontSize };
+                    SaveElementImage(host, App.ScreenshotPath!);
+                    return;
+                }
+                if (spec == "commitauthor" && v != null)
+                {
+                    // コミット欄の作成者のメニュー
+                    await RefreshIdentitiesAsync();
+                    SaveElementImage(v.BuildCommitAuthorMenu(), App.ScreenshotPath!);
+                    return;
+                }
+                if (spec.StartsWith("commitas:") && v != null)
+                {
+                    // このコミットだけ別のアカウント (コミット欄の作成者の表示を撮る)
+                    await RefreshIdentitiesAsync();
+                    await v.SetCommitAccountForTestAsync(spec[9..]);
+                    await Task.Delay(300);
+                }
+                if (spec.StartsWith("identity:") && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.EditIdentityAsync(spec[9..]);
+                    return;
+                }
+                if (spec == "pathmenu" && v != null)
+                {
+                    SaveElementImage(v.BuildPathModeMenu(), App.ScreenshotPath!);
+                    return;
+                }
+                if (spec == "webmenu" && v != null)
+                {
+                    SaveElementImage(v.BuildRemoteWebMenu(await v.RemoteWebUrlsAsync()), App.ScreenshotPath!);
+                    return;
+                }
+                if (spec == "notifbanner")
+                {
+                    // 新しい通知が届いたときのリポジトリの画面上部のお知らせ (未読の先頭 2 件が届いたことにする)
+                    await StartNotificationsAsync();
+                    await _notif.LoadLatestCommentsAsync();
+                    AnnounceNotifications(_notif.Items.Where(n => n.Unread).Take(2).ToList());
+                    await Task.Delay(500);
+                }
+                if (spec == "opennotif")
+                {
+                    // 通知を開く: そのリポジトリのタブで PR / Issue を開き、既読になったベルを含めて画面全体を撮る
+                    await OpenFirstNotificationForTestAsync();
+                    await Task.Delay(1500);
+                }
+                if (spec == "accountmenu")
+                {
+                    // タイトルバーのアカウントのメニュー (ポップアップは画面の画像に入らないので、メニューだけを描画する)
+                    await LoadAccountsAsync();
+                    SaveElementImage(BuildAccountMenu(), App.ScreenshotPath!);
+                    return;
+                }
+                if (spec == "login")
+                {
+                    BrowserLoginDialog.TestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await LoginInBrowserAsync("github.com");
+                    if (!App.TestRunDialog) return;
+                    await Task.Delay(800);
+                }
+                if (spec == "accounts")
+                {
+                    AccountsDialog.TestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await ManageGitHubAccountsAsync();
+                    return;
+                }
+                if (spec == "remote" && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.SetupRemoteForTestAsync();
+                    if (!App.TestRunDialog) return;
+                    await Task.Delay(1500);   // --run-dialog: 設定後の画面を撮る
+                }
+                if (spec.StartsWith("prmerge:") && int.TryParse(spec[8..], out var mergeNo) && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.OpenMergeForTestAsync(mergeNo);
+                    if (!App.TestRunDialog) return;
+                    await Task.Delay(1500);   // --run-dialog: マージ後の画面を撮る
+                }
+                if (spec.StartsWith("review:") && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.OpenReviewForTestAsync(int.Parse(spec[7..]));
+                    if (!App.TestRunDialog) return;
+                    await Task.Delay(1500);   // --run-dialog: 送信後の画面を撮る
+                }
+                if (spec == "push" && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.PushAsync(null);
+                    return;
+                }
+                PromptDialog? dlg = spec switch
+                {
+                    "settings" => CreateSettingsDialog(out _, out _, out _, out _, out _),
+                    _ => null, // diverge --run-dialog などは、そのままメイン画面を撮る
+                };
+                if (dlg != null) { SaveDialogImage(dlg, App.ScreenshotPath!); return; }
+            }
+            await Task.Delay(App.TestAutoFetch ? 4000 : 1500);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            var root = (FrameworkElement)Content;
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var bmp = new RenderTargetBitmap(
+                (int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY),
+                dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            // 背景を塗ってから画面を重ねる (VisualBrush は描画範囲に合わせて伸縮するので使わない)
+            var bg = new DrawingVisual();
+            using (var dc = bg.RenderOpen())
+                dc.DrawRectangle(Background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            bmp.Render(bg);
+            bmp.Render(root);
+            await DrawWebViewsAsync(root, bmp, dpi);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using var fs = File.Create(App.ScreenshotPath!);
+            enc.Save(fs);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            try { File.AppendAllText(System.IO.Path.Combine(Settings.Dir, "error.log"), DateTime.Now + " " + ex + "\n"); } catch { }
+        }
+        finally
+        {
+            Application.Current.Shutdown();
+        }
+    }
+}

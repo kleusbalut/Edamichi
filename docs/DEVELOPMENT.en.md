@@ -1,0 +1,187 @@
+# Developer guide
+
+[日本語](DEVELOPMENT.md) | **English**
+
+How to build, test and take screenshots of Edamichi, and how the source is organized. For how to use the app, see the [README](../README.en.md).
+
+## Prerequisites
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [Git for Windows](https://git-scm.com/download/win)
+- (Only to regenerate the icon) Python 3 with Pillow (`pip install pillow`)
+
+## Layout
+
+```
+Edamichi.sln              Solution (app and tests)
+src/Edamichi/             The app (WPF / .NET 8)
+  Git/                    git CLI wrapper; parsing of log, status and diffs
+  GitHub/                 GitHub API, notifications, accounts
+  Graph/                  Commit graph lane assignment (GraphBuilder) and drawing (GraphCell)
+  Views/                  RepoView (main screen), DiffView, sidebar, preview rendering
+  Dialogs/                Code-built dialogs (PromptDialog) and others
+  Themes/                 Colors.Dark.xaml / Colors.Light.xaml (same keys in both) and Controls.xaml (shared styles)
+  Assets/                 App icon
+  Terms.cs                English / Japanese Git terms and their explanations (UI text is written in Japanese; T() swaps only the terms)
+tests/Edamichi.SelfTest/  Headless tests for the git layer, preview calculations and GitHub integration (fake API)
+tools/
+  build.ps1               Builds the distributable exe
+  make-sample-repo.ps1    Creates a fictional repository for screenshots
+  icon/make-icon.py       Generates the icon (.ico / .png)
+docs/                     Screenshots and this guide
+.github/                  CI (build and self test), release, issue templates
+```
+
+UI text and code comments are written in Japanese.
+
+## Build and run
+
+```powershell
+dotnet build Edamichi.sln                      # build the app and the tests
+dotnet run --project src\Edamichi             # run (pass a repository folder to open it)
+```
+
+Use `tools\build.ps1` for a distributable exe.
+
+```powershell
+.\tools\build.ps1                    # creates dist\Edamichi.exe (small build; ship WebView2Loader.dll alongside)
+.\tools\build.ps1 -SelfContained     # runtime included
+.\tools\build.ps1 -Out dist2         # a running dist\Edamichi.exe can't be overwritten; use another folder
+```
+
+## Releases
+
+Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.yml`) build two zips and attach them to a release.
+
+- `Edamichi-<version>-win-x64.zip` — small build
+- `Edamichi-<version>-win-x64-self-contained.zip` — runtime included
+
+The version comes from `Version` in `src/Edamichi/Edamichi.csproj` or from the tag.
+
+## Tests
+
+### Self test
+
+```powershell
+dotnet run --project tests\Edamichi.SelfTest
+```
+
+Covers hunk staging, Japanese text and Shift-JIS, branches, stashes, divergence analysis, the merge / rebase / pull / undo previews, GitHub integration (fake API) and more. CI runs it on every push and pull request.
+
+### Screenshot mode
+
+With `--screenshot`, the app starts off-screen without taking focus, saves the window as a PNG and exits. In test mode the real gh is never called.
+
+```powershell
+$E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
+& $E --screenshot out.png <repo>
+& $E --screenshot out.png --view changes <repo>                     # local changes
+& $E --screenshot out.png --view changes --path-mode tree <repo>    # changed files as a tree (full = paths from the root)
+& $E --screenshot out.png --layout b <repo>                         # three-column layout
+& $E --screenshot out.png --layout a --toggle-layout <repo>         # toggle the layout after start-up
+& $E --screenshot out.png --theme light <repo>                      # light theme
+& $E --screenshot out.png --switch-theme <repo>                     # switch theme after start-up (recreates the window)
+& $E --screenshot out.png --terms ja <repo>                         # Git terms in Japanese
+& $E --screenshot out.png --new-tab <repo>                          # new tab (start page)
+& $E --screenshot out.png --auto-fetch <repo>                       # run an auto fetch first
+& $E --screenshot out.png --view changes --diff-side --select-lines 2 <repo>  # side-by-side diff with selected lines
+& $E --screenshot out.png --quick login <repo>                      # quick launch open
+& $E --screenshot out.png --search Hanako <repo>                    # text in the commit search box
+& $E --screenshot out.png --sidebar-collapsed <repo>                # collapsed sidebar
+& $E --screenshot out.png --try-push <repo>                         # try a push and show the error
+& $E --screenshot out.png --try-merge <branch> <repo>               # try a merge and show the conflict screen
+& $E --screenshot out.png --tab-group "Work:blue:0,1" --tab-group "Research:orange:2:collapsed" <repo1> <repo2> <repo3>  # tab groups
+& $E --screenshot out.png --pin main --pin remote:origin/main <repo>  # pinned branches
+```
+
+`--dialog` renders just the content of a dialog (without showing it).
+
+```powershell
+& $E --screenshot out.png --dialog settings --settings-page 1 <repo>  # settings (pages start at 0)
+& $E --screenshot out.png --dialog pathmenu --path-mode tree <repo>   # menu for how changed files are listed
+& $E --screenshot out.png --dialog merge:<branch> <repo>              # merge / rebase (also rebase:<branch>)
+& $E --screenshot out.png --dialog deliver:main <repo>                # "put the current branch into main"
+& $E --screenshot out.png --animate --dialog merge:main <repo>        # capture the preview mid-animation
+& $E --screenshot "f-{0:000}.png" --frames 1 --dialog rebase:origin/main <repo>  # preview as numbered frames (for GIFs)
+& $E --screenshot out.png --dialog pull <repo>                        # pull
+& $E --screenshot out.png --dialog push <repo>                        # push
+& $E --screenshot out.png --dialog undo:5 <repo>                      # undo a commit (5 = 6th in the list; add :revert to preselect revert)
+& $E --screenshot out.png --dialog diverge <repo>                     # divergence helper (--run-dialog runs the recommendation)
+& $E --screenshot out.png --dialog checkout:<branch> <repo>           # local-changes prompt (--run-dialog stashes and switches)
+& $E --screenshot out.png --dialog setup <repo>                       # missing tools guide
+& $E --screenshot out.png --dialog remotes <repo>                     # remote management
+& $E --screenshot out.png --dialog init <non-git folder>              # git init (--run-dialog runs it)
+```
+
+### GitHub integration with a fake API
+
+Instead of the real GitHub you can use a fake API serving a fictional repository, sample-org/sample-app.
+
+```powershell
+dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18765     # start the fake GitHub API (Ctrl+C to stop)
+& $E --github-api http://localhost:18765 --github-repo sample-org/sample-app <repo>
+& $E --screenshot out.png --github-api http://localhost:18765 --github-repo sample-org/sample-app --github-view pulls:12 <repo>
+```
+
+| Argument | What it shows |
+|---|---|
+| `--github-view history` | History with PR badges |
+| `--github-view pulls:12` / `pulls:12:checks` / `pulls:12:files` / `pulls:12:scroll330` | PR details, checks, changed files, body scrolled by 330px |
+| `--github-view pulls:12:switch` / `pulls:12:refresh` / `pulls:12:pending` | Switch to issues with a PR open / F5 on changed files / one queued line comment |
+| `--github-view issues:10` / `issues::listend` / `issues::search=…` / `issues:10:author=hanako` | Issue details, end of list, search, search by author |
+| `--github-view history::tools` | Toolbar status indicators |
+| `--github-mine review\|author\|assignee` | "My work" filters |
+| `--github-sort created-asc\|number-desc …` | List order |
+| `--dialog newpr` / `newissue` / `newissue --issue-template 0` | Create a PR / issue, template chooser, template form |
+| `--dialog prmerge:12` / `review:12` | Merge a PR / submit a review (`--run-dialog` to execute) |
+| `--dialog remote` | Remote setup (gh is faked in tests; the real GitHub is never touched) |
+| `--dialog accounts` / `accountmenu` / `defaultmenu` / `login` | Account management, menus, browser sign-in (fake gh) |
+| `--repo-account you-work` / `--default-account you-dev` | Per-repository / default account |
+| `--dialog notifications` (`notifications:mention`, …) / `notifbanner` / `opennotif` | Notification center, new-notification banner, opened notification |
+| `--dialog commitauthor` / `commitas:you-work` / `identity:you-work` | Commit author menu, another account for one commit, edit name and email |
+| `--dialog webmenu` | Choose which remote to open in the browser |
+
+PR badges appear on local branches whose name matches the PR branch (e.g. feature/login-validation). In tests, unsent review comments are stored in `%TEMP%\Edamichi-test`.
+
+## Recreating the README screenshots
+
+```powershell
+.\tools\make-sample-repo.ps1 -Path $env:TEMP\sample-app
+dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18765     # in another terminal
+$G = "--github-api", "http://localhost:18765", "--github-repo", "sample-org/sample-app"
+& $E --screenshot docs\screenshots\history.png @G $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\history-light.png --theme light @G $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\changes.png --view changes --path-mode tree @G $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\pull-request.png --github-view pulls:12 @G $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\quick-launch.png --quick login @G $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\undo.png --dialog undo:5 $env:TEMP\sample-app
+& $E --screenshot docs\screenshots\file-modes.png --dialog pathmenu --path-mode tree $env:TEMP\sample-app
+```
+
+All repositories, people and dates in the screenshots are fictional.
+
+## Icon
+
+`tools/icon/make-icon.py` generates the app icon (multi-size .ico and .png).
+
+```powershell
+python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
+```
+
+## Where data is stored
+
+| Location | Contents |
+|---|---|
+| `%APPDATA%\Edamichi\settings.json` | Open tabs, recent repositories, window position, display options |
+| `%APPDATA%\Edamichi\pending-reviews.json` | Unsent review comments |
+| `%APPDATA%\Edamichi\error.log` | Unexpected errors |
+| `%LOCALAPPDATA%\Edamichi\WebView2` / `avatars` | WebView2 working folder / avatar cache |
+
+If `%APPDATA%\Sprig` (the app's former name) exists and `%APPDATA%\Edamichi` does not, its contents are copied over at start-up.
+
+## Environment variables
+
+| Name | Meaning |
+|---|---|
+| `EDAMICHI_GITHUB_TOKEN` | Pass a GitHub token directly (takes precedence over gh and Git Credential Manager) |
+| `EDAMICHI_TEST=1` | Test mode (never calls the real gh) |

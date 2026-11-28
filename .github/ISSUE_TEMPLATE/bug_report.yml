@@ -1,0 +1,35 @@
+name: 不具合の報告
+description: 思ったとおりに動かないときはこちら
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 起きたこと
+      description: 何をしたら、どうなったか。エラーの表示があれば、ステータスバーの右クリック →「コマンドとメッセージをコピー」で貼り付けてください
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待した動作
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      placeholder: |
+        1. …
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Edamichi の版
+      description: Edamichi.exe を右クリック → プロパティ → 詳細 の「製品バージョン」
+  - type: input
+    id: env
+    attributes:
+      label: Windows / git の版
+      placeholder: "例: Windows 11 24H2 / git version 2.47.0.windows.1"
+  - type: markdown
+    attributes:
+      value: リポジトリの URL・トークン・個人情報が含まれていないか、貼り付ける前に確認してください。

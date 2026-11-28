@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Edamichi</AssemblyName>
+    <RootNamespace>Edamichi</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Edamichi</Product>
+    <Description>マージ・リベースの結果を押す前に確かめられる、軽量な Git クライアント (Windows)</Description>
+    <Authors>kleusbalut</Authors>
+    <Copyright>Copyright (c) 2026 kleusbalut</Copyright>
+    <RepositoryUrl>https://github.com/kleusbalut/Edamichi</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <ApplicationIcon>Assets\Edamichi.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+    <TieredPGO>true</TieredPGO>
+    <TieredCompilationQuickStartForLoops>true</TieredCompilationQuickStartForLoops>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- パッケージの API ドキュメント (xml) は配布しない -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Issue / PR の本文を GitHub と同じ見た目で表示するため (Windows 11 標準の Edge WebView2 を利用) -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <!-- Issue テンプレート (.github/ISSUE_TEMPLATE の YAML / Markdown の前付け) の読み込み -->
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ウィンドウのアイコン (Alt+Tab・タスクバー) -->
+    <Resource Include="Assets/Edamichi.ico" />
+  </ItemGroup>
+
+</Project>

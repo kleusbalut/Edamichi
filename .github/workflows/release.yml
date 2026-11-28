@@ -1,0 +1,41 @@
+# v から始まるタグ (例: v0.1.0) をプッシュすると、配布用の zip を 2 種類作って GitHub の Release に添付する
+#   Edamichi-<版>-win-x64.zip               … .NET 8 デスクトップランタイムが必要 (軽量)
+#   Edamichi-<版>-win-x64-self-contained.zip … ランタイム同梱 (そのまま動く)
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          ./tools/build.ps1 -Out dist -Version $v
+          ./tools/build.ps1 -Out dist-sc -SelfContained -Version $v
+          Copy-Item README.md, README.en.md, LICENSE dist/
+          Copy-Item README.md, README.en.md, LICENSE dist-sc/
+          Compress-Archive dist/* "Edamichi-$v-win-x64.zip"
+          Compress-Archive dist-sc/* "Edamichi-$v-win-x64-self-contained.zip"
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          gh release create '${{ github.ref_name }}' "Edamichi-$v-win-x64.zip" "Edamichi-$v-win-x64-self-contained.zip" `
+            --title "Edamichi $v" --generate-notes
