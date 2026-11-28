@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    画面に依存しない部分 (git CLI のラッパーとパース、GitHub 連携、グラフのレーン計算、取り込みのプレビューの計算、文言の翻訳・設定)。
+    Windows 版 (src/Edamichi、WPF) と Linux 版 (src/Edamichi.Linux、Avalonia) の両方から使う。WPF などの画面の型は使わないこと
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Edamichi.Core</AssemblyName>
+    <!-- 名前空間は切り出す前と同じ (Edamichi / Edamichi.Git …)。呼び出し側のコードを変えないため -->
+    <RootNamespace>Edamichi</RootNamespace>
+    <Authors>kleusbalut</Authors>
+    <Copyright>Copyright (c) 2026 kleusbalut</Copyright>
+    <SatelliteResourceLanguages>ja;en</SatelliteResourceLanguages>
+    <!-- 既定の文言 (ソースに書いた日本語) の言語。英語の訳は Localization/Strings.en.resx (サテライトアセンブリ en/Edamichi.Core.resources.dll) -->
+    <NeutralLanguage>ja</NeutralLanguage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Issue テンプレート (.github/ISSUE_TEMPLATE の YAML / Markdown の前付け) の読み込み -->
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 画面に依存しないソースは、ファイル自体は src/Edamichi に置いたまま、リンクで取り込む
+         (Windows 版のプロジェクトからは Compile Remove で外してある。二重にコンパイルしないこと) -->
+    <Compile Include="..\Edamichi\Git\**\*.cs" LinkBase="Git" />
+    <Compile Include="..\Edamichi\GitHub\**\*.cs" LinkBase="GitHub" />
+    <Compile Include="..\Edamichi\Graph\GraphBuilder.cs" Link="Graph\GraphBuilder.cs" />
+    <Compile Include="..\Edamichi\Views\IntegrateScenario.cs" Link="Views\IntegrateScenario.cs" />
+    <Compile Include="..\Edamichi\Views\RelativeTime.cs" Link="Views\RelativeTime.cs" />
+    <Compile Include="..\Edamichi\Loc.cs" Link="Loc.cs" />
+    <Compile Include="..\Edamichi\Terms.cs" Link="Terms.cs" />
+    <Compile Include="..\Edamichi\Settings.cs" Link="Settings.cs" />
+    <EmbeddedResource Include="..\Edamichi\Localization\Strings.resx" Link="Localization\Strings.resx" />
+    <EmbeddedResource Include="..\Edamichi\Localization\Strings.en.resx" Link="Localization\Strings.en.resx" />
+  </ItemGroup>
+
+</Project>

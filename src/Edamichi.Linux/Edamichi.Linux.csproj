@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Linux 版 (試験的)。画面は Avalonia で、Git 操作層・グラフのレーン計算・取り込みのプレビューの計算は Edamichi.Core を Windows 版と共有する。
+    画面はコードで組み立てる (XAML は使わない)。使い方は docs/DEVELOPMENT.md の「Linux 版」
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Edamichi.Linux</AssemblyName>
+    <RootNamespace>Edamichi.Linux</RootNamespace>
+    <Product>Edamichi</Product>
+    <Description>マージ・リベースの結果を押す前に確かめられる、軽量な Git クライアント (Linux 版・試験的)</Description>
+    <Authors>kleusbalut</Authors>
+    <Copyright>Copyright (c) 2026 kleusbalut</Copyright>
+    <SatelliteResourceLanguages>ja;en</SatelliteResourceLanguages>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Edamichi.Core\Edamichi.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ウィンドウのアイコン (Windows 版と同じ画像) -->
+    <AvaloniaResource Include="..\Edamichi\Assets\Edamichi.png" Link="Assets\Edamichi.png" />
+  </ItemGroup>
+
+</Project>

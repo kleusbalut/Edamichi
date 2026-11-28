@@ -46,7 +46,8 @@ public sealed class DiffNote
 
     public string Header => IsPending ? L("未送信 (レビューの送信時に送られます)")
         : At is { } t ? Views.RelativeTime.Format(t) : "";
-    public System.Windows.Thickness Indent => new(IsReply ? 18 : 0, 0, 0, 0);
+    /// <summary>左の字下げ (ピクセル。返信は字下げする)。</summary>
+    public double IndentLeft => IsReply ? 18 : 0;
 }
 
 public sealed class DiffHunk

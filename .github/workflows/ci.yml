@@ -1,4 +1,4 @@
-# プッシュとプルリクエストで、ビルドとセルフテスト (git 操作層・GitHub 連携は偽の API) を実行する
+# プッシュとプルリクエストで、ビルドとセルフテスト (git 操作層・GitHub 連携は偽の API) を実行する。Linux 版は Ubuntu でビルドして画面を撮影する
 name: CI
 
 on:
@@ -28,3 +28,51 @@ jobs:
           git config --global user.name "CI"
           git config --global user.email "ci@example.com"
           dotnet run --project tests/Edamichi.SelfTest -c Release
+
+  # Linux 版 (試験的): Ubuntu でビルドし、Xvfb 上で主な画面を撮影する (画像は成果物の linux-screenshots に)
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build (Linux 版)
+        run: dotnet build src/Edamichi.Linux -c Release -nologo
+
+      - name: Xvfb と日本語のフォント
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb fonts-noto-cjk
+
+      - name: Screenshots
+        shell: pwsh
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.com"
+          $repo = Join-Path $env:RUNNER_TEMP 'sample-app'
+          ./tools/make-sample-repo.ps1 -Path $repo | Out-Null
+          $bin = 'src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll'
+          New-Item -ItemType Directory -Force artifacts/linux | Out-Null
+          $failed = @()
+          $shots = [ordered]@{
+            'history'    = @()
+            'changes'    = @('--view', 'changes')
+            'history-en' = @('--lang', 'en')
+            'merge'      = @('--dialog', 'merge:main')
+            'pull'       = @('--dialog', 'pull')
+          }
+          foreach ($name in $shots.Keys) {
+            $out = "artifacts/linux/$name.png"
+            timeout 120 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $bin --screenshot $out @($shots[$name]) $repo
+            if (-not (Test-Path $out)) { $failed += $name }
+          }
+          if ($failed.Count) { Write-Error ("撮影できなかった画面: " + ($failed -join ', ')); exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-screenshots
+          path: artifacts/linux
+          retention-days: 14

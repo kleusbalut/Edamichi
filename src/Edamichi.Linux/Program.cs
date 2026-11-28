@@ -1,0 +1,72 @@
+using System.Text;
+using Avalonia;
+using Avalonia.Media;
+
+namespace Edamichi.Linux;
+
+/// <summary>
+/// Linux 版 (Avalonia) の入口。
+/// 引数: [リポジトリのフォルダ] [--screenshot out.png] [--view history|changes] [--select n] [--dialog merge:ブランチ|rebase:ブランチ|deliver:ブランチ|pull] [--run-dialog] [--lang ja|en] [--terms ja|en]
+/// --screenshot を付けるとテストモード (設定を読み書きしない・本物の gh を呼ばない) で起動し、読み込み後の画面を PNG に保存して終了する。
+/// </summary>
+public static class Program
+{
+    /// <summary>起動時に開くリポジトリ。</summary>
+    public static string? StartupRepo { get; private set; }
+    /// <summary>--screenshot: 画面を保存して終了する (テスト・確認用)。</summary>
+    public static string? ScreenshotPath { get; private set; }
+    /// <summary>--view changes: ローカル変更の画面で開く。</summary>
+    public static string? StartView { get; private set; }
+    /// <summary>--select n: n 番目 (0 始まり) のコミットを選ぶ (省略時は HEAD)。</summary>
+    public static int? SelectIndex { get; private set; }
+    /// <summary>--dialog merge:main など: 取り込みのダイアログを開いた状態にする。</summary>
+    public static string? StartDialog { get; private set; }
+    /// <summary>--run-dialog: --dialog で開いたダイアログを既定の選択のまま実行し、結果の画面を撮る。</summary>
+    public static bool RunDialog { get; private set; }
+
+    public static Settings AppSettings { get; private set; } = new();
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        // 差分の文字コード (Shift-JIS など) の判定に使う
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+        string? lang = null, terms = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            var a = args[i];
+            if (a == "--screenshot" && i + 1 < args.Length) ScreenshotPath = Path.GetFullPath(args[++i]);
+            else if (a == "--view" && i + 1 < args.Length) StartView = args[++i];
+            else if (a == "--select" && i + 1 < args.Length && int.TryParse(args[++i], out var n)) SelectIndex = n;
+            else if (a == "--dialog" && i + 1 < args.Length) StartDialog = args[++i];
+            else if (a == "--run-dialog") RunDialog = true;
+            else if (a == "--lang" && i + 1 < args.Length) lang = args[++i];
+            else if (a == "--terms" && i + 1 < args.Length) terms = args[++i];
+            else if (!a.StartsWith("--")) StartupRepo = Path.GetFullPath(a);
+        }
+
+        AppEnv.TestMode = ScreenshotPath != null || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";
+        AppSettings = AppEnv.TestMode ? new Settings() : Settings.Load();
+        // 画面の言語: テストでは日本語 (Windows 版と同じ)。それ以外は設定、なければ OS の表示言語
+        Loc.Init(lang ?? AppSettings.Language ?? (AppEnv.TestMode ? "ja" : Loc.DetectLanguage()));
+        // 英語の画面では Git 用語も英語 (Windows 版と同じ。カタカナ表記は日本語の画面だけ)
+        Terms.English = Loc.English || (terms != null ? terms != "ja" : AppSettings.GitTermsEnglish);
+
+        if (StartupRepo == null && !AppEnv.TestMode)
+            StartupRepo = AppSettings.RecentRepos.FirstOrDefault(Directory.Exists);
+
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<LinuxApp>()
+            .UsePlatformDetect()
+            .With(new FontManagerOptions
+            {
+                // 日本語を含む文言が多いので、既定の字体は日本語のあるものに (なければ OS の既定)
+                DefaultFamilyName = Palette.UiFontName,
+                FontFallbacks = new[] { new FontFallback { FontFamily = new FontFamily("Noto Sans CJK JP") }, new FontFallback { FontFamily = new FontFamily("DejaVu Sans") } },
+            })
+            .LogToTrace();
+}

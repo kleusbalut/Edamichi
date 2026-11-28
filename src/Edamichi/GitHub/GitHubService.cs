@@ -27,7 +27,7 @@ public sealed class GitHubService
     public static async Task<GitHubService?> DetectAsync(GitRepo repo, IReadOnlyList<string> remoteNames)
     {
         // テスト用: --github-repo owner/name
-        if (App.GitHubRepoOverride is { } ov && ov.Contains('/'))
+        if (AppEnv.GitHubRepoOverride is { } ov && ov.Contains('/'))
         {
             var p = ov.Split('/', 2);
             return new GitHubService(new GitHubRepoRef("github.com", p[0], p[1]), repo.Root);
@@ -47,7 +47,7 @@ public sealed class GitHubService
     public async Task<GitHubClient> GetClientAsync()
     {
         if (_client != null) return _client;
-        if (App.GitHubApiOverride is { } api)
+        if (AppEnv.GitHubApiOverride is { } api)
         {
             TokenSource = L("テスト用サーバー");
             return _client = new GitHubClient(Repo, "test-token", api);

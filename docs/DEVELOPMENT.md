@@ -14,15 +14,23 @@ Edamichi のビルド・テスト・スクリーンショットの作り方・�
 
 ```
 Edamichi.sln              ソリューション (アプリとテスト)
-src/Edamichi/             アプリ本体 (WPF / .NET 8)
-  Git/                    git CLI ラッパー、ログ・ステータス・差分のパース
-  GitHub/                 GitHub API・通知・アカウント
-  Graph/                  コミットグラフのレーン割り当て (GraphBuilder) と描画 (GraphCell)
-  Views/                  RepoView (メイン画面)、DiffView、サイドバー、プレビューの描画
+src/Edamichi/             アプリ本体 (Windows 版。WPF / .NET 8)
+  Git/                    git CLI ラッパー、ログ・ステータス・差分のパース (Edamichi.Core へリンク)
+  GitHub/                 GitHub API・通知・アカウント (Edamichi.Core へリンク)
+  Graph/                  コミットグラフのレーン割り当て (GraphBuilder。Edamichi.Core へリンク) と描画 (GraphCell)
+  Views/                  RepoView (メイン画面)、DiffView、サイドバー、プレビューの描画 (IntegratePreview)。IntegrateScenario と RelativeTime は Edamichi.Core へリンク
   Dialogs/                コードで組み立てる汎用ダイアログ (PromptDialog) など
   Themes/                 Colors.Dark.xaml / Colors.Light.xaml (配色。キーをそろえる) と Controls.xaml (共通スタイル)
   Assets/                 アプリのアイコン
-  Terms.cs                Git 用語の英語/日本語表示と説明 (UI の文言は日本語で書き、T() で用語だけ置換)
+  Localization/           英語の訳 (Strings.en.resx。Edamichi.Core へリンク)
+  Loc.cs / Terms.cs       画面の言語と、Git 用語の英語/日本語表示と説明 (UI の文言は日本語で書き、T() で用語だけ置換。Edamichi.Core へリンク)
+  Settings.cs             設定 (settings.json。Edamichi.Core へリンク)
+  TermsMarkup.cs          XAML 用の {l:T …} / {l:Tip …}
+src/Edamichi.Core/        画面に依存しない部分をまとめたプロジェクト (.NET 8、OS 非依存)。Windows 版と Linux 版の両方から使う。
+                          ソースの大半は src/Edamichi に置いたままリンクで取り込む (Windows 版からは Compile Remove で外してある)
+  Views/IntegrateFrames.cs  取り込みプレビューの図の中身 (PFrame など)
+  AppEnv.cs               テストモードなど、起動のしかたのうち Core から参照するもの (値はアプリが設定する)
+src/Edamichi.Linux/       Linux 版 (試験的。Avalonia / .NET 8)。下の「Linux 版」を参照
 tests/Edamichi.UiTests/   実際に起動して操作する UI テスト (FlaUI)
 tests/Edamichi.SelfTest/  GUI なしで git 操作層・プレビューの計算・GitHub 連携 (偽の API) を検証
 tools/
@@ -57,7 +65,7 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 - `Edamichi-<版>-win-x64.zip` — 軽量版
 - `Edamichi-<版>-win-x64-self-contained.zip` — ランタイム同梱版
 
-版は `src/Edamichi/Edamichi.csproj` の `Version`、またはタグから決まります。
+版は、リポジトリのルートの `Directory.Build.props` の `Version` (すべてのプロジェクトで共通。リリースの前にここを上げる)、またはタグから決まります。
 
 ## リポジトリの保護
 
@@ -234,13 +242,67 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 ## 画面の言語 (日本語 / 英語)
 
-画面の文言は日本語で書き、`L("…")` / `L($"…{x}…")` で包みます (`Loc.cs`)。英語の画面では .NET のリソース `src/Edamichi/Localization/Strings.en.resx` (名前 = 日本語の文言、値 = 英語。ビルドでサテライトアセンブリ `en/Edamichi.resources.dll` になる) の訳に置き換え、訳がなければ日本語のまま表示します。
+画面の文言は日本語で書き、`L("…")` / `L($"…{x}…")` で包みます (`src/Edamichi/Loc.cs`。Edamichi.Core へリンク)。英語の画面では .NET のリソース `src/Edamichi/Localization/Strings.en.resx` (名前 = 日本語の文言、値 = 英語。Edamichi.Core にリンクで取り込まれ、ビルドでサテライトアセンブリ `en/Edamichi.Core.resources.dll` になる) の訳に置き換え、訳がなければ日本語のまま表示します。
 
 - 補間文字列は、穴を `{0}` `{1}` … にした形が鍵になります (例: `L($"{n} 件のコミット")` → 鍵 `"{0} 件のコミット"`)。訳でも同じ番号で値を埋めます (語順を変えてよい)
 - XAML は `Text="{l:T '日本語'}"`。同じ日本語でも場所によって訳を変えたいときは `{l:T ブランチ, En='Branches'}` / `Pick("ブランチ", "Branches")`
 - 言語は起動時に決まります (初回は Windows の表示言語が日本語なら日本語、それ以外は英語。設定 → 表示 → 言語で変更し、再起動で反映)
 - 文言を追加・変更したら `Strings.en.resx` にも訳を追加します (Visual Studio の resx エディタなどで編集できます)。セルフテストの「英語の画面 (訳)」が、訳のない文言と `{0}` の食い違いを見つけます
 - 実際の画面で訳がなかった文言は、環境変数 `EDAMICHI_LOC_MISSING` にファイル名を入れて起動すると、終了時に書き出します
+
+## Linux 版 (試験的)
+
+`src/Edamichi.Linux` は、画面を [Avalonia](https://avaloniaui.net/) で作り直した Linux 版です。Git の操作・グラフのレーンの計算・取り込みのプレビューの計算は `Edamichi.Core` を Windows 版と共有していて、Linux 版にあるのは画面だけです (同じ処理を二重に書かない)。Core のソースの大半は `src/Edamichi` に置いたまま、Core のプロジェクトへリンクで取り込んでいます。
+
+### 必要なもの
+
+- .NET 8 SDK (実行だけなら .NET 8 ランタイム)
+- git (2.38 以降だとコンフリクトの予測も使える)
+- 日本語のフォント (Noto Sans CJK JP があればそれを使う。Ubuntu なら `fonts-noto-cjk`)
+
+### ビルドと起動
+
+```bash
+dotnet build src/Edamichi.Linux -c Release
+dotnet run --project src/Edamichi.Linux -c Release -- <リポジトリのフォルダ>   # 省略すると前回開いたリポジトリ
+```
+
+`Edamichi.sln` にも入っているので、Windows で `dotnet build Edamichi.sln` してもビルドされます (Avalonia は Windows でもビルドできる)。
+
+### 画面の確認 (スクリーンショット)
+
+Windows 版と同じく `--screenshot` で、読み込み後の画面を PNG に保存して終了します (テストモード。設定を読み書きしない)。画面のない環境では Xvfb を使います。
+
+```bash
+B=src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll
+xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png <repo>                       # 履歴
+xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --view changes <repo>        # ローカル変更
+xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --select 3 <repo>            # 4 番目のコミットを選んで
+xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --dialog merge:main <repo>   # マージ (rebase:<branch> / deliver:<branch> / pull も可)
+xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --dialog merge:main --run-dialog <repo>  # 既定の選択のまま実行して結果を撮る
+xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --lang en <repo>             # 英語の画面で
+```
+
+### できること
+
+| 画面 | 内容 | Windows 版で対応するもの |
+|---|---|---|
+| 履歴 | すべてのブランチのコミットをグラフ (レーン・色・マージの線) 付きで一覧。ブランチ / タグのバッジ、作者・日時・SHA | RepoView の CommitList と GraphCell |
+| コミットの詳細 | 件名・本文・SHA・作者・日時・親、変更されたファイル、ファイルごとの差分 | RepoView の詳細と DiffView (統合表示) |
+| サイドバー | ローカル変更 (件数)・すべてのコミット、ブランチ (↑↓ 件数)・リモート・タグ。選ぶとそのコミットへ、ダブルクリックで切り替え (リモートブランチは追跡ブランチを作る)。右クリックでマージ / リベース | RepoView のサイドバー |
+| ローカル変更 | 未ステージ / ステージ済みの一覧と差分、ダブルクリックでステージ / 解除、すべてステージ / すべて戻す、コミット | RepoView のローカル変更 |
+| ブランチを取り込む | 目的 (相手の最新を取り込む / いまのブランチを相手に入れる) とやり方 (マージ / リベース・マージの方法) を選ぶと、結果の履歴図・要点・コンフリクトの予測を表示して実行 | RepoView.Integrate と IntegratePreview |
+| プル | 上流の最新を取り込む結果の図を見てから、マージ / リベースでプル | RepoView.Pull |
+| そのほか | フェッチ、プッシュ (上流がなければ設定)、マージ / リベースの途中のバナー (続行・中止)、フォルダのドラッグ＆ドロップで開く | ツールバー・バナー |
+
+### 制限 (Windows 版との違い)
+
+- プレビューはアニメーションせず、結果の図 (最後のステップ) だけを表示する
+- コンフリクトの解決の画面がない (バナーに件数を出すので、エディタで解決してステージし、「マージをコミット」/「続行」で完了する)
+- タブ・タブのグループ、クイック起動、GitHub 連携 (プルリクエスト / Issue / 通知・アカウント)、ファイルブラウザ、スタッシュ・ワークツリー・取り消し (リセット / リバート)・分岐の解決・チェリーピック・ブランチやタグの作成 / 削除、ハンク・行単位のステージ、左右の差分、ライトテーマ、設定画面はない
+- 設定画面がないので、保存するのは「最近使ったリポジトリ」だけ (画面の言語 `Language` と Git 用語の表示 `GitTermsEnglish` は、settings.json を書き換えれば反映される)
+- Linux 版だけの文言のうち、いくつか (コンフリクトの案内など) は英語の訳がない (英語の画面でも日本語のまま)
+- 設定は `~/.config/Edamichi/settings.json` (Windows 版と同じ形式)。配布用のパッケージはまだない
 
 ## 環境変数
 

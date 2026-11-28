@@ -8,7 +8,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Edamichi</AssemblyName>
     <RootNamespace>Edamichi</RootNamespace>
-    <Version>0.2.1</Version>
     <Product>Edamichi</Product>
     <Description>マージ・リベースの結果を押す前に確かめられる、軽量な Git クライアント (Windows)</Description>
     <Authors>kleusbalut</Authors>
@@ -17,7 +16,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <ApplicationIcon>Assets\Edamichi.ico</ApplicationIcon>
     <SatelliteResourceLanguages>ja;en</SatelliteResourceLanguages>
-    <!-- 既定の文言 (ソースに書いた日本語) の言語。英語の訳は Localization/Strings.en.resx (サテライトアセンブリ en/Edamichi.resources.dll) -->
+    <!-- 既定の文言 (ソースに書いた日本語) の言語。英語の訳は Localization/Strings.en.resx (Edamichi.Core へリンク。サテライトアセンブリ en/Edamichi.Core.resources.dll) -->
     <NeutralLanguage>ja</NeutralLanguage>
     <TieredPGO>true</TieredPGO>
     <TieredCompilationQuickStartForLoops>true</TieredCompilationQuickStartForLoops>
@@ -29,9 +28,27 @@
   <ItemGroup>
     <!-- Issue / PR の本文を GitHub と同じ見た目で表示するため (Windows 11 標準の Edge WebView2 を利用) -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
-    <!-- Issue テンプレート (.github/ISSUE_TEMPLATE の YAML / Markdown の前付け) の読み込み -->
+    <!-- ファイルのプレビュー (Markdown を GitHub に近い見た目の HTML に変換) -->
     <PackageReference Include="Markdig" Version="0.37.0" />
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 画面に依存しない部分 (Git 操作層・GitHub 連携・グラフのレーン計算・プレビューの計算・文言の翻訳)。Linux 版と共通 -->
+    <ProjectReference Include="..\Edamichi.Core\Edamichi.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 画面に依存しないソースは Edamichi.Core がリンクで取り込むので、こちらではコンパイルしない
+         (ファイル自体はこのフォルダに置いたままにする) -->
+    <Compile Remove="Git\**\*.cs" />
+    <Compile Remove="GitHub\**\*.cs" />
+    <Compile Remove="Graph\GraphBuilder.cs" />
+    <Compile Remove="Views\IntegrateScenario.cs" />
+    <Compile Remove="Views\RelativeTime.cs" />
+    <Compile Remove="Loc.cs" />
+    <Compile Remove="Terms.cs" />
+    <Compile Remove="Settings.cs" />
+    <EmbeddedResource Remove="Localization\*.resx" />
   </ItemGroup>
 
   <ItemGroup>

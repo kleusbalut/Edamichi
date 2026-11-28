@@ -361,20 +361,8 @@ public partial class RepoView : UserControl
     private async Task RefreshStatusCoreAsync()
     {
         var status = await Repo.GetStatusAsync();
-        var unstaged = status.Where(e => e.HasUnstaged).Select(e => new FileItem
-        {
-            Path = e.Path,
-            Status = e.IsUntracked ? '?' : e.IsConflict ? 'U' : e.Work,
-            ConflictCode = e.IsConflict ? $"{e.Index}{e.Work}" : null,
-            Staged = false,
-        }).ToList();
-        var staged = status.Where(e => e.HasStaged).Select(e => new FileItem
-        {
-            Path = e.Path,
-            OrigPath = e.OrigPath,
-            Status = e.Index,
-            Staged = true,
-        }).ToList();
+        var unstaged = status.Where(e => e.HasUnstaged).Select(e => FileItem.FromStatus(e, staged: false)).ToList();
+        var staged = status.Where(e => e.HasStaged).Select(e => FileItem.FromStatus(e, staged: true)).ToList();
         unstaged = FileTree.Sort(unstaged);
         staged = FileTree.Sort(staged);
 

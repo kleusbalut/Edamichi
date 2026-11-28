@@ -32,15 +32,6 @@ public sealed class TabGroup
     }
 }
 
-/// <summary>設定に保存するタブのグループ。</summary>
-public sealed class TabGroupSetting
-{
-    public string Name { get; set; } = "";
-    public string Color { get; set; } = "blue";
-    public bool Collapsed { get; set; }
-    public List<string> Paths { get; set; } = new();
-}
-
 public sealed partial class RepoTab
 {
     private TabGroup? _group;

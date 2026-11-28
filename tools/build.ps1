@@ -2,7 +2,7 @@
 param(
     [switch]$SelfContained,  # ランタイム同梱版を作る (サイズは大きくなる)
     [string]$Out = 'dist',   # 出力先 (起動中の dist\Edamichi.exe は上書きできないので、そのときは別名に)
-    [string]$Version         # 版 (例: 0.2.0。省略時は src\Edamichi\Edamichi.csproj の Version)
+    [string]$Version         # 版 (例: 0.2.0。省略時はリポジトリのルートの Directory.Build.props の Version)
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent  # リポジトリのルート (このスクリプトは tools\ にある)

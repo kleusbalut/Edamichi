@@ -1292,6 +1292,8 @@ Console.WriteLine("\n英語の画面 (訳)");
     if (root == null && File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "Edamichi.sln"))) root = Directory.GetCurrentDirectory();
     root ??= "";
     var srcDir = Path.Combine(root, "src", "Edamichi");
+    // 画面に依存しない部分 (Edamichi.Core) と Linux 版 (Edamichi.Linux) の文言も、同じ訳 (Strings.en.resx) を使うので一緒に調べる
+    var srcDirs = new[] { srcDir, Path.Combine(root, "src", "Edamichi.Core"), Path.Combine(root, "src", "Edamichi.Linux") }.Where(Directory.Exists).ToArray();
     if (Directory.Exists(srcDir))
     {
         var plain = new System.Text.RegularExpressions.Regex(@"\bL\(""((?:[^""\\]|\\.)*)""\)");
@@ -1299,7 +1301,7 @@ Console.WriteLine("\n英語の画面 (訳)");
         var xamlT = new System.Text.RegularExpressions.Regex(@"\{l:T '([^']*)'\}");
         var missing = new List<string>();
         int checkedCount = 0;
-        IEnumerable<string> Files(string pattern) => Directory.EnumerateFiles(srcDir, pattern, SearchOption.AllDirectories)
+        IEnumerable<string> Files(string pattern) => srcDirs.SelectMany(d => Directory.EnumerateFiles(d, pattern, SearchOption.AllDirectories))
             .Where(f => !f.Contains("\\obj\\") && !f.Contains("\\bin\\"));
         void Need(string file, string key)
         {

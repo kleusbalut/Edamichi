@@ -1,0 +1,64 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+
+namespace Edamichi.Linux;
+
+/// <summary>アプリ全体: Fluent テーマ (ダーク) を Windows 版の配色に寄せ、メインウィンドウを開く。</summary>
+public sealed class LinuxApp : Application
+{
+    public override void Initialize()
+    {
+        RequestedThemeVariant = ThemeVariant.Dark;
+        Styles.Add(new FluentTheme());
+        // Fluent の強調色・背景を Windows 版の色に
+        Resources["SystemAccentColor"] = Palette.CAccent;
+        Resources["SystemAccentColorLight1"] = Color.Parse("#5A93EE");
+        Resources["SystemAccentColorDark1"] = Color.Parse("#2F6AD0");
+        Resources["SystemRegionColor"] = Palette.CBg0;
+
+        // 一覧の行: 余白なし (行の中身で決める)・選択中は Windows 版と同じ色
+        Styles.Add(new Style(x => x.OfType<ListBoxItem>())
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.PaddingProperty, new Thickness(0)),
+                new Setter(Layoutable.MinHeightProperty, 0d),
+            },
+        });
+        Styles.Add(new Style(x => x.OfType<ListBoxItem>().Class(":pointerover").Template().OfType<ContentPresenter>())
+        {
+            Setters = { new Setter(ContentPresenter.BackgroundProperty, Palette.Hover) },
+        });
+        Styles.Add(new Style(x => x.OfType<ListBoxItem>().Class(":selected").Template().OfType<ContentPresenter>())
+        {
+            Setters = { new Setter(ContentPresenter.BackgroundProperty, Palette.Select) },
+        });
+        // ツールバーのボタン: 使えないときは枠を出さずに薄く
+        Styles.Add(new Style(x => x.OfType<Button>().Class("tool").Class(":disabled").Template().OfType<ContentPresenter>())
+        {
+            Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent) },
+        });
+        Styles.Add(new Style(x => x.OfType<Button>().Class("tool").Class(":disabled"))
+        {
+            Setters = { new Setter(Visual.OpacityProperty, 0.4) },
+        });
+        Styles.Add(new Style(x => x.OfType<ListBox>())
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent) },
+        });
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.MainWindow = new MainWindow();
+        base.OnFrameworkInitializationCompleted();
+    }
+}

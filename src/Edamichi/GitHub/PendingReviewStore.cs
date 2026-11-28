@@ -23,7 +23,7 @@ public sealed class PendingReviewStore
     public static PendingReviewStore Shared => _shared ??= new PendingReviewStore(DefaultPath);
     private static PendingReviewStore? _shared;
 
-    public static string DefaultPath => App.TestMode
+    public static string DefaultPath => AppEnv.TestMode
         ? Path.Combine(Path.GetTempPath(), "Edamichi-test", "pending-reviews.json")
         : Path.Combine(Settings.Dir, "pending-reviews.json");
 
