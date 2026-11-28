@@ -374,6 +374,11 @@
                     <!-- GitHub (origin が GitHub のときだけ表示) -->
                     <RadioButton x:Name="NavPulls" Style="{StaticResource NavItem}" Checked="OnNavChanged" Visibility="Collapsed">
                         <DockPanel>
+                            <!-- オープンなプルリクエストの数 -->
+                            <Border x:Name="PullsBadge" DockPanel.Dock="Right" Background="{StaticResource Accent}" CornerRadius="8"
+                                    Padding="6,0" MinWidth="18" Visibility="Collapsed">
+                                <TextBlock x:Name="PullsCount" FontSize="11" Foreground="White" HorizontalAlignment="Center"/>
+                            </Border>
                             <Path Data="{StaticResource Icon.Merge}" Stroke="{StaticResource Text}" StrokeThickness="1.3" Width="13" Height="13"
                                   Stretch="Uniform" Margin="1,0,9,0" VerticalAlignment="Center"/>
                             <TextBlock Text="{l:T プルリクエスト, En='Pull requests'}" VerticalAlignment="Center" ToolTip="{l:Tip プルリクエスト, Extra='GitHub のプルリクエスト (Ctrl+3)'}"/>
@@ -381,6 +386,11 @@
                     </RadioButton>
                     <RadioButton x:Name="NavIssues" Style="{StaticResource NavItem}" Checked="OnNavChanged" Visibility="Collapsed">
                         <DockPanel>
+                            <!-- オープンな Issue の数 -->
+                            <Border x:Name="IssuesBadge" DockPanel.Dock="Right" Background="{StaticResource Accent}" CornerRadius="8"
+                                    Padding="6,0" MinWidth="18" Visibility="Collapsed">
+                                <TextBlock x:Name="IssuesCount" FontSize="11" Foreground="White" HorizontalAlignment="Center"/>
+                            </Border>
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="13" Margin="0,0,8,0"/>
                             <TextBlock Text="{l:T Issue, En='Issues'}" VerticalAlignment="Center" ToolTip="{l:Tip Issue, Extra='GitHub の Issue (Ctrl+4)'}"/>
                         </DockPanel>
@@ -428,11 +438,23 @@
                         </RadioButton>
                         <RadioButton Style="{StaticResource RailRadio}" IsChecked="{Binding IsChecked, ElementName=NavPulls}"
                                      Visibility="{Binding Visibility, ElementName=NavPulls}" ToolTip="{l:Tip プルリクエスト, Extra='Ctrl+3'}">
-                            <Path Data="{StaticResource Icon.Merge}" Stroke="{StaticResource Text}" StrokeThickness="1.3" Width="14" Height="14" Stretch="Uniform"/>
+                            <Grid>
+                                <Path Data="{StaticResource Icon.Merge}" Stroke="{StaticResource Text}" StrokeThickness="1.3" Width="14" Height="14" Stretch="Uniform"/>
+                                <Border x:Name="RailPullsBadge" Background="{StaticResource Accent}" CornerRadius="6" MinWidth="13" Height="13" Padding="3,0"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-11,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="RailPullsCount" FontSize="9" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </Grid>
                         </RadioButton>
                         <RadioButton Style="{StaticResource RailRadio}" IsChecked="{Binding IsChecked, ElementName=NavIssues}"
                                      Visibility="{Binding Visibility, ElementName=NavIssues}" ToolTip="{l:Tip Issue, Extra='Ctrl+4'}">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="14"/>
+                            <Grid>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="14" HorizontalAlignment="Center"/>
+                                <Border x:Name="RailIssuesBadge" Background="{StaticResource Accent}" CornerRadius="6" MinWidth="13" Height="13" Padding="3,0"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-11,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="RailIssuesCount" FontSize="9" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </Grid>
                         </RadioButton>
                         <RadioButton Style="{StaticResource RailRadio}" IsChecked="{Binding IsChecked, ElementName=NavFiles}"
                                      ToolTip="{l:T 'ファイル — リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)'}">
