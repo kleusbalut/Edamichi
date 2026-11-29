@@ -77,10 +77,10 @@ public sealed class GitIgnoreEditor : Window
         // ---- 下: 状態 + 適用 / 閉じる
         var footer = new Border { Background = Res("Bg2"), BorderBrush = Res("BorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(14, 10, 14, 10) };
         var footerRow = new DockPanel();
-        _close = new Button { Content = L("閉じる"), MinWidth = 88, Margin = new Thickness(8, 0, 0, 0), Style = Style("FlatButton"), IsCancel = true };
+        _close = new Button { Content = L("閉じる"), MinWidth = 88, Margin = new Thickness(8, 0, 0, 0), Style = AppStyle("FlatButton"), IsCancel = true };
         AutomationProperties.SetAutomationId(_close, "CloseButton");
         _close.Click += (_, _) => Close();
-        _apply = new Button { Content = L("適用"), MinWidth = 88, Style = Style("AccentButton"), IsEnabled = false, ToolTip = L("変更を .gitignore に書き込みます (Ctrl+S)") };
+        _apply = new Button { Content = L("適用"), MinWidth = 88, Style = AppStyle("AccentButton"), IsEnabled = false, ToolTip = L("変更を .gitignore に書き込みます (Ctrl+S)") };
         AutomationProperties.SetAutomationId(_apply, "ApplyButton");
         _apply.Click += async (_, _) => await ApplyAsync();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _apply, _close } };
@@ -100,7 +100,7 @@ public sealed class GitIgnoreEditor : Window
         // ---- 上: どのファイルか
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         top.Children.Add(Dim(L("ファイル"), new Thickness(0, 0, 8, 0)));
-        var newFile = new Button { Content = L("新しい .gitignore…"), Style = Style("FlatButton"), Margin = new Thickness(8, 0, 0, 0), ToolTip = L("サブフォルダに .gitignore を作ります (そのフォルダの中だけに効きます)") };
+        var newFile = new Button { Content = L("新しい .gitignore…"), Style = AppStyle("FlatButton"), Margin = new Thickness(8, 0, 0, 0), ToolTip = L("サブフォルダに .gitignore を作ります (そのフォルダの中だけに効きます)") };
         newFile.Click += async (_, _) => await NewFileAsync();
         DockPanel.SetDock(newFile, Dock.Right);
         top.Children.Add(newFile);
@@ -127,7 +127,7 @@ public sealed class GitIgnoreEditor : Window
         SideButton(side, L("見出しを追加…"), "HeadingButton", async () => await AddHeadingAsync());
         side.Children.Add(new Border { Height = 8 });
         SideButton(side, L("テンプレート ▾"), "TemplateButton", () => { TemplateMenu().IsOpen = true; return Task.CompletedTask; });
-        _rawToggle = new Button { Content = L("テキストで編集"), Style = Style("FlatButton"), HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), ToolTip = L("ファイルの中身をそのままテキストで編集します (もう一度押すと一覧に戻ります)") };
+        _rawToggle = new Button { Content = L("テキストで編集"), Style = AppStyle("FlatButton"), HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), ToolTip = L("ファイルの中身をそのままテキストで編集します (もう一度押すと一覧に戻ります)") };
         AutomationProperties.SetAutomationId(_rawToggle, "RawToggle");
         _rawToggle.Click += (_, _) => SetRawMode(!_rawMode);
         side.Children.Add(_rawToggle);
@@ -401,7 +401,7 @@ public sealed class GitIgnoreEditor : Window
 
     private void SideButton(Panel side, string text, string id, Func<Task> run, bool needsSelection = false)
     {
-        var b = new Button { Content = text, Style = Style("FlatButton"), HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Tag = needsSelection };
+        var b = new Button { Content = text, Style = AppStyle("FlatButton"), HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Tag = needsSelection };
         AutomationProperties.SetAutomationId(b, id);
         b.Click += async (_, _) => await run();
         _listButtons.Add(b);
@@ -694,7 +694,7 @@ public sealed class GitIgnoreEditor : Window
         DockPanel.SetDock(_matchHeader, Dock.Top);
         panel.Children.Add(_matchHeader);
 
-        var stop = new Button { Content = L("追跡をやめる…"), Style = Style("LinkButton"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var stop = new Button { Content = L("追跡をやめる…"), Style = AppStyle("LinkButton"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(stop, "StopTrackingButton");
         stop.Click += async (_, _) => await StopTrackingSelectedAsync();
         DockPanel.SetDock(stop, Dock.Right);
@@ -882,7 +882,7 @@ public sealed class GitIgnoreEditor : Window
         var choice = UnsavedChoice.Cancel;
         if (d.OkButton.Parent is StackPanel sp)
         {
-            var discard = new Button { Content = discardText, MinWidth = 88, Margin = new Thickness(8, 0, 0, 0), Style = Style("FlatButton") };
+            var discard = new Button { Content = discardText, MinWidth = 88, Margin = new Thickness(8, 0, 0, 0), Style = AppStyle("FlatButton") };
             AutomationProperties.SetAutomationId(discard, "DiscardButton");
             discard.Click += (_, _) => { choice = UnsavedChoice.Discard; d.DialogResult = true; };
             sp.Children.Insert(1, discard);
@@ -927,7 +927,7 @@ public sealed class GitIgnoreEditor : Window
     }
 
     private static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
-    private static Style Style(string key) => (Style)Application.Current.FindResource(key);
+    private static Style AppStyle(string key) => (Style)Application.Current.FindResource(key);
 
     private static TextBlock Dim(string text, Thickness margin) =>
         new() { Text = text, Foreground = Res("TextDim"), VerticalAlignment = VerticalAlignment.Center, Margin = margin };
