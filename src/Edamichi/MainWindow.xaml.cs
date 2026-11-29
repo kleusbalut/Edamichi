@@ -443,10 +443,17 @@ public partial class MainWindow : Window
 
     // ---- タイトルバー (タブバー) の空き領域: ダブルクリックで最大化 / 元に戻す、ドラッグで移動
     private bool _restoreOnDrag;
+    /// <summary>空き領域を最後にクリックした時刻 (この領域で受け取ったクリックだけ)。</summary>
+    private DateTime _lastTabBarClick = DateTime.MinValue;
 
     private void OnTabBarEmptyMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount == 2)
+        // 通知やメニューなどのポップアップを開いているとき、最初のクリックはポップアップを閉じるのに使われてここには届かないが、
+        // WPF はそれも数えて次のクリックを ClickCount 2 にする。直前のクリックもここで受け取っていたときだけダブルクリックとみなす
+        var now = DateTime.UtcNow;
+        bool isDouble = e.ClickCount == 2 && now - _lastTabBarClick <= NativeMethods.DoubleClickTime;
+        _lastTabBarClick = isDouble ? DateTime.MinValue : now;
+        if (isDouble)
         {
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
             e.Handled = true;

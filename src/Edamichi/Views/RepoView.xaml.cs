@@ -579,8 +579,9 @@ public partial class RepoView : UserControl
         stashes.Count = _refs.Stashes.Count;
         roots.Add(stashes);
 
-        // ワークツリー
-        roots.Add(BuildWorktreeSection(Match));
+        // ワークツリー (ほかのワークツリーがあるときだけ)
+        if (BuildWorktreeSection(Match) is { } worktrees) roots.Add(worktrees);
+        RailWorktrees.Visibility = _refs.Worktrees.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (var r in roots) ApplyExpansion(r, filtering);
         SideTree.ItemsSource = roots;
@@ -843,6 +844,12 @@ public partial class RepoView : UserControl
                 {
                     AddWorktreeMenu(menu, n);
                     break;
+                }
+                if (n.Kind == NodeKind.Section && n.Key == "branches" && n.Name.Length > 0)
+                {
+                    // ワークツリーがメインだけのときは「ワークツリー」の見出しを出さないので、追加はここから
+                    Add(menu, L("ワークツリーを追加…"), () => AddWorktreeAsync(null, null));
+                    menu.Items.Add(new Separator());
                 }
                 if (n.Kind == NodeKind.Section && n.Key == "remotes")
                 {

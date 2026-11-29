@@ -154,9 +154,30 @@ await Test("タイトルバー: 空き領域のダブルクリックで新しい
     var r = tabs[^1].BoundingRectangle;
     // 最後のタブの右の空き (「+」ボタンよりさらに右) をダブルクリック
     var p = new System.Drawing.Point(r.Right + 200, r.Top + r.Height / 2);
+    var before = main.Patterns.Window.Pattern.WindowVisualState.Value;
     Mouse.DoubleClick(p);
     await Task.Delay(800);
     if (Tabs(main).Count != 1) throw new Exception($"タブが増えた ({Tabs(main).Count})");
+    // ダブルクリックで最大化 / 元に戻すは効く
+    if (main.Patterns.Window.Pattern.WindowVisualState.Value == before) throw new Exception("ダブルクリックで最大化 / 元に戻すにならない");
+});
+
+await Test("タイトルバー: メニューを開いた状態からのクリックをダブルクリックとみなさない", repoA, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 1);
+    var before = main.Patterns.Window.Pattern.WindowVisualState.Value;
+    // タブのメニューを開く (通知などのポップアップと同じく、外側のクリックで閉じる)
+    tabs[0].RightClick();
+    await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Rename tab…")));
+    var r = tabs[^1].BoundingRectangle;
+    var p = new System.Drawing.Point(r.Right + 200, r.Top + r.Height / 2);
+    // 1 回目でメニューを閉じ、すぐに 2 回目をクリック (ダブルクリックの間隔の内)
+    Mouse.Click(p);
+    await Task.Delay(120);
+    Mouse.Click(p);
+    await Task.Delay(800);
+    var after = main.Patterns.Window.Pattern.WindowVisualState.Value;
+    if (after != before) throw new Exception($"メニューを閉じたクリックと合わせてダブルクリックになった ({before} → {after})");
 });
 
 await Test("ローカル変更: ドラッグ＆ドロップでステージ・ステージ解除", MakeChangesRepo("golf"), async (app, main) =>

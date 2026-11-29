@@ -496,7 +496,7 @@
                     <Button Style="{StaticResource RailButton}" Click="OnRailSection" Tag="stashes" ToolTip="{l:Tip スタッシュ}">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE7B8;" FontSize="14"/>
                     </Button>
-                    <Button Style="{StaticResource RailButton}" Click="OnRailSection" Tag="worktrees" ToolTip="{l:Tip ワークツリー}">
+                    <Button x:Name="RailWorktrees" Style="{StaticResource RailButton}" Click="OnRailSection" Tag="worktrees" ToolTip="{l:Tip ワークツリー}">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="14"/>
                     </Button>
                 </StackPanel>
