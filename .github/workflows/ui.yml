@@ -1,6 +1,6 @@
 # 画面のデグレード確認 (プルリクエストで、画面に関わるファイルを変えたときだけ。手動でも実行できる)
 #   - screenshots: 主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影 (画像は成果物に。エラー・訳の抜けで失敗)
-#     2 つのジョブに分け、それぞれ 4 つ同時に撮る (tools/ci/screenshots.ps1 の -Shard / -Lanes)
+#     4 つのジョブ (日本語 2・英語 2) に分け、それぞれ 4 つ同時に撮る (tools/ci/screenshots.ps1 の -Shard / -Lanes)
 #   - release-notes-preview: まだリリースしていない紹介文 (docs/release-notes) を撮った画像で組み立てて確認 (成果物 release-notes-preview)
 #   - ui-tests: 実際に起動してマウス・キーボードで操作する UI テスト (FlaUI)。失敗したときの画面は成果物に
 # main へのマージでは実行しない (PR で確認済みのため)。マージに必須のチェック (CI の build) はここには含めない
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -50,7 +50,7 @@ jobs:
         run: |
           git config --global user.name "CI"
           git config --global user.email "ci@example.com"
-          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots -Shard ${{ matrix.shard }} -Shards 2 -Lanes 4
+          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots -Shard ${{ matrix.shard }} -Shards 4 -Lanes 4
 
       - uses: actions/upload-artifact@v4
         if: always()

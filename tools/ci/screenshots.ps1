@@ -75,8 +75,19 @@ if ($Only) {
     if ($unknown) { throw "撮る場面にない名前: $($unknown -join ', ')" }
     $shots = $shots | Where-Object { $_.Name -in $want }
 }
-# 分ける (時間のかかる場面が偏らないよう、交互に配る)
-$shots = @($shots | Where-Object { ([array]::IndexOf(@($shots.Name), $_.Name) % $Shards) -eq ($Shard - 1) })
+# 分ける。言語の数で割り切れるときは、1 つのジョブを 1 つの言語にする (サンプルのリポジトリを 1 つの言語分だけ作れば済む)。
+# 同じ言語の中では、時間のかかる場面が偏らないよう交互に配る
+$allLangs = @($shots.Lang | Select-Object -Unique)
+if ($Shards -gt 1 -and $Shards % $allLangs.Count -eq 0) {
+    $per = $Shards / $allLangs.Count
+    $lang = $allLangs[[Math]::Floor(($Shard - 1) / $per)]
+    $k = ($Shard - 1) % $per
+    $mine = @($shots | Where-Object Lang -eq $lang)
+    $shots = @(for ($i = 0; $i -lt $mine.Count; $i++) { if ($i % $per -eq $k) { $mine[$i] } })
+}
+else {
+    $shots = @(for ($i = 0; $i -lt $shots.Count; $i++) { if ($i % $Shards -eq $Shard - 1) { $shots[$i] } })
+}
 $Lanes = [Math]::Max(1, [Math]::Min($Lanes, $shots.Count))
 Write-Host "撮る場面: $($shots.Count) (同時に $Lanes)"
 
