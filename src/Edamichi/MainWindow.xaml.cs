@@ -460,14 +460,39 @@ public partial class MainWindow : Window
             return;
         }
         e.Handled = true;
-        if (WindowState == WindowState.Maximized) { _restoreOnDrag = true; return; }
-        try { DragMove(); } catch (InvalidOperationException) { }
+        // 押しただけでは動かさない (すぐ DragMove するとクリックの数え方がリセットされ、ダブルクリックが効かなくなる)。
+        // 押したまま少し動かしたら移動を始める (OnTabBarEmptyMouseMove)
+        _dragFrom = e.GetPosition(this);
+        if (WindowState == WindowState.Maximized) _restoreOnDrag = true;
+        else _pendingDrag = true;
+        ((UIElement)sender).CaptureMouse();
     }
 
-    /// <summary>最大化中にドラッグしたら元のサイズに戻して、カーソルの位置でつかんだまま移動する。</summary>
+    private bool _pendingDrag;
+    private Point _dragFrom;
+
+    private void OnTabBarEmptyMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _pendingDrag = _restoreOnDrag = false;
+        ((UIElement)sender).ReleaseMouseCapture();
+    }
+
+    /// <summary>
+    /// 押したまま動かしたらウィンドウを移動する。最大化中なら元のサイズに戻して、カーソルの位置でつかんだまま移動する。
+    /// </summary>
     private void OnTabBarEmptyMouseMove(object sender, MouseEventArgs e)
     {
-        if (!_restoreOnDrag || e.LeftButton != MouseButtonState.Pressed) { _restoreOnDrag = false; return; }
+        if (e.LeftButton != MouseButtonState.Pressed) { _pendingDrag = _restoreOnDrag = false; return; }
+        if (!_pendingDrag && !_restoreOnDrag) return;
+        var moved = e.GetPosition(this) - _dragFrom;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        ((UIElement)sender).ReleaseMouseCapture();
+        if (_pendingDrag)
+        {
+            _pendingDrag = false;
+            try { DragMove(); } catch (InvalidOperationException) { }
+            return;
+        }
         _restoreOnDrag = false;
         var pos = e.GetPosition(this);
         double ratio = ActualWidth > 0 ? pos.X / ActualWidth : 0.5;
