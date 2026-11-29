@@ -176,6 +176,37 @@ await Test("ローカル変更: ドラッグ＆ドロップでステージ・ス
     await WaitUntil(() => Count(staged) == 0 && Count(unstaged) == 2, $"ドロップでステージ解除されない (未ステージ {Count(unstaged)} / ステージ済み {Count(staged)})");
 });
 
+await Test(".gitignore のエディタ: 補完で追加し、閉じるときの確認から適用する", MakeChangesRepo("hotel"), async (app, main) =>
+{
+    var dir = Path.Combine(work, "hotel");
+    Directory.CreateDirectory(Path.Combine(dir, "build", "out"));
+    File.WriteAllText(Path.Combine(dir, "build", "out", "app.bin"), "x");
+    (await WaitElement(main, cf.ByName("Edit .gitignore"))).Click();
+    var ed = await WaitWindow(app, "Edit .gitignore — hotel");
+    Click(ed, "NewButton");
+    var d = await WaitWindow(app, "Add pattern");
+    var box = (await WaitElement(d, cf.ByAutomationId("PatternBox"))).AsTextBox();
+    box.Focus();
+    Keyboard.Type("/bu");
+    // 候補 (build/) が出たら Enter で確定 → フォルダなので続けて中身 (out/) → Enter
+    await WaitUntil(() => automation.GetDesktop().FindFirstDescendant(cf.ByAutomationId("CompletionList")) is { } l
+                          && l.FindAllChildren().Length > 0, "補完の候補が出ない");
+    Keyboard.Press(VirtualKeyShort.ENTER);
+    await WaitUntil(() => box.Text == "/build/", $"候補の確定で /build/ にならない (\"{box.Text}\")");
+    Keyboard.Press(VirtualKeyShort.ESCAPE);   // 中身の候補を閉じる
+    Click(d, "OkButton");
+    var list = await WaitElement(ed, cf.ByAutomationId("GitIgnoreList"));
+    await WaitUntil(() => list.FindAllChildren(cf.ByControlType(ControlType.ListItem)).Length == 1, "一覧にパターンが入らない");
+
+    // 適用せずに閉じる → 確認 → 適用して閉じる
+    Click(ed, "CloseButton");
+    var confirm = await WaitWindow(app, "Close");
+    Click(confirm, "OkButton");
+    var gi = Path.Combine(dir, ".gitignore");
+    await WaitUntil(() => File.Exists(gi) && File.ReadAllText(gi).Contains("/build/"), ".gitignore に書き込まれない");
+    await WaitUntil(() => app.GetAllTopLevelWindows(automation).All(w => !SafeName(w).Contains("Edit .gitignore")), "エディタが閉じない");
+});
+
 Console.WriteLine(failures == 0 ? $"\nすべて成功 ({passed} 件)" : $"\n{failures} 件失敗 / {passed} 件成功 (スクリーンショット: {failuresDir})");
 return failures == 0 ? 0 : 1;
 

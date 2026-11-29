@@ -59,6 +59,8 @@ public partial class RepoView : UserControl
         });
         StatusBar.ContextMenu = new ContextMenu();
         StatusBar.ContextMenuOpening += OnStatusBarMenu;
+        FilesPanel.GitIgnoreDoubleClick = TryOpenGitIgnoreOnDoubleClick;
+        FilesPanel.GitIgnoreOpen = p => _ = OpenGitIgnoreEditorAsync(p, null);
 
         ChangesDiff.HunkRequested += OnHunkRequested;
         ChangesDiff.LinesRequested += OnLinesRequested;
@@ -1701,12 +1703,16 @@ public partial class RepoView : UserControl
 
     private async void OnUnstagedDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject) != null) await StageAsync(SelectedUnstaged());
+        if (FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject) is not { } item) return;
+        if (item.DataContext is FileItem f && TryOpenGitIgnoreOnDoubleClick(f.Path)) return;
+        await StageAsync(SelectedUnstaged());
     }
 
     private async void OnStagedDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject) != null) await UnstageAsync(SelectedStaged());
+        if (FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject) is not { } item) return;
+        if (item.DataContext is FileItem f && TryOpenGitIgnoreOnDoubleClick(f.Path)) return;
+        await UnstageAsync(SelectedStaged());
     }
 
     private async void OnUnstagedKeyDown(object sender, KeyEventArgs e)
@@ -1762,6 +1768,8 @@ public partial class RepoView : UserControl
         AddIgnoreMenu(menu, lb);
         menu.Items.Add(new Separator());
         var f0 = files[0];
+        if (files.Count == 1 && IsGitIgnoreFile(f0.Path))
+            Add(menu, L(".gitignore のエディタで開く"), () => OpenGitIgnoreEditorAsync(f0.Path, null));
         Add(menu, L("ファイルを開く"), () => OpenFile(f0.Path), File.Exists(FullPath(f0.Path)));
         if (File.Exists(FullPath(f0.Path))) EditorMenu.Add(menu, Repo.Root, FullPath(f0.Path), ShowEditorError);
         Add(menu, L("エクスプローラーで表示"), () => RevealInExplorer(f0.Path));

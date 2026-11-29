@@ -60,6 +60,19 @@ public static class GitIgnore
         return existing + prefix + string.Join(nl, added) + nl;
     }
 
+    /// <summary>パターンの種類 (エディタのアイコン用)。</summary>
+    public static GitIgnoreKind KindOf(string pattern)
+    {
+        var p = pattern.Trim();
+        if (p.StartsWith('!')) return GitIgnoreKind.Negate;
+        if (p.EndsWith('/')) return GitIgnoreKind.Folder;
+        if (p.Length > 2 && p.StartsWith("*.") && p.IndexOfAny(new[] { '*', '?', '[', '/' }, 2) < 0) return GitIgnoreKind.Extension;
+        // \ で打ち消した記号は文字そのもの
+        var unescaped = System.Text.RegularExpressions.Regex.Replace(p, @"\\.", "");
+        if (unescaped.IndexOfAny(new[] { '*', '?', '[' }) >= 0) return GitIgnoreKind.Wildcard;
+        return GitIgnoreKind.File;
+    }
+
     /// <summary>GitHub がプッシュを拒むファイルの大きさ (100 MiB)。</summary>
     public const long GitHubLimit = 100L * 1024 * 1024;
     /// <summary>GitHub が警告を出すファイルの大きさ (50 MiB)。</summary>

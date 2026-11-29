@@ -81,6 +81,11 @@ public sealed class FileBrowser : UserControl
     private string? _selectedPath;
     private int _loadVersion;
 
+    /// <summary>.gitignore をダブルクリックしたとき (パスを渡す。エディタで開いたら true)。</summary>
+    public Func<string, bool>? GitIgnoreDoubleClick { get; set; }
+    /// <summary>右クリックの「.gitignore のエディタで開く」。</summary>
+    public Action<string>? GitIgnoreOpen { get; set; }
+
     public FileBrowser()
     {
         var grid = new Grid();
@@ -144,6 +149,11 @@ public sealed class FileBrowser : UserControl
         _tree.SelectedItemChanged += async (_, _) => { if (_tree.SelectedItem is FileNode { IsDir: false } f) await ShowFileAsync(f.Path); };
         _tree.ContextMenu = new ContextMenu();
         _tree.ContextMenuOpening += OnTreeMenu;
+        // .gitignore のダブルクリック: 設定によって .gitignore のエディタで開く (作業フォルダを表示しているときだけ)
+        _tree.MouseDoubleClick += (_, e) =>
+        {
+            if (_rev == null && _tree.SelectedItem is FileNode { IsDir: false } f && GitIgnoreDoubleClick?.Invoke(f.Path) == true) e.Handled = true;
+        };
         _tree.PreviewMouseRightButtonDown += (_, e) =>
         {
             if (RepoView.FindAncestorOf<TreeViewItem>(e.OriginalSource as DependencyObject) is { } item) { item.IsSelected = true; item.Focus(); }
@@ -495,6 +505,7 @@ public sealed class FileBrowser : UserControl
         {
             menu.Items.Add(new Separator());
             Item(L("エクスプローラーで表示"), () => RevealInExplorer(n.Path));
+            if (!n.IsDir && n.Name == ".gitignore" && GitIgnoreOpen != null) Item(L(".gitignore のエディタで開く"), () => GitIgnoreOpen(n.Path));
             if (!n.IsDir) Item(L("既定のアプリで開く"), () => OpenWithDefault(n.Path));
             if (!n.IsDir && File.Exists(FullPath(n.Path)))
                 EditorMenu.Add(menu, _repo!.Root, FullPath(n.Path), ex => MessageBox.Show(ex.Message));

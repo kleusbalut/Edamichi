@@ -64,6 +64,8 @@ public sealed class Settings
     public string? Language { get; set; }
     /// <summary>差分を表示する外部のエディタ (ExternalEditors の Id。null = 使わない)。</summary>
     public string? DiffEditor { get; set; }
+    /// <summary>.gitignore をダブルクリックしたとき、Edamichi の .gitignore のエディタで開く (false ならほかのファイルと同じ)。</summary>
+    public bool OpenGitIgnoreInEditor { get; set; } = true;
     /// <summary>ローカル変更のコミット欄を差分の下に置く (false = ファイル一覧の下)。</summary>
     public bool CommitBoxBelowDiff { get; set; } = true;
     /// <summary>"Dark" / "Light"</summary>

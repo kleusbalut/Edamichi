@@ -103,6 +103,9 @@ try {
         # .gitignore に追加 ▸ (build/out のフォルダの行を選んだとき / ファイル 2 つを選んだとき)
         Shoot "$lang-dlg-ignoremenu-folder" ($G + @('--dialog', 'ignoremenu:build/out/', '--path-mode', 'tree', $lfs))
         Shoot "$lang-dlg-ignoremenu-files" ($G + @('--dialog', 'ignoremenu:build/out/app.pak|build/out/data.bin', $lfs))
+        # .gitignore のエディタ (build/out をドロップしたところ) と、適用せずに閉じるときの確認
+        Shoot "$lang-dlg-gitignore" ($G + @('--dialog', 'gitignore', $lfs))
+        Shoot "$lang-dlg-gitignore-unsaved" ($G + @('--dialog', 'gitignore-unsaved', $lfs))
     }
 }
 finally {

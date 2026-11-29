@@ -92,7 +92,10 @@ public partial class RepoView
                 if (!paths.Contains(".gitattributes")) paths.Add(".gitattributes");
                 return new StagePlan(paths, true);
             case 1:
-                if (!await IgnorePatternsAsync(GitIgnore.PatternsFor(Array.Empty<string>(), bigPaths), refresh: false)) return null;
+                var ignored = GitIgnore.PatternsFor(Array.Empty<string>(), bigPaths);
+                if (!await IgnorePatternsAsync(ignored, refresh: false)) return null;
+                ShowNotice(L($".gitignore に {ignored.Count} 件のパターンを追加しました ({Preview(ignored)})"),
+                    new() { (L("編集…"), () => OpenGitIgnoreEditorAsync(null, ignored)) });
                 return new StagePlan(paths.Where(p => !bigPaths.Contains(p)).ToList(), true);
             default:
                 return new StagePlan(paths, false);
@@ -157,7 +160,49 @@ public partial class RepoView
         var exts = rows.OfType<FileItem>().Select(f => GitIgnore.ExtensionPattern(f.Path)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (folders.Count == 0 && exts.Count is > 0 and <= 5)
             AddPatternsItem(sub, L($"同じ拡張子のファイルすべて ({Preview(exts)})"), exts);
+        sub.Items.Add(new Separator());
+        var edit = new MenuItem { Header = L(".gitignore を編集…"), ToolTip = L(".gitignore のエディタを別のウィンドウで開きます") };
+        edit.Click += async (_, _) => await OpenGitIgnoreEditorAsync(null, null);
+        sub.Items.Add(edit);
         menu.Items.Add(sub);
+    }
+
+    // ================================================================== .gitignore のエディタ
+
+    private GitIgnoreEditor? _ignoreEditor;
+
+    private async void OnOpenGitIgnoreEditor(object sender, RoutedEventArgs e) => await OpenGitIgnoreEditorAsync(null, null);
+
+    /// <summary>
+    /// .gitignore のエディタを開く (開いていれば前に出す)。relPath: ルートからのパス (null ならルートの .gitignore)。
+    /// select: 開いたあとに選ぶパターン。
+    /// </summary>
+    public async Task<GitIgnoreEditor> OpenGitIgnoreEditorAsync(string? relPath, IEnumerable<string>? select)
+    {
+        if (_ignoreEditor is { IsLoaded: true } open)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            if (relPath != null || select != null) await open.OpenAsync(relPath, select);
+            return open;
+        }
+        var w = new GitIgnoreEditor(Window.GetWindow(this), Repo, RefreshStatusAsync);
+        _ignoreEditor = w;
+        w.Closed += (_, _) => { if (_ignoreEditor == w) _ignoreEditor = null; };
+        w.Show();
+        await w.OpenAsync(relPath, select);
+        return w;
+    }
+
+    /// <summary>.gitignore のファイルか (ダブルクリックでエディタを開く対象)。</summary>
+    public static bool IsGitIgnoreFile(string path) => System.IO.Path.GetFileName(path.TrimEnd('/')) == ".gitignore";
+
+    /// <summary>設定でダブルクリックをエディタにしていれば、エディタで開いて true。</summary>
+    private bool TryOpenGitIgnoreOnDoubleClick(string relPath)
+    {
+        if (!IsGitIgnoreFile(relPath) || !AppSettings.OpenGitIgnoreInEditor) return false;
+        _ = OpenGitIgnoreEditorAsync(relPath, null);
+        return true;
     }
 
     private static string Preview(List<string> patterns) =>

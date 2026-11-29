@@ -1027,6 +1027,9 @@ public partial class MainWindow : Window
             d.AddText(L("対応しているエディタ (VS Code) が見つかりません。インストールすると選べるようになります。"), dim: true);
         var editorSpacer = d.AddText("");
         editorSpacer.Margin = new Thickness(0, 0, 0, 6);
+        Heading(L(".gitignore"));
+        var ignoreEditor = d.AddCheckBox(L("ダブルクリックで .gitignore のエディタを開く"), _settings.OpenGitIgnoreInEditor,
+            L("ローカル変更・ファイルの一覧で .gitignore をダブルクリックしたとき、Edamichi の .gitignore のエディタ (別のウィンドウ) で開きます。オフにすると、ほかのファイルと同じ動き (ステージの切り替え・既定のアプリ) になります。サイドバーの「.gitignore を編集」からはいつでも開けます。"));
         Heading(L("設定の保存先"));
         var dir = d.AddText(Settings.Dir, dim: true, mono: true);
         Views.CopyMenu.AttachText(dir);
@@ -1050,6 +1053,7 @@ public partial class MainWindow : Window
             _settings.AutoFetchAllTabs = scope() == 0;
             var editorIndex = editorCombo.SelectedIndex;
             _settings.DiffEditor = editorIndex > 0 && editorIndex <= editors.Count ? editors[editorIndex - 1].Id : null;
+            _settings.OpenGitIgnoreInEditor = ignoreEditor.IsChecked == true;
             var below = commitPos() == "diff";
             if (below != _settings.CommitBoxBelowDiff)
             {
@@ -1304,6 +1308,8 @@ public partial class MainWindow : Window
         var content = (FrameworkElement)dlg.Content;
         dlg.Content = null;
         var host = new Border { Background = dlg.Background, Child = content, Width = dlg.Width };
+        // 大きさが決まっているウィンドウ (.gitignore のエディタなど) は、その高さで撮る
+        if (dlg.SizeToContent == SizeToContent.Manual && !double.IsNaN(dlg.Height)) host.Height = dlg.Height;
         TextElement.SetForeground(host, dlg.Foreground);
         TextElement.SetFontFamily(host, dlg.FontFamily);
         TextElement.SetFontSize(host, dlg.FontSize);
@@ -1547,6 +1553,21 @@ public partial class MainWindow : Window
                 {
                     // 変更ファイルの右クリックの「.gitignore に追加 ▸」の中身 (末尾が / ならフォルダの行)
                     SaveElementImage(im, App.ScreenshotPath!);
+                    return;
+                }
+                if ((spec == "gitignore" || spec == "gitignore-unsaved") && v != null)
+                {
+                    // .gitignore のエディタ: build/out フォルダをドロップしたところ (適用前)。-unsaved は閉じるときの確認
+                    var ed = await v.OpenGitIgnoreEditorAsync(null, null);
+                    ed.AddPaths(Array.Empty<string>(), new[] { System.IO.Path.Combine(v.Repo.Root, "build", "out") });
+                    await Task.Delay(2500);   // 一致の数
+                    if (spec == "gitignore-unsaved")
+                    {
+                        ed.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                        ed.Close();
+                        return;
+                    }
+                    SaveDialogImage(ed, App.ScreenshotPath!);
                     return;
                 }
                 if (spec.StartsWith("largefiles:") && v != null)
