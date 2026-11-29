@@ -50,10 +50,13 @@ jobs:
         run: |
           git config --global user.name "CI"
           git config --global user.email "ci@example.com"
-          dotnet build Edamichi.sln -c Release -nologo
+          dotnet build tests/Edamichi.SelfTest -c Release -nologo
+          # 紹介文で使っている画像 (shot:<名前>) だけを撮る
+          $names = @([regex]::Matches((Get-Content '${{ steps.notes.outputs.file }}' -Raw), '\(shot:([A-Za-z0-9_.\-]+?)(?:=(?:\d+|full))?\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
           # 撮影の確認 (訳の抜けなど) で失敗しても、画像ができていればリリースは続ける (PR の UI checks で確認済みのため)。
           # 紹介文で使う画像がなければ、次の release-notes.ps1 で止まる
-          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots
+          if ($names.Count) { ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots -Only $names -Lanes 4 }
+          else { New-Item -ItemType Directory -Force artifacts/screenshots | Out-Null }
           if ($LASTEXITCODE) { Write-Warning "スクリーンショットの確認で問題がありました (Summary を確認)"; $global:LASTEXITCODE = 0 }
           ./tools/release-notes.ps1 -Notes '${{ steps.notes.outputs.file }}' -Shots artifacts/screenshots -Out artifacts/release -Repo '${{ github.repository }}' -Tag '${{ github.ref_name }}'
 

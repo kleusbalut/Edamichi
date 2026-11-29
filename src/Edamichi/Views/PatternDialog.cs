@@ -60,11 +60,18 @@ public static class PatternDialog
         async Task RefreshAsync()
         {
             int v = ++version;
-            var items = await CandidatesAsync(repo, baseDir, box.Text);
+            List<Candidate> items;
+            try { items = await CandidatesAsync(repo, baseDir, box.Text); }
+            catch (Exception ex)
+            {
+                // 候補が出せなくても入力はできる。原因は error.log に残す
+                try { File.AppendAllText(Path.Combine(Settings.Dir, "error.log"), DateTime.Now + " パスの補完: " + ex + "\n"); } catch { }
+                return;
+            }
             if (v != version) return;
             list.Items.Clear();
             foreach (var c in items) list.Items.Add(new ListBoxItem { Content = Row(c), Tag = c });
-            popup.IsOpen = items.Count > 0 && box.IsKeyboardFocused;
+            popup.IsOpen = items.Count > 0 && box.IsKeyboardFocusWithin;
             if (list.Items.Count > 0) list.SelectedIndex = 0;
         }
 
@@ -157,7 +164,13 @@ public static class PatternDialog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new List<Candidate>(); }
         var rels = entries.Select(e => dirPart + e.Name).ToList();
-        var ignored = repo != null ? await repo.CheckIgnoredAsync(baseDir, rels) : new HashSet<string>();
+        // 「無視済み」の印は補助なので、調べられなくても候補は出す
+        var ignored = new HashSet<string>();
+        if (repo != null)
+        {
+            try { ignored = await repo.CheckIgnoredAsync(baseDir, rels); }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
         return entries.Select((e, i) => new Candidate(e.Name, rels[i] + (e.IsDir ? "/" : ""), e.IsDir, ignored.Contains(rels[i]))).ToList();
     }
 

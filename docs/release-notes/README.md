@@ -20,23 +20,25 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。`v0.
 ![.gitignore のエディタ](shot:ja-dlg-gitignore)
 ```
 
-- 名前は `<言語>-<場面>` です。言語は `ja` / `en`、場面は `screenshots.ps1` の `Shoot "$lang-<場面>"` の部分です。
+- 名前は `<言語>-<場面>` です。言語は `ja` / `en`、場面は `screenshots.ps1` の `$scenes` の `Name` です。
   例: `ja-changes`、`en-dlg-largefiles`、`ja-history-light` (ライトテーマ)
-- 紹介したい画面がまだなければ、`screenshots.ps1` に `Shoot` を 1 行足します。特別な状態 (ダイアログやメニューを開いたところ) は `--dialog <名前>` で撮れます (`MainWindow.TakeScreenshotAndExitAsync`)。
-- 画像は毎回リリースのビルドで撮り直すので、画面を変えても紹介文を直す必要はありません。
+- 紹介したい画面がまだなければ、`screenshots.ps1` の `$scenes` に 1 行足します。特別な状態 (ダイアログやメニューを開いたところ) は `--dialog <名前>` で撮れます (`MainWindow.TakeScreenshotAndExitAsync`)。
+- 画像は毎回リリースのビルドで撮り直すので、画面を変えても紹介文を直す必要はありません。リリースでは、紹介文で使っている画像だけを撮ります。
+
+- 本文では**サムネイル** (幅 400 ピクセル。クリックで元の大きさ) で表示します。幅を変えるときは `shot:<名前>=<幅>` (例: `shot:ja-history=800`)、元の大きさのまま出すときは `shot:<名前>=full` と書きます。
 
 `<!-- -->` のコメントは本文に出ません (書き方のメモなどに使えます)。
 
 ## 確認のしかた
 
-- **PR**: UI checks の screenshots ジョブが、まだリリースしていない紹介文 (タグのない `docs/release-notes/v*.md`) を撮った画像で組み立てます。
+- **PR**: UI checks の release-notes-preview ジョブが、まだリリースしていない紹介文 (タグのない `docs/release-notes/v*.md`) を撮った画像で組み立てます。
   - 画像の名前が間違っている (そのスクリーンショットがない) と失敗します。
   - 組み立てた本文と画像は、成果物 `release-notes-preview` にあります。
 - **手元**: スクリーンショットを撮ってから組み立てます。`body.md` を VS Code などのプレビューで開くと、画像付きで見られます。
 
   ```powershell
-  dotnet build Edamichi.sln -c Release
-  .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots
+  dotnet build tests\Edamichi.SelfTest -c Release
+  .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots -Only ja-dlg-gitignore,en-dlg-gitignore
   .\tools\release-notes.ps1 -Notes docs\release-notes\v0.3.0.md -Shots artifacts\screenshots -Out artifacts\release-preview -Preview
   ```
 
@@ -60,4 +62,4 @@ Edit ignored files as a list. Drop files and folders from Local changes to add t
 </details>
 ```
 
-日本語と英語を並べるときは、片方を `<details>` で畳むと読みやすくなります。
+英語は `<details><summary>English</summary> … </details>` で畳んで書きます。紹介文のどこに書いても、Release の本文では**一番上に移します** (畳んだまま)。
