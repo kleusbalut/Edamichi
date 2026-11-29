@@ -189,8 +189,17 @@ await Test(".gitignore のエディタ: 補完で追加し、閉じるときの�
     box.Focus();
     Keyboard.Type("/bu");
     // 候補 (build/) が出たら Enter で確定 → フォルダなので続けて中身 (out/) → Enter
-    await WaitUntil(() => automation.GetDesktop().FindFirstDescendant(cf.ByAutomationId("CompletionList")) is { } l
-                          && l.FindAllChildren().Length > 0, "補完の候補が出ない");
+    // 候補はポップアップ (このアプリの別のウィンドウ) に出る。デスクトップ全体ではなく、このアプリのウィンドウの中だけを探す
+    bool HasCandidates() => automation.GetDesktop().FindAllChildren(cf.ByProcessId(app.ProcessId))
+        .Any(w => w.FindFirstDescendant(cf.ByAutomationId("CompletionList")) is { } l && l.FindAllChildren().Length > 0);
+    try { await WaitUntil(HasCandidates, "補完の候補が出ない", 8000); }
+    catch
+    {
+        // 入力の途中で候補の読み込みが入れ替わったときのため、最後の 1 文字を打ち直してもう一度待つ
+        Keyboard.Press(VirtualKeyShort.BACK);
+        Keyboard.Type("u");
+        await WaitUntil(HasCandidates, $"補完の候補が出ない (入力: \"{box.Text}\")");
+    }
     Keyboard.Press(VirtualKeyShort.ENTER);
     await WaitUntil(() => box.Text == "/build/", $"候補の確定で /build/ にならない (\"{box.Text}\")");
     Click(d, "OkButton");
