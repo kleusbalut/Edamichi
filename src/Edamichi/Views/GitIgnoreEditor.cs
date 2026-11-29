@@ -26,7 +26,9 @@ public sealed class GitIgnoreEditor : Window
     private readonly TextBox _raw = new();
     private readonly Button _apply;
     private readonly Button _close;
-    private readonly ToggleButton _rawToggle;
+    private readonly Button _rawToggle;
+    /// <summary>テキストで編集しているか。</summary>
+    private bool _rawMode;
     private readonly TextBlock _status = new();
     private readonly TextBlock _matchHeader = new();
     private readonly ListBox _matches = new();
@@ -125,10 +127,9 @@ public sealed class GitIgnoreEditor : Window
         SideButton(side, L("見出しを追加…"), "HeadingButton", async () => await AddHeadingAsync());
         side.Children.Add(new Border { Height = 8 });
         SideButton(side, L("テンプレート ▾"), "TemplateButton", () => { TemplateMenu().IsOpen = true; return Task.CompletedTask; });
-        _rawToggle = new ToggleButton { Content = L("テキストで編集"), Style = Style("FlatButton"), HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), ToolTip = L("ファイルの中身をそのままテキストで編集します (もう一度押すと一覧に戻ります)") };
+        _rawToggle = new Button { Content = L("テキストで編集"), Style = Style("FlatButton"), HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), ToolTip = L("ファイルの中身をそのままテキストで編集します (もう一度押すと一覧に戻ります)") };
         AutomationProperties.SetAutomationId(_rawToggle, "RawToggle");
-        _rawToggle.Checked += (_, _) => SetRawMode(true);
-        _rawToggle.Unchecked += (_, _) => SetRawMode(false);
+        _rawToggle.Click += (_, _) => SetRawMode(!_rawMode);
         side.Children.Add(_rawToggle);
         DockPanel.SetDock(side, Dock.Right);
         body.Children.Add(side);
@@ -168,7 +169,7 @@ public sealed class GitIgnoreEditor : Window
         _raw.VerticalContentAlignment = VerticalAlignment.Top;
         _raw.Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(_raw, "GitIgnoreText");
-        _raw.TextChanged += (_, _) => { if (_rawToggle.IsChecked == true) UpdateDirty(); };
+        _raw.TextChanged += (_, _) => { if (_rawMode) UpdateDirty(); };
         center.Children.Add(_raw);
         body.Children.Add(center);
 
@@ -260,7 +261,7 @@ public sealed class GitIgnoreEditor : Window
         catch (IOException ex) { _status.Text = ex.Message; }
         _savedText = text;
         _doc = GitIgnoreDocument.Parse(text);
-        if (_rawToggle.IsChecked == true) _raw.Text = text;
+        if (_rawMode) _raw.Text = text;
         Rebuild();
         UpdateDirty();
         _status.Text = File.Exists(_path) ? "" : L("まだファイルがありません。パターンを追加して「適用」で作ります");
@@ -394,7 +395,7 @@ public sealed class GitIgnoreEditor : Window
 
     private void UpdateButtons()
     {
-        bool any = Selected().Count > 0 && _rawToggle.IsChecked != true;
+        bool any = Selected().Count > 0 && !_rawMode;
         foreach (var b in _listButtons) if (b.Tag is true) b.IsEnabled = any;
     }
 
@@ -415,7 +416,7 @@ public sealed class GitIgnoreEditor : Window
         UpdateDirty();
     }
 
-    private string CurrentText() => _rawToggle.IsChecked == true ? _raw.Text : _doc.Render();
+    private string CurrentText() => _rawMode ? _raw.Text : _doc.Render();
 
     private bool IsDirty => CurrentText() != _savedText;
 
@@ -451,7 +452,7 @@ public sealed class GitIgnoreEditor : Window
 
     private async Task NewRuleAsync()
     {
-        if (_rawToggle.IsChecked == true) return;
+        if (_rawMode) return;
         var p = await PatternDialog.AskAsync(this, _repo, _baseDir, L("パターンを追加"), "");
         if (p == null) return;
         var added = AddPatterns(new[] { p });
@@ -462,7 +463,7 @@ public sealed class GitIgnoreEditor : Window
     private async Task EditSelectedAsync()
     {
         var line = Selected().FirstOrDefault();
-        if (line == null || _rawToggle.IsChecked == true) return;
+        if (line == null || _rawMode) return;
         if (line.Type == GitIgnoreLineType.Comment)
         {
             var d = new PromptDialog(this, L("見出しを編集"), "OK");
@@ -481,7 +482,7 @@ public sealed class GitIgnoreEditor : Window
     private void DeleteSelected()
     {
         var sel = Selected();
-        if (sel.Count == 0 || _rawToggle.IsChecked == true) return;
+        if (sel.Count == 0 || _rawMode) return;
         int first = sel.Select(l => _doc.Lines.IndexOf(l)).Min();
         foreach (var l in sel) _doc.Lines.Remove(l);
         var next = _doc.Lines.Skip(first).FirstOrDefault(l => l.Type != GitIgnoreLineType.Blank)
@@ -493,7 +494,7 @@ public sealed class GitIgnoreEditor : Window
     private void MoveSelected(int dir)
     {
         var sel = Selected().OrderBy(l => _doc.Lines.IndexOf(l) * dir).Reverse().ToList();
-        if (sel.Count == 0 || _rawToggle.IsChecked == true) return;
+        if (sel.Count == 0 || _rawMode) return;
         var visible = _doc.Lines.Where(l => l.Type != GitIgnoreLineType.Blank).ToList();
         foreach (var l in sel)
         {
@@ -518,7 +519,7 @@ public sealed class GitIgnoreEditor : Window
 
     private async Task AddHeadingAsync()
     {
-        if (_rawToggle.IsChecked == true) return;
+        if (_rawMode) return;
         var d = new PromptDialog(this, L("見出しを追加"), L("追加"));
         var tb = d.AddTextBox(L("見出し・説明 (# の行として書きます)"), "", L("例: ビルドの出力"), v => v.Trim().Length == 0 ? L("見出しを入力してください。") : null);
         if (d.ShowDialog() != true) return;
@@ -533,6 +534,8 @@ public sealed class GitIgnoreEditor : Window
 
     private void SetRawMode(bool raw)
     {
+        _rawMode = raw;
+        _rawToggle.Content = raw ? L("一覧で編集") : L("テキストで編集");
         if (raw)
         {
             _raw.Text = _doc.Render();
@@ -604,7 +607,7 @@ public sealed class GitIgnoreEditor : Window
 
     private async Task AddTemplateAsync(string name, string path)
     {
-        if (_rawToggle.IsChecked == true) _rawToggle.IsChecked = false;
+        if (_rawMode) SetRawMode(false);
         string text;
         try { text = await GitignoreTemplates.FetchAsync(path); }
         catch (Exception ex) { MessageDialog.Show(this, L("テンプレート"), ex.Message); return; }
@@ -630,7 +633,7 @@ public sealed class GitIgnoreEditor : Window
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        bool ok = _rawToggle.IsChecked != true &&
+        bool ok = !_rawMode &&
                   (e.Data.GetDataPresent(RepoView.ChangeDragData.Format) || e.Data.GetDataPresent(DataFormats.FileDrop));
         e.Effects = ok ? (e.Data.GetDataPresent(RepoView.ChangeDragData.Format) ? DragDropEffects.Move : DragDropEffects.Link) : DragDropEffects.None;
         e.Handled = true;
@@ -640,7 +643,7 @@ public sealed class GitIgnoreEditor : Window
     private void OnDrop(object sender, DragEventArgs e)
     {
         SetDropHighlight(false);
-        if (_rawToggle.IsChecked == true) return;
+        if (_rawMode) return;
         e.Handled = true;
         if (e.Data.GetData(RepoView.ChangeDragData.Format) is RepoView.ChangeDragData d)
         {
@@ -802,7 +805,7 @@ public sealed class GitIgnoreEditor : Window
             return false;
         }
         _savedText = text;
-        if (_rawToggle.IsChecked == true) _doc = GitIgnoreDocument.Parse(text);
+        if (_rawMode) _doc = GitIgnoreDocument.Parse(text);
         UpdateDirty();
         _status.Text = L($"{Path.GetRelativePath(_repo.Root, _path).Replace('\\', '/')} に書き込みました");
         if (_fileCombo.Items.Count > 0 && !_fileCombo.Items.OfType<ComboBoxItem>().Any(i => i.Tag is FileChoice c && string.Equals(c.FullPath, _path, StringComparison.OrdinalIgnoreCase)))

@@ -5066,4 +5066,7 @@ Remove them from the repository? (The files stay in your working folder; the nex
   <data name=".gitignore を編集 (別のウィンドウ)" xml:space="preserve">
     <value>Edit .gitignore (separate window)</value>
   </data>
+  <data name="一覧で編集" xml:space="preserve">
+    <value>Edit as list</value>
+  </data>
 </root>
