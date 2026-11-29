@@ -4,6 +4,7 @@
 #   ![.gitignore のエディタ](shot:ja-dlg-gitignore)
 # リリースでは、使っている画像だけを Release に添付し (screenshot-<名前>.png)、shot:<名前> をその URL に置き換える。
 # 画像はリリースしたビルドで撮ったものになる (古い画面が残らない)。
+# 本文ではサムネイル (幅 400。クリックで元の大きさ) にする。shot:<名前>=<幅> / shot:<名前>=full で変えられる。
 #
 # 使い方:
 #   リリース (release.yml):  .\tools\release-notes.ps1 -Notes docs\release-notes\v0.3.0.md -Shots artifacts\screenshots -Out artifacts\release -Repo owner/name -Tag v0.3.0
@@ -18,7 +19,9 @@ param(
     [Parameter(Mandatory)] [string]$Out,
     [string]$Repo,
     [string]$Tag,
-    [switch]$Preview
+    [switch]$Preview,
+    # 本文に出す画像の幅 (サムネイル。クリックで元の大きさ)
+    [int]$ThumbWidth = 400
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Preview -and (-not $Repo -or -not $Tag)) { throw '-Repo と -Tag を指定してください (確認だけなら -Preview)' }
@@ -32,9 +35,13 @@ $text = [regex]::Replace($text, '(?s)<!--.*?-->\r?\n?', '')
 
 $missing = [Collections.Generic.List[string]]::new()
 $used = [Collections.Generic.List[string]]::new()
-$body = [regex]::Replace($text, '\(shot:([A-Za-z0-9_.\-]+)\)', {
+# ![説明](shot:<名前>) → サムネイル (幅 -ThumbWidth。クリックで元の大きさ)。
+# 大きさを変えるときは shot:<名前>=<幅> (例 shot:ja-history=800)、元の大きさのままなら shot:<名前>=full
+$body = [regex]::Replace($text, '!\[([^\]]*)\]\(shot:([A-Za-z0-9_.\-]+?)(?:=(\d+|full))?\)', {
     param($m)
-    $name = $m.Groups[1].Value
+    $alt = $m.Groups[1].Value
+    $name = $m.Groups[2].Value
+    $size = $m.Groups[3].Value
     $src = Join-Path $Shots "$name.png"
     if (-not (Test-Path $src)) { $missing.Add($name); return $m.Value }
     $asset = "screenshot-$name.png"
@@ -42,8 +49,11 @@ $body = [regex]::Replace($text, '\(shot:([A-Za-z0-9_.\-]+)\)', {
         $used.Add($name)
         Copy-Item $src (Join-Path $Out $asset)
     }
-    if ($Preview) { return "($asset)" }
-    return "(https://github.com/$Repo/releases/download/$Tag/$asset)"
+    $url = if ($Preview) { $asset } else { "https://github.com/$Repo/releases/download/$Tag/$asset" }
+    if ($size -eq 'full') { return "![$alt]($url)" }
+    $width = if ($size) { [int]$size } else { $ThumbWidth }
+    $altHtml = [Net.WebUtility]::HtmlEncode($alt)
+    return "<a href=""$url""><img src=""$url"" alt=""$altHtml"" width=""$width""></a>"
 })
 
 if ($missing.Count) {
