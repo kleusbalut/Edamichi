@@ -2293,7 +2293,7 @@ public partial class RepoView : UserControl
     /// プルリクエストをマージしたあと: リモートの状態を取り込み (fetch --prune)、手元の後片付けを提案する
     /// (そのブランチにいれば取り込み先に切り替えて最新にする / 手元のブランチを削除する)。
     /// </summary>
-    public async Task AfterPullRequestMergedAsync(GhItem pr, string methodLabel, string? deleteNote)
+    public async Task AfterPullRequestMergedAsync(GhItem pr, string methodLabel, string? deleteNote, bool checkoutBase = false)
     {
         var remote = DefaultRemote();
         await RunOp(L("フェッチ"), () => Repo.ExecAsync("fetch", "--prune", remote));
@@ -2301,6 +2301,17 @@ public partial class RepoView : UserControl
         var head = pr.Head?.Ref;
         var @base = pr.Base?.Ref;
         bool sameRepo = string.Equals(pr.Head?.Repo?.FullName, _github?.Repo.FullName, StringComparison.OrdinalIgnoreCase);
+        // マージのダイアログで「取り込み先をチェックアウト」を選んでいれば、そのまま切り替えて最新にする
+        if (checkoutBase && @base != null)
+        {
+            ShowNotice(L($"✓ {pr.NumberText} を {@base} にマージしました ({methodLabel})") + (deleteNote != null ? L(" ・ ") + deleteNote : ""), new());
+            if (_refs.CurrentBranch == @base)
+            {
+                if (_refs.Current?.Upstream != null) await RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Only));
+            }
+            else await SwitchToMergedBaseAsync(pr, remote);
+            return;
+        }
         var actions = new List<(string Label, Func<Task> Action)>();
         if (sameRepo && head != null && @base != null && _refs.CurrentBranch == head)
             actions.Add((L($"{@base} に切り替えて最新にする"), () => SwitchToMergedBaseAsync(pr, remote)));
@@ -2555,6 +2566,7 @@ public partial class RepoView : UserControl
     {
         if (_github == null) return;
         _ = LoadOpenCountsAsync();
+        _ = LoadVisibilityAsync();
         try
         {
             var prs = await (await _github.GetClientAsync()).ListPullsAsync("open");
@@ -2585,6 +2597,28 @@ public partial class RepoView : UserControl
         SetCountBadge(PullsBadge, PullsCount, RailPullsBadge, RailPullsCount, pulls);
         SetCountBadge(IssuesBadge, IssuesCount, RailIssuesBadge, RailIssuesCount, issues);
     }
+
+    /// <summary>リポジトリ名の後ろに、GitHub での公開状態のアイコン (公開 / 非公開 / 組織内) を出す。</summary>
+    private async Task LoadVisibilityAsync()
+    {
+        if (_github == null) return;
+        GhRepo info;
+        try { info = await (await _github.GetClientAsync()).GetRepoAsync(); }
+        catch (GitHubException) { return; }   // 未ログインなど: 出さない
+        catch (System.Net.Http.HttpRequestException) { return; }
+        var (glyph, text) = info.VisibilityKind switch
+        {
+            "private" => ("", L("非公開 (Private): 招待した人だけが見られます")),
+            "internal" => ("", L("組織内 (Internal): 組織のメンバーだけが見られます")),
+            _ => ("", L("公開 (Public): 誰でも見られます")),
+        };
+        VisibilityIcon.Text = glyph;
+        VisibilityBadge.ToolTip = $"{_github.Repo.FullName}\n{text}";
+        VisibilityBadge.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>テスト用: 公開状態のアイコンの文字。</summary>
+    public string? VisibilityGlyphForTest => VisibilityBadge.Visibility == Visibility.Visible ? VisibilityIcon.Text : null;
 
     private static void SetCountBadge(Border badge, TextBlock text, Border rail, TextBlock railText, int? n)
     {

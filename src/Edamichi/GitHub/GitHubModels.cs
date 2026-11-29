@@ -60,6 +60,10 @@ public sealed class GhRepo
     public bool? AllowRebaseMerge { get; set; }
     /// <summary>マージ後に head ブランチを自動で削除する設定。</summary>
     public bool? DeleteBranchOnMerge { get; set; }
+    /// <summary>公開状態 ("public" / "private" / "internal")。古い GitHub Enterprise では返らないので Private も見る。</summary>
+    public string? Visibility { get; set; }
+    public bool Private { get; set; }
+    public string VisibilityKind => Visibility is { Length: > 0 } v ? v : Private ? "private" : "public";
 }
 
 /// <summary>一覧の 1 ページ分。HasMore = 続きのページがある。Total = 検索の総件数 (一覧の API では -1)。</summary>
@@ -302,10 +306,30 @@ public sealed record GhCheckSummary(List<GhCheck> Checks)
     public int Ok => Checks.Count(c => c.Kind == "ok");
     public int Fail => Checks.Count(c => c.Kind == "fail");
     public int Running => Checks.Count(c => c.Kind == "running");
+    public int Skipped => Checks.Count(c => c.Kind == "skip");
+    /// <summary>終わったチェックの数 (成功・失敗・スキップ)。</summary>
+    public int Done => Checks.Count - Running;
+
+    /// <summary>GitHub の PR のマージ欄と同じ見出し (Some checks haven't completed yet など)。</summary>
+    public string Title => Checks.Count == 0 ? L("チェックなし")
+        : Fail > 0 ? L("一部のチェックが失敗しています")
+        : Running > 0 ? L("まだ完了していないチェックがあります")
+        : L("すべてのチェックに成功しました");
+
+    /// <summary>何件中何件が完了したか (GitHub の「7 / 8」と同じ数え方。スキップも完了に含める)。</summary>
+    public string Progress => L($"{Checks.Count} 件中 {Done} 件完了");
+
+    /// <summary>内訳 (GitHub の「1 failing, 1 in progress, 6 successful checks」と同じ順)。</summary>
+    public string Breakdown => string.Join(L("、"), new[]
+    {
+        Fail > 0 ? L($"失敗 {Fail} 件") : null,
+        Running > 0 ? L($"実行中 {Running} 件") : null,
+        Ok > 0 ? L($"成功 {Ok} 件") : null,
+        Skipped > 0 ? L($"スキップ {Skipped} 件") : null,
+    }.Where(s => s != null));
+
     public string Text => Checks.Count == 0 ? L("チェックなし")
-        : Fail > 0 ? L($"✗ チェック {Fail} 件失敗") + (Running > 0 ? L($" ・ {Running} 件実行中") : "")
-        : Running > 0 ? L($"● チェック実行中 ({Running} / {Checks.Count})")
-        : L($"✓ チェック {Ok} 件成功");
+        : (Fail > 0 ? "✗ " : Running > 0 ? "● " : "✓ ") + Title + L(" ・ ") + Progress;
     public string Key => Checks.Count == 0 ? "none" : Fail > 0 ? "fail" : Running > 0 ? "running" : "ok";
 }
 

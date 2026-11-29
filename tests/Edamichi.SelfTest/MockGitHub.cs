@@ -672,6 +672,7 @@ public sealed class MockGitHub
             {
                 ["full_name"] = $"{Owner}/{Name}", ["default_branch"] = "main", ["html_url"] = $"https://github.com/{Owner}/{Name}",
                 ["allow_merge_commit"] = true, ["allow_squash_merge"] = true, ["allow_rebase_merge"] = false, ["delete_branch_on_merge"] = false,
+                ["private"] = false, ["visibility"] = "public",
             });
             return;
         }

@@ -63,8 +63,7 @@ public sealed class SidebarNode : INotifyPropertyChanged
         get
         {
             if (Kind == NodeKind.Section) return Count > 0 ? Count.ToString() : "";
-            if (Worktree is { } w)
-                return w.IsPrunable ? L("フォルダなし") : w.Branch ?? (w.IsBare ? "bare" : w.Head is { Length: >= 7 } h ? h[..7] : "");
+            if (Worktree != null) return "";   // ワークツリーのブランチは名前のすぐ後ろ (WorktreeDetail。長ければ省略)
             if (Branch == null) return "";
             var s = CheckedOutIn != null ? "⧉ " : "";
             if (Branch.Ahead > 0) s += $"↑{Branch.Ahead} ";
@@ -72,6 +71,11 @@ public sealed class SidebarNode : INotifyPropertyChanged
             return s.Trim();
         }
     }
+
+    /// <summary>ワークツリーの行で、名前の後ろに薄く出すもの (ブランチ。幅が足りなければ省略して、名前を優先する)。</summary>
+    public string WorktreeDetail => Worktree is { } w
+        ? w.IsPrunable ? L("フォルダなし") : w.Branch ?? (w.IsBare ? "bare" : w.Head is { Length: >= 7 } h ? h[..7] : "")
+        : "";
 
     /// <summary>セクション見出しの説明 (Git 用語の補足)。</summary>
     public string? TipText { get; init; }
@@ -83,7 +87,7 @@ public sealed class SidebarNode : INotifyPropertyChanged
         NodeKind.LocalBranch when CheckedOutIn != null =>
             L($"{Branch!.Name}{(Branch.Upstream != null ? " → " + Branch.Upstream : "")}\nワークツリー {CheckedOutIn.Name} でチェックアウト中 ({CheckedOutIn.Path})\nダブルクリックでそのワークツリーを開きます"),
         NodeKind.LocalBranch when Branch?.Upstream != null => $"{Branch.Name} → {Branch.Upstream}",
-        NodeKind.Worktree => Worktree!.Path
+        NodeKind.Worktree => Name + (WorktreeDetail.Length > 0 ? "  (" + WorktreeDetail + ")" : "") + "\n" + Worktree!.Path
             + (Worktree.IsMain ? L("\nメインのワークツリー") : "")
             + (Worktree.IsCurrent ? L("\nいま開いているワークツリー") : L("\nダブルクリックでタブで開きます"))
             + (Worktree.IsLocked ? L("\nロック中 (git worktree lock)") : "")
