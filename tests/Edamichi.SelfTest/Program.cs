@@ -707,14 +707,15 @@ try
                   && set.ContactLinks.Single().Name.StartsWith("使い方の質問"), $"テンプレート: 一覧と config.yml ({set.Source})");
             var bug = set.Templates[0];
             var feat = set.Templates[1];
+            var form = bug.Form ?? throw new InvalidOperationException("バグ報告のテンプレートがフォームとして読めない");
             Check(bug.IsForm && bug.Name == "バグ報告" && bug.Title == "[Bug]: " && bug.Labels.SequenceEqual(new[] { "bug", "triage" }) && bug.Assignees.Single() == "you-dev"
-                  && bug.Form!.Select(f => f.Type).SequenceEqual(new[] { "markdown", "input", "textarea", "dropdown", "textarea", "checkboxes" })
-                  && bug.Form[1].Required && bug.Form[3].Options.Count == 3 && bug.Form[3].Default == 0 && bug.Form[4].Render == "shell"
-                  && bug.Form[5].Checks[0].Required && !bug.Form[5].Checks[1].Required, "テンプレート: Issue フォーム (.yml) の解析");
+                  && form.Select(f => f.Type).SequenceEqual(new[] { "markdown", "input", "textarea", "dropdown", "textarea", "checkboxes" })
+                  && form[1].Required && form[3].Options.Count == 3 && form[3].Default == 0 && form[4].Render == "shell"
+                  && form[5].Checks[0].Required && !form[5].Checks[1].Required, "テンプレート: Issue フォーム (.yml) の解析");
             Check(!feat.IsForm && feat.Title == "[要望] " && feat.Labels.SequenceEqual(new[] { "enhancement" }) && feat.Assignees.Count == 0
                   && feat.Body.StartsWith("## 困っていること"), "テンプレート: Markdown テンプレートの前付けと本文");
             var values = new Dictionary<int, object> { [1] = "1.4.2", [2] = "1. 開く\n2. 押す\n", [3] = "Windows 11", [4] = "", [5] = (IReadOnlyList<bool>)new[] { true, false } };
-            var composed = IssueTemplateParser.ComposeBody(bug.Form, values);
+            var composed = IssueTemplateParser.ComposeBody(form, values);
             Check(composed == "### バージョン\n\n1.4.2\n\n### 再現手順\n\n1. 開く\n2. 押す\n\n### OS\n\nWindows 11\n\n### ログ\n\n_No response_\n\n" +
                               "### 確認事項\n\n- [x] 同じ内容の Issue がないか検索しました\n- [ ] 最新版でも起きることを確認しました\n",
                 "テンプレート: 入力から本文を組み立てる (GitHub と同じ形式)");

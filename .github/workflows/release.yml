@@ -19,9 +19,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
 
@@ -89,7 +89,7 @@ jobs:
           if ($bad) { "- **画像として配信されていない添付**: $($bad -join ', ')" >> $env:GITHUB_STEP_SUMMARY; Write-Warning ($bad -join ', ') }
           else { "- 紹介文のスクリーンショット: すべて表示できる状態" >> $env:GITHUB_STEP_SUMMARY }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.notes.outputs.file != ''
         with:
           name: release-notes
