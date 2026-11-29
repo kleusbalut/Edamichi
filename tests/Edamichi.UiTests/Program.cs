@@ -162,6 +162,25 @@ await Test("タイトルバー: 空き領域のダブルクリックで新しい
     if (main.Patterns.Window.Pattern.WindowVisualState.Value == before) throw new Exception("ダブルクリックで最大化 / 元に戻すにならない");
 });
 
+await Test("タイトルバー: 空き領域をドラッグするとウィンドウが動く", repoA, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 1);
+    if (main.Patterns.Window.Pattern.WindowVisualState.Value == WindowVisualState.Maximized)
+        main.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Normal);
+    await Task.Delay(300);
+    var before = main.BoundingRectangle;
+    var r = tabs[^1].BoundingRectangle;
+    var from = new System.Drawing.Point(r.Right + 200, r.Top + r.Height / 2);
+    Mouse.MoveTo(from);
+    Mouse.Down(MouseButton.Left);
+    for (int i = 1; i <= 10; i++) { Mouse.MoveTo(new System.Drawing.Point(from.X + 8 * i, from.Y + 5 * i)); await Task.Delay(30); }
+    Mouse.Up(MouseButton.Left);
+    await Task.Delay(500);
+    var after = main.BoundingRectangle;
+    if (Math.Abs(after.Left - before.Left) < 40 || Math.Abs(after.Top - before.Top) < 20)
+        throw new Exception($"ウィンドウが動かない ({before.Left},{before.Top} → {after.Left},{after.Top})");
+});
+
 await Test("タイトルバー: メニューを開いた状態からのクリックをダブルクリックとみなさない", repoA, async (app, main) =>
 {
     var tabs = await WaitTabs(main, 1);
