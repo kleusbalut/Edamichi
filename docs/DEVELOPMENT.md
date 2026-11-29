@@ -67,6 +67,8 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 
 版は、リポジトリのルートの `Directory.Build.props` の `Version` (すべてのプロジェクトで共通。リリースの前にここを上げる)、またはタグから決まります。
 
+紹介文 `docs/release-notes/<タグ>.md` があれば、Release の本文の先頭に入ります。紹介文の画像はスクリーンショットの名前 (`![…](shot:ja-dlg-gitignore)`) で書くと、リリースのビルドで撮った画像が添付されて表示されます。書き方と確認のしかたは [docs/release-notes/README.md](release-notes/README.md) にあります。
+
 ## リポジトリの保護
 
 リポジトリを公開 (public) にしたら、一度だけ次を実行します (GitHub の無料プランでは、非公開のリポジトリには設定できません)。

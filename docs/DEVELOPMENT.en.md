@@ -69,6 +69,8 @@ Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.
 
 The version comes from `Version` in `Directory.Build.props` at the repository root (shared by all projects; bump it before a release) or from the tag.
 
+If `docs/release-notes/<tag>.md` exists, it goes at the top of the release notes. Write images in it by screenshot name (`![…](shot:en-dlg-gitignore)`), and the release attaches and shows screenshots taken from the release build. See [docs/release-notes/README.md](release-notes/README.md) (Japanese) for how to write and preview them.
+
 ## Repository protection
 
 After making the repository public, run this once (GitHub's free plan cannot apply it to private repositories).
