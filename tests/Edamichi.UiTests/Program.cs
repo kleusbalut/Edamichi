@@ -193,7 +193,6 @@ await Test(".gitignore のエディタ: 補完で追加し、閉じるときの�
                           && l.FindAllChildren().Length > 0, "補完の候補が出ない");
     Keyboard.Press(VirtualKeyShort.ENTER);
     await WaitUntil(() => box.Text == "/build/", $"候補の確定で /build/ にならない (\"{box.Text}\")");
-    Keyboard.Press(VirtualKeyShort.ESCAPE);   // 中身の候補を閉じる
     Click(d, "OkButton");
     var list = await WaitElement(ed, cf.ByAutomationId("GitIgnoreList"));
     await WaitUntil(() => list.FindAllChildren(cf.ByControlType(ControlType.ListItem)).Length == 1, "一覧にパターンが入らない");

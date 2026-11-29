@@ -5069,4 +5069,10 @@ Remove them from the repository? (The files stay in your working folder; the nex
   <data name="一覧で編集" xml:space="preserve">
     <value>Edit as list</value>
   </data>
+  <data name="新規…" xml:space="preserve">
+    <value>New…</value>
+  </data>
+  <data name="参照…" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
 </root>

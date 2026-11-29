@@ -117,10 +117,10 @@ public sealed class GitIgnoreEditor : Window
 
         // ---- 右: ボタン
         var side = new StackPanel { Width = 136, Margin = new Thickness(10, 0, 0, 0) };
-        SideButton(side, L("新規(_N)…"), "NewButton", async () => await NewRuleAsync());
-        SideButton(side, L("編集(_E)…"), "EditButton", async () => await EditSelectedAsync(), needsSelection: true);
-        SideButton(side, L("参照(_B)…"), "BrowseButton", () => { BrowseMenu().IsOpen = true; return Task.CompletedTask; });
-        SideButton(side, L("削除(_D)"), "DeleteButton", () => { DeleteSelected(); return Task.CompletedTask; }, needsSelection: true);
+        SideButton(side, L("新規…"), "NewButton", async () => await NewRuleAsync());
+        SideButton(side, L("編集…"), "EditButton", async () => await EditSelectedAsync(), needsSelection: true);
+        SideButton(side, L("参照…"), "BrowseButton", () => { BrowseMenu().IsOpen = true; return Task.CompletedTask; });
+        SideButton(side, L("削除"), "DeleteButton", () => { DeleteSelected(); return Task.CompletedTask; }, needsSelection: true);
         side.Children.Add(new Border { Height = 8 });
         SideButton(side, L("上へ"), "UpButton", () => { MoveSelected(-1); return Task.CompletedTask; }, needsSelection: true);
         SideButton(side, L("下へ"), "DownButton", () => { MoveSelected(1); return Task.CompletedTask; }, needsSelection: true);
@@ -723,6 +723,8 @@ public sealed class GitIgnoreEditor : Window
         var key = _baseDir + "\n" + pattern;
         if (_matchCache.TryGetValue(key, out var m)) return m;
         m = await _repo.MatchPatternAsync(_baseDir, pattern);
+        // 中身がすべて無視されたフォルダは親も出てくる ("build/" と "build/out/")。内側だけを残す
+        m.Untracked = m.Untracked.Where(u => !(u.EndsWith('/') && m.Untracked.Any(o => o != u && o.StartsWith(u, StringComparison.Ordinal)))).ToList();
         _matchCache[key] = m;
         return m;
     }
