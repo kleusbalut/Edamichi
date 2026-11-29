@@ -180,15 +180,18 @@ PR badges appear on local branches whose name matches the PR branch (e.g. featur
 
 ## UI checks in CI (regression checks)
 
-On pull requests and pushes to main, `.github/workflows/ui.yml` runs two jobs on GitHub's Windows runners.
+When a pull request changes files that affect the UI (`src/`, `tests/`, `tools/`, `docs/release-notes/`, the solution, or this workflow), `.github/workflows/ui.yml` runs on GitHub's Windows runners. It doesn't run on merges to main (the PR already checked them). You can also run it by hand from the Actions page.
 
-- **screenshots** — `tools/ci/screenshots.ps1` takes screenshots of the main screens and dialogs in Japanese / English and dark / light (using the sample repository and the fake GitHub API). It fails on a timeout, a missing image, errors in `error.log`, or text without an English translation. The images are kept in the `screenshots` artifact, so you can download them from the Actions page and check how things look
+- **screenshots** — `tools/ci/screenshots.ps1` takes screenshots of the main screens and dialogs in Japanese / English and dark / light (using the sample repository and the fake GitHub API). It fails on a timeout, a missing image, errors in `error.log`, or text without an English translation. The images are kept in the `screenshots-1` / `screenshots-2` artifacts, so you can download them from the Actions page and check how things look
+  - To be fast, the scenes are split across two jobs (`-Shard` / `-Shards`), and each job takes 4 at a time (`-Lanes`; each lane gets its own copy of the sample repositories and settings folder). `-Only` takes just the named scenes
+- **release-notes-preview** — builds the unreleased release notes with the new screenshots ([docs/release-notes/README.md](release-notes/README.md))
 - **ui-tests** — `tests/Edamichi.UiTests` (FlaUI) starts Edamichi for real and drives it with the mouse and keyboard: loading the previews in the pull / integrate dialogs, selecting several tabs (Ctrl / Shift + click), closing them together, grouping, renaming and more. Screenshots of failures are kept in the `ui-test-failures` artifact
 
 To run them locally:
 
 ```powershell
 dotnet build Edamichi.sln -c Release
+# Several windows open at once while it runs, so don't touch the PC (-Lanes 1 takes one at a time)
 .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots
 # The UI tests really use the mouse and keyboard, so don't touch the PC while they run
 dotnet tests\Edamichi.UiTests\bin\Release\net8.0-windows\Edamichi.UiTests.dll --exe src\Edamichi\bin\Release\net8.0-windows\Edamichi.exe

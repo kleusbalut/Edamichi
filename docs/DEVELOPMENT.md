@@ -178,15 +178,18 @@ PR バッジは、PR のブランチ名 (例: feature/login-validation) と同�
 
 ## CI での画面の確認 (デグレード検査)
 
-プルリクエストと main へのプッシュで、`.github/workflows/ui.yml` が GitHub の Windows ランナー上で 2 つを実行します。
+プルリクエストで画面に関わるファイル (`src/`・`tests/`・`tools/`・`docs/release-notes/`・ソリューション・このワークフロー) を変えたときに、`.github/workflows/ui.yml` が GitHub の Windows ランナー上で実行します。main へのマージでは実行しません (PR で確認済みのため)。Actions の画面から手動でも実行できます。
 
-- **screenshots** — `tools/ci/screenshots.ps1` で、主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影します (サンプルのリポジトリと偽の GitHub API を使う)。撮影の時間切れ・画像ができない・`error.log` のエラー・英語の訳がない文言のどれかで失敗します。画像は成果物 (artifact) の `screenshots` に残るので、Actions の画面からダウンロードして見た目を確認できます
+- **screenshots** — `tools/ci/screenshots.ps1` で、主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影します (サンプルのリポジトリと偽の GitHub API を使う)。撮影の時間切れ・画像ができない・`error.log` のエラー・英語の訳がない文言のどれかで失敗します。画像は成果物 (artifact) の `screenshots-1` / `screenshots-2` に残るので、Actions の画面からダウンロードして見た目を確認できます
+  - 速くするため、撮る場面を 2 つのジョブに分け (`-Shard` / `-Shards`)、それぞれ 4 つ同時に撮ります (`-Lanes`。列ごとにサンプルのリポジトリと設定のフォルダを分ける)。`-Only` で名前を指定すると、その場面だけを撮ります
+- **release-notes-preview** — まだリリースしていない紹介文を、撮った画像で組み立てて確かめます ([docs/release-notes/README.md](release-notes/README.md))
 - **ui-tests** — `tests/Edamichi.UiTests` (FlaUI) で、実際に Edamichi を起動してマウス・キーボードで操作します。プル・取り込みのダイアログのプレビューの読み込み、タブの複数選択 (Ctrl / Shift + クリック)・まとめて閉じる・グループ・名前の変更などを確かめます。失敗したときの画面は成果物の `ui-test-failures` に残ります
 
 手元で動かすとき:
 
 ```powershell
 dotnet build Edamichi.sln -c Release
+# 撮影中はウィンドウがいくつも開くので、PC を触らないこと (-Lanes 1 で 1 つずつ)
 .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots
 # UI テストはマウスとキーボードを実際に使うので、実行中は PC を触らないこと
 dotnet tests\Edamichi.UiTests\bin\Release\net8.0-windows\Edamichi.UiTests.dll --exe src\Edamichi\bin\Release\net8.0-windows\Edamichi.exe
