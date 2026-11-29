@@ -62,4 +62,4 @@ Edit ignored files as a list. Drop files and folders from Local changes to add t
 </details>
 ```
 
-日本語と英語を並べるときは、片方を `<details>` で畳むと読みやすくなります。
+英語は `<details><summary>English</summary> … </details>` で畳んで書きます。紹介文のどこに書いても、Release の本文では**一番上に移します** (畳んだまま)。

@@ -4,6 +4,7 @@
 #   ![.gitignore のエディタ](shot:ja-dlg-gitignore)
 # リリースでは、使っている画像だけを Release に添付し (screenshot-<名前>.png)、shot:<名前> をその URL に置き換える。
 # 画像はリリースしたビルドで撮ったものになる (古い画面が残らない)。
+# 英語の折りたたみ (<details><summary>English</summary>) は本文の一番上に移す。
 # 本文ではサムネイル (幅 400。クリックで元の大きさ) にする。shot:<名前>=<幅> / shot:<名前>=full で変えられる。
 #
 # 使い方:
@@ -61,6 +62,12 @@ if ($missing.Count) {
     $msg = "スクリーンショットがありません: $list (tools/ci/screenshots.ps1 で撮る名前を確かめてください)"
     if ($env:GITHUB_STEP_SUMMARY) { "- **$msg**" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
     throw $msg
+}
+
+# 英語の折りたたみ (<details><summary>English</summary> … </details>) は、本文の一番上に移す (折りたたんだまま)
+$en = [regex]::Match($body, '(?s)<details>\s*<summary>\s*English\s*</summary>.*?</details>[ \t]*\r?\n?')
+if ($en.Success -and $en.Index -gt 0) {
+    $body = $en.Value.Trim() + "`n`n" + $body.Remove($en.Index, $en.Length).Trim()
 }
 
 [IO.File]::WriteAllText((Join-Path $Out 'body.md'), $body.Trim() + "`n", [Text.UTF8Encoding]::new($false))
