@@ -1,4 +1,4 @@
-﻿# デグレードの確認: 主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影する (CI と手元の両方で使う)。
+# デグレードの確認: 主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影する (CI と手元の両方で使う)。
 # 失敗の条件: 撮影の時間切れ・画像ができない・error.log に新しいエラー・英語の訳がない文言
 #
 # 使い方 (リポジトリのルートで):
@@ -9,6 +9,7 @@
 #   -Lanes 4             同時に起動して撮る数 (撮影の列ごとに、サンプルのリポジトリと設定のフォルダを分ける)
 #   -Shard 1 -Shards 2   撮る場面を分けて、別々のジョブで撮る (CI の matrix 用)
 #   -Only ja-dlg-gitignore,en-changes   この名前だけ撮る (リリースの紹介文で使う画像だけ)
+#   -Phase prepare → (ビルド) → -Phase shoot   サンプルのリポジトリをビルドと同時に作る (同じ -Shard / -Shards / -Only / -Work を渡す)
 param(
     [Parameter(Mandatory)] [string]$Bin,       # Edamichi.exe のあるフォルダ
     [Parameter(Mandatory)] [string]$TestBin,   # Edamichi.SelfTest.exe のあるフォルダ (偽の GitHub API に使う)
@@ -17,14 +18,14 @@ param(
     [int]$Lanes = 4,
     [int]$Shard = 1,
     [int]$Shards = 1,
-    [string[]]$Only
+    [string[]]$Only,
+    # prepare: サンプルのリポジトリだけ作る (ビルドと同時に進めるため) / shoot: 作ってあるものを使って撮るだけ / all: 両方
+    [ValidateSet('all', 'prepare', 'shoot')] [string]$Phase = 'all'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$exe = (Resolve-Path (Join-Path $Bin 'Edamichi.exe')).Path
-$selftest = (Resolve-Path (Join-Path $TestBin 'Edamichi.SelfTest.exe')).Path
 $Out = [IO.Path]::GetFullPath($Out)
-if (Test-Path $Work) { Remove-Item $Work -Recurse -Force }
+if ($Phase -ne 'shoot' -and (Test-Path $Work)) { Remove-Item $Work -Recurse -Force }
 New-Item -ItemType Directory -Force $Work, $Out | Out-Null
 $started = Get-Date
 
@@ -92,11 +93,12 @@ $Lanes = [Math]::Max(1, [Math]::Min($Lanes, $shots.Count))
 Write-Host "撮る場面: $($shots.Count) (同時に $Lanes)"
 
 # ================================================================== サンプルのリポジトリ
-# 1 つ作ってから、撮影の列ごとにコピーする (同時に git を動かしてもぶつからないように)
+# 撮影の列はすべて同じリポジトリを使う (撮影ではリポジトリを変えない。git の index.lock がぶつからないよう GIT_OPTIONAL_LOCKS=0 で起動する)
 $langs = @($shots.Lang | Select-Object -Unique)
 $needDiv = $shots.Repo -contains 'div'
 $needLfs = $shots.Repo -contains 'lfs'
 $base = Join-Path $Work 'base'
+if ($Phase -ne 'shoot') {
 foreach ($lang in $langs) {
     $path = Join-Path $base "$lang\sample-app"
     if ($lang -eq 'en') { & (Join-Path $root 'tools\make-sample-repo.ps1') -Path $path -English | Out-Null }
@@ -123,23 +125,20 @@ foreach ($lang in $langs) {
         Set-Content (Join-Path $lfs 'design\logo.psd') 'psd'
         [IO.File]::WriteAllBytes((Join-Path $lfs 'build\out\app.pak'), [byte[]]::new(4096))
         [IO.File]::WriteAllBytes((Join-Path $lfs 'build\out\data.bin'), [byte[]]::new(2048))
-    }
-}
-function Get-LaneDir([int]$lane) { Join-Path $Work "lane$lane" }
-for ($l = 0; $l -lt $Lanes; $l++) {
-    $dir = Get-LaneDir $l
-    New-Item -ItemType Directory -Force $dir, (Join-Path $dir 'settings') | Out-Null
-    foreach ($lang in $langs) {
-        Copy-Item (Join-Path $base $lang) (Join-Path $dir $lang) -Recurse
-        if ($needLfs) {
-            # 大きなファイルの確認用: GitHub の警告 (50 MB) と上限 (100 MB) を超えるファイル (中身は 0。大きさだけ決める。コピーしないよう列ごとに作る)
-            foreach ($big in @(@('assets\intro.mp4', 120MB), @('assets\bgm.wav', 64MB))) {
-                $fs = [IO.File]::Create((Join-Path $dir "$lang\lfs\$($big[0])")); $fs.SetLength($big[1]); $fs.Dispose()
-            }
+        # 大きなファイルの確認用: GitHub の警告 (50 MB) と上限 (100 MB) を超えるファイル (中身は 0。大きさだけ決める)
+        foreach ($big in @(@('assets\intro.mp4', 120MB), @('assets\bgm.wav', 64MB))) {
+            $fs = [IO.File]::Create((Join-Path $lfs $big[0])); $fs.SetLength($big[1]); $fs.Dispose()
         }
     }
 }
 Write-Host "準備: $([int]((Get-Date) - $started).TotalSeconds) 秒"
+}
+if ($Phase -eq 'prepare') { return }
+$exe = (Resolve-Path (Join-Path $Bin 'Edamichi.exe')).Path
+$selftest = (Resolve-Path (Join-Path $TestBin 'Edamichi.SelfTest.exe')).Path
+function Get-LaneDir([int]$lane) { Join-Path $Work "lane$lane" }
+# 列ごとの設定のフォルダ (error.log もここに)
+for ($l = 0; $l -lt $Lanes; $l++) { New-Item -ItemType Directory -Force (Join-Path (Get-LaneDir $l) 'settings') | Out-Null }
 
 # ================================================================== 偽の GitHub API (日本語 / 英語のデータ)
 $ports = @{ ja = 18775; en = 18776 }
@@ -182,11 +181,12 @@ try {
             if (-not $running.ContainsKey($l) -and $queue.Count -gt 0) {
                 $s = $queue.Dequeue()
                 $dir = Get-LaneDir $l
-                $repoPath = switch ($s.Repo) { 'div' { "$dir\$($s.Lang)\diverged" } 'lfs' { "$dir\$($s.Lang)\lfs" } default { "$dir\$($s.Lang)\sample-app" } }
+                $repoPath = switch ($s.Repo) { 'div' { "$base\$($s.Lang)\diverged" } 'lfs' { "$base\$($s.Lang)\lfs" } default { "$base\$($s.Lang)\sample-app" } }
                 $file = Join-Path $Out "$($s.Name).png"
                 $a = @('--screenshot', $file, '--lang', $s.Lang, '--github-api', "http://localhost:$($ports[$s.Lang])", '--github-repo', 'sample-org/sample-app') + $s.Args + @($repoPath)
                 # 設定と error.log は列ごとのフォルダに (本物の設定は使わない)。訳のない文言は場面ごとのファイルに
                 $env:EDAMICHI_SETTINGS_DIR = Join-Path $dir 'settings'
+                $env:GIT_OPTIONAL_LOCKS = '0'
                 $env:EDAMICHI_LOC_MISSING = if ($s.Lang -eq 'en') { Join-Path $missingDir "$($s.Name).txt" } else { '' }
                 $p = Start-Process -FilePath $exe -ArgumentList $a -PassThru
                 $running[$l] = @{ Process = $p; Shot = $s; File = $file; Start = Get-Date }
@@ -198,7 +198,7 @@ try {
 finally {
     foreach ($r in $running.Values) { Stop-Process -Id $r.Process.Id -Force -ErrorAction SilentlyContinue }
     if ($mocks) { Stop-Process -Id $mocks.Id -Force -ErrorAction SilentlyContinue }
-    Remove-Item Env:EDAMICHI_LOC_MISSING, Env:EDAMICHI_SETTINGS_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:EDAMICHI_LOC_MISSING, Env:EDAMICHI_SETTINGS_DIR, Env:GIT_OPTIONAL_LOCKS -ErrorAction SilentlyContinue
 }
 
 # ================================================================== 結果

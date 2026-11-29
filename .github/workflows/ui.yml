@@ -41,16 +41,22 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
           restore-keys: nuget-${{ runner.os }}-
 
-      # 撮影に要るのはアプリと偽の GitHub API (セルフテスト) だけ (Linux 版・UI テストはビルドしない)
-      - name: Build
-        run: dotnet build tests/Edamichi.SelfTest -c Release -nologo
-
-      - name: Screenshots
+      # 撮影に要るのはアプリと偽の GitHub API (セルフテスト) だけ (Linux 版・UI テストはビルドしない)。
+      # ビルドしている間に、撮影に使うサンプルのリポジトリを作る
+      - name: Build and prepare
         shell: pwsh
         run: |
           git config --global user.name "CI"
           git config --global user.email "ci@example.com"
-          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots -Shard ${{ matrix.shard }} -Shards 4 -Lanes 4
+          $build = Start-Process dotnet -ArgumentList 'build', 'tests/Edamichi.SelfTest', '-c', 'Release', '-nologo' -NoNewWindow -PassThru
+          $null = $build.Handle   # 終了コードを読めるように
+          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Shard ${{ matrix.shard }} -Shards 4 -Phase prepare
+          $build.WaitForExit()
+          if ($build.ExitCode) { throw "ビルドに失敗しました ($($build.ExitCode))" }
+
+      - name: Screenshots
+        shell: pwsh
+        run: ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots -Shard ${{ matrix.shard }} -Shards 4 -Lanes 4 -Phase shoot
 
       - uses: actions/upload-artifact@v4
         if: always()
