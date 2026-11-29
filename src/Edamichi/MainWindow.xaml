@@ -172,7 +172,7 @@
                 </StackPanel>
                 <!-- 空き領域: ダブルクリックで新しいタブ -->
                 <Border Background="Transparent" MouseLeftButtonDown="OnTabBarEmptyMouseDown" MouseMove="OnTabBarEmptyMouseMove"
-                        MouseRightButtonUp="OnTabBarEmptyRightUp"
+                        MouseLeftButtonUp="OnTabBarEmptyMouseUp" MouseRightButtonUp="OnTabBarEmptyRightUp"
                         ToolTip="{l:T 'ドラッグでウィンドウを移動 ・ ダブルクリックで最大化 / 元に戻す'}"/>
             </DockPanel>
         </Border>

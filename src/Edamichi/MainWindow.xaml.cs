@@ -443,24 +443,56 @@ public partial class MainWindow : Window
 
     // ---- タイトルバー (タブバー) の空き領域: ダブルクリックで最大化 / 元に戻す、ドラッグで移動
     private bool _restoreOnDrag;
+    /// <summary>空き領域を最後にクリックした時刻 (この領域で受け取ったクリックだけ)。</summary>
+    private DateTime _lastTabBarClick = DateTime.MinValue;
 
     private void OnTabBarEmptyMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount == 2)
+        // 通知やメニューなどのポップアップを開いているとき、最初のクリックはポップアップを閉じるのに使われてここには届かないが、
+        // WPF はそれも数えて次のクリックを ClickCount 2 にする。直前のクリックもここで受け取っていたときだけダブルクリックとみなす
+        var now = DateTime.UtcNow;
+        bool isDouble = e.ClickCount == 2 && now - _lastTabBarClick <= NativeMethods.DoubleClickTime;
+        _lastTabBarClick = isDouble ? DateTime.MinValue : now;
+        if (isDouble)
         {
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
             e.Handled = true;
             return;
         }
         e.Handled = true;
-        if (WindowState == WindowState.Maximized) { _restoreOnDrag = true; return; }
-        try { DragMove(); } catch (InvalidOperationException) { }
+        // 押しただけでは動かさない (すぐ DragMove するとクリックの数え方がリセットされ、ダブルクリックが効かなくなる)。
+        // 押したまま少し動かしたら移動を始める (OnTabBarEmptyMouseMove)
+        _dragFrom = e.GetPosition(this);
+        if (WindowState == WindowState.Maximized) _restoreOnDrag = true;
+        else _pendingDrag = true;
+        ((UIElement)sender).CaptureMouse();
     }
 
-    /// <summary>最大化中にドラッグしたら元のサイズに戻して、カーソルの位置でつかんだまま移動する。</summary>
+    private bool _pendingDrag;
+    private Point _dragFrom;
+
+    private void OnTabBarEmptyMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _pendingDrag = _restoreOnDrag = false;
+        ((UIElement)sender).ReleaseMouseCapture();
+    }
+
+    /// <summary>
+    /// 押したまま動かしたらウィンドウを移動する。最大化中なら元のサイズに戻して、カーソルの位置でつかんだまま移動する。
+    /// </summary>
     private void OnTabBarEmptyMouseMove(object sender, MouseEventArgs e)
     {
-        if (!_restoreOnDrag || e.LeftButton != MouseButtonState.Pressed) { _restoreOnDrag = false; return; }
+        if (e.LeftButton != MouseButtonState.Pressed) { _pendingDrag = _restoreOnDrag = false; return; }
+        if (!_pendingDrag && !_restoreOnDrag) return;
+        var moved = e.GetPosition(this) - _dragFrom;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        ((UIElement)sender).ReleaseMouseCapture();
+        if (_pendingDrag)
+        {
+            _pendingDrag = false;
+            try { DragMove(); } catch (InvalidOperationException) { }
+            return;
+        }
         _restoreOnDrag = false;
         var pos = e.GetPosition(this);
         double ratio = ActualWidth > 0 ? pos.X / ActualWidth : 0.5;

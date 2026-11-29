@@ -42,9 +42,13 @@ public partial class RepoView
         return true;
     }
 
-    /// <summary>サイドバーの「ワークツリー」(メインだけのときも出して、右クリックから追加できるようにする)。</summary>
-    private SidebarNode BuildWorktreeSection(Func<string, bool> match)
+    /// <summary>
+    /// サイドバーの「ワークツリー」。ほかのワークツリーがない (メインだけの) ときは出さない (null)。
+    /// 追加は「ブランチ」の右クリック・ブランチの右クリック・コミットの右クリック・クイック起動から。
+    /// </summary>
+    private SidebarNode? BuildWorktreeSection(Func<string, bool> match)
     {
+        if (_refs.Worktrees.Count <= 1) return null;
         var section = Section(L("ワークツリー"), "worktrees");
         foreach (var w in _refs.Worktrees.Where(w => match(w.Name) || (w.Branch != null && match(w.Branch))))
             section.Children.Add(new SidebarNode(w.Name + (w.IsMain ? L(" (メイン)") : ""), NodeKind.Worktree, 1, "worktrees/" + w.Path) { Worktree = w });
