@@ -4737,4 +4737,342 @@ Uncommitted changes made after that will be lost.</value>
   <data name="コンフリクトが {0} ファイルあります。エディタで解決してからステージしてください (Linux 版には解決の画面はありません)。" xml:space="preserve">
     <value>There are conflicts in {0} files. Resolve them in an editor, then stage them (the Linux version has no conflict resolution screen).</value>
   </data>
+  <data name="大きなファイルがあります" xml:space="preserve">
+    <value>Large files found</value>
+  </data>
+  <data name="GitHub では 100 MB を超えるファイルをプッシュできません (50 MB を超えると警告が出ます)。大きなファイルは Git LFS で管理するか、.gitignore で無視するのがおすすめです。" xml:space="preserve">
+    <value>GitHub rejects files over 100 MB (and warns above 50 MB). Track large files with Git LFS, or ignore them with .gitignore.</value>
+  </data>
+  <data name="GitHub では 50 MB を超えるファイルをプッシュすると警告が出ます (100 MB を超えるとプッシュできません)。大きなファイルは Git LFS で管理するのがおすすめです。" xml:space="preserve">
+    <value>GitHub warns when you push files over 50 MB (and rejects files over 100 MB). Tracking large files with Git LFS is recommended.</value>
+  </data>
+  <data name="Git LFS で管理してステージ" xml:space="preserve">
+    <value>Track with Git LFS and stage</value>
+  </data>
+  <data name="ファイルの中身は LFS のサーバーに置き、リポジトリには小さな目印だけを記録します (.gitattributes に書いて、一緒にステージします)" xml:space="preserve">
+    <value>File contents go to the LFS server and the repository records only a small pointer (written to .gitattributes, which is staged too)</value>
+  </data>
+  <data name="Git LFS がインストールされていません。https://git-lfs.com からインストールすると選べます" xml:space="preserve">
+    <value>Git LFS is not installed. Install it from https://git-lfs.com to use this option</value>
+  </data>
+  <data name=".gitignore に追加 (ステージしない)" xml:space="preserve">
+    <value>Add to .gitignore (don't stage)</value>
+  </data>
+  <data name="これらのファイルを無視します。追跡中のファイルはリポジトリから外します (作業フォルダのファイルは残ります)" xml:space="preserve">
+    <value>Ignore these files. Tracked ones are removed from the repository (the files stay in your working folder)</value>
+  </data>
+  <data name="そのままステージ" xml:space="preserve">
+    <value>Stage anyway</value>
+  </data>
+  <data name="100 MB を超えるファイルがあると、GitHub へのプッシュが拒否されます" xml:space="preserve">
+    <value>GitHub will reject the push because of the files over 100 MB</value>
+  </data>
+  <data name="GitHub へのプッシュで警告が出ます" xml:space="preserve">
+    <value>GitHub will show a warning when you push</value>
+  </data>
+  <data name="拡張子ごとに LFS で管理する ({0})" xml:space="preserve">
+    <value>Track by extension with LFS ({0})</value>
+  </data>
+  <data name="同じ拡張子のファイルは、これからもすべて LFS で管理します。オフにすると、選んだファイルだけを登録します" xml:space="preserve">
+    <value>Every file with the same extension will be tracked with LFS from now on. Turn this off to track only these files</value>
+  </data>
+  <data name="LFS に登録" xml:space="preserve">
+    <value>Track with LFS</value>
+  </data>
+  <data name="選んだ {0} 件 ({1})" xml:space="preserve">
+    <value>Selected {0} items ({1})</value>
+  </data>
+  <data name="フォルダごと ({0})" xml:space="preserve">
+    <value>Whole folder ({0})</value>
+  </data>
+  <data name="同じ拡張子のファイルすべて ({0})" xml:space="preserve">
+    <value>All files with the same extension ({0})</value>
+  </data>
+  <data name=" ほか {0} 件" xml:space="preserve">
+    <value> and {0} more</value>
+  </data>
+  <data name="次のファイルは追跡中のため、.gitignore に書いても無視されません。&#10;リポジトリから外しますか？ (作業フォルダのファイルは残り、次のコミットで「削除」として記録されます)&#10;&#10;{0}" xml:space="preserve">
+    <value>These files are tracked, so .gitignore won't ignore them.
+Remove them from the repository? (The files stay in your working folder; the next commit records them as deleted)
+
+{0}</value>
+  </data>
+  <data name="追跡をやめる" xml:space="preserve">
+    <value>Stop tracking</value>
+  </data>
+  <data name="リポジトリから外す" xml:space="preserve">
+    <value>Remove from repository</value>
+  </data>
+  <data name="追跡を解除" xml:space="preserve">
+    <value>Stop tracking</value>
+  </data>
+  <data name="Git LFS で管理しているファイル (中身は LFS のサーバーに置き、リポジトリには目印だけを記録)" xml:space="preserve">
+    <value>Tracked with Git LFS (the contents are stored on the LFS server; the repository records only a pointer)</value>
+  </data>
+  <data name=".gitignore" xml:space="preserve">
+    <value>.gitignore</value>
+  </data>
+  <data name="ダブルクリックで .gitignore のエディタを開く" xml:space="preserve">
+    <value>Open .gitignore in the .gitignore editor on double-click</value>
+  </data>
+  <data name="ローカル変更・ファイルの一覧で .gitignore をダブルクリックしたとき、Edamichi の .gitignore のエディタ (別のウィンドウ) で開きます。オフにすると、ほかのファイルと同じ動き (ステージの切り替え・既定のアプリ) になります。サイドバーの「.gitignore を編集」からはいつでも開けます。" xml:space="preserve">
+    <value>Double-clicking .gitignore in Local changes or Files opens it in Edamichi's .gitignore editor (a separate window). When off, it behaves like any other file (stage / unstage, or the default app). You can always open the editor with "Edit .gitignore" in the sidebar.</value>
+  </data>
+  <data name=".gitignore のエディタで開く" xml:space="preserve">
+    <value>Open in .gitignore editor</value>
+  </data>
+  <data name="変更を .gitignore に書き込みます (Ctrl+S)" xml:space="preserve">
+    <value>Write the changes to .gitignore (Ctrl+S)</value>
+  </data>
+  <data name="新しい .gitignore…" xml:space="preserve">
+    <value>New .gitignore…</value>
+  </data>
+  <data name="サブフォルダに .gitignore を作ります (そのフォルダの中だけに効きます)" xml:space="preserve">
+    <value>Create a .gitignore in a subfolder (it applies only inside that folder)</value>
+  </data>
+  <data name="新規(_N)…" xml:space="preserve">
+    <value>_New…</value>
+  </data>
+  <data name="編集(_E)…" xml:space="preserve">
+    <value>_Edit…</value>
+  </data>
+  <data name="参照(_B)…" xml:space="preserve">
+    <value>_Browse…</value>
+  </data>
+  <data name="削除(_D)" xml:space="preserve">
+    <value>_Delete</value>
+  </data>
+  <data name="上へ" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="下へ" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="見出しを追加…" xml:space="preserve">
+    <value>Add heading…</value>
+  </data>
+  <data name="テンプレート ▾" xml:space="preserve">
+    <value>Template ▾</value>
+  </data>
+  <data name="テキストで編集" xml:space="preserve">
+    <value>Edit as text</value>
+  </data>
+  <data name="ファイルの中身をそのままテキストで編集します (もう一度押すと一覧に戻ります)" xml:space="preserve">
+    <value>Edit the file as plain text (press again to go back to the list)</value>
+  </data>
+  <data name="ファイルを切り替える" xml:space="preserve">
+    <value>Switch file</value>
+  </data>
+  <data name="適用して切り替える" xml:space="preserve">
+    <value>Apply and switch</value>
+  </data>
+  <data name="適用せずに切り替える" xml:space="preserve">
+    <value>Switch without applying</value>
+  </data>
+  <data name=".gitignore (ルート) ・リポジトリで共有" xml:space="preserve">
+    <value>.gitignore (root) · shared in the repository</value>
+  </data>
+  <data name=".git/info/exclude ・自分だけ (共有されない)" xml:space="preserve">
+    <value>.git/info/exclude · only you (not shared)</value>
+  </data>
+  <data name="まだファイルがありません。パターンを追加して「適用」で作ります" xml:space="preserve">
+    <value>The file doesn't exist yet. Add patterns and press Apply to create it</value>
+  </data>
+  <data name=".gitignore を作るフォルダ" xml:space="preserve">
+    <value>Folder for the new .gitignore</value>
+  </data>
+  <data name="新しい .gitignore" xml:space="preserve">
+    <value>New .gitignore</value>
+  </data>
+  <data name="リポジトリの中のフォルダを選んでください。" xml:space="preserve">
+    <value>Choose a folder inside the repository.</value>
+  </data>
+  <data name="パターンがありません。「新規」で追加するか、ローカル変更の一覧・エクスプローラーからファイルやフォルダをここにドロップしてください。" xml:space="preserve">
+    <value>No patterns yet. Press New, or drop files and folders here from Local changes or File Explorer.</value>
+  </data>
+  <data name="オフにすると行の先頭に # を付けて無効にします (行は残ります)" xml:space="preserve">
+    <value>Turn off to disable the line with a leading # (the line is kept)</value>
+  </data>
+  <data name="除外" xml:space="preserve">
+    <value>Exception</value>
+  </data>
+  <data name="! で始まるパターン: ほかのパターンで無視したファイルを、無視しないように戻します" xml:space="preserve">
+    <value>A pattern starting with !: brings back files that other patterns ignore</value>
+  </data>
+  <data name="フォルダ" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="拡張子" xml:space="preserve">
+    <value>Extension</value>
+  </data>
+  <data name="ワイルドカード" xml:space="preserve">
+    <value>Wildcard</value>
+  </data>
+  <data name="除外 (無視しない)" xml:space="preserve">
+    <value>Exception (don't ignore)</value>
+  </data>
+  <data name="パターンを追加" xml:space="preserve">
+    <value>Add pattern</value>
+  </data>
+  <data name="見出しを編集" xml:space="preserve">
+    <value>Edit heading</value>
+  </data>
+  <data name="見出し・説明 (# の行)" xml:space="preserve">
+    <value>Heading or note (a # line)</value>
+  </data>
+  <data name="パターンを編集" xml:space="preserve">
+    <value>Edit pattern</value>
+  </data>
+  <data name="見出しを追加" xml:space="preserve">
+    <value>Add heading</value>
+  </data>
+  <data name="見出し・説明 (# の行として書きます)" xml:space="preserve">
+    <value>Heading or note (written as a # line)</value>
+  </data>
+  <data name="例: ビルドの出力" xml:space="preserve">
+    <value>Build output</value>
+  </data>
+  <data name="見出しを入力してください。" xml:space="preserve">
+    <value>Enter a heading.</value>
+  </data>
+  <data name="ファイルを選ぶ…" xml:space="preserve">
+    <value>Choose files…</value>
+  </data>
+  <data name="無視するファイル" xml:space="preserve">
+    <value>Files to ignore</value>
+  </data>
+  <data name="フォルダを選ぶ…" xml:space="preserve">
+    <value>Choose folders…</value>
+  </data>
+  <data name="無視するフォルダ" xml:space="preserve">
+    <value>Folders to ignore</value>
+  </data>
+  <data name="ほかのテンプレート…" xml:space="preserve">
+    <value>More templates…</value>
+  </data>
+  <data name="テンプレート" xml:space="preserve">
+    <value>Template</value>
+  </data>
+  <data name="テンプレートを追加" xml:space="preserve">
+    <value>Add template</value>
+  </data>
+  <data name="テンプレート (github/gitignore)" xml:space="preserve">
+    <value>Template (github/gitignore)</value>
+  </data>
+  <data name="追加するパターンはありません (すでにあります)" xml:space="preserve">
+    <value>Nothing to add (the patterns are already there)</value>
+  </data>
+  <data name="パターンを選ぶと、一致するファイルを表示します" xml:space="preserve">
+    <value>Select a pattern to see the files it matches</value>
+  </data>
+  <data name="追跡をやめる…" xml:space="preserve">
+    <value>Stop tracking…</value>
+  </data>
+  <data name="適用して閉じる" xml:space="preserve">
+    <value>Apply and close</value>
+  </data>
+  <data name="適用せずに閉じる" xml:space="preserve">
+    <value>Close without applying</value>
+  </data>
+  <data name="ほかで変更されたので読み直しました" xml:space="preserve">
+    <value>Reloaded because the file changed elsewhere</value>
+  </data>
+  <data name="⚠ このファイルはほかでも変更されています。「適用」するとほかの変更は上書きされます" xml:space="preserve">
+    <value>⚠ This file was also changed elsewhere. Applying overwrites those changes</value>
+  </data>
+  <data name=".gitignore の編集 — {0}" xml:space="preserve">
+    <value>Edit .gitignore — {0}</value>
+  </data>
+  <data name="{0} はすでにあります" xml:space="preserve">
+    <value>{0} is already there</value>
+  </data>
+  <data name="GitHub の公式テンプレート (github/gitignore の {0}) を追加します" xml:space="preserve">
+    <value>Add GitHub's official template ({0} in github/gitignore)</value>
+  </data>
+  <data name="{0} のテンプレートから {1} 件のパターンを追加しました (「適用」で保存)" xml:space="preserve">
+    <value>Added {1} patterns from the {0} template (press Apply to save)</value>
+  </data>
+  <data name="{0} 件のパターンを追加しました (「適用」で保存)" xml:space="preserve">
+    <value>Added {0} patterns (press Apply to save)</value>
+  </data>
+  <data name="。この .gitignore のフォルダの外の {0} 件は追加していません" xml:space="preserve">
+    <value>. {0} items outside this .gitignore's folder weren't added</value>
+  </data>
+  <data name="一致するファイルのうち {0} 件は追跡中のため、無視されません" xml:space="preserve">
+    <value>{0} matching files are tracked, so they aren't ignored</value>
+  </data>
+  <data name="無視される未追跡のファイル・フォルダ: {0} 件" xml:space="preserve">
+    <value>Ignored untracked files and folders: {0}</value>
+  </data>
+  <data name="{0} は「無視しない」パターンです (ほかのパターンで無視したものを戻します)" xml:space="preserve">
+    <value>{0} is an exception pattern (it brings back what other patterns ignore)</value>
+  </data>
+  <data name="{0} に一致するファイルを調べています…" xml:space="preserve">
+    <value>Finding files that match {0}…</value>
+  </data>
+  <data name="{0} で無視される未追跡のファイル・フォルダ ({1})" xml:space="preserve">
+    <value>Untracked files and folders ignored by {0} ({1})</value>
+  </data>
+  <data name="次のファイルをリポジトリから外します。作業フォルダのファイルは残り、次のコミットで「削除」として記録されます。&#10;&#10;{0}" xml:space="preserve">
+    <value>These files will be removed from the repository. They stay in your working folder, and the next commit records them as deleted.
+
+{0}</value>
+  </data>
+  <data name="{0} に書き込みました" xml:space="preserve">
+    <value>Wrote {0}</value>
+  </data>
+  <data name="{0} への変更をまだ適用していません。" xml:space="preserve">
+    <value>Your changes to {0} haven't been applied.</value>
+  </data>
+  <data name="パターン (この .gitignore のフォルダからのパス)" xml:space="preserve">
+    <value>Pattern (path from this .gitignore's folder)</value>
+  </data>
+  <data name="例: /build/  *.log  /secret.txt" xml:space="preserve">
+    <value>/build/  *.log  /secret.txt</value>
+  </data>
+  <data name="パターンを入力してください。" xml:space="preserve">
+    <value>Enter a pattern.</value>
+  </data>
+  <data name="無視しない (先頭に ! を付けて、ほかのパターンで無視したものを戻す)" xml:space="preserve">
+    <value>Don't ignore (add a leading ! to bring back what other patterns ignore)</value>
+  </data>
+  <data name="先頭の / で、この .gitignore のフォルダの直下に限ります (付けないと、どの階層でも一致します)。末尾の / はフォルダだけに一致します。* は任意の文字、** は任意の階層です。" xml:space="preserve">
+    <value>A leading / limits the match to this .gitignore's folder (without it, the pattern matches at any depth). A trailing / matches folders only. * matches any characters, ** any number of folders.</value>
+  </data>
+  <data name="無視済み" xml:space="preserve">
+    <value>Ignored</value>
+  </data>
+  <data name="種類: {0}" xml:space="preserve">
+    <value>Type: {0}</value>
+  </data>
+  <data name=".gitignore を編集…" xml:space="preserve">
+    <value>Edit .gitignore…</value>
+  </data>
+  <data name=".gitignore のエディタを別のウィンドウで開きます" xml:space="preserve">
+    <value>Open the .gitignore editor in a separate window</value>
+  </data>
+  <data name=".gitignore に {0} 件のパターンを追加しました ({1})" xml:space="preserve">
+    <value>Added {0} patterns to .gitignore ({1})</value>
+  </data>
+  <data name=".gitignore (無視するファイルの一覧) を別のウィンドウで編集します" xml:space="preserve">
+    <value>Edit .gitignore (the list of files to ignore) in a separate window</value>
+  </data>
+  <data name="別のウィンドウで開きます" xml:space="preserve">
+    <value>Opens in a separate window</value>
+  </data>
+  <data name=".gitignore を編集" xml:space="preserve">
+    <value>Edit .gitignore</value>
+  </data>
+  <data name=".gitignore を編集 (別のウィンドウ)" xml:space="preserve">
+    <value>Edit .gitignore (separate window)</value>
+  </data>
+  <data name="一覧で編集" xml:space="preserve">
+    <value>Edit as list</value>
+  </data>
+  <data name="新規…" xml:space="preserve">
+    <value>New…</value>
+  </data>
+  <data name="参照…" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
 </root>

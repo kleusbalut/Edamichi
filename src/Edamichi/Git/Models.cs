@@ -138,6 +138,8 @@ public sealed class FileItem
     /// <summary>コンフリクト時の git status の 2 文字 (UU / UD / DU / AA など)。</summary>
     public string? ConflictCode { get; init; }
     public bool IsConflict => Status == 'U';
+    /// <summary>Git LFS で管理しているファイル (属性 filter=lfs)。一覧に「LFS」の印を出す。</summary>
+    public bool IsLfs { get; set; }
 
     public string FileName => System.IO.Path.GetFileName(Path.TrimEnd('/'));
     /// <summary>フォルダの部分 ("src/Login")。ルート直下なら空。OS によらず "/" で区切る (Linux 版でも同じ結果にするため)。</summary>

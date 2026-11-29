@@ -547,6 +547,97 @@ public sealed class GitRepo
 
     public Task StageAllAsync() => ExecAsync("add", "-A");
 
+    /// <summary>paths のうち、属性 filter=lfs (Git LFS で管理) のファイル。git check-attr を 1 回だけ実行する。</summary>
+    public async Task<HashSet<string>> GetLfsPathsAsync(IEnumerable<string> paths)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        var list = paths.ToList();
+        if (list.Count == 0) return set;
+        var input = System.Text.Encoding.UTF8.GetBytes(string.Join("\0", list) + "\0");
+        var r = await RunCoreAsync(new[] { "check-attr", "-z", "--stdin", "filter" }, input, quiet: true);
+        if (!r.Ok) return set;
+        foreach (var (path, value) in ParseCheckAttr(r.Stdout))
+            if (value == "lfs") set.Add(path);
+        return set;
+    }
+
+    /// <summary>git check-attr -z の出力 (パス NUL 属性 NUL 値 NUL の繰り返し) を読む。</summary>
+    public static IEnumerable<(string Path, string Value)> ParseCheckAttr(string stdout)
+    {
+        var p = stdout.Split('\0');
+        for (int i = 0; i + 2 < p.Length; i += 3) yield return (p[i], p[i + 2]);
+    }
+
+    /// <summary>Git LFS (git lfs) が使えるか。</summary>
+    public async Task<bool> HasLfsAsync() => (await ProbeAsync("lfs", "version")).Ok;
+
+    /// <summary>
+    /// パターンを Git LFS で管理する (.gitattributes に書く)。
+    /// フィルターの設定 (git lfs install) がまだなら、このリポジトリにだけ設定する。
+    /// </summary>
+    public async Task LfsTrackAsync(IEnumerable<string> patterns)
+    {
+        if (!(await ProbeAsync("config", "--get", "filter.lfs.clean")).Ok)
+            await ExecAsync("lfs", "install", "--local");
+        await ExecAsync(Concat(new[] { "lfs", "track", "--" }, patterns));
+    }
+
+    /// <summary>追跡しているファイルのうち、.gitignore のパターン patterns に一致するもの (無視するつもりでも追跡が続くファイル)。</summary>
+    public async Task<List<string>> ListTrackedIgnoredAsync(IEnumerable<string> patterns)
+    {
+        var args = new List<string> { "ls-files", "-z", "-c", "-i" };
+        args.AddRange(patterns.Select(p => "--exclude=" + p));
+        if (args.Count == 4) return new List<string>();
+        var r = await QueryAsync(args.ToArray());
+        return r.Ok ? r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToList() : new List<string>();
+    }
+
+    /// <summary>リポジトリの中の .gitignore (追跡中 + 未追跡。無視されているものは除く)。ルートからのパス。</summary>
+    public async Task<List<string>> ListGitIgnoreFilesAsync()
+    {
+        var r = await QueryAsync("ls-files", "-z", "-c", "-o", "--exclude-standard", "--", ":(glob)**/.gitignore");
+        return r.Ok ? r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct().OrderBy(p => p.Count(c => c == '/')).ThenBy(p => p, StringComparer.OrdinalIgnoreCase).ToList() : new List<string>();
+    }
+
+    /// <summary>.git の中のファイルのフルパス (git rev-parse --git-path。例: info/exclude)。</summary>
+    public async Task<string?> GitPathAsync(string name)
+    {
+        var r = await QueryAsync("rev-parse", "--git-path", name);
+        if (!r.Ok) return null;
+        var p = r.Stdout.Trim();
+        return p.Length == 0 ? null : System.IO.Path.GetFullPath(System.IO.Path.Combine(Root, p));
+    }
+
+    /// <summary>
+    /// baseDir (フルパス) から見たパターン 1 つに一致するもの。
+    /// Untracked: 無視される未追跡のファイル・フォルダ (無視されたフォルダは "dir/" の 1 件にまとめる)。Tracked: 一致するが追跡中のファイル。
+    /// パスは baseDir からの相対パス。
+    /// </summary>
+    public async Task<(List<string> Untracked, List<string> Tracked)> MatchPatternAsync(string baseDir, string pattern)
+    {
+        var dir = Directory.Exists(baseDir) ? baseDir : Root;
+        var u = await GitRunner.RunAsync(dir, WithConfig(new[] { "ls-files", "-z", "-o", "-i", "--directory", "--exclude=" + pattern }));
+        var t = await GitRunner.RunAsync(dir, WithConfig(new[] { "ls-files", "-z", "-c", "-i", "--exclude=" + pattern }));
+        static List<string> Split(GitResult r) => r.Ok ? r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToList() : new List<string>();
+        return (Split(u), Split(t));
+    }
+
+    /// <summary>paths (baseDir からの相対パス) のうち、今の設定で無視されるもの (git check-ignore)。</summary>
+    public async Task<HashSet<string>> CheckIgnoredAsync(string baseDir, IEnumerable<string> paths)
+    {
+        var list = paths.ToList();
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        if (list.Count == 0) return set;
+        var input = System.Text.Encoding.UTF8.GetBytes(string.Join("\0", list) + "\0");
+        var r = await GitRunner.RunAsync(Directory.Exists(baseDir) ? baseDir : Root, WithConfig(new[] { "check-ignore", "-z", "--stdin" }), input);
+        if (r.ExitCode is 0 or 1)
+            foreach (var p in r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries)) set.Add(p);
+        return set;
+    }
+
+    /// <summary>追跡をやめる (作業ツリーのファイルは残す)。</summary>
+    public Task RemoveCachedAsync(IEnumerable<string> paths) => ExecAsync(Concat(new[] { "rm", "--cached", "-r", "-q", "--" }, paths));
+
     public async Task UnstageAllAsync()
     {
         var hasHead = (await ProbeAsync("rev-parse", "-q", "--verify", "HEAD")).Ok;

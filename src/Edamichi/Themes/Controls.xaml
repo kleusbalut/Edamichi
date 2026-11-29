@@ -257,6 +257,28 @@
         </Setter>
     </Style>
 
+    <!-- サイドバーの項目と同じ見た目のボタン (別ウィンドウを開くなど、画面を切り替えない項目) -->
+    <Style x:Key="NavButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="b" Background="Transparent" Padding="10,5" CornerRadius="4" Margin="4,1">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="{StaticResource Hover}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- セグメント切替 (レイアウトなど) -->
     <Style x:Key="SegItem" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource TextDim}"/>

@@ -1270,6 +1270,70 @@ Check(Edamichi.ExternalEditors.VsCodeArgs.Diff("a.txt", "b.txt").SequenceEqual(n
     try { Directory.Delete(Path.GetDirectoryName(tmp)!, true); } catch { }
 }
 
+Console.WriteLine("\n.gitignore と Git LFS");
+Check(GitIgnore.PatternFor("src/a b.txt", false) == "/src/a b.txt" && GitIgnore.PatternFor("bin", true) == "/bin/"
+      && GitIgnore.PatternFor("x[1]*.txt", false) == "/x\\[1]\\*.txt" && GitIgnore.PatternFor("#a ", false) == "/#a\\ ",
+    "パスからパターン (ルートに固定・フォルダは / で終わる・記号と末尾の空白は打ち消す)");
+Check(GitIgnore.ExtensionPattern("art/a.PSD") == "*.PSD" && GitIgnore.ExtensionPattern("Makefile") == null, "拡張子のパターン");
+Check(GitIgnore.PatternsFor(new[] { "a", "a/b", "c" }, new[] { "a/x.txt", "d.txt" }).SequenceEqual(new[] { "/a/", "/c/", "/d.txt" }),
+    "選んだフォルダの中のフォルダ・ファイルは外側のフォルダでまとめる");
+{
+    var text = GitIgnore.Append("obj/\r\n/bin/", new[] { "/bin/", "*.psd", "*.psd" }, out var added);
+    Check(text == "obj/\r\n/bin/\r\n*.psd\r\n" && added.SequenceEqual(new[] { "*.psd" }), "既にある行は足さない・改行は元のファイルに合わせる");
+    Check(GitIgnore.Append("", new[] { "/a" }, out _) == "/a\n", "空の .gitignore に足す");
+}
+{
+    var ldir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-lfs-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(ldir);
+    async Task<GitResult> G(params string[] a) => await GitRunner.RunAsync(ldir, a);
+    await G("init", "-q", "-b", "main");
+    await G("config", "user.name", "T"); await G("config", "user.email", "t@example.com");
+    File.WriteAllText(Path.Combine(ldir, ".gitattributes"), "*.psd filter=lfs diff=lfs merge=lfs -text\n");
+    File.WriteAllText(Path.Combine(ldir, "a.psd"), "x");
+    Directory.CreateDirectory(Path.Combine(ldir, "dir"));
+    File.WriteAllText(Path.Combine(ldir, "dir", "b c.txt"), "y");
+    File.WriteAllText(Path.Combine(ldir, "keep.txt"), "z");
+    await G("add", "dir", "keep.txt"); await G("commit", "-qm", "base");
+    var lrepo = (await GitRepo.OpenAsync(ldir))!;
+    var lfs = await lrepo.GetLfsPathsAsync(new[] { "a.psd", "dir/b c.txt" });
+    Check(lfs.SetEquals(new[] { "a.psd" }), "filter=lfs のファイルを見分ける (git check-attr)");
+    var tracked = await lrepo.ListTrackedIgnoredAsync(new[] { "/dir/" });
+    Check(tracked.SequenceEqual(new[] { "dir/b c.txt" }), "無視するパターンに一致する追跡中のファイル (git ls-files -ci)");
+    try { Directory.Delete(ldir, true); } catch { }
+}
+
+Console.WriteLine("\n.gitignore のエディタ");
+{
+    var src = "# Build output\r\n/bin/\r\n#/obj/\r\n\r\n## 日本語の説明 です\r\n*.log   \r\n!keep.log\r\n";
+    var doc = GitIgnoreDocument.Parse(src);
+    Check(doc.Render() == src, "読み込んで変えずに書き出すと元のまま (改行・空白・# の数)");
+    var types = string.Join(",", doc.Lines.Select(l => l.Type));
+    Check(types == "Comment,Rule,Disabled,Blank,Comment,Rule,Rule", $"行の種類 ({types})");
+    Check(doc.Lines[5].Text == "*.log" && doc.Lines[2].Text == "/obj/", "末尾の空白を除く・外したパターン");
+    doc.Lines[2].Type = GitIgnoreLineType.Rule;
+    doc.Lines[1].Type = GitIgnoreLineType.Disabled;
+    doc.Lines.Add(new GitIgnoreLine { Type = GitIgnoreLineType.Rule, Text = "/build/" });
+    Check(doc.Render() == "# Build output\r\n#/bin/\r\n/obj/\r\n\r\n## 日本語の説明 です\r\n*.log   \r\n!keep.log\r\n/build/\r\n", "有効・無効の切り替えと追加");
+    Check(GitIgnoreDocument.Parse("a").Render() == "a" && GitIgnoreDocument.Parse("").Render() == "", "最後の改行がないファイル・空のファイル");
+    Check(GitIgnore.KindOf("/bin/") == GitIgnoreKind.Folder && GitIgnore.KindOf("*.log") == GitIgnoreKind.Extension
+          && GitIgnore.KindOf("**/tmp*") == GitIgnoreKind.Wildcard && GitIgnore.KindOf("!a") == GitIgnoreKind.Negate
+          && GitIgnore.KindOf("/a\\*b") == GitIgnoreKind.File, "パターンの種類");
+
+    var cdir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-complete-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(Path.Combine(cdir, "build", "out"));
+    Directory.CreateDirectory(Path.Combine(cdir, "Bundle"));
+    File.WriteAllText(Path.Combine(cdir, "build.txt"), "");
+    File.WriteAllText(Path.Combine(cdir, "readme.md"), "");
+    var c1 = await Edamichi.Views.PatternDialog.CandidatesAsync(null, cdir, "/bu");
+    Check(string.Join(",", c1.Select(c => c.Rel)) == "build/,Bundle/,build.txt", $"補完: フォルダが先、大文字小文字を区別しない ({string.Join(",", c1.Select(c => c.Rel))})");
+    var c2 = await Edamichi.Views.PatternDialog.CandidatesAsync(null, cdir, "build/");
+    Check(c2.Count == 1 && c2[0].Rel == "build/out/", "補完: フォルダの中");
+    Check((await Edamichi.Views.PatternDialog.CandidatesAsync(null, cdir, "*.md")).Count == 0, "補完: ワイルドカードには出さない");
+    Check(Edamichi.Views.PatternDialog.Complete("/bu", c1[0]) == "/build/" && Edamichi.Views.PatternDialog.Complete("!bu", c1[2]) == "!/build.txt"
+          && Edamichi.Views.PatternDialog.Complete("build/o", c2[0]) == "build/out/", "補完の確定 (! と先頭の / は入力に合わせる)");
+    try { Directory.Delete(cdir, true); } catch { }
+}
+
 Console.WriteLine("\n英語の画面 (訳)");
 {
     var en = Edamichi.Loc.LoadEnglish();
@@ -1337,6 +1401,9 @@ Console.WriteLine("\n英語の画面 (訳)");
         foreach (var f in Files("*.xaml"))
             foreach (System.Text.RegularExpressions.Match m in xamlT.Matches(File.ReadAllText(f)))
                 Need(f, System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Replace("\\\\", "\\"));
+        // 訳のない文言をすべて書き出す (EDAMICHI_MISSING_DUMP にファイルのパス)
+        if (Environment.GetEnvironmentVariable("EDAMICHI_MISSING_DUMP") is { Length: > 0 } dump)
+            File.WriteAllLines(dump, missing);
         Check(checkedCount > 1000 && missing.Count == 0, $"画面の文言に英語の訳がある ({checkedCount} か所" + (missing.Count > 0 ? $"、訳なし {missing.Count}: {string.Join(" | ", missing.Take(5))}" : "") + ")");
     }
 

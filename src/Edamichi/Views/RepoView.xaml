@@ -107,6 +107,12 @@
                     <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource StatusBadge.Fg}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="None"/>
                 </Border>
+                <!-- Git LFS で管理しているファイル -->
+                <Border x:Name="lfs" DockPanel.Dock="Right" Visibility="Collapsed" CornerRadius="3" Padding="4,0,4,1" Margin="6,0,2,0"
+                        VerticalAlignment="Center" BorderThickness="1" BorderBrush="{StaticResource Accent}"
+                        ToolTip="{l:T 'Git LFS で管理しているファイル (中身は LFS のサーバーに置き、リポジトリには目印だけを記録)'}">
+                    <TextBlock Text="LFS" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
+                </Border>
                 <!-- ファイル名 + 後ろにフォルダ (既定) -->
                 <StackPanel x:Name="nameFirst" Orientation="Horizontal">
                     <TextBlock Text="{Binding FileName}" VerticalAlignment="Center"/>
@@ -127,6 +133,9 @@
                 <!-- ツリー表示: フォルダは上の行に出ているのでファイル名だけ -->
                 <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="tree">
                     <Setter TargetName="dirText" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsLfs}" Value="True">
+                    <Setter TargetName="lfs" Property="Visibility" Value="Visible"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusLabel}" Value="A">
                     <Setter TargetName="st" Property="Background" Value="{StaticResource St.Added}"/>
@@ -401,6 +410,16 @@
                             <TextBlock Text="{l:T 'ファイル'}" VerticalAlignment="Center" ToolTip="{l:T 'リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)'}"/>
                         </DockPanel>
                     </RadioButton>
+                    <!-- .gitignore のエディタ (別ウィンドウ) -->
+                    <Button x:Name="NavGitIgnore" Style="{StaticResource NavButton}" Click="OnOpenGitIgnoreEditor"
+                            ToolTip="{l:T '.gitignore (無視するファイルの一覧) を別のウィンドウで編集します'}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="11" Foreground="{StaticResource TextDim}"
+                                       VerticalAlignment="Center" ToolTip="{l:T '別のウィンドウで開きます'}"/>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xED1A;" FontSize="13" Margin="0,0,8,0"/>
+                            <TextBlock Text="{l:T '.gitignore を編集'}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Button>
                 </StackPanel>
                 <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource BorderBrush}" Margin="8,0,8,4"/>
                 <TreeView x:Name="SideTree" ItemTemplate="{StaticResource NodeTemplate}"
@@ -460,6 +479,9 @@
                                      ToolTip="{l:T 'ファイル — リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)'}">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="14"/>
                         </RadioButton>
+                        <Button Style="{StaticResource RailButton}" Click="OnOpenGitIgnoreEditor" ToolTip="{l:T '.gitignore を編集 (別のウィンドウ)'}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xED1A;" FontSize="14"/>
+                        </Button>
                     </StackPanel>
                     <Border Height="1" Width="24" Background="{StaticResource BorderBrush}" Margin="0,5"/>
                     <Button Style="{StaticResource RailButton}" Click="OnRailSection" Tag="branches" ToolTip="{l:Tip ブランチ}">
@@ -666,7 +688,9 @@
                     </Border>
                     <ListBox x:Name="UnstagedList" Grid.Row="1" ItemTemplateSelector="{StaticResource FileRowSelector}" SelectionMode="Extended"
                              SelectionChanged="OnChangeSelected" MouseDoubleClick="OnUnstagedDoubleClick" KeyDown="OnUnstagedKeyDown"
-                             ContextMenuOpening="OnChangeContextMenu">
+                             ContextMenuOpening="OnChangeContextMenu" AllowDrop="True"
+                             PreviewMouseLeftButtonDown="OnChangeListMouseDown" PreviewMouseLeftButtonUp="OnChangeListMouseUp" PreviewMouseMove="OnChangeListMouseMove"
+                             DragOver="OnChangeListDragOver" DragLeave="OnChangeListDragLeave" Drop="OnChangeListDrop">
                         <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
                     </ListBox>
 
@@ -685,7 +709,9 @@
                     </Border>
                     <ListBox x:Name="StagedList" Grid.Row="4" ItemTemplateSelector="{StaticResource FileRowSelector}" SelectionMode="Extended"
                              SelectionChanged="OnChangeSelected" MouseDoubleClick="OnStagedDoubleClick" KeyDown="OnStagedKeyDown"
-                             ContextMenuOpening="OnChangeContextMenu">
+                             ContextMenuOpening="OnChangeContextMenu" AllowDrop="True"
+                             PreviewMouseLeftButtonDown="OnChangeListMouseDown" PreviewMouseLeftButtonUp="OnChangeListMouseUp" PreviewMouseMove="OnChangeListMouseMove"
+                             DragOver="OnChangeListDragOver" DragLeave="OnChangeListDragLeave" Drop="OnChangeListDrop">
                         <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
                     </ListBox>
 

@@ -37,6 +37,16 @@ foreach ($lang in 'ja', 'en') {
     git -C $div add -A
     git -C $div -c user.name=Sample -c user.email=sample@example.com commit -q -m 'Local fix'
     git -C $div branch -q -u origin/main main
+    # Git LFS の印・大きなファイルの確認・.gitignore のメニュー用: *.psd を LFS で管理するコピー
+    $lfs = Join-Path $Work "$lang\lfs"
+    git clone -q $path $lfs 2>$null
+    git -C $lfs remote set-url origin "$path.origin.git"
+    Set-Content (Join-Path $lfs '.gitattributes') '*.psd filter=lfs diff=lfs merge=lfs -text'
+    New-Item -ItemType Directory -Force (Join-Path $lfs 'design') | Out-Null
+    Set-Content (Join-Path $lfs 'design\logo.psd') 'psd'
+    New-Item -ItemType Directory -Force (Join-Path $lfs 'build\out') | Out-Null
+    [IO.File]::WriteAllBytes((Join-Path $lfs 'build\out\app.pak'), [byte[]]::new(4096))
+    [IO.File]::WriteAllBytes((Join-Path $lfs 'build\out\data.bin'), [byte[]]::new(2048))
 }
 
 # ---- 偽の GitHub API (日本語 / 英語のデータ)
@@ -86,6 +96,16 @@ try {
         Shoot "$lang-dlg-review" ($G + @('--dialog', 'review:12', $repo))
         Shoot "$lang-dlg-accounts" ($G + @('--dialog', 'accounts', $repo))
         Shoot "$lang-dlg-notifications" ($G + @('--dialog', 'notifications', $repo))
+        $lfs = Join-Path $Work "$lang\lfs"
+        Shoot "$lang-changes-lfs" ($G + @('--view', 'changes', '--path-mode', 'tree', $lfs))
+        # 大きなファイルの確認 (1 KB 以上を大きなファイルとみなして、すべてステージ)
+        Shoot "$lang-dlg-largefiles" ($G + @('--dialog', 'largefiles:1024', $lfs))
+        # .gitignore に追加 ▸ (build/out のフォルダの行を選んだとき / ファイル 2 つを選んだとき)
+        Shoot "$lang-dlg-ignoremenu-folder" ($G + @('--dialog', 'ignoremenu:build/out/', '--path-mode', 'tree', $lfs))
+        Shoot "$lang-dlg-ignoremenu-files" ($G + @('--dialog', 'ignoremenu:build/out/app.pak|build/out/data.bin', $lfs))
+        # .gitignore のエディタ (build/out をドロップしたところ) と、適用せずに閉じるときの確認
+        Shoot "$lang-dlg-gitignore" ($G + @('--dialog', 'gitignore', $lfs))
+        Shoot "$lang-dlg-gitignore-unsaved" ($G + @('--dialog', 'gitignore-unsaved', $lfs))
     }
 }
 finally {
