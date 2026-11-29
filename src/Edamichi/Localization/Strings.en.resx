@@ -5075,4 +5075,62 @@ Remove them from the repository? (The files stay in your working folder; the nex
   <data name="参照…" xml:space="preserve">
     <value>Browse…</value>
   </data>
+  <data name="一部のチェックが失敗しています" xml:space="preserve">
+    <value>Some checks were not successful</value>
+  </data>
+  <data name="まだ完了していないチェックがあります" xml:space="preserve">
+    <value>Some checks haven't completed yet</value>
+  </data>
+  <data name="すべてのチェックに成功しました" xml:space="preserve">
+    <value>All checks have passed</value>
+  </data>
+  <data name="、" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="{0} 件中 {1} 件完了" xml:space="preserve">
+    <value>{1} of {0} completed</value>
+  </data>
+  <data name="失敗 {0} 件" xml:space="preserve">
+    <value>{0} failing</value>
+  </data>
+  <data name="実行中 {0} 件" xml:space="preserve">
+    <value>{0} in progress</value>
+  </data>
+  <data name="成功 {0} 件" xml:space="preserve">
+    <value>{0} successful</value>
+  </data>
+  <data name="スキップ {0} 件" xml:space="preserve">
+    <value>{0} skipped</value>
+  </data>
+  <data name="チェック: " xml:space="preserve">
+    <value>Checks: </value>
+  </data>
+  <data name=" (" xml:space="preserve">
+    <value> (</value>
+  </data>
+  <data name=")" xml:space="preserve">
+    <value>)</value>
+  </data>
+  <data name="マージしたあと、手元を取り込み先のブランチに切り替えてプル (fast-forward) します。コミットしていない変更があるときは、切り替える前に確認します。" xml:space="preserve">
+    <value>After merging, switch your local repository to the base branch and pull (fast-forward). If you have uncommitted changes, you'll be asked before switching.</value>
+  </data>
+  <data name="マージ後に {0} をチェックアウトして最新にする" xml:space="preserve">
+    <value>Check out {0} and update it after merging</value>
+  </data>
+  <data name="&#10;実行中は 15 秒ごとに結果を確かめます" xml:space="preserve">
+    <value>
+While checks are running, results are checked every 15 seconds</value>
+  </data>
+  <data name="チェック ({0} / {1})" xml:space="preserve">
+    <value>Checks ({0} / {1})</value>
+  </data>
+  <data name="非公開 (Private): 招待した人だけが見られます" xml:space="preserve">
+    <value>Private: only people with access can see it</value>
+  </data>
+  <data name="組織内 (Internal): 組織のメンバーだけが見られます" xml:space="preserve">
+    <value>Internal: only members of the organization can see it</value>
+  </data>
+  <data name="公開 (Public): 誰でも見られます" xml:space="preserve">
+    <value>Public: anyone can see it</value>
+  </data>
 </root>

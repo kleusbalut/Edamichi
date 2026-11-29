@@ -611,6 +611,11 @@ try
             var checks = await gh.GetChecksAsync(prDetail.Head!.Sha!);
             Check(checks.Checks.Count == 5 && checks.Fail == 1 && checks.Running == 1 && checks.Ok == 3 && checks.Key == "fail",
                 $"GitHub: チェックの集計 ({checks.Text})");
+            Check(checks.Done == 4 && checks.Progress == "5 件中 4 件完了" && checks.Breakdown == "失敗 1 件、実行中 1 件、成功 3 件",
+                $"GitHub: チェックの何件中何件完了と内訳 (GitHub と同じ数え方) ({checks.Progress} / {checks.Breakdown})");
+            var visInfo = await gh.GetRepoAsync();
+            Check(visInfo.VisibilityKind == "public" && new GhRepo { Private = true }.VisibilityKind == "private"
+                  && new GhRepo { Visibility = "internal" }.VisibilityKind == "internal", "GitHub: リポジトリの公開状態");
             Check(checks.Checks[0].Kind == "fail" && checks.Checks[1].Kind == "running" && checks.Checks.Any(c => c.Name == "ci/legacy-check" && c.Kind == "ok"),
                 "GitHub: 失敗 → 実行中 → 成功の順、従来のステータスも含む");
             Check((await gh.GetChecksAsync("head009")).Key == "none", "GitHub: チェックのないコミット");

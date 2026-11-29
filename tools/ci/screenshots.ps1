@@ -59,6 +59,7 @@ $scenes = @(
     @{ Name = 'dlg-review';              Repo = 'repo'; Args = @('--dialog', 'review:12') }
     @{ Name = 'dlg-accounts';            Repo = 'repo'; Args = @('--dialog', 'accounts') }
     @{ Name = 'dlg-notifications';       Repo = 'repo'; Args = @('--dialog', 'notifications') }
+    @{ Name = 'dlg-prmerge';             Repo = 'repo'; Args = @('--dialog', 'prmerge:12') }
     @{ Name = 'changes-lfs';             Repo = 'lfs';  Args = @('--view', 'changes', '--path-mode', 'tree') }
     # 大きなファイルの確認 (すべてステージしたとき。50 MB 以上: assets/intro.mp4 120 MB・assets/bgm.wav 64 MB)
     @{ Name = 'dlg-largefiles';          Repo = 'lfs';  Args = @('--dialog', "largefiles:$(50MB)") }

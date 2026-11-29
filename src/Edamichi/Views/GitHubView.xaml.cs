@@ -769,21 +769,52 @@ public partial class GitHubView : UserControl
 
     // ---- CI のチェック (G3)
 
+    /// <summary>
+    /// 実行中のチェックがあるあいだ、結果を短い間隔で確かめる (GitHub にはデスクトップのアプリへ結果を送る仕組みがないため)。
+    /// PR を表示していて、ウィンドウが前にあるときだけ。終わったら止める。
+    /// </summary>
+    private readonly System.Windows.Threading.DispatcherTimer _checksTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+    private bool _checksTimerHooked;
+
+    private void UpdateChecksPolling()
+    {
+        if (!_checksTimerHooked)
+        {
+            _checksTimerHooked = true;
+            _checksTimer.Tick += async (_, _) =>
+            {
+                if (!IsVisible || Owner is not { IsActive: true }) return;
+                if (_current is { IsPull: true, State: "open" } cur && cur.Head?.Sha is { Length: > 0 } sha) await LoadChecksAsync(cur, sha, _detailReq);
+                else _checksTimer.Stop();
+            };
+        }
+        bool on = _checksRunning && !(App.TestMode && !App.TestAutoFetch);
+        if (on && !_checksTimer.IsEnabled) _checksTimer.Start();
+        else if (!on) _checksTimer.Stop();
+    }
+
     private async Task LoadChecksAsync(GhItem pr, string sha, int req)
     {
         try
         {
             var summary = await (await _svc!.GetClientAsync()).GetChecksAsync(sha);
             if (req != _detailReq) return;
-            _checksRunning = summary.Key == "running";
+            bool wasRunning = _checksRunning;
+            _checksRunning = summary.Key == "running" || summary.Running > 0;
+            UpdateChecksPolling();
+            // 実行中だったチェックが終わった: マージできるか (mergeable_state) も変わるので PR を読み直す
+            if (wasRunning && !_checksRunning && _checkSummary != null && _current?.Number == pr.Number)
+                _ = ReloadKeepingTabAsync(keepScroll: true);
             _checkSummary = summary;
             ChecksList.ItemsSource = summary.Checks;
             ChecksMessage.Visibility = summary.Checks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             ChecksMessage.Text = L("このプルリクエストには CI のチェックがありません\n(GitHub Actions などが設定されていないか、まだ実行されていません)");
-            TabChecksText.Text = summary.Checks.Count == 0 ? L("チェック") : L($"チェック ({summary.Checks.Count})");
+            TabChecksText.Text = summary.Checks.Count == 0 ? L("チェック") : L($"チェック ({summary.Done} / {summary.Checks.Count})");
             if (summary.Checks.Count == 0) return;
             ChecksChip.Visibility = Visibility.Visible;
             ChecksChipText.Text = summary.Text;
+            ChecksChip.ToolTip = summary.Title + "\n" + summary.Progress + L(" (") + summary.Breakdown + L(")")
+                + (_checksRunning ? L("\n実行中は 15 秒ごとに結果を確かめます") : "");
             ChecksChip.Background = summary.Key switch
             {
                 "fail" => (Brush)FindResource("Badge.Head"),

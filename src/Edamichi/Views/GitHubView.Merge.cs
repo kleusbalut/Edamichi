@@ -90,7 +90,7 @@ public partial class GitHubView
         var stText = d.AddText(status.Text);
         stText.Foreground = (Brush)FindResource(status.Kind switch { "ok" => "St.Added", "fail" => "St.Deleted", _ => "St.Modified" });
         stText.FontWeight = FontWeights.SemiBold;
-        if (_checkSummary is { Checks.Count: > 0 } cs) d.AddText("CI: " + cs.Text, dim: true).Margin = new Thickness(0, -6, 0, 4);
+        if (_checkSummary is { Checks.Count: > 0 } cs) d.AddText(L("チェック: ") + cs.Title + L(" ・ ") + cs.Progress + L(" (") + cs.Breakdown + L(")"), dim: true).Margin = new Thickness(0, -6, 0, 4);
         var reviewText = ReviewSummaryText();
         if (reviewText != null) d.AddText(reviewText, dim: true).Margin = new Thickness(0, 0, 0, 10);
 
@@ -138,6 +138,11 @@ public partial class GitHubView
             delete.Unchecked += (_, _) => Update(method());
         }
         else if (head.Length > 0) d.AddText(L($"フォークからのプルリクエストのため、ブランチ {head} は削除しません。"), dim: true);
+        // マージ後に取り込み先をチェックアウトして最新にする (次の作業を取り込み先から始められる)
+        CheckBox? checkoutBase = null;
+        if (@base.Length > 0)
+            checkoutBase = d.AddCheckBox(L($"マージ後に {@base} をチェックアウトして最新にする"), settings.GitHubCheckoutBaseAfterMerge,
+                L("マージしたあと、手元を取り込み先のブランチに切り替えてプル (fast-forward) します。コミットしていない変更があるときは、切り替える前に確認します。"));
 
         cmd = d.AddText("", dim: true, mono: true);
         cmd.Margin = new Thickness(0, 4, 0, 0);
@@ -149,6 +154,8 @@ public partial class GitHubView
         bool deleteBranch = delete is { IsEnabled: true, IsChecked: true };
         settings.GitHubMergeMethod = m.Key;
         if (delete is { IsEnabled: true }) settings.GitHubDeleteBranchAfterMerge = delete.IsChecked == true;
+        bool checkout = checkoutBase?.IsChecked == true;
+        if (checkoutBase != null) settings.GitHubCheckoutBaseAfterMerge = checkout;
         settings.Save();
         try
         {
@@ -170,7 +177,7 @@ public partial class GitHubView
         else if (delete is { IsEnabled: false, IsChecked: true }) deleteNote = L($"リモートの {head} は GitHub が自動で削除します");
         await LoadListAsync(pr.Number);
         await LoadDetailAsync(pr.Number, true);
-        await _host.AfterPullRequestMergedAsync(pr, m.Label, deleteNote);
+        await _host.AfterPullRequestMergedAsync(pr, m.Label, deleteNote, checkout);
     }
 
     /// <summary>レビューの状況 (人ごとの最新の承認 / 変更の要求)。</summary>

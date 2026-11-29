@@ -54,8 +54,8 @@ public sealed partial class RepoTab
     public Visibility TabVisibility => _group != null && _groupCollapsed ? Visibility.Collapsed : Visibility.Visible;
     public Visibility GroupLineVisibility => _group != null ? Visibility.Visible : Visibility.Collapsed;
     public Brush GroupBrush => _group != null ? TabGroup.BrushOf(_group.Color) : Brushes.Transparent;
-    /// <summary>ラベルの文字 (名前がなければ空。折りたたみ中はタブの数も)。</summary>
-    public string ChipText => _group == null ? "" : _group.Name.Length > 0 ? (_groupCollapsed ? $"{_group.Name}  {_groupCount}" : _group.Name) : (_groupCollapsed ? _groupCount.ToString() : "");
+    /// <summary>ラベルの文字 (名前。名前がなければ空で、色の丸だけ。タブの数はツールチップに出す)。</summary>
+    public string ChipText => _group?.Name ?? "";
     public Thickness ChipPadding => ChipText.Length > 0 ? new Thickness(9, 1, 9, 2) : new Thickness(0);
     public double ChipMinWidth => ChipText.Length > 0 ? 0 : 14;
     public string ChipToolTip => _group == null ? "" : L($"{(_group.Name.Length > 0 ? _group.Name : L("名前のないグループ"))} ({_groupCount} タブ)\nクリックで{(_groupCollapsed ? L("開く") : L("折りたたむ"))} ・ 右クリックで名前・色の変更");

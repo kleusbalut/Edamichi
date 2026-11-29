@@ -110,6 +110,8 @@ public sealed class Settings
     public string GitHubMergeMethod { get; set; } = "merge";
     /// <summary>PR のマージ後にリモートの head ブランチを削除する (前回の選択)。</summary>
     public bool GitHubDeleteBranchAfterMerge { get; set; } = true;
+    /// <summary>PR のマージ後に取り込み先をチェックアウトして最新にする (前回の選択)。</summary>
+    public bool GitHubCheckoutBaseAfterMerge { get; set; } = true;
     /// <summary>「必要なツール」のガイドで「次回から表示しない」にした、足りないツールの組み合わせ (例: "gh,webview2")。</summary>
     public string? DismissedToolGuide { get; set; }
     /// <summary>マージ / リベースのダイアログで、結果のプレビューをアニメーションで再生する (オフなら結果だけ)。</summary>
