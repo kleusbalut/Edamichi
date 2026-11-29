@@ -5,7 +5,7 @@
     版はここだけに書く (リリースのときはここを上げてから v0.x.y のタグをプッシュする。タグの版がビルドに渡されるので、ずれたらタグが優先)
   -->
   <PropertyGroup>
-    <Version>0.2.1</Version>
+    <Version>0.3.0</Version>
   </PropertyGroup>
 
 </Project>
