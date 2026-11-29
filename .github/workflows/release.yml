@@ -1,6 +1,10 @@
 # v から始まるタグ (例: v0.1.0) をプッシュすると、配布用の zip を 2 種類作って GitHub の Release に添付する
 #   Edamichi-<版>-win-x64.zip               … .NET 8 デスクトップランタイムが必要 (軽量)
 #   Edamichi-<版>-win-x64-self-contained.zip … ランタイム同梱 (そのまま動く)
+#
+# 紹介文 docs/release-notes/<タグ>.md があれば、Release の本文の先頭に入れる (その下に自動のリリースノート)。
+# 紹介文の ![…](shot:<名前>) は、このビルドで撮ったスクリーンショットを添付して、その画像に置き換える
+# (書き方は docs/release-notes/README.md)。紹介文がなければ、これまでどおり自動のリリースノートだけ。
 name: Release
 
 on:
@@ -13,6 +17,7 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -31,11 +36,61 @@ jobs:
           Compress-Archive dist/* "Edamichi-$v-win-x64.zip"
           Compress-Archive dist-sc/* "Edamichi-$v-win-x64-self-contained.zip"
 
+      - name: Find release notes
+        id: notes
+        shell: pwsh
+        run: |
+          $f = 'docs/release-notes/${{ github.ref_name }}.md'
+          "file=$(if (Test-Path $f) { $f } else { '' })" >> $env:GITHUB_OUTPUT
+
+      # 紹介文があるときだけ: このビルドでスクリーンショットを撮り、本文と添付する画像を作る
+      - name: Screenshots for release notes
+        if: steps.notes.outputs.file != ''
+        shell: pwsh
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.com"
+          dotnet build Edamichi.sln -c Release -nologo
+          # 撮影の確認 (訳の抜けなど) で失敗しても、画像ができていればリリースは続ける (PR の UI checks で確認済みのため)。
+          # 紹介文で使う画像がなければ、次の release-notes.ps1 で止まる
+          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots
+          if ($LASTEXITCODE) { Write-Warning "スクリーンショットの確認で問題がありました (Summary を確認)"; $global:LASTEXITCODE = 0 }
+          ./tools/release-notes.ps1 -Notes '${{ steps.notes.outputs.file }}' -Shots artifacts/screenshots -Out artifacts/release -Repo '${{ github.repository }}' -Tag '${{ github.ref_name }}'
+
       - name: Create release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = '${{ github.ref_name }}'.TrimStart('v')
-          gh release create '${{ github.ref_name }}' "Edamichi-$v-win-x64.zip" "Edamichi-$v-win-x64-self-contained.zip" `
-            --title "Edamichi $v" --generate-notes
+          $assets = @("Edamichi-$v-win-x64.zip", "Edamichi-$v-win-x64-self-contained.zip")
+          $notes = @()
+          if (Test-Path artifacts/release/body.md) {
+            $assets += Get-ChildItem artifacts/release -Filter 'screenshot-*.png' | ForEach-Object { $_.FullName }
+            # 紹介文の下に、自動のリリースノート (マージした PR の一覧) が続く
+            $notes = @('--notes-file', 'artifacts/release/body.md')
+          }
+          gh release create '${{ github.ref_name }}' @assets --title "Edamichi $v" --generate-notes @notes
+
+      # 添付した画像が本文で表示できるか (画像として配信されているか) を確かめる
+      - name: Check screenshots in release
+        if: steps.notes.outputs.file != ''
+        shell: pwsh
+        run: |
+          $bad = @()
+          foreach ($f in Get-ChildItem artifacts/release -Filter 'screenshot-*.png') {
+            $url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$($f.Name)"
+            try { $r = Invoke-WebRequest $url -Method Head -MaximumRedirection 5 } catch { $bad += "$($f.Name) (取得できない)"; continue }
+            if ("$($r.Headers['Content-Type'])" -notmatch '^image/') { $bad += "$($f.Name) ($($r.Headers['Content-Type']))" }
+          }
+          if ($bad) { "- **画像として配信されていない添付**: $($bad -join ', ')" >> $env:GITHUB_STEP_SUMMARY; Write-Warning ($bad -join ', ') }
+          else { "- 紹介文のスクリーンショット: すべて表示できる状態" >> $env:GITHUB_STEP_SUMMARY }
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.notes.outputs.file != ''
+        with:
+          name: release-notes
+          path: |
+            artifacts/release
+            artifacts/screenshots
+          retention-days: 30

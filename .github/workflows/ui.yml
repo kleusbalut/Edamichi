@@ -1,5 +1,6 @@
 # 画面のデグレード確認: プルリクエストと main へのプッシュで
 #   - screenshots: 主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影 (画像は成果物に。エラー・訳の抜けで失敗)
+#     まだリリースしていない紹介文 (docs/release-notes) を撮った画像で組み立てて確認 (成果物 release-notes-preview)
 #   - ui-tests: 実際に起動してマウス・キーボードで操作する UI テスト (FlaUI)。失敗したときの画面は成果物に
 name: UI checks
 
@@ -38,6 +39,25 @@ jobs:
         with:
           name: screenshots
           path: artifacts/screenshots
+          retention-days: 14
+
+      # まだリリースしていない紹介文 (docs/release-notes/v*.md でタグがないもの) を、撮った画像で組み立てて確かめる。
+      # 使っている画像の名前のスクリーンショットがなければ失敗。組み立てた本文と画像は成果物 release-notes-preview に
+      - name: Release notes preview
+        shell: pwsh
+        run: |
+          $tags = git ls-remote --tags origin | ForEach-Object { ($_ -split 'refs/tags/')[1] -replace '\^\{\}$', '' }
+          $pending = Get-ChildItem docs/release-notes -Filter 'v*.md' -ErrorAction SilentlyContinue | Where-Object { $tags -notcontains $_.BaseName }
+          foreach ($f in $pending) {
+            ./tools/release-notes.ps1 -Notes $f.FullName -Shots artifacts/screenshots -Out "artifacts/release-notes-preview/$($f.BaseName)" -Preview
+          }
+          if (-not $pending) { Write-Host 'まだリリースしていない紹介文はありません' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes-preview
+          path: artifacts/release-notes-preview
+          if-no-files-found: ignore
           retention-days: 14
 
   ui-tests:

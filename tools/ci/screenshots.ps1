@@ -47,6 +47,11 @@ foreach ($lang in 'ja', 'en') {
     New-Item -ItemType Directory -Force (Join-Path $lfs 'build\out') | Out-Null
     [IO.File]::WriteAllBytes((Join-Path $lfs 'build\out\app.pak'), [byte[]]::new(4096))
     [IO.File]::WriteAllBytes((Join-Path $lfs 'build\out\data.bin'), [byte[]]::new(2048))
+    # 大きなファイルの確認用: GitHub の警告 (50 MB) と上限 (100 MB) を超えるファイル (中身は 0。大きさだけ決める)
+    New-Item -ItemType Directory -Force (Join-Path $lfs 'assets') | Out-Null
+    foreach ($big in @(@('assets\intro.mp4', 120MB), @('assets\bgm.wav', 64MB))) {
+        $fs = [IO.File]::Create((Join-Path $lfs $big[0])); $fs.SetLength($big[1]); $fs.Dispose()
+    }
 }
 
 # ---- 偽の GitHub API (日本語 / 英語のデータ)
@@ -98,8 +103,8 @@ try {
         Shoot "$lang-dlg-notifications" ($G + @('--dialog', 'notifications', $repo))
         $lfs = Join-Path $Work "$lang\lfs"
         Shoot "$lang-changes-lfs" ($G + @('--view', 'changes', '--path-mode', 'tree', $lfs))
-        # 大きなファイルの確認 (1 KB 以上を大きなファイルとみなして、すべてステージ)
-        Shoot "$lang-dlg-largefiles" ($G + @('--dialog', 'largefiles:1024', $lfs))
+        # 大きなファイルの確認 (すべてステージしたとき。50 MB 以上: assets/intro.mp4 120 MB・assets/bgm.wav 64 MB)
+        Shoot "$lang-dlg-largefiles" ($G + @('--dialog', "largefiles:$(50MB)", $lfs))
         # .gitignore に追加 ▸ (build/out のフォルダの行を選んだとき / ファイル 2 つを選んだとき)
         Shoot "$lang-dlg-ignoremenu-folder" ($G + @('--dialog', 'ignoremenu:build/out/', '--path-mode', 'tree', $lfs))
         Shoot "$lang-dlg-ignoremenu-files" ($G + @('--dialog', 'ignoremenu:build/out/app.pak|build/out/data.bin', $lfs))
