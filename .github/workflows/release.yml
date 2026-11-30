@@ -1,6 +1,14 @@
-# v から始まるタグ (例: v0.1.0) をプッシュすると、配布用の zip を 2 種類作って GitHub の Release に添付する
-#   Edamichi-<版>-win-x64.zip               … .NET 8 デスクトップランタイムが必要 (軽量)
-#   Edamichi-<版>-win-x64-self-contained.zip … ランタイム同梱 (そのまま動く)
+# v から始まるタグ (例: v0.1.0) をプッシュすると、配布物を作って GitHub の Release に添付する (tools/pack.ps1)
+#   Edamichi-<版>-Setup.exe               … インストーラ (インストール先を選べる。Inno Setup で Velopack の Setup.exe を包んだもの)
+#   Edamichi-<版>-win-x64-portable.zip    … ポータブル版 (展開して使う)
+#   Edamichi-<版>-full.nupkg / -delta.nupkg・releases.win.json など
+#                                         … アプリ内の更新 (Velopack) が読む。ファイル名を変えないこと
+#
+# コード署名 (SignPath Foundation): リポジトリの変数 SIGNPATH_ORGANIZATION_ID を設定すると、インストーラとポータブル版を
+# SignPath で署名してから添付する (リリースのたびに SignPath で承認が要る。承認を待つのは最大 1 時間)。
+# 設定するもの: 変数 SIGNPATH_ORGANIZATION_ID、シークレット SIGNPATH_API_TOKEN、SignPath のプロジェクト Edamichi
+# (署名ポリシー release-signing、Artifact configuration release = .signpath/artifact-configuration.xml)。
+# 変数がなければ署名せずに添付する。
 #
 # 紹介文 docs/release-notes/<タグ>.md があれば、Release の本文の先頭に入れる (その下に自動のリリースノート)。
 # 紹介文の ![…](shot:<名前>) は、このビルドで撮ったスクリーンショットを添付して、その画像に置き換える
@@ -25,16 +33,58 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Publish
+      - name: Install packaging tools (vpk, Inno Setup)
+        shell: pwsh
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      # インストーラ・ポータブル版・更新用のパッケージ (前の版の Release から差分も作る)
+      - name: Package
         shell: pwsh
         run: |
           $v = '${{ github.ref_name }}'.TrimStart('v')
-          ./tools/build.ps1 -Out dist -Version $v
-          ./tools/build.ps1 -Out dist-sc -SelfContained -Version $v
-          Copy-Item README.md, README.en.md, LICENSE dist/
-          Copy-Item README.md, README.en.md, LICENSE dist-sc/
-          Compress-Archive dist/* "Edamichi-$v-win-x64.zip"
-          Compress-Archive dist-sc/* "Edamichi-$v-win-x64-self-contained.zip"
+          ./tools/pack.ps1 -Version $v -Out artifacts/installer -PreviousFrom 'https://github.com/${{ github.repository }}' -Token '${{ github.token }}'
+
+      - name: Collect files to sign
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/unsigned | Out-Null
+          Copy-Item artifacts/installer/*-Setup.exe, artifacts/installer/*-portable.zip artifacts/unsigned/
+
+      - uses: actions/upload-artifact@v7
+        id: unsigned
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        with:
+          name: unsigned
+          path: artifacts/unsigned
+          retention-days: 7
+
+      # SignPath で署名する (SignPath の画面で承認するまで待つ)
+      - uses: signpath/github-action-submit-signing-request@v3
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: Edamichi
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: release
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: artifacts/signed
+
+      - name: Use signed files
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem artifacts/signed -File) { Copy-Item $f.FullName artifacts/installer/ -Force }
+          $sig = Get-AuthenticodeSignature (Get-ChildItem artifacts/installer/*-Setup.exe).FullName
+          "- 署名: $($sig.Status) ($($sig.SignerCertificate.Subject))" >> $env:GITHUB_STEP_SUMMARY
+          if ($sig.Status -ne 'Valid') { throw "インストーラの署名を確認できません: $($sig.Status)" }
 
       - name: Find release notes
         id: notes
@@ -66,7 +116,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = '${{ github.ref_name }}'.TrimStart('v')
-          $assets = @("Edamichi-$v-win-x64.zip", "Edamichi-$v-win-x64-self-contained.zip")
+          $assets = @("artifacts/installer/Edamichi-$v-Setup.exe", "artifacts/installer/Edamichi-$v-win-x64-portable.zip")
+          # アプリ内の更新が読むファイル (この版のパッケージと一覧)
+          $assets += Get-ChildItem artifacts/installer/feed -File | ForEach-Object { $_.FullName }
           $notes = @()
           if (Test-Path artifacts/release/body.md) {
             $assets += Get-ChildItem artifacts/release -Filter 'screenshot-*.png' | ForEach-Object { $_.FullName }

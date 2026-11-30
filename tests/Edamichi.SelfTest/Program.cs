@@ -613,6 +613,20 @@ try
                 $"GitHub: チェックの集計 ({checks.Text})");
             Check(checks.Done == 4 && checks.Progress == "5 件中 4 件完了" && checks.Breakdown == "失敗 1 件、実行中 1 件、成功 3 件",
                 $"GitHub: チェックの何件中何件完了と内訳 (GitHub と同じ数え方) ({checks.Progress} / {checks.Breakdown})");
+            // アプリの更新 (Velopack)。テスト用の差し替えで、確認・ダウンロード・適用の流れと表示用の値
+            Edamichi.Updates.AppUpdater.Fake = new Edamichi.Updates.FakeUpdateBackend("0.5.0", "0.4.0");
+            var upd = await Edamichi.Updates.AppUpdater.CheckAsync();
+            var updProgress = -1;
+            await Edamichi.Updates.AppUpdater.DownloadAsync(upd!, p => updProgress = p);
+            Edamichi.Updates.AppUpdater.ApplyAfterExit(upd!);
+            Check(Edamichi.Updates.AppUpdater.IsAvailable && Edamichi.Updates.AppUpdater.CurrentVersion == "0.4.0" && upd!.Version == "0.5.0"
+                  && upd.ReleasePage == "https://github.com/kleusbalut/Edamichi/releases/tag/v0.5.0" && updProgress == 100
+                  && ((Edamichi.Updates.FakeUpdateBackend)Edamichi.Updates.AppUpdater.Fake).Applied,
+                "更新: 新しい版の確認・ダウンロード・適用 (テスト用の差し替え)");
+            Check(Edamichi.Updates.AppUpdater.FormatSize(3_456_789) == "3.3 MB" && Edamichi.Updates.AppUpdater.FormatSize(123_886) == "120 KB" && Edamichi.Updates.AppUpdater.FormatSize(0) == "",
+                "更新: ダウンロードの大きさの表示");
+            Edamichi.Updates.AppUpdater.Fake = null;
+            Check(!Edamichi.Updates.AppUpdater.IsAvailable, "更新: 開発中のビルドでは更新しない (Velopack で入れていない)");
             var visInfo = await gh.GetRepoAsync();
             Check(visInfo.VisibilityKind == "public" && new GhRepo { Private = true }.VisibilityKind == "private"
                   && new GhRepo { Visibility = "internal" }.VisibilityKind == "internal", "GitHub: リポジトリの公開状態");

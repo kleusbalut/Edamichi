@@ -60,10 +60,26 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 
 ## リリース
 
-`v0.2.0` のようなタグをプッシュすると、GitHub Actions (`.github/workflows/release.yml`) が 2 種類の zip を作って Release に添付します。
+`v0.2.0` のようなタグをプッシュすると、GitHub Actions (`.github/workflows/release.yml`) が `tools\pack.ps1` で配布物を作って Release に添付します。
 
-- `Edamichi-<版>-win-x64.zip` — 軽量版
-- `Edamichi-<版>-win-x64-self-contained.zip` — ランタイム同梱版
+- `Edamichi-<版>-Setup.exe` — インストーラー (Inno Setup のウィザードでインストール先を選び、中の Velopack の Setup.exe で入れる)
+- `Edamichi-<版>-win-x64-portable.zip` — ポータブル版
+- `Edamichi-<版>-full.nupkg`・`-delta.nupkg`・`releases.win.json` など — アプリ内の更新 (Velopack) が読むファイル。名前を変えたり消したりしないこと
+
+### 配布物の仕組み
+
+- **Velopack** (`vpk pack`): 更新用のパッケージ・前の版との差分・Velopack の Setup.exe・ポータブル版を作ります。アプリは起動時 (`Program.Main` の `VelopackApp`) と更新の確認・適用 (`src/Edamichi.Core/Updates/AppUpdater.cs`) で使います。ダウンロード済みの更新も起動時に勝手には適用しません
+- **Inno Setup** (`installer/Edamichi.iss`): インストール先を選ぶウィザードだけを担当し、Velopack の Setup.exe を `--installto <フォルダ> --silent` で実行します。アンインストーラーは作らず、「アプリ」の項目とアンインストールは Velopack のものを使います。Velopack はアンインストールでフォルダごと消すので、中身のあるフォルダは選べません。`%LOCALAPPDATA%\Edamichi` はアプリのデータ (WebView2・アバター) の置き場所なので、既定のインストール先は `%LOCALAPPDATA%\Programs\Edamichi` です
+- **コード署名** (SignPath Foundation): リポジトリの変数 `SIGNPATH_ORGANIZATION_ID` とシークレット `SIGNPATH_API_TOKEN` を設定すると、インストーラーとポータブル版を SignPath で署名してから添付します (リリースのたびに SignPath の画面で承認。待つのは最大 1 時間)。署名するファイルは `.signpath/artifact-configuration.xml`。設定がなければ署名せずに添付します
+
+手元で作るときは、vpk (`dotnet tool install -g vpk --version 1.2.161`) と Inno Setup 6 (`winget install JRSoftware.InnoSetup`) を入れて実行します。
+
+```powershell
+.\tools\pack.ps1 -Version 0.5.0                       # artifacts\installer に作る
+.\tools\pack.ps1 -Version 0.5.1 -PreviousFrom artifacts\installer\feed -Out artifacts\v051 -SkipInstaller   # 差分の更新も作る
+```
+
+更新を手元で試すときは、インストールした Edamichi を環境変数 `EDAMICHI_UPDATE_SOURCE` (新しい版の `feed` フォルダ) を付けて起動します。画面を出さずに確かめるときは `Edamichi.exe --update-selftest <結果のファイル> [--apply]` (確認・ダウンロード・終了後の適用だけをして終了)。
 
 版は、リポジトリのルートの `Directory.Build.props` の `Version` (すべてのプロジェクトで共通。リリースの前にここを上げる)、またはタグから決まります。
 

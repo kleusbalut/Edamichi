@@ -2284,6 +2284,9 @@ public partial class RepoView : UserControl
 
     public void Notify(string message) => ShowNotice(message, new());
 
+    /// <summary>ステータスバーにお知らせとボタンを 1 つ出す (アプリの更新など、リポジトリに関係しないお知らせ)。</summary>
+    public void NotifyWithAction(string message, string label, Func<Task> action) => ShowNotice(message, new() { (label, action) });
+
     /// <summary>git init した直後: 次にやること (リモートの設定) を案内する。</summary>
     public void NotifyInitialized(int templates) =>
         ShowNotice(L("✓ Git リポジトリとして初期化しました") + (templates > 0 ? L(" (.gitignore を作成)") : "") + L("。ローカル変更からコミットできます"),

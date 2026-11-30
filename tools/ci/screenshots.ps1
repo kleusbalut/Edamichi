@@ -69,6 +69,9 @@ $scenes = @(
     # .gitignore のエディタ (build/out をドロップしたところ) と、適用せずに閉じるときの確認
     @{ Name = 'dlg-gitignore';           Repo = 'lfs';  Args = @('--dialog', 'gitignore') }
     @{ Name = 'dlg-gitignore-unsaved';   Repo = 'lfs';  Args = @('--dialog', 'gitignore-unsaved') }
+    # アプリの更新: 「更新があります」のポップアップと、見つかったときのタイトルバー・下のお知らせ (偽の新しい版 0.5.0)
+    @{ Name = 'dlg-update';              Repo = 'repo'; Args = @('--dialog', 'update', '--update-available', '0.5.0') }
+    @{ Name = 'updatebanner';            Repo = 'repo'; Args = @('--dialog', 'updatebanner', '--update-available', '0.5.0') }
 )
 $shots = foreach ($lang in 'ja', 'en') { foreach ($s in $scenes) { [pscustomobject]@{ Name = "$lang-$($s.Name)"; Lang = $lang; Repo = $s.Repo; Args = $s.Args } } }
 if ($Only) {

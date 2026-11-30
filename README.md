@@ -93,19 +93,21 @@
 | 必須 | [Git for Windows](https://git-scm.com/download/win) (`winget install --id Git.Git -e`) |
 | 任意 | [GitHub CLI](https://cli.github.com/) — GitHub へのログイン・プルリクエスト / Issue・リポジトリの作成 (`winget install --id GitHub.cli -e`) |
 | 任意 | Microsoft Edge WebView2 ランタイム — プルリクエスト / Issue の本文の表示 (Windows 11 には標準で入っています) |
-| ランタイム | 軽量版は [.NET 8 デスクトップランタイム](https://dotnet.microsoft.com/download/dotnet/8.0)。同梱版 (self-contained) は不要 |
+| ランタイム | 不要 (.NET 8 のランタイムを同梱) |
 
 足りないものがあると、起動時にインストールの方法を表示します (設定 →「ツール・その他」→「必要なツールを確認…」からも開けます)。
 
 ## インストール
 
-[Releases](https://github.com/kleusbalut/Edamichi/releases) から zip をダウンロードして、好きな場所に展開し `Edamichi.exe` を起動します。インストーラーはなく、レジストリも使いません。
+[Releases](https://github.com/kleusbalut/Edamichi/releases) から次のどちらかをダウンロードします。
 
-- `Edamichi-<版>-win-x64.zip` — 軽量版 (.NET 8 デスクトップランタイムが必要)
-- `Edamichi-<版>-win-x64-self-contained.zip` — ランタイム同梱版
+- `Edamichi-<版>-Setup.exe` — インストーラー。インストール先を選べます (既定は `%LOCALAPPDATA%\Programs\Edamichi`。管理者の権限は不要)。アンインストールは Windows の「アプリ」→「インストールされているアプリ」の Edamichi から
+- `Edamichi-<版>-win-x64-portable.zip` — ポータブル版。好きな場所に展開して `Edamichi.exe` を起動します
+
+新しい版が出ると、タイトルバーに「更新があります」と表示されます。押すと変更内容を確認でき、「更新して再起動」で更新します (自動では更新しません。設定 →「ツール・その他」→「アップデート」で、確認をやめることもできます)。
 
 > [!NOTE]
-> Edamichi.exe にはコード署名をしていないため、初めて起動するときに Windows の SmartScreen が「Windows によって PC が保護されました」と表示することがあります。「詳細情報」→「実行」で起動できます。心配なときは、zip をダウンロードしたページ (このリポジトリの Releases) と、ソースからのビルドで確かめてください。
+> コード署名のないリリースでは、初めて起動するときに Windows の SmartScreen が「Windows によって PC が保護されました」と表示することがあります。「詳細情報」→「実行」で起動できます。心配なときは、ダウンロードしたページ (このリポジトリの Releases) と、ソースからのビルドで確かめてください。
 
 引数にリポジトリのフォルダを渡すと、それを開きます (`Edamichi.exe C:\src\my-app`)。
 

@@ -205,6 +205,7 @@ public partial class MainWindow : Window
         if (!_foldersScanned && _settings.RepoFolders.Count > 0) _folderScan = ScanRepoFoldersAsync();
         await LoadAccountsAsync();   // タイトルバーのアカウントのアイコン
         await StartNotificationsAsync();   // タイトルバーのベル (GitHub の通知)
+        StartUpdateChecks();   // 新しい版の確認 (あればタイトルバーに「更新があります」)
         if (App.ScreenshotPath != null) await TakeScreenshotAndExitAsync();
     }
 
@@ -933,6 +934,7 @@ public partial class MainWindow : Window
         };
         setup.Click += (_, _) => Dialogs.SetupGuide.Show(d, _settings);
         d.AddElement(setup);
+        var applyUpdates = AddUpdateSettings(d, Heading);
         Heading(L("差分を表示するエディタ"));
         d.AddText(L("選ぶと、差分の「統合 / 左右」の横に「～で Diff を表示」が出て、そのエディタで差分を開けます。ファイルの右クリックメニューには、見つかったエディタで開く項目が出ます。"), dim: true);
         var editors = ExternalEditors.Installed;
@@ -984,6 +986,7 @@ public partial class MainWindow : Window
             var mode = pathMode();
             if (mode != _settings.FilePathMode) SetFilePathMode(mode);
             applyDefaults();
+            applyUpdates();
             if ((notif.IsChecked == true) == _settings.GitHubNotifications) return;
             _settings.GitHubNotifications = notif.IsChecked == true;
             _ = ApplyNotificationSettingAsync();
@@ -1524,6 +1527,19 @@ public partial class MainWindow : Window
                 {
                     SaveElementImage(v.BuildRemoteWebMenu(await v.RemoteWebUrlsAsync()), App.ScreenshotPath!);
                     return;
+                }
+                if (spec == "update")
+                {
+                    // 「更新があります」のポップアップ (中身だけを描画)。--update-available <版> と一緒に使う
+                    if (await BuildUpdatePanelForTestAsync() is { } panel)
+                        SaveElementImage(new ContentControl { Content = panel, Foreground = (Brush)FindResource("Text"), FontFamily = FontFamily, FontSize = FontSize }, App.ScreenshotPath!);
+                    return;
+                }
+                if (spec == "updatebanner")
+                {
+                    // 新しい版が見つかったとき: タイトルバーの「更新があります」と、リポジトリの画面の下のお知らせ (画面全体を撮る)
+                    await CheckForUpdatesAsync(manual: false);
+                    await Task.Delay(500);
                 }
                 if (spec == "notifbanner")
                 {

@@ -164,6 +164,7 @@ public partial class App : Application
             else if (a == "--github-mine" && i + 1 < e.Args.Length) ScreenshotGitHubMine = e.Args[++i];
             else if (a == "--github-sort" && i + 1 < e.Args.Length) ScreenshotGitHubSort = e.Args[++i];
             else if (a == "--issue-template" && i + 1 < e.Args.Length) TestIssueTemplate = int.Parse(e.Args[++i]);
+            else if (a == "--update-available" && i + 1 < e.Args.Length) Updates.AppUpdater.Fake = new Updates.FakeUpdateBackend(e.Args[++i]);
             else if (!a.StartsWith("--")) StartupRepos.Add(a);
         }
         TestMode = ScreenshotPath != null || UiTest || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";

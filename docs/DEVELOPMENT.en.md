@@ -62,10 +62,26 @@ Use `tools\build.ps1` for a distributable exe.
 
 ## Releases
 
-Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.yml`) build two zips and attach them to a release.
+Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.yml`) build the downloads with `tools\pack.ps1` and attach them to a release.
 
-- `Edamichi-<version>-win-x64.zip` — small build
-- `Edamichi-<version>-win-x64-self-contained.zip` — runtime included
+- `Edamichi-<version>-Setup.exe` — installer (an Inno Setup wizard picks the install folder, then runs Velopack's Setup.exe inside it)
+- `Edamichi-<version>-win-x64-portable.zip` — portable build
+- `Edamichi-<version>-full.nupkg`, `-delta.nupkg`, `releases.win.json` and so on — read by the in-app updater (Velopack). Don't rename or delete them
+
+### How the downloads work
+
+- **Velopack** (`vpk pack`) builds the update packages, the delta from the previous version, Velopack's Setup.exe and the portable zip. The app uses it at startup (`VelopackApp` in `Program.Main`) and to check for and apply updates (`src/Edamichi.Core/Updates/AppUpdater.cs`). Downloaded updates are never applied automatically at startup
+- **Inno Setup** (`installer/Edamichi.iss`) only provides the wizard for choosing the install folder, then runs Velopack's Setup.exe with `--installto <folder> --silent`. It creates no uninstaller; the Apps entry and uninstall come from Velopack. Velopack deletes the whole folder on uninstall, so folders that already contain files can't be chosen. `%LOCALAPPDATA%\Edamichi` holds app data (WebView2, avatars), so the default install folder is `%LOCALAPPDATA%\Programs\Edamichi`
+- **Code signing** (SignPath Foundation): set the repository variable `SIGNPATH_ORGANIZATION_ID` and the secret `SIGNPATH_API_TOKEN`, and the release signs the installer and the portable zip with SignPath before attaching them (each release must be approved in SignPath; the workflow waits up to 1 hour). The files to sign are listed in `.signpath/artifact-configuration.xml`. Without these settings, the files are attached unsigned
+
+To build locally, install vpk (`dotnet tool install -g vpk --version 1.2.161`) and Inno Setup 6 (`winget install JRSoftware.InnoSetup`), then run:
+
+```powershell
+.\tools\pack.ps1 -Version 0.5.0                       # builds into artifacts\installer
+.\tools\pack.ps1 -Version 0.5.1 -PreviousFrom artifacts\installer\feed -Out artifacts\v051 -SkipInstaller   # also builds a delta update
+```
+
+To try an update locally, start the installed Edamichi with the environment variable `EDAMICHI_UPDATE_SOURCE` set to the new version's `feed` folder. To check without the UI, run `Edamichi.exe --update-selftest <result file> [--apply]` (it only checks, downloads, and schedules the update for after exit).
 
 The version comes from `Version` in `Directory.Build.props` at the repository root (shared by all projects; bump it before a release) or from the tag.
 

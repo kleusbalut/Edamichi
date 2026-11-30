@@ -5166,4 +5166,82 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="公開 (Public): 誰でも見られます" xml:space="preserve">
     <value>Public: anyone can see it</value>
   </data>
+  <data name="更新の確認" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="新しい版を確認できませんでした。インターネットに接続しているか確かめてください。" xml:space="preserve">
+    <value>Couldn't check for a new version. Check your internet connection.</value>
+  </data>
+  <data name="内容を見る…" xml:space="preserve">
+    <value>See what's new…</value>
+  </data>
+  <data name="変更内容を見る (GitHub の Release)" xml:space="preserve">
+    <value>See what's new (GitHub release)</value>
+  </data>
+  <data name="更新すると Edamichi を閉じて新しい版に入れ替え、起動し直します。開いているタブは起動し直したあとに開き直します。" xml:space="preserve">
+    <value>Updating closes Edamichi, installs the new version, and starts it again. Your open tabs reopen after the restart.</value>
+  </data>
+  <data name="ダウンロードしました。再起動しています…" xml:space="preserve">
+    <value>Downloaded. Restarting…</value>
+  </data>
+  <data name="この版はスキップ" xml:space="preserve">
+    <value>Skip this version</value>
+  </data>
+  <data name="この版は知らせません (もっと新しい版が出たら知らせます)。設定の「今すぐ確認」からはいつでも更新できます" xml:space="preserve">
+    <value>You won't be notified about this version (you will be when a newer one comes out). You can still update any time from "Check now" in Settings</value>
+  </data>
+  <data name="更新して再起動" xml:space="preserve">
+    <value>Update and restart</value>
+  </data>
+  <data name="あとで" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="ダウンロードできませんでした: " xml:space="preserve">
+    <value>Couldn't download the update: </value>
+  </data>
+  <data name="更新を始められませんでした: " xml:space="preserve">
+    <value>Couldn't start the update: </value>
+  </data>
+  <data name="アップデート" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="新しい版を自動で確認する" xml:space="preserve">
+    <value>Check for new versions automatically</value>
+  </data>
+  <data name="最新の版です (Edamichi {0})。" xml:space="preserve">
+    <value>You're on the latest version (Edamichi {0}).</value>
+  </data>
+  <data name="Edamichi {0} があります (いまの版は {1})。設定を閉じたあと、タイトルバーの「更新があります」から更新できます。" xml:space="preserve">
+    <value>Edamichi {0} is available (you have {1}). After you close Settings, update from "Update available" in the title bar.</value>
+  </data>
+  <data name="Edamichi {0} に更新できます (いまの版は {1})" xml:space="preserve">
+    <value>Edamichi {0} is available (you have {1})</value>
+  </data>
+  <data name="Edamichi {0} をダウンロード中… {1}%" xml:space="preserve">
+    <value>Downloading Edamichi {0}… {1}%</value>
+  </data>
+  <data name="Edamichi {0} に更新できます (いまの版は {1})。クリックで内容と更新" xml:space="preserve">
+    <value>Edamichi {0} is available (you have {1}). Click to see what's new and update</value>
+  </data>
+  <data name="Edamichi {0} があります" xml:space="preserve">
+    <value>Edamichi {0} is available</value>
+  </data>
+  <data name="いまの版: {0}" xml:space="preserve">
+    <value>Current version: {0}</value>
+  </data>
+  <data name=" ・ ダウンロード: {0}" xml:space="preserve">
+    <value> · Download: {0}</value>
+  </data>
+  <data name="ダウンロード中… {0}%" xml:space="preserve">
+    <value>Downloading… {0}%</value>
+  </data>
+  <data name="いまの版: {0}。インストーラ (またはポータブル版の zip) で入れた Edamichi で、新しい版を確認して更新できます。" xml:space="preserve">
+    <value>Current version: {0}. Edamichi installed with the installer (or the portable zip) can check for and install new versions.</value>
+  </data>
+  <data name="起動時と 6 時間ごとに GitHub の Release を確認し、新しい版があればタイトルバーに「更新があります」を出します。更新するのは、そこから「更新して再起動」を押したときだけです。いまの版: {0}" xml:space="preserve">
+    <value>Checks GitHub releases at startup and every 6 hours, and shows "Update available" in the title bar when there's a new version. Edamichi only updates when you choose "Update and restart" there. Current version: {0}</value>
+  </data>
+  <data name="更新があります" xml:space="preserve">
+    <value>Update available</value>
+  </data>
 </root>

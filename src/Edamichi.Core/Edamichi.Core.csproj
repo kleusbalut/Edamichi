@@ -21,6 +21,8 @@
   <ItemGroup>
     <!-- Issue テンプレート (.github/ISSUE_TEMPLATE の YAML / Markdown の前付け) の読み込み -->
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <!-- アプリの更新 (インストーラで入れた版の更新の確認・ダウンロード・適用。配布は GitHub の Release)。自動では適用しない -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>

@@ -95,19 +95,21 @@ Lists, search, bodies rendered like on GitHub, comments, reviews (queue line com
 | Required | [Git for Windows](https://git-scm.com/download/win) (`winget install --id Git.Git -e`) |
 | Optional | [GitHub CLI](https://cli.github.com/) — sign-in to GitHub, pull requests / issues, creating repositories (`winget install --id GitHub.cli -e`) |
 | Optional | Microsoft Edge WebView2 Runtime — rendering PR / issue bodies (preinstalled on Windows 11) |
-| Runtime | The small build needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0); the self-contained build does not |
+| Runtime | None (the .NET 8 runtime is included) |
 
 If something is missing, Edamichi shows how to install it at startup (also available from Settings → ツール・その他 → 必要なツールを確認…).
 
 ## Installation
 
-Download a zip from [Releases](https://github.com/kleusbalut/Edamichi/releases), extract it anywhere and run `Edamichi.exe`. There is no installer and nothing is written to the registry.
+Download one of these from [Releases](https://github.com/kleusbalut/Edamichi/releases):
 
-- `Edamichi-<version>-win-x64.zip` — small build (needs the .NET 8 Desktop Runtime)
-- `Edamichi-<version>-win-x64-self-contained.zip` — runtime included
+- `Edamichi-<version>-Setup.exe` — installer. You can choose where to install it (default `%LOCALAPPDATA%\Programs\Edamichi`; no administrator rights needed). Uninstall it from Windows Settings → Apps → Installed apps → Edamichi
+- `Edamichi-<version>-win-x64-portable.zip` — portable build. Extract it anywhere and run `Edamichi.exe`
+
+When a new version comes out, "Update available" appears in the title bar. Click it to see what's new, then choose "Update and restart" (Edamichi never updates on its own; you can turn the check off in Settings → ツール・その他 → Updates).
 
 > [!NOTE]
-> Edamichi.exe is not code-signed, so the first time you run it Windows SmartScreen may show "Windows protected your PC". Click "More info" → "Run anyway" to start it. If you are unsure, make sure you downloaded it from this repository's Releases page, or build it from source.
+> For releases without a code signature, the first time you run Edamichi, Windows SmartScreen may show "Windows protected your PC". Click "More info" → "Run anyway" to start it. If you are unsure, make sure you downloaded it from this repository's Releases page, or build it from source.
 
 Pass a repository folder as an argument to open it (`Edamichi.exe C:\src\my-app`).
 

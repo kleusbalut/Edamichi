@@ -21,6 +21,8 @@
     <TieredPGO>true</TieredPGO>
     <TieredCompilationQuickStartForLoops>true</TieredCompilationQuickStartForLoops>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 入口は Program.Main (WPF の App より先に Velopack の処理を行うため) -->
+    <StartupObject>Edamichi.Program</StartupObject>
     <!-- パッケージの API ドキュメント (xml) は配布しない -->
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
