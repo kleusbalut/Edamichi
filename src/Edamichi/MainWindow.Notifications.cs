@@ -426,7 +426,8 @@ public partial class MainWindow
 
     private static T? FindParent<T>(DependencyObject d) where T : DependencyObject
     {
-        for (var p = d; p != null; p = VisualTreeHelper.GetParent(p) ?? LogicalTreeHelper.GetParent(p))
+        // Run などの TextElement は Visual ではなく VisualTreeHelper.GetParent が例外を投げるので、論理ツリーをたどる
+        for (var p = d; p != null; p = (p is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(p) : null) ?? LogicalTreeHelper.GetParent(p))
             if (p is T t) return t;
         return null;
     }
