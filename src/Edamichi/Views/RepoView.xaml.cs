@@ -3020,6 +3020,7 @@ public partial class RepoView : UserControl
         var tool = ToolFor(label);
         SetTool(tool, ToolPhase.Busy, Terms.T(L($"{label}しています…")));
         string? fail = null;
+        string? clobbered = null;   // フェッチでタグが拒否された (would clobber existing tag) ときの出力
         try
         {
             await op();
@@ -3030,6 +3031,7 @@ public partial class RepoView : UserControl
             var output = ex.Result.Message;
             fail = Explain(output) ?? FirstLine(ex.Message);
             ShowError(label, fail, output, SuggestFixes(output).ToList(), ex.Command);
+            if (TagClobber.IsClobber(output)) clobbered = output;
         }
         catch (Exception ex)
         {
@@ -3044,6 +3046,8 @@ public partial class RepoView : UserControl
         if (full) await RefreshAllAsync();
         else await RefreshStatusAsync();
         if (!ok && _unstaged.Any(f => f.IsConflict)) OpenFirstConflict();
+        // タグの食い違い: 考えられる原因を説明して、リモートのタグで置き換えるかをその場で聞く
+        if (clobbered != null) await ResolveTagClobberAsync(clobbered);
         return ok;
     }
 
@@ -3125,6 +3129,8 @@ public partial class RepoView : UserControl
     private static string? Explain(string output)
     {
         bool Has(string s) => output.Contains(s, StringComparison.OrdinalIgnoreCase);
+        if (TagClobber.IsClobber(output))
+            return L($"手元のタグとリモートの同じ名前のタグが、別のコミットを指しています ({string.Join(", ", TagClobber.Parse(output).Select(t => t.Name))})");
         if (Has("rejected") && (Has("fetch first") || Has("non-fast-forward") || Has("Updates were rejected")))
             return L("リモートに手元にないコミットがあるため拒否されました。先にプルしてください");
         if (Has("Not possible to fast-forward") || Has("Diverging branches") || Has("divergent branches"))
@@ -3158,6 +3164,8 @@ public partial class RepoView : UserControl
     private IEnumerable<(string Label, Func<Task> Action)> SuggestFixes(string output)
     {
         bool Has(string s) => output.Contains(s, StringComparison.OrdinalIgnoreCase);
+        if (TagClobber.IsClobber(output))
+            yield return (L("タグを置き換える…"), () => ResolveTagClobberAsync(output));
         if (Has("rejected") && (Has("fetch first") || Has("non-fast-forward") || Has("Updates were rejected")))
         {
             yield return (L("プルする"), PullAsync);

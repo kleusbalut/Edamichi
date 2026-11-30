@@ -5265,4 +5265,55 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="✓ 最新の版です" xml:space="preserve">
     <value>✓ You're on the latest version</value>
   </data>
+  <data name="タグが食い違っています" xml:space="preserve">
+    <value>Tags don't match</value>
+  </data>
+  <data name="GitHub 側" xml:space="preserve">
+    <value>GitHub</value>
+  </data>
+  <data name="リモート側" xml:space="preserve">
+    <value>the remote</value>
+  </data>
+  <data name="{0}のタグで置き換える" xml:space="preserve">
+    <value>Replace with the tag from {0}</value>
+  </data>
+  <data name="手元のタグ {0} と、{1}の同じ名前のタグが、別のコミットを指しているため、フェッチが止まりました。" xml:space="preserve">
+    <value>Fetch stopped because your local tag {0} and the tag with the same name on {1} point to different commits.</value>
+  </data>
+  <data name="手元" xml:space="preserve">
+    <value>Local</value>
+  </data>
+  <data name="(不明)" xml:space="preserve">
+    <value>(unknown)</value>
+  </data>
+  <data name="(手元にないコミット)" xml:space="preserve">
+    <value>(commit not in your local repository)</value>
+  </data>
+  <data name="次のことが考えられます。" xml:space="preserve">
+    <value>Possible causes:</value>
+  </data>
+  <data name="・{0}でタグを付け直した (リリースのやり直しなど)" xml:space="preserve">
+    <value>• The tag was moved on {0} (for example, a release was redone)</value>
+  </data>
+  <data name="・手元で同じ名前のタグを、別のコミットに付けた (まだプッシュしていないタグなど)" xml:space="preserve">
+    <value>• You created a tag with the same name on a different commit locally (for example, one you haven't pushed)</value>
+  </data>
+  <data name="{0}のタグで置き換えますか？" xml:space="preserve">
+    <value>Replace your local tag with the one from {0}?</value>
+  </data>
+  <data name="置き換える前に、手元のタグを「{0}-local」のような名前で残す" xml:space="preserve">
+    <value>Before replacing, keep your local tag under a name like "{0}-local"</value>
+  </data>
+  <data name="置き換えたあと、フェッチをもう一度実行します。手元のタグが正しいときはキャンセルしてください (そのタグをプッシュするには、強制プッシュが必要です)。" xml:space="preserve">
+    <value>Fetch runs again after the tag is replaced. If your local tag is the right one, cancel (pushing that tag will need a force push).</value>
+  </data>
+  <data name="タグの置き換え" xml:space="preserve">
+    <value>Replace tag</value>
+  </data>
+  <data name="タグを置き換える…" xml:space="preserve">
+    <value>Replace tag…</value>
+  </data>
+  <data name="手元のタグとリモートの同じ名前のタグが、別のコミットを指しています ({0})" xml:space="preserve">
+    <value>Your local tag and the remote tag with the same name point to different commits ({0})</value>
+  </data>
 </root>
