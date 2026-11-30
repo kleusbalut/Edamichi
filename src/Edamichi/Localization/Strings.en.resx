@@ -5244,4 +5244,25 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="更新があります" xml:space="preserve">
     <value>Update available</value>
   </data>
+  <data name="いまの版" xml:space="preserve">
+    <value>Current version</value>
+  </data>
+  <data name="インストーラー (またはポータブル版の zip) で入れた Edamichi で、新しい版を確認して更新できます。" xml:space="preserve">
+    <value>Edamichi installed with the installer (or the portable zip) can check for and install new versions.</value>
+  </data>
+  <data name="新しい版の確認" xml:space="preserve">
+    <value>Checking for new versions</value>
+  </data>
+  <data name="起動時と 6 時間ごとに GitHub の Release を確認し、新しい版があればタイトルバーに「更新があります」を出します。更新するのは「更新して再起動」を押したときだけです。" xml:space="preserve">
+    <value>Checks GitHub releases at startup and every 6 hours, and shows "Update available" in the title bar when there's a new version. Edamichi only updates when you choose "Update and restart".</value>
+  </data>
+  <data name="設定を保存して Edamichi を閉じ、新しい版に入れ替えて起動し直します。開いているタブは起動し直したあとに開き直します。" xml:space="preserve">
+    <value>Saves your settings, closes Edamichi, installs the new version, and starts it again. Your open tabs reopen after the restart.</value>
+  </data>
+  <data name="確認できませんでした: " xml:space="preserve">
+    <value>Couldn't check: </value>
+  </data>
+  <data name="✓ 最新の版です" xml:space="preserve">
+    <value>✓ You're on the latest version</value>
+  </data>
 </root>

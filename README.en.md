@@ -106,7 +106,7 @@ Download one of these from [Releases](https://github.com/kleusbalut/Edamichi/rel
 - `Edamichi-<version>-Setup.exe` — installer. You can choose where to install it (default `%LOCALAPPDATA%\Programs\Edamichi`; no administrator rights needed). Uninstall it from Windows Settings → Apps → Installed apps → Edamichi
 - `Edamichi-<version>-win-x64-portable.zip` — portable build. Extract it anywhere and run `Edamichi.exe`
 
-When a new version comes out, "Update available" appears in the title bar. Click it to see what's new, then choose "Update and restart" (Edamichi never updates on its own; you can turn the check off in Settings → ツール・その他 → Updates).
+When a new version comes out, "Update available" appears in the title bar. Click it to see what's new, then choose "Update and restart" (Edamichi never updates on its own; you can also turn the check off or check now in Settings → Updates).
 
 > [!NOTE]
 > For releases without a code signature, the first time you run Edamichi, Windows SmartScreen may show "Windows protected your PC". Click "More info" → "Run anyway" to start it. If you are unsure, make sure you downloaded it from this repository's Releases page, or build it from source.

@@ -742,6 +742,15 @@ public partial class MainWindow : Window
 
         var newTheme = theme() == 1 ? "Light" : "Dark";
         var newEnglish = terms() == 0;
+        if (_restartForUpdate)
+        {
+            // 設定の「更新して再起動」: 設定を保存して閉じる (Velopack が新しい版に入れ替えて起動し直す。言語・テーマも次の起動で反映)
+            _settings.Theme = newTheme;
+            _settings.GitTermsEnglish = newEnglish;
+            _settings.Save();
+            Close();
+            return;
+        }
         if (languageChanged)
         {
             // 文言は起動時に決まるので、言語の変更は再起動して反映する
@@ -934,7 +943,6 @@ public partial class MainWindow : Window
         };
         setup.Click += (_, _) => Dialogs.SetupGuide.Show(d, _settings);
         d.AddElement(setup);
-        var applyUpdates = AddUpdateSettings(d, Heading);
         Heading(L("差分を表示するエディタ"));
         d.AddText(L("選ぶと、差分の「統合 / 左右」の横に「～で Diff を表示」が出て、そのエディタで差分を開けます。ファイルの右クリックメニューには、見つかったエディタで開く項目が出ます。"), dim: true);
         var editors = ExternalEditors.Installed;
@@ -954,6 +962,9 @@ public partial class MainWindow : Window
         var open = new Button { Content = L("フォルダを開く"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
         open.Click += (_, _) => { try { Directory.CreateDirectory(Settings.Dir); System.Diagnostics.Process.Start("explorer.exe", Settings.Dir); } catch { } };
         d.AddElement(open);
+
+        // ---- 更新 (新しい版の確認・更新)
+        var applyUpdates = AddUpdateSettings(d, Page, Heading);
 
         d.SetTarget(null);
         applyAccounts = () =>

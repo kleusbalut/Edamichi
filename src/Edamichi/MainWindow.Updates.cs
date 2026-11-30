@@ -45,41 +45,30 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 新しい版があるかを確かめる。manual (設定の「今すぐ確認」) のときは、なかったとき・失敗したときも知らせ、スキップした版も出す。
+    /// 新しい版があるかを確かめる。結果 (新しい版・失敗したときの理由) を返す。
+    /// manual (設定の「今すぐ確認」) のときは、スキップした版も出し、リポジトリの画面には知らせない (結果は設定の画面に出す)。
     /// </summary>
-    private async Task CheckForUpdatesAsync(bool manual)
+    private async Task<(AvailableUpdate? Found, string? Error)> CheckForUpdatesAsync(bool manual)
     {
-        if (_updateChecking || _updateProgress >= 0) return;
+        if (_updateProgress >= 0) return (_update, null);
+        while (_updateChecking) await Task.Delay(100);   // 自動の確認の途中なら、終わるのを待ってから確かめる
         _updateChecking = true;
         try
         {
             AvailableUpdate? found;
             try { found = await AppUpdater.CheckAsync(); }
-            catch (Exception ex)
-            {
-                if (manual) Dialogs.MessageDialog.Show(this, L("更新の確認"), L("新しい版を確認できませんでした。インターネットに接続しているか確かめてください。"), ex.Message);
-                return;
-            }
+            catch (Exception ex) { return (null, ex.Message); }
             if (found != null && !manual && found.Version == _settings.SkippedUpdateVersion) found = null;
             _update = found;
             UpdateUpdateButton();
-            if (found == null)
-            {
-                if (manual) Dialogs.MessageDialog.Show(this, L("更新の確認"), L($"最新の版です (Edamichi {AppUpdater.CurrentVersion})。"));
-                return;
-            }
-            if (manual)
-            {
-                Dialogs.MessageDialog.Show(this, L("更新の確認"),
-                    L($"Edamichi {found.Version} があります (いまの版は {AppUpdater.CurrentVersion})。設定を閉じたあと、タイトルバーの「更新があります」から更新できます。"));
-                return;
-            }
+            if (found == null || manual) return (found, null);
             if (_announcedUpdate != found.Version)
             {
                 _announcedUpdate = found.Version;
                 _active?.View?.NotifyWithAction(L($"Edamichi {found.Version} に更新できます (いまの版は {AppUpdater.CurrentVersion})"),
                     L("内容を見る…"), () => { ShowUpdatePanel(); return Task.CompletedTask; });
             }
+            return (found, null);
         }
         finally { _updateChecking = false; }
     }
@@ -224,10 +213,18 @@ public partial class MainWindow
         UpdateUpdateButton();
     }
 
-    /// <summary>「更新して再起動」: ダウンロードしてから、終了後に適用するよう Velopack に頼み、Edamichi を閉じる。</summary>
+    /// <summary>「更新して再起動」(タイトルバーのポップアップ): ダウンロードしてから、終了後に適用するよう Velopack に頼み、Edamichi を閉じる。</summary>
     private async Task InstallUpdateAsync()
     {
-        if (_update is not { } u || _updateProgress >= 0) return;
+        if (!await DownloadAndScheduleUpdateAsync() || App.TestMode) return;   // テストでは閉じない (偽の更新)
+        await Task.Delay(300);
+        Close();   // タブの保存などは、ふだんの終了と同じ。閉じたあと Velopack が入れ替えて起動し直す
+    }
+
+    /// <summary>更新をダウンロードし、Edamichi の終了後に適用して起動し直すよう Velopack に頼む。頼めたら true (失敗したときは _updateError)。</summary>
+    private async Task<bool> DownloadAndScheduleUpdateAsync()
+    {
+        if (_update is not { } u || _updateProgress >= 0) return false;
         _updateError = null;
         _updateDownload = new CancellationTokenSource();
         SetUpdateProgress(0);
@@ -238,32 +235,34 @@ public partial class MainWindow
         catch (OperationCanceledException)
         {
             SetUpdateProgress(-1);
-            return;
+            return false;
         }
         catch (Exception ex)
         {
             _updateError = L("ダウンロードできませんでした: ") + ex.Message;
             SetUpdateProgress(-1);
-            return;
+            return false;
         }
-        SetUpdateProgress(100);
         try { AppUpdater.ApplyAfterExit(u); }
         catch (Exception ex)
         {
             _updateError = L("更新を始められませんでした: ") + ex.Message;
             SetUpdateProgress(-1);
-            return;
+            return false;
         }
-        if (App.TestMode) return;   // テストでは閉じない (偽の更新)
-        await Task.Delay(300);
-        Close();   // タブの保存などは、ふだんの終了と同じ。閉じたあと Velopack が入れ替えて起動し直す
+        SetUpdateProgress(100);
+        return true;
     }
+
+    /// <summary>ダウンロードの進み具合が変わったとき (設定の画面の表示を合わせる)。</summary>
+    private event Action? UpdateStateChanged;
 
     private void SetUpdateProgress(int p)
     {
         _updateProgress = p;
         UpdateUpdateButton();
         if (_updatePopup?.IsOpen == true) RenderUpdatePanel();
+        UpdateStateChanged?.Invoke();
     }
 
     /// <summary>テスト用: 更新を確かめて、ポップアップの中身を返す。</summary>
@@ -274,31 +273,94 @@ public partial class MainWindow
         return _update == null ? null : BuildUpdatePanel();
     }
 
-    /// <summary>設定の「ツール・その他」の「アップデート」の欄。保存するときに呼ぶ処理を返す。</summary>
-    private Action AddUpdateSettings(Dialogs.PromptDialog d, Action<string> heading)
+    /// <summary>設定画面で「更新して再起動」を押した: 設定を保存して閉じたあと、Edamichi を閉じる (Velopack が入れ替えて起動し直す)。</summary>
+    private bool _restartForUpdate;
+
+    /// <summary>
+    /// 設定の「更新」のページ。「今すぐ確認」の結果はボタンの横に出し、新しい版があればその場で「更新して再起動」できる。
+    /// 保存するときに呼ぶ処理を返す。
+    /// </summary>
+    private Action AddUpdateSettings(Dialogs.PromptDialog d, Func<string, string, StackPanel> page, Action<string> heading)
     {
-        heading(L("アップデート"));
+        // 「更新」の訳はツールバーのボタンと同じ (Refresh) になるので、このページの名前は言語ごとに書く
+        page(Loc.English ? "Updates" : "更新", "\uE777");
+        heading(L("いまの版"));
+        d.AddText($"Edamichi {AppUpdater.CurrentVersion}");
         if (!AppUpdater.IsAvailable)
         {
-            d.AddText(L($"いまの版: {AppUpdater.CurrentVersion}。インストーラ (またはポータブル版の zip) で入れた Edamichi で、新しい版を確認して更新できます。"), dim: true);
+            d.AddText(L("インストーラー (またはポータブル版の zip) で入れた Edamichi で、新しい版を確認して更新できます。"), dim: true);
             return () => { };
         }
+        heading(L("新しい版の確認"));
         var check = d.AddCheckBox(L("新しい版を自動で確認する"), _settings.CheckForUpdates,
-            L($"起動時と 6 時間ごとに GitHub の Release を確認し、新しい版があればタイトルバーに「更新があります」を出します。更新するのは、そこから「更新して再起動」を押したときだけです。いまの版: {AppUpdater.CurrentVersion}"));
-        var now = new Button
+            L("起動時と 6 時間ごとに GitHub の Release を確認し、新しい版があればタイトルバーに「更新があります」を出します。更新するのは「更新して再起動」を押したときだけです。"));
+
+        // 「今すぐ確認」と、その横の結果 (確認中 / 最新 / 新しい版 + 「更新して再起動」/ 失敗)
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
+        var now = new Button { Content = L("今すぐ確認"), Style = (Style)FindResource("FlatButton"), VerticalAlignment = VerticalAlignment.Center };
+        var result = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), TextWrapping = TextWrapping.Wrap, MaxWidth = 300 };
+        var install = new Button
         {
-            Content = L("今すぐ確認"),
-            Style = (Style)FindResource("FlatButton"),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 4, 0, 14),
+            Content = L("更新して再起動"), Style = (Style)FindResource("AccentButton"), VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0), Visibility = Visibility.Collapsed,
+            ToolTip = L("設定を保存して Edamichi を閉じ、新しい版に入れ替えて起動し直します。開いているタブは起動し直したあとに開き直します。"),
         };
+        row.Children.Add(now);
+        row.Children.Add(result);
+        row.Children.Add(install);
+        d.AddElement(row);
+        var notes = new Button
+        {
+            Style = (Style)FindResource("LinkButton"),
+            Content = new TextBlock { Text = L("変更内容を見る (GitHub の Release)"), FontSize = 12, Foreground = Res("Accent") },
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 0), Visibility = Visibility.Collapsed,
+        };
+        notes.Click += (_, _) => { if (_update != null) Views.GitHubView.OpenUrl(_update.ReleasePage); };
+        d.AddElement(notes);
+
+        void Show(string text, Brush color, bool canInstall)
+        {
+            result.Text = text;
+            result.Foreground = color;
+            install.Visibility = canInstall ? Visibility.Visible : Visibility.Collapsed;
+            notes.Visibility = _update != null ? Visibility.Visible : Visibility.Collapsed;
+        }
+        void ShowState()
+        {
+            if (_update == null) return;
+            if (_updateProgress >= 100) Show(L("ダウンロードしました。再起動しています…"), Dim, false);
+            else if (_updateProgress >= 0) Show(L($"Edamichi {_update.Version} をダウンロード中… {_updateProgress}%"), Dim, false);
+            else if (_updateError != null) Show(_updateError, Res("St.Deleted"), true);
+            else Show(L($"Edamichi {_update.Version} があります"), Res("Text"), true);
+            now.IsEnabled = _updateProgress < 0;
+        }
+        // タイトルバーで見つかっていれば、開いたときから出しておく
+        ShowState();
+        UpdateStateChanged += ShowState;
+        d.Closed += (_, _) => UpdateStateChanged -= ShowState;
+
         now.Click += async (_, _) =>
         {
             now.IsEnabled = false;
-            try { await CheckForUpdatesAsync(manual: true); }
-            finally { now.IsEnabled = true; }
+            Show(L("確認しています…"), Dim, false);
+            try
+            {
+                var (found, error) = await CheckForUpdatesAsync(manual: true);
+                if (error != null) Show(L("確認できませんでした: ") + error, Res("St.Deleted"), false);
+                else if (found == null) Show(L("✓ 最新の版です"), Dim, false);
+                else { _updateError = null; ShowState(); }
+            }
+            finally { now.IsEnabled = _updateProgress < 0; }
         };
-        d.AddElement(now);
+        install.Click += async (_, _) =>
+        {
+            _updateError = null;
+            if (!await DownloadAndScheduleUpdateAsync()) { ShowState(); return; }
+            if (App.TestMode) return;   // テストでは閉じない (偽の更新)
+            _restartForUpdate = true;
+            d.DialogResult = true;   // 設定は「保存」と同じく保存してから閉じる (OnSettingsClick で Edamichi も閉じる)
+        };
+
         return () =>
         {
             if ((check.IsChecked == true) == _settings.CheckForUpdates) return;
