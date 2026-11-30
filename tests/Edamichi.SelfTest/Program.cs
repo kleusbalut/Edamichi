@@ -1340,6 +1340,32 @@ Console.WriteLine("\n.gitignore のエディタ");
     try { Directory.Delete(cdir, true); } catch { }
 }
 
+Console.WriteLine("\nプルリクエスト / Issue の戻る・進む (履歴)");
+{
+    var h = new GhNavHistory();
+    Check(h.Move(-1) == null && h.Move(1) == null && h.Current == null, "履歴: 空のときは戻る/進むできない");
+    h.Visit(1, true);
+    h.Visit(1, true);   // 同じ項目の読み直しでは増えない
+    h.Visit(2, true);
+    h.Visit(3, false);
+    Check(h.Items.Count == 3 && h.Current == new GhNavHistory.Entry(3, false) && h.CanGoBack && !h.CanGoForward, "履歴: 開いた順に記録 (読み直しは数えない)");
+    var back = h.Move(-1);
+    h.Visit(2, true);   // 戻った先を開いたときの記録では履歴は変わらない
+    Check(back == new GhNavHistory.Entry(2, true) && h.Current == back && h.CanGoForward && h.Items.Count == 3, "履歴: 戻ると 1 つ前の項目 (進む側は残る)");
+    var fwd = h.Move(1);
+    Check(fwd == new GhNavHistory.Entry(3, false) && !h.CanGoForward && h.Move(1) == null, "履歴: 進むと戻る前の項目。末尾より先へは進まない");
+    h.Move(-1);
+    h.Move(-1);
+    Check(h.Current == new GhNavHistory.Entry(1, true) && !h.CanGoBack && h.Move(-1) == null, "履歴: 先頭より前へは戻らない");
+    h.Visit(4, true);   // 戻った状態でほかの項目を開くと、進む側は捨てる (ブラウザと同じ)
+    Check(h.Items.Select(x => x.Number).SequenceEqual(new[] { 1, 4 }) && !h.CanGoForward, "履歴: 戻ってから別の項目を開くと進む側を捨てる");
+    var small = new GhNavHistory { Limit = 2 };
+    small.Visit(1, true); small.Visit(2, true); small.Visit(3, true);
+    Check(small.Items.Select(x => x.Number).SequenceEqual(new[] { 2, 3 }) && small.Move(-1)?.Number == 2, "履歴: 上限を超えたら古いものから捨てる");
+    h.Clear();
+    Check(h.Current == null && !h.CanGoBack && !h.CanGoForward, "履歴: 消去");
+}
+
 Console.WriteLine("\n英語の画面 (訳)");
 {
     var en = Edamichi.Loc.LoadEnglish();

@@ -28,6 +28,32 @@ public sealed class MarkdownView : UserControl
     /// <summary>ページ内の edamichi:xxx リンクが押された (xxx を渡す)。</summary>
     public event Action<string>? CommandRequested;
 
+    /// <summary>
+    /// 表示中にマウスの戻る/進むボタン・Alt+←/→ などが押された (-1 = 戻る、+1 = 進む)。
+    /// 表示は毎回 NavigateToString で入れ替えているため、WebView2 自身の履歴では戻らせず、表示する側に任せる。
+    /// </summary>
+    public event Action<int>? HistoryRequested;
+
+    /// <summary>
+    /// ページ内で戻る/進むの操作を受け取り、edamichi:nav:back / edamichi:nav:forward として知らせるスクリプト
+    /// (WebView2 の中の操作は WPF には届かないため)。WebView2 の既定の動作は止める。
+    /// </summary>
+    private const string HistoryScript = """
+        (function () {
+          function go(d) { location.href = 'edamichi:nav:' + d; }
+          window.addEventListener('mouseup', function (e) {
+            if (e.button === 3) { e.preventDefault(); go('back'); }
+            else if (e.button === 4) { e.preventDefault(); go('forward'); }
+          }, true);
+          window.addEventListener('mousedown', function (e) { if (e.button === 3 || e.button === 4) e.preventDefault(); }, true);
+          window.addEventListener('keydown', function (e) {
+            var back = e.key === 'BrowserBack' || (e.altKey && !e.ctrlKey && !e.shiftKey && e.key === 'ArrowLeft');
+            var fwd = e.key === 'BrowserForward' || (e.altKey && !e.ctrlKey && !e.shiftKey && e.key === 'ArrowRight');
+            if (back || fwd) { e.preventDefault(); go(back ? 'back' : 'forward'); }
+          }, true);
+        })();
+        """;
+
     public WebView2 Web => _web;
 
     private Task EnsureAsync() => _init ??= InitAsync();
@@ -49,14 +75,20 @@ public sealed class MarkdownView : UserControl
         core.NavigationStarting += OnNavigationStarting;
         core.NewWindowRequested += (_, e) => { e.Handled = true; OpenExternal(e.Uri); };
         core.NavigationCompleted += (_, _) => _navDone?.TrySetResult(true);
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(HistoryScript);
     }
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         var uri = e.Uri ?? "";
+        // WebView2 自身の履歴での移動 (戻る/進む) は止める: 前に表示した HTML だけが戻り、
+        // 一覧の選択などアプリ側の状態と食い違うため。戻る/進むはスクリプトから HistoryRequested で知らせる
+        if (e.NavigationKind == CoreWebView2NavigationKind.BackOrForward) { e.Cancel = true; return; }
         if (uri.StartsWith("data:") || uri.StartsWith("about:")) return; // 自分で表示したページ
         e.Cancel = true;
-        if (uri.StartsWith("edamichi:")) CommandRequested?.Invoke(uri["edamichi:".Length..]);
+        if (uri == "edamichi:nav:back") HistoryRequested?.Invoke(-1);
+        else if (uri == "edamichi:nav:forward") HistoryRequested?.Invoke(1);
+        else if (uri.StartsWith("edamichi:")) CommandRequested?.Invoke(uri["edamichi:".Length..]);
         else OpenExternal(uri);
     }
 
