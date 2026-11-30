@@ -5,7 +5,7 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。`v0.
 
 タグ (`v*`) をプッシュすると、[release.yml](../../.github/workflows/release.yml) が次のことをします。
 
-1. 配布用の zip を作る
+1. 配布物 (インストーラー・ポータブル版・更新用のパッケージ) を作る (`tools/pack.ps1`)
 2. 紹介文があれば、そのビルドでスクリーンショットを撮る ([tools/ci/screenshots.ps1](../../tools/ci/screenshots.ps1))
 3. 紹介文で使っている画像だけを Release に添付し、本文の画像をその添付に置き換える
 4. 紹介文の下に、自動のリリースノート (マージした PR の一覧) を付けて Release を作る
