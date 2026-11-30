@@ -855,6 +855,32 @@ public sealed class GitRepo
         };
     }
 
+    /// <summary>手元のタグが指すコミット (なければ null)。</summary>
+    public async Task<string?> TagCommitAsync(string tag)
+    {
+        var r = await ProbeAsync("rev-parse", "--verify", "--quiet", $"refs/tags/{tag}^{{commit}}");
+        return r.Ok ? r.Stdout.Trim() : null;
+    }
+
+    /// <summary>コミットの件名 (手元にないコミットなら null)。</summary>
+    public async Task<string?> CommitSubjectAsync(string sha)
+    {
+        var r = await ProbeAsync("log", "-1", "--format=%s", sha, "--");
+        return r.Ok ? r.Stdout.Trim() : null;
+    }
+
+    /// <summary>リモート (名前か URL) のタグが指すコミット (ls-remote。取得できなければ null)。</summary>
+    public async Task<string?> RemoteTagCommitAsync(string source, string tag)
+    {
+        var r = await GitRunner.RunAsync(Root, WithConfig(new[] { "ls-remote", "--tags", source, $"refs/tags/{tag}", $"refs/tags/{tag}^{{}}" }),
+            env: GitRunner.NonInteractiveEnv);
+        return r.Ok ? TagClobber.CommitFromLsRemote(r.Stdout, tag) : null;
+    }
+
+    /// <summary>手元のタグを、リモート (名前か URL) の同じ名前のタグで置き換える (そのタグだけを強制的にフェッチ)。</summary>
+    public Task ReplaceTagFromRemoteAsync(string source, string tag) =>
+        ExecAsync("fetch", "--no-tags", source, $"+refs/tags/{tag}:refs/tags/{tag}");
+
     /// <summary>自動フェッチ用: 現在のブランチの追跡先だけを非対話でフェッチする (失敗しても例外にしない)。</summary>
     public Task<GitResult> FetchBranchQuietAsync(string remote, string remoteBranch) =>
         GitRunner.RunAsync(Root, WithConfig(new[] { "fetch", "--no-tags", remote, remoteBranch }), env: GitRunner.NonInteractiveEnv);

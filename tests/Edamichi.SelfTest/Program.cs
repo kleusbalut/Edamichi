@@ -272,6 +272,34 @@ try
         Check(refs3.Current!.Ahead == 0 && refs3.Current.Behind == 0 && remoteLog.Stdout.Contains("someone pushed later") && remoteLog.Stdout.Contains("c3 (fixed message)"),
             "分岐: 取り込んでから上書き → 他の人のコミットも残る");
 
+        // ---- フェッチでタグが拒否される (リモートでタグを付け直した: would clobber existing tag) → リモートのタグで置き換える
+        {
+            var (ta, tb, _) = await Setup("tag");
+            await GitRunner.RunAsync(ta, new[] { "tag", "-a", "v1", "-m", "v1", "HEAD~1" });
+            await GitRunner.RunAsync(ta, new[] { "push", "-q", "origin", "v1" });
+            await GitRunner.RunAsync(tb, new[] { "fetch", "-q", "--tags" });
+            var head = (await GitRunner.RunAsync(ta, new[] { "rev-parse", "HEAD" })).Stdout.Trim();
+            await GitRunner.RunAsync(ta, new[] { "tag", "-f", "-a", "v1", "-m", "v1 again", "HEAD" });
+            await GitRunner.RunAsync(ta, new[] { "push", "-q", "--force", "origin", "v1" });
+            var repoB = (await GitRepo.OpenAsync(tb))!;
+            var before = await repoB.TagCommitAsync("v1");
+            string clobberOut = "";
+            try { await repoB.FetchAsync(); } catch (GitException ex) { clobberOut = ex.Result.Message; }
+            var clobbered = TagClobber.Parse(clobberOut);
+            Check(TagClobber.IsClobber(clobberOut) && clobbered.Count == 1 && clobbered[0].Name == "v1" && before != head,
+                $"タグ: フェッチでタグの食い違いを読み取る ({clobbered.FirstOrDefault()?.Source})");
+            var remoteCommit = await repoB.RemoteTagCommitAsync(clobbered[0].Source, "v1");
+            Check(remoteCommit == head && await repoB.CommitSubjectAsync(before!) == "c2", "タグ: 手元とリモートのコミット (注釈付きタグはコミットまでたどる)");
+            await repoB.ReplaceTagFromRemoteAsync(clobbered[0].Source, "v1");
+            bool refetched = true;
+            try { await repoB.FetchAsync(); } catch { refetched = false; }
+            Check(await repoB.TagCommitAsync("v1") == head && refetched, "タグ: リモートのタグで置き換えると、フェッチが通る");
+            Check(TagClobber.Parse("From https://github.com/a/b\n ! [rejected]        v0.6.0     -> v0.6.0  (would clobber existing tag)\n ! [rejected] refs/tags/x -> refs/tags/x (would clobber existing tag)\n")
+                      .Select(t => t.Name + "@" + t.Source).SequenceEqual(new[] { "v0.6.0@https://github.com/a/b", "x@https://github.com/a/b" })
+                  && TagClobber.IsGitHub("https://github.com/a/b") && !TagClobber.IsGitHub("C:/repos/x.git"),
+                "タグ: 拒否の行の読み取り (取得元・refs/tags/ の名前)");
+        }
+
         foreach (var m in made)
         {
             try { foreach (var f in Directory.EnumerateFiles(m, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(m, true); } catch { }

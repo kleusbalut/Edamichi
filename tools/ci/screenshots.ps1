@@ -59,6 +59,8 @@ $scenes = @(
     @{ Name = 'dlg-review';              Repo = 'repo'; Args = @('--dialog', 'review:12') }
     @{ Name = 'dlg-accounts';            Repo = 'repo'; Args = @('--dialog', 'accounts') }
     @{ Name = 'dlg-notifications';       Repo = 'repo'; Args = @('--dialog', 'notifications') }
+    # フェッチでタグが拒否されたとき (手元の v1.1.0 と GitHub 側のタグが別のコミット)
+    @{ Name = 'dlg-tagclobber';          Repo = 'repo'; Args = @('--dialog', 'tagclobber') }
     @{ Name = 'dlg-prmerge';             Repo = 'repo'; Args = @('--dialog', 'prmerge:12') }
     @{ Name = 'changes-lfs';             Repo = 'lfs';  Args = @('--view', 'changes', '--path-mode', 'tree') }
     # 大きなファイルの確認 (すべてステージしたとき。50 MB 以上: assets/intro.mp4 120 MB・assets/bgm.wav 64 MB)
