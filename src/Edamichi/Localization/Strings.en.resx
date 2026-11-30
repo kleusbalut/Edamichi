@@ -4703,6 +4703,9 @@ Uncommitted changes made after that will be lost.</value>
   <data name="ここにエクスプローラーからフォルダをドラッグ＆ドロップしても追加できます" xml:space="preserve">
     <value>You can also drag and drop folders here from Explorer</value>
   </data>
+  <data name="行をドラッグして順番を変更できます。クローン時は、上から最初に見つかったフォルダが保存先の初期値になります。" xml:space="preserve">
+    <value>Drag rows to reorder them. Cloning uses the first available folder in this list by default.</value>
+  </data>
   <data name="{0} で開く" xml:space="preserve">
     <value>Open in {0}</value>
   </data>

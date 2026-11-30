@@ -123,7 +123,8 @@ public class PromptDialog : Window
         return tb;
     }
 
-    public TextBox AddTextBox(string label, string value = "", string? placeholder = null, Func<string, string?>? validate = null, bool multiline = false)
+    public TextBox AddTextBox(string label, string value = "", string? placeholder = null,
+        Func<string, string?>? validate = null, bool multiline = false, Button? actionButton = null)
     {
         if (!string.IsNullOrEmpty(label))
         {
@@ -143,7 +144,18 @@ public class PromptDialog : Window
             tb.Height = 80;
             tb.VerticalContentAlignment = VerticalAlignment.Top;
         }
-        _target.Children.Add(tb);
+        if (actionButton == null) _target.Children.Add(tb);
+        else
+        {
+            var row = new Grid { Margin = tb.Margin };
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            tb.Margin = new Thickness(0);
+            Grid.SetColumn(actionButton, 1);
+            row.Children.Add(tb);
+            row.Children.Add(actionButton);
+            _target.Children.Add(row);
+        }
         _firstFocus ??= tb;
         if (validate != null) _validators.Add(() => validate(tb.Text));
         return tb;

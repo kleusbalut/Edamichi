@@ -872,79 +872,7 @@ public partial class MainWindow : Window
 
         // ---- リポジトリのフォルダ
         Page(L("リポジトリのフォルダ"), "");
-        d.AddText(L("Git リポジトリをまとめて置いているフォルダです。新しいタブ (Ctrl+T) とクイック起動 (Ctrl+P) で、この中のリポジトリを一覧から開けます。")
-                  + L($"フォルダの中は {Git.RepoScanner.DefaultDepth} 階層まで探します。"), dim: true);
-        var folders = _settings.RepoFolders.ToList();
-        var folderList = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
-        void RefreshFolders()
-        {
-            folderList.Children.Clear();
-            if (folders.Count == 0)
-                folderList.Children.Add(new TextBlock { Text = L("まだありません"), Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(2, 4, 0, 4) });
-            foreach (var f in folders.ToList())
-            {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-                var remove = new Button { Content = L("外す"), Style = (Style)FindResource("LinkButton"), Cursor = Cursors.Hand, Margin = new Thickness(10, 0, 0, 0), ToolTip = L("一覧から外します (フォルダは消えません)") };
-                remove.Click += (_, _) => { folders.Remove(f); RefreshFolders(); };
-                DockPanel.SetDock(remove, Dock.Right);
-                row.Children.Add(remove);
-                row.Children.Add(new TextBlock { Text = "", Style = (Style)FindResource("Icon"), FontSize = 13, Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-                row.Children.Add(new TextBlock { Text = f, FontFamily = (FontFamily)FindResource("MonoFont"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
-                folderList.Children.Add(new Border
-                {
-                    Background = (Brush)FindResource("Bg1"), BorderBrush = (Brush)FindResource("BorderBrush"), BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 4), Child = row,
-                });
-            }
-        }
-        RefreshFolders();
-        // エクスプローラーからフォルダをドラッグ＆ドロップしても追加できる
-        var dropZone = new Border
-        {
-            BorderBrush = (Brush)FindResource("BorderBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(10, 8, 10, 4), Margin = new Thickness(0, 4, 0, 10), Background = Brushes.Transparent, AllowDrop = true,
-            Child = new StackPanel
-            {
-                Children =
-                {
-                    folderList,
-                    new TextBlock
-                    {
-                        Text = L("ここにエクスプローラーからフォルダをドラッグ＆ドロップしても追加できます"), FontSize = 11.5,
-                        Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(2, 0, 0, 4), HorizontalAlignment = HorizontalAlignment.Center,
-                    },
-                },
-            },
-        };
-        static string[] DroppedFolders(DragEventArgs e) =>
-            e.Data.GetData(DataFormats.FileDrop) is string[] paths ? paths.Where(Directory.Exists).Select(p => p.TrimEnd('\\')).ToArray() : Array.Empty<string>();
-        dropZone.DragOver += (_, e) =>
-        {
-            var ok = DroppedFolders(e).Length > 0;
-            e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
-            dropZone.BorderBrush = (Brush)FindResource(ok ? "Accent" : "BorderBrush");
-            e.Handled = true;
-        };
-        dropZone.DragLeave += (_, _) => dropZone.BorderBrush = (Brush)FindResource("BorderBrush");
-        dropZone.Drop += (_, e) =>
-        {
-            dropZone.BorderBrush = (Brush)FindResource("BorderBrush");
-            foreach (var f in DroppedFolders(e))
-                if (!folders.Contains(f, StringComparer.OrdinalIgnoreCase)) folders.Add(f);
-            RefreshFolders();
-            e.Handled = true;
-        };
-        d.AddElement(dropZone);
-        var addFolder = new Button { Content = L("フォルダを追加… (複数選べます)"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
-        addFolder.Click += (_, _) =>
-        {
-            var dlg = new OpenFolderDialog { Title = L("Git リポジトリが入っているフォルダを選択 (複数選べます)"), Multiselect = true };
-            if (dlg.ShowDialog(d) != true) return;
-            foreach (var f in dlg.FolderNames.Select(f => f.TrimEnd('\\')))
-                if (!folders.Contains(f, StringComparer.OrdinalIgnoreCase)) folders.Add(f);
-            RefreshFolders();
-        };
-        d.AddElement(addFolder);
+        var folders = AddRepoFolderSettings(d);
 
         // ---- フェッチ・プル
         Page(L("フェッチ・プル"), "\uE895");
@@ -1032,9 +960,14 @@ public partial class MainWindow : Window
             ApplyQuickBarVisibility();
             if (!folders.SequenceEqual(_settings.RepoFolders))
             {
+                bool membershipChanged = !folders.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(_settings.RepoFolders);
                 _settings.RepoFolders = folders;
-                if (Welcome.Visibility == Visibility.Visible) _folderScan = ScanRepoFoldersAsync();
-                else _foldersScanned = false;
+                if (membershipChanged)
+                {
+                    if (Welcome.Visibility == Visibility.Visible) _folderScan = ScanRepoFoldersAsync();
+                    else _foldersScanned = false;
+                }
+                else if (Welcome.Visibility == Visibility.Visible) RebuildFolderTree();
             }
             _settings.IntegrateAnimation = anim.IsChecked == true;
             Views.IntegratePreview.Animate = _settings.IntegrateAnimation;
@@ -1093,13 +1026,28 @@ public partial class MainWindow : Window
 
     private async void OnCloneClick(object sender, RoutedEventArgs e)
     {
-        var baseDir = _settings.CloneDirectory ?? System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos");
+        var baseDir = _settings.RepoFolders.FirstOrDefault(Directory.Exists)
+            ?? _settings.CloneDirectory
+            ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos");
         var d = new PromptDialog(this, L("リポジトリをクローン"), L("クローン"), width: 560);
         var url = d.AddTextBox(L("リポジトリの URL"), "", "https://github.com/user/repo.git",
             s => string.IsNullOrWhiteSpace(s) ? L("URL を入力してください。") : null);
+        var browse = new Button
+        {
+            Content = L("参照…"),
+            Style = (Style)FindResource("FlatButton"),
+            Margin = new Thickness(6, 0, 0, 0),
+        };
         var parent = d.AddTextBox(L("保存先の親フォルダ"), baseDir, null,
-            s => string.IsNullOrWhiteSpace(s) ? L("保存先を入力してください。") : null);
+            s => string.IsNullOrWhiteSpace(s) ? L("保存先を入力してください。") : null, actionButton: browse);
+        browse.Click += (_, _) =>
+        {
+            var picker = new OpenFolderDialog { Title = L("保存先の親フォルダ") };
+            var initial = parent.Text.Trim();
+            if (!Directory.Exists(initial)) initial = baseDir;
+            if (Directory.Exists(initial)) picker.InitialDirectory = initial;
+            if (picker.ShowDialog(d) == true) parent.Text = picker.FolderName;
+        };
         var name = d.AddTextBox(L("フォルダ名"), "", L("URL から自動で決まります"));
         url.TextChanged += (_, _) =>
         {
@@ -1108,7 +1056,7 @@ public partial class MainWindow : Window
             if (n.EndsWith(".git")) n = n[..^4];
             name.Text = n;
         };
-        if (d.ShowDialog() != true) return;
+        if (!ShowDialogTestable(d)) return;
 
         var dest = System.IO.Path.Combine(parent.Text.Trim(), name.Text.Trim());
         if (Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any())
