@@ -61,11 +61,11 @@
         <DataTemplate x:Key="TabTemplate">
             <StackPanel Orientation="Horizontal">
             <!-- グループのラベル (グループの最初のタブの前。クリックで折りたたむ) -->
-            <Border Tag="chip" Visibility="{Binding ChipVisibility}" Background="{Binding GroupBrush}" CornerRadius="9" Height="18"
+            <Border x:Name="chip" Tag="chip" Visibility="{Binding ChipVisibility}" Background="{Binding GroupBrush}" CornerRadius="9" Height="18"
                     MinWidth="{Binding ChipMinWidth}" Padding="{Binding ChipPadding}" Margin="6,0,4,7" VerticalAlignment="Bottom" Cursor="Hand"
-                    MouseLeftButtonUp="OnGroupChipClick" ContextMenuOpening="OnGroupChipContextMenu" ToolTip="{Binding ChipToolTip}">
-                <Border.ContextMenu><ContextMenu/></Border.ContextMenu>
-                <TextBlock Text="{Binding ChipText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#1E1F22" VerticalAlignment="Center"/>
+                    MouseLeftButtonUp="OnGroupChipClick" MouseRightButtonUp="OnGroupChipRightClick" ToolTip="{Binding ChipToolTip}">
+                <TextBlock Text="{Binding ChipText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#1E1F22"
+                           MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             </Border>
             <Grid Visibility="{Binding TabVisibility}">
             <Border x:Name="tab" Background="Transparent" Padding="12,0,6,0" Height="32" Margin="0,0,1,0" Cursor="Hand"
@@ -159,13 +159,26 @@
                 </StackPanel>
                 <!-- タブ + 「+」(最後のタブの隣)。タブはドラッグで並べ替え -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom">
-                    <ItemsControl x:Name="TabStrip" ItemTemplate="{StaticResource TabTemplate}" Focusable="False"
-                                  PreviewMouseLeftButtonDown="OnTabStripMouseDown" PreviewMouseMove="OnTabStripMouseMove"
-                                  PreviewMouseLeftButtonUp="OnTabStripMouseUp" LostMouseCapture="OnTabStripLostCapture">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
+                    <Button x:Name="ClosedGroupsButton" Style="{StaticResource LinkButton}" Click="OnClosedGroupsClick"
+                            Visibility="Collapsed" ToolTip="{l:T '閉じたタブグループ'}" AutomationProperties.Name="{l:T '閉じたタブグループ'}"
+                            VerticalAlignment="Center" Margin="2,0">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8A9;" FontSize="12" Margin="4"/>
+                    </Button>
+                    <Grid>
+                        <ItemsControl x:Name="TabStrip" ItemTemplate="{StaticResource TabTemplate}" Focusable="False"
+                                      PreviewMouseLeftButtonDown="OnTabStripMouseDown" PreviewMouseMove="OnTabStripMouseMove"
+                                      PreviewMouseLeftButtonUp="OnTabStripMouseUp" LostMouseCapture="OnTabStripLostCapture">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <Border x:Name="TabDropMarker" Visibility="Collapsed" IsHitTestVisible="False"
+                                HorizontalAlignment="Left" Width="3" Margin="0,3" CornerRadius="1">
+                            <Border.RenderTransform>
+                                <TranslateTransform x:Name="TabDropMarkerOffset"/>
+                            </Border.RenderTransform>
+                        </Border>
+                    </Grid>
                     <Button Style="{StaticResource LinkButton}" Click="OnNewTabClick" ToolTip="{l:T '新しいタブ (Ctrl+T)'}" VerticalAlignment="Center" Margin="4,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Foreground="{StaticResource TextDim}" Margin="4"/>
                     </Button>

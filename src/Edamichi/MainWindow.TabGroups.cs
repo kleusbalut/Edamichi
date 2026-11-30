@@ -1,10 +1,11 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Edamichi.Dialogs;
+using Edamichi.Git;
 
 namespace Edamichi;
 
@@ -35,34 +36,28 @@ public sealed class TabGroup
 public sealed partial class RepoTab
 {
     private TabGroup? _group;
-    private bool _isGroupStart, _isGroupEnd, _groupCollapsed;
+    private bool _isGroupStart;
     private int _groupCount;
 
-    public TabGroup? Group
-    {
-        get => _group;
-        set { _group = value; Changed(); }
-    }
-
-    /// <summary>グループの最初のタブ (この前にグループのラベルを出す)。</summary>
-    public bool IsGroupStart { get => _isGroupStart; set { _isGroupStart = value; Changed(); } }
-    public bool IsGroupEnd { get => _isGroupEnd; set { _isGroupEnd = value; Changed(); } }
-    public bool GroupCollapsed { get => _groupCollapsed; set { _groupCollapsed = value; Changed(); } }
-    public int GroupCount { get => _groupCount; set { _groupCount = value; Changed(); } }
+    public TabGroup? Group { get => _group; set => _group = value; }
 
     public Visibility ChipVisibility => _group != null && _isGroupStart ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility TabVisibility => _group != null && _groupCollapsed ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility TabVisibility => _group?.Collapsed == true ? Visibility.Collapsed : Visibility.Visible;
     public Visibility GroupLineVisibility => _group != null ? Visibility.Visible : Visibility.Collapsed;
     public Brush GroupBrush => _group != null ? TabGroup.BrushOf(_group.Color) : Brushes.Transparent;
     /// <summary>ラベルの文字 (名前。名前がなければ空で、色の丸だけ。タブの数はツールチップに出す)。</summary>
     public string ChipText => _group?.Name ?? "";
     public Thickness ChipPadding => ChipText.Length > 0 ? new Thickness(9, 1, 9, 2) : new Thickness(0);
     public double ChipMinWidth => ChipText.Length > 0 ? 0 : 14;
-    public string ChipToolTip => _group == null ? "" : L($"{(_group.Name.Length > 0 ? _group.Name : L("名前のないグループ"))} ({_groupCount} タブ)\nクリックで{(_groupCollapsed ? L("開く") : L("折りたたむ"))} ・ 右クリックで名前・色の変更");
+    public string ChipToolTip => _group == null ? "" : L($"{GroupLabel(_group.Name)} ({_groupCount} タブ)\nクリックで{(_group.Collapsed ? L("開く") : L("折りたたむ"))} ・ 右クリックで名前・色の変更");
 
-    private void Changed()
+    internal static string GroupLabel(string name) => name.Length > 0 ? name : L("名前のないグループ");
+
+    internal void RefreshGroup(bool isStart, int count)
     {
-        foreach (var n in new[] { nameof(Group), nameof(IsGroupStart), nameof(ChipVisibility), nameof(TabVisibility), nameof(GroupLineVisibility),
+        _isGroupStart = isStart;
+        _groupCount = count;
+        foreach (var n in new[] { nameof(ChipVisibility), nameof(TabVisibility), nameof(GroupLineVisibility),
                      nameof(GroupBrush), nameof(ChipText), nameof(ChipPadding), nameof(ChipMinWidth), nameof(ChipToolTip) })
             Notify(n);
     }
@@ -74,29 +69,17 @@ public partial class MainWindow
     /// <summary>グループの並び・ラベル・折りたたみの表示を更新する。</summary>
     private void RefreshTabGroups()
     {
-        NormalizeGroups();
+        var counts = _tabs.Where(t => t.Group != null).GroupBy(t => t.Group!).ToDictionary(g => g.Key, g => g.Count());
         for (int i = 0; i < _tabs.Count; i++)
         {
             var t = _tabs[i];
             var g = t.Group;
-            t.IsGroupStart = g != null && (i == 0 || _tabs[i - 1].Group != g);
-            t.IsGroupEnd = g != null && (i == _tabs.Count - 1 || _tabs[i + 1].Group != g);
-            t.GroupCount = g == null ? 0 : _tabs.Count(x => x.Group == g);
-            t.GroupCollapsed = g?.Collapsed == true;
-            t.Group = g;   // 表示を更新
+            t.RefreshGroup(g != null && (i == 0 || _tabs[i - 1].Group != g), g == null ? 0 : counts[g]);
         }
     }
 
-    /// <summary>グループのタブを、そのグループの最初のタブの位置にまとめる。</summary>
-    private void NormalizeGroups()
+    private void SetTabOrder(IReadOnlyList<RepoTab> order)
     {
-        var order = new List<RepoTab>();
-        foreach (var t in _tabs)
-        {
-            if (order.Contains(t)) continue;
-            if (t.Group == null) { order.Add(t); continue; }
-            order.AddRange(_tabs.Where(x => x.Group == t.Group));
-        }
         for (int i = 0; i < order.Count; i++)
         {
             int from = _tabs.IndexOf(order[i]);
@@ -104,68 +87,64 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>移動元を除いた位置にタブをまとめて差し込む。index は移動前の並びの境界。</summary>
+    private void MoveTabs(IReadOnlyList<RepoTab> tabs, int index)
+    {
+        var order = _tabs.Where(t => !tabs.Contains(t)).ToList();
+        int destination = _tabs.Take(index).Count(t => !tabs.Contains(t));
+        order.InsertRange(destination, tabs);
+        SetTabOrder(order);
+    }
+
     private IEnumerable<TabGroup> Groups => _tabs.Select(t => t.Group).OfType<TabGroup>().Distinct();
 
     private string NextGroupColor()
     {
         var used = Groups.Select(g => g.Color).ToHashSet();
-        return TabGroup.Palette.Select(p => p.Key).Skip(1).FirstOrDefault(k => !used.Contains(k)) ?? "blue";
+        return TabGroup.Palette.Select(p => p.Key).FirstOrDefault(k => !used.Contains(k)) ?? TabGroup.Palette[0].Key;
     }
 
-    private void AddTabToNewGroup(RepoTab tab)
+    private void RemoveTabsFromGroups(List<RepoTab> tabs)
     {
-        var g = new TabGroup { Color = NextGroupColor() };
-        tab.Group = g;
-        RefreshTabGroups();
-        SaveOpenRepos();
-        EditGroup(g);
-    }
-
-    private void AddTabToGroup(RepoTab tab, TabGroup g)
-    {
-        // グループの最後のタブの後ろへ (並びは RefreshTabGroups でまとめる)
-        var last = _tabs.Last(x => x.Group == g && x != tab);
-        int from = _tabs.IndexOf(tab), to = _tabs.IndexOf(last);
-        _tabs.Move(from, from < to ? to : to + 1);
-        tab.Group = g;
-        RefreshTabGroups();
-        SaveOpenRepos();
-    }
-
-    private void RemoveTabFromGroup(RepoTab tab)
-    {
-        var g = tab.Group;
-        if (g == null) return;
-        tab.Group = null;
-        // グループの後ろへ出す
-        var last = _tabs.LastOrDefault(x => x.Group == g);
-        if (last != null)
+        foreach (var g in tabs.Select(t => t.Group).OfType<TabGroup>().Distinct().ToList())
         {
-            int from = _tabs.IndexOf(tab), to = _tabs.IndexOf(last);
-            _tabs.Move(from, from < to ? to : to + 1);
+            var members = _tabs.Where(t => t.Group == g).ToList();
+            int first = _tabs.IndexOf(members[0]);
+            int middle = members.Count / 2;
+            var removed = members.Where(tabs.Contains).ToList();
+            var left = members.Take(middle).Where(tabs.Contains);
+            var right = members.Skip(middle).Where(tabs.Contains);
+            MoveTabs(left.Concat(members.Except(removed)).Concat(right).ToList(), first);
+            foreach (var t in removed) t.Group = null;
         }
+        ClearTabSelection();
         RefreshTabGroups();
         SaveOpenRepos();
     }
 
     private void Ungroup(TabGroup g)
     {
+        if (!PromptDialog.Confirm(this, L("グループを解除 (タブは残す)"),
+            L($"グループ「{RepoTab.GroupLabel(g.Name)}」を解除しますか？"), L("グループを解除"))) return;
         foreach (var t in _tabs.Where(x => x.Group == g)) t.Group = null;
         RefreshTabGroups();
         SaveOpenRepos();
     }
 
-    private void CloseGroup(TabGroup g)
+    private void CloseGroup(TabGroup g, bool delete = false)
     {
         var tabs = _tabs.Where(x => x.Group == g).ToList();
-        if (!PromptDialog.Confirm(this, L("グループを閉じる"), L($"グループ「{(g.Name.Length > 0 ? g.Name : L("名前なし"))}」の {tabs.Count} 個のタブを閉じます。"), L("閉じる"))) return;
-        foreach (var t in tabs) CloseTab(t);
-        RefreshTabGroups();
+        if (tabs.Count == 0) return;
+        if (!delete) _settings.ClosedTabGroups.Insert(0, GroupSetting(g, tabs));
+        UpdateClosedGroupsButton();
+        ClearTabSelection();
+        RemoveTabs(tabs, keepNewTab: true);
     }
 
     private void ToggleGroup(TabGroup g)
     {
         g.Collapsed = !g.Collapsed;
+        if (g.Collapsed) ClearTabSelection();
         // 折りたたんだグループに表示中のタブがあれば、ほかのタブに移る (なければ新しいタブ)
         if (g.Collapsed && _active?.Group == g)
         {
@@ -173,6 +152,7 @@ public partial class MainWindow
             var next = _tabs.Skip(idx).Concat(_tabs.Take(idx).Reverse()).FirstOrDefault(t => t.Group != g && t.Group?.Collapsed != true);
             if (next != null) Activate(next);
             else NewTab();
+            return;
         }
         RefreshTabGroups();
         SaveOpenRepos();
@@ -184,54 +164,83 @@ public partial class MainWindow
         var tab = new RepoTab(null) { Group = g };
         var last = _tabs.Last(x => x.Group == g);
         _tabs.Insert(_tabs.IndexOf(last) + 1, tab);
-        RefreshTabGroups();
+        ClearTabSelection();
         Activate(tab);
     }
 
-    /// <summary>ドラッグで並べ替えたあと: 同じグループのタブに挟まれたら、そのグループに入る。グループから離れたら外れる。</summary>
-    private void AdoptGroupAfterDrag(RepoTab tab)
+    private void EditGroup(TabGroup g, FrameworkElement chip)
     {
-        int i = _tabs.IndexOf(tab);
-        var left = i > 0 ? _tabs[i - 1].Group : null;
-        var right = i < _tabs.Count - 1 ? _tabs[i + 1].Group : null;
-        if (left != null && left == right) tab.Group = left;
-        else if (tab.Group != null && left != tab.Group && right != tab.Group) tab.Group = null;
-        RefreshTabGroups();
-    }
-
-    /// <summary>グループの名前と色を変える (ラベルの右クリック・新しいグループを作ったとき)。</summary>
-    private void EditGroup(TabGroup g)
-    {
-        var d = new PromptDialog(this, L("タブのグループ"), "OK", width: 420);
-        var name = d.AddTextBox(L("名前"), g.Name, L("例: 仕事 / 調査中 (空でもかまいません)"));
-        d.AddText(L("色"), dim: true).Margin = new Thickness(0, 0, 0, 4);
-        var colors = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-        string selected = g.Color;
-        var swatches = new List<Border>();
+        var panel = new StackPanel { Width = 270, Margin = new Thickness(10) };
+        var popup = new Popup
+        {
+            PlacementTarget = chip, Placement = PlacementMode.Bottom, StaysOpen = false,
+            Child = new Border
+            {
+                Child = panel, Background = (Brush)FindResource("Bg1"), BorderBrush = (Brush)FindResource("BorderBrush"),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
+            },
+        };
+        var originalName = g.Name;
+        var originalColor = g.Color;
+        panel.Children.Add(new TextBlock { Text = L("グループ名"), Margin = new Thickness(0, 0, 0, 4) });
+        var name = new TextBox { Text = g.Name, Margin = new Thickness(0, 0, 0, 8) };
+        AutomationProperties.SetName(name, L("グループ名"));
+        AutomationProperties.SetAutomationId(name, "TabGroupName");
+        panel.Children.Add(name);
+        name.TextChanged += (_, _) => { g.Name = name.Text.Trim(); RefreshTabGroups(); };
+        var colors = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        panel.Children.Add(colors);
+        var swatches = new List<(Button Button, string Key)>();
         foreach (var (key, label, _) in TabGroup.Palette)
         {
-            var sw = new Border
+            var swatch = new Border
             {
-                Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 8, 6),
-                Background = TabGroup.BrushOf(key), Cursor = Cursors.Hand, ToolTip = label, Tag = key,
-                BorderThickness = new Thickness(3),
+                Width = 19, Height = 19, CornerRadius = new CornerRadius(10), Background = TabGroup.BrushOf(key),
             };
-            sw.MouseLeftButtonUp += (_, _) => { selected = key; Mark(); };
-            swatches.Add(sw);
-            colors.Children.Add(sw);
+            var button = new Button
+            {
+                Content = swatch, Style = (Style)FindResource("LinkButton"), Focusable = true, ToolTip = label,
+            };
+            AutomationProperties.SetName(button, label);
+            button.Click += (_, _) => { g.Color = key; MarkColor(); RefreshTabGroups(); };
+            colors.Children.Add(button);
+            swatches.Add((button, key));
         }
-        void Mark()
+        void MarkColor()
         {
-            foreach (var s in swatches)
-                s.BorderBrush = (string)s.Tag == selected ? (Brush)FindResource("Text") : Brushes.Transparent;
+            foreach (var (button, key) in swatches)
+                button.Opacity = key == g.Color ? 1 : 0.65;
         }
-        Mark();
-        d.AddElement(colors);
-        if (!ShowDialogTestable(d)) return;
-        g.Name = name.Text.Trim();
-        g.Color = selected;
-        RefreshTabGroups();
-        SaveOpenRepos();
+        MarkColor();
+        void ActionButton(string label, Action action)
+        {
+            var button = new Button
+            {
+                Content = label, Style = (Style)FindResource("LinkButton"), Focusable = true,
+            };
+            button.Click += (_, _) => { popup.IsOpen = false; action(); };
+            panel.Children.Add(button);
+        }
+        ActionButton(L("新しいタブをグループに追加"), () => NewTabInGroup(g));
+        ActionButton(L("グループを解除 (タブは残す)"), () => Ungroup(g));
+        ActionButton(L("グループを閉じる"), () => CloseGroup(g));
+        ActionButton(L("グループを削除"), () => ConfirmDeleteGroup(g.Name, () => CloseGroup(g, delete: true)));
+        panel.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape && (e.Key != Key.Enter || !name.IsKeyboardFocusWithin)) return;
+            popup.IsOpen = false;
+            e.Handled = true;
+        };
+        popup.Closed += (_, _) =>
+        {
+            if (g.Name != originalName || g.Color != originalColor) SaveOpenRepos();
+        };
+        popup.Opened += (_, _) =>
+        {
+            name.Focus();
+            name.SelectAll();
+        };
+        popup.IsOpen = true;
     }
 
     // ---- 右クリックのメニュー
@@ -243,18 +252,24 @@ public partial class MainWindow
         var targets = TargetTabs(tab);
         bool many = targets.Count > 1;
         string Count(string text) => many ? text + L($" ({targets.Count} タブ)") : text;
-        var menu = new ContextMenu();
+        var menu = fe.ContextMenu!;
+        menu.Items.Clear();
         void Item(string header, Action run, bool enabled = true)
         {
             var mi = new MenuItem { Header = header, IsEnabled = enabled };
             mi.Click += (_, _) => run();
             menu.Items.Add(mi);
         }
-        Item(Count(L("新しいグループに追加")), () => AddTabsToNewGroup(targets));
         var others = Groups.Where(g => targets.Any(t => t.Group != g)).ToList();
-        if (others.Count > 0)
+        if (others.Count == 0)
+            Item(Count(L("新しいグループに追加")), () => AddTabsToNewGroup(targets));
+        else
         {
             var sub = new MenuItem { Header = Count(L("グループに追加")) };
+            var create = new MenuItem { Header = L("新しいグループ") };
+            create.Click += (_, _) => AddTabsToNewGroup(targets);
+            sub.Items.Add(create);
+            sub.Items.Add(new Separator());
             foreach (var g in others)
             {
                 var mi = new MenuItem
@@ -275,7 +290,7 @@ public partial class MainWindow
             }
             menu.Items.Add(sub);
         }
-        if (targets.Any(t => t.Group != null)) Item(Count(L("グループから外す")), () => { foreach (var t in targets) RemoveTabFromGroup(t); ClearTabSelection(); });
+        if (targets.Any(t => t.Group != null)) Item(Count(L("グループから外す")), () => RemoveTabsFromGroups(targets));
         if (!many && !tab.IsEmpty)
         {
             menu.Items.Add(new Separator());
@@ -284,24 +299,35 @@ public partial class MainWindow
         menu.Items.Add(new Separator());
         Item(many ? Count(L("タブを閉じる")) : L("タブを閉じる"), () => CloseTabs(targets));
         Item(L("ほかのタブを閉じる"), () => CloseTabs(_tabs.Where(t => !targets.Contains(t)).ToList()), _tabs.Count > targets.Count);
-        fe.ContextMenu = menu;
     }
 
-    /// <summary>選んだタブをまとめて新しいグループに入れる (並びは最初のタブの位置にまとめる)。</summary>
     private void AddTabsToNewGroup(List<RepoTab> tabs)
     {
         var g = new TabGroup { Color = NextGroupColor() };
+        var first = tabs[0];
+        int index = first.Group is { } old ? _tabs.IndexOf(_tabs.Last(t => t.Group == old)) + 1 : _tabs.IndexOf(first);
+        MoveTabs(tabs, index);
         foreach (var t in tabs) t.Group = g;
         ClearTabSelection();
         RefreshTabGroups();
         SaveOpenRepos();
-        EditGroup(g);
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (TabPart(first, "chip") is { IsVisible: true } chip) EditGroup(g, chip);
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void AddTabsToGroup(List<RepoTab> tabs, TabGroup g)
     {
-        foreach (var t in tabs.Where(t => t.Group != g)) AddTabToGroup(t, g);
+        int first = _tabs.IndexOf(_tabs.First(t => t.Group == g));
+        int last = _tabs.IndexOf(_tabs.Last(t => t.Group == g));
+        MoveTabs(tabs.Where(t => _tabs.IndexOf(t) > last).ToList(), last + 1);
+        MoveTabs(tabs.Where(t => _tabs.IndexOf(t) < first).ToList(), first);
+        foreach (var t in tabs) t.Group = g;
+        if (_active?.Group == g) g.Collapsed = false;
         ClearTabSelection();
+        RefreshTabGroups();
+        SaveOpenRepos();
     }
 
     private void OnGroupChipClick(object sender, MouseButtonEventArgs e)
@@ -311,35 +337,107 @@ public partial class MainWindow
         ToggleGroup(g);
     }
 
-    private void OnGroupChipContextMenu(object sender, ContextMenuEventArgs e)
+    private void OnGroupChipRightClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: RepoTab { Group: { } g } } fe) return;
-        var menu = new ContextMenu();
-        void Item(string header, Action run)
-        {
-            var mi = new MenuItem { Header = header };
-            mi.Click += (_, _) => run();
-            menu.Items.Add(mi);
-        }
-        Item(L("名前と色を変更…"), () => EditGroup(g));
-        Item(g.Collapsed ? L("開く") : L("折りたたむ"), () => ToggleGroup(g));
-        Item(L("新しいタブをグループに追加"), () => NewTabInGroup(g));
-        menu.Items.Add(new Separator());
-        Item(L("グループを解除 (タブは残す)"), () => Ungroup(g));
-        Item(L("グループを閉じる (タブも閉じる)"), () => CloseGroup(g));
-        fe.ContextMenu = menu;
+        e.Handled = true;
+        EditGroup(g, fe);
     }
 
-    // ---- 保存と復元
+    private void ConfirmDeleteGroup(string name, Action delete)
+    {
+        if (PromptDialog.Confirm(this, L("グループを削除"),
+            L($"グループ「{RepoTab.GroupLabel(name)}」を削除しますか？"), L("削除"))) delete();
+    }
+
+    private void UpdateClosedGroupsButton() => ClosedGroupsButton.Visibility =
+        _settings.ClosedTabGroups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OnClosedGroupsClick(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = ClosedGroupsButton, Placement = PlacementMode.Bottom };
+        var deleteMenu = new MenuItem { Header = L("グループを削除") };
+        foreach (var group in _settings.ClosedTabGroups)
+        {
+            var name = RepoTab.GroupLabel(group.Name);
+            var open = new MenuItem
+            {
+                Header = name, ToolTip = L($"{group.Paths.Count} タブ"),
+                Icon = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = TabGroup.BrushOf(group.Color) },
+            };
+            open.Click += async (_, _) => await ReopenGroupAsync(group);
+            var delete = new MenuItem { Header = name };
+            delete.Click += (_, _) => ConfirmDeleteGroup(group.Name, () =>
+            {
+                _settings.ClosedTabGroups.Remove(group);
+                UpdateClosedGroupsButton();
+                SaveOpenRepos();
+            });
+            menu.Items.Add(open);
+            deleteMenu.Items.Add(delete);
+        }
+        menu.Items.Add(new Separator());
+        menu.Items.Add(deleteMenu);
+        menu.IsOpen = true;
+    }
+
+    private async Task ReopenGroupAsync(TabGroupSetting saved)
+    {
+        if (_restoringTabs || saved.Paths.Count == 0) return;
+        var repos = await Task.WhenAll(saved.Paths.Select(path => path.Length == 0
+            ? Task.FromResult<GitRepo?>(null)
+            : _tabs.FirstOrDefault(t => string.Equals(t.Path, path, StringComparison.OrdinalIgnoreCase))?.View?.Repo is { } open
+                ? Task.FromResult<GitRepo?>(open)
+                : GitRepo.OpenAsync(path)));
+        if (!IsLoaded || !_settings.ClosedTabGroups.Contains(saved)) return;
+        var unavailable = saved.Paths.Where((path, i) => path.Length > 0 && repos[i] == null).ToList();
+        if (unavailable.Count > 0)
+        {
+            MessageDialog.Show(this, L("グループを開く"),
+                L("以下のリポジトリを開けません。") + "\n" + string.Join("\n", unavailable));
+            return;
+        }
+
+        var g = new TabGroup { Name = saved.Name, Color = saved.Color };
+        var tabs = new List<RepoTab>();
+        foreach (var repo in repos)
+        {
+            if (repo == null)
+            {
+                var empty = new RepoTab(null);
+                _tabs.Add(empty);
+                tabs.Add(empty);
+            }
+            else
+            {
+                var existing = _tabs.FirstOrDefault(t => string.Equals(t.Path, repo.Root, StringComparison.OrdinalIgnoreCase));
+                var tab = existing ?? AddRepoTab(repo, activate: false, save: false);
+                if (!tabs.Contains(tab)) tabs.Add(tab);
+            }
+        }
+        MoveTabs(tabs, _tabs.Count);
+        foreach (var t in tabs) t.Group = g;
+        _settings.ClosedTabGroups.Remove(saved);
+        UpdateClosedGroupsButton();
+        ClearTabSelection();
+        Activate(tabs[0]);
+    }
+
+    private static TabGroupSetting GroupSetting(TabGroup g, List<RepoTab> tabs) => new()
+    {
+        Name = g.Name, Color = g.Color, Collapsed = g.Collapsed, Paths = tabs.Select(t => t.Path).ToList(),
+    };
 
     private List<TabGroupSetting> GroupSettings() =>
-        Groups.Select(g => new TabGroupSetting
+        Groups.Select(g =>
         {
-            Name = g.Name, Color = g.Color, Collapsed = g.Collapsed,
-            Paths = _tabs.Where(t => t.Group == g && !t.IsEmpty).Select(t => t.Path).ToList(),
-        }).Where(s => s.Paths.Count > 0).ToList();
+            var tabs = _tabs.Where(t => t.Group == g).ToList();
+            var saved = GroupSetting(g, tabs);
+            saved.StartIndex = _tabs.IndexOf(tabs[0]);
+            return saved;
+        }).ToList();
 
-    private void RestoreGroups()
+    private void RestoreGroups(RepoTab?[] restored, bool restoreSession)
     {
         foreach (var spec in App.TestTabGroups)
         {
@@ -347,14 +445,20 @@ public partial class MainWindow
             var g = new TabGroup { Name = parts[0], Color = parts.Length > 1 ? parts[1] : "blue", Collapsed = parts.Length > 3 && parts[3] == "collapsed" };
             if (parts.Length > 2)
                 foreach (var n in parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries))
-                    if (int.TryParse(n, out var k) && k < _tabs.Count) _tabs[k].Group = g;
+                    if (int.TryParse(n, out var k) && k >= 0 && k < _tabs.Count) _tabs[k].Group = g;
         }
         foreach (var s in _settings.TabGroups)
         {
             var g = new TabGroup { Name = s.Name, Color = s.Color, Collapsed = s.Collapsed };
-            foreach (var t in _tabs.Where(t => !t.IsEmpty && s.Paths.Contains(t.Path, StringComparer.OrdinalIgnoreCase)))
+            var members = s.StartIndex is int start && restoreSession
+                ? restored.Skip(start).Take(s.Paths.Count).OfType<RepoTab>()
+                : _tabs.Where(t => !t.IsEmpty && s.Paths.Contains(t.Path, StringComparer.OrdinalIgnoreCase));
+            foreach (var t in members)
                 t.Group = g;
         }
+        var seen = new HashSet<TabGroup>();
+        SetTabOrder(_tabs.SelectMany(t => t.Group == null ? new[] { t }
+            : seen.Add(t.Group) ? _tabs.Where(member => member.Group == t.Group) : Enumerable.Empty<RepoTab>()).ToList());
         RefreshTabGroups();
     }
 }

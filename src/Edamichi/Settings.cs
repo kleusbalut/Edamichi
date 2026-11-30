@@ -39,8 +39,11 @@ public sealed class Settings
     private static string FilePath => Path.Combine(Dir, "settings.json");
 
     public List<string> OpenRepos { get; set; } = new();
+    /// <summary>Windows のタブ順。空文字は新しいタブ。旧設定では OpenRepos を使う。</summary>
+    public List<string>? OpenTabs { get; set; }
     /// <summary>タブのグループ (名前・色・折りたたみ・入っているリポジトリ)。</summary>
     public List<TabGroupSetting> TabGroups { get; set; } = new();
+    public List<TabGroupSetting> ClosedTabGroups { get; set; } = new();
     /// <summary>名前を付けたタブ (リポジトリのフォルダ → 表示名)。</summary>
     public Dictionary<string, string> TabNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>ピン留めしたブランチ (キー: リポジトリのフォルダ (小文字)、値: "main" / "remote:origin/main")。</summary>
@@ -202,5 +205,6 @@ public sealed class TabGroupSetting
     public string Name { get; set; } = "";
     public string Color { get; set; } = "blue";
     public bool Collapsed { get; set; }
+    public int? StartIndex { get; set; }
     public List<string> Paths { get; set; } = new();
 }

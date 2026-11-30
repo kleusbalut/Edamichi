@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using Edamichi.Dialogs;
 using Edamichi.Git;
 using Microsoft.Win32;
 
@@ -96,6 +98,182 @@ public partial class MainWindow
 {
     private Task? _folderScan;
     private bool _foldersScanned;
+
+    private List<string> AddRepoFolderSettings(PromptDialog d)
+    {
+        d.AddText(L("Git リポジトリをまとめて置いているフォルダです。新しいタブ (Ctrl+T) とクイック起動 (Ctrl+P) で、この中のリポジトリを一覧から開けます。")
+                  + L($"フォルダの中は {Git.RepoScanner.DefaultDepth} 階層まで探します。"), dim: true);
+        d.AddText(L("行をドラッグして順番を変更できます。クローン時は、上から最初に見つかったフォルダが保存先の初期値になります。"), dim: true);
+        var folders = _settings.RepoFolders.ToList();
+        var folderList = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var dropOffset = new TranslateTransform();
+        var dropLine = new Border
+        {
+            Background = (Brush)FindResource("Accent"), Height = 2, CornerRadius = new CornerRadius(1),
+            VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false, RenderTransform = dropOffset,
+        };
+        var folderRows = new Grid { Children = { folderList, dropLine } };
+        const string folderOrderFormat = "Edamichi.RepoFolderOrder";
+        int? draggedIndex = null;
+        void RefreshFolders()
+        {
+            folderList.Children.Clear();
+            if (folders.Count == 0)
+                folderList.Children.Add(new TextBlock { Text = L("まだありません"), Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(2, 4, 0, 4) });
+            foreach (var f in folders)
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                var remove = new Button { Content = L("外す"), Style = (Style)FindResource("LinkButton"), Cursor = Cursors.Hand, Margin = new Thickness(10, 0, 0, 0), ToolTip = L("一覧から外します (フォルダは消えません)") };
+                remove.Click += (_, _) => { folders.Remove(f); RefreshFolders(); };
+                DockPanel.SetDock(remove, Dock.Right);
+                row.Children.Add(remove);
+                row.Children.Add(new TextBlock
+                {
+                    Text = "\uE700", Style = (Style)FindResource("Icon"), Foreground = (Brush)FindResource("TextDim"),
+                    FontSize = 11, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+                });
+                row.Children.Add(new TextBlock { Text = "", Style = (Style)FindResource("Icon"), FontSize = 13, Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = f, FontFamily = (FontFamily)FindResource("MonoFont"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                var card = new Border
+                {
+                    Background = (Brush)FindResource("Bg1"), BorderBrush = (Brush)FindResource("BorderBrush"), BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 4), Child = row,
+                    Cursor = Cursors.Hand, ToolTip = f,
+                };
+                Point? dragStart = null;
+                card.PreviewMouseLeftButtonDown += (_, e) =>
+                {
+                    if (folders.Count > 1 && Views.RepoView.FindAncestorOf<Button>(e.OriginalSource as DependencyObject) == null)
+                        dragStart = e.GetPosition(card);
+                };
+                card.PreviewMouseLeftButtonUp += (_, _) => dragStart = null;
+                card.MouseLeave += (_, _) => dragStart = null;
+                card.PreviewMouseMove += (_, e) =>
+                {
+                    if (e.LeftButton != MouseButtonState.Pressed) { dragStart = null; return; }
+                    if (dragStart is not Point start) return;
+                    var distance = e.GetPosition(card) - start;
+                    if (Math.Abs(distance.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                        Math.Abs(distance.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                    dragStart = null;
+                    draggedIndex = folderList.Children.IndexOf(card);
+                    try
+                    {
+                        DragDrop.DoDragDrop(card, new DataObject(folderOrderFormat, true), DragDropEffects.Move);
+                    }
+                    finally
+                    {
+                        draggedIndex = null;
+                        dropLine.Visibility = Visibility.Collapsed;
+                    }
+                };
+                folderList.Children.Add(card);
+            }
+        }
+        RefreshFolders();
+        // エクスプローラーからフォルダをドラッグ＆ドロップしても追加できる
+        var dropZone = new Border
+        {
+            BorderBrush = (Brush)FindResource("BorderBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 8, 10, 4), Margin = new Thickness(0, 4, 0, 10), Background = Brushes.Transparent, AllowDrop = true,
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    folderRows,
+                    new TextBlock
+                    {
+                        Text = L("ここにエクスプローラーからフォルダをドラッグ＆ドロップしても追加できます"), FontSize = 11.5,
+                        Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(2, 0, 0, 4), HorizontalAlignment = HorizontalAlignment.Center,
+                    },
+                },
+            },
+        };
+        static string[] DroppedFolders(DragEventArgs e) =>
+            e.Data.GetData(DataFormats.FileDrop) is string[] paths ? paths.Where(Directory.Exists).Select(p => p.TrimEnd('\\')).ToArray() : Array.Empty<string>();
+        bool IsFolderReorder(DragEventArgs e) => draggedIndex.HasValue && e.Data.GetDataPresent(folderOrderFormat, autoConvert: false);
+        dropZone.DragOver += (_, e) =>
+        {
+            e.Handled = true;
+            if (IsFolderReorder(e))
+            {
+                if (Views.RepoView.FindAncestorOf<ScrollViewer>(dropZone) is { } scroll)
+                {
+                    double pointerY = e.GetPosition(scroll).Y;
+                    if (pointerY < 24) scroll.LineUp();
+                    else if (pointerY > scroll.ActualHeight - 24) scroll.LineDown();
+                }
+                var (insertion, cueY) = RepoFolderDropPosition(folderList, e.GetPosition(folderList).Y);
+                bool moving = insertion != draggedIndex && insertion != draggedIndex + 1;
+                e.Effects = moving ? DragDropEffects.Move : DragDropEffects.None;
+                dropOffset.Y = cueY;
+                dropLine.Visibility = moving ? Visibility.Visible : Visibility.Collapsed;
+                return;
+            }
+
+            var ok = DroppedFolders(e).Length > 0;
+            e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
+            dropZone.BorderBrush = (Brush)FindResource(ok ? "Accent" : "BorderBrush");
+        };
+        dropZone.DragLeave += (_, _) =>
+        {
+            dropLine.Visibility = Visibility.Collapsed;
+            dropZone.BorderBrush = (Brush)FindResource("BorderBrush");
+        };
+        dropZone.Drop += (_, e) =>
+        {
+            e.Handled = true;
+            dropLine.Visibility = Visibility.Collapsed;
+            dropZone.BorderBrush = (Brush)FindResource("BorderBrush");
+            if (IsFolderReorder(e) && draggedIndex is int from)
+            {
+                var (insertion, _) = RepoFolderDropPosition(folderList, e.GetPosition(folderList).Y);
+                e.Effects = MoveRepoFolder(folders, from, insertion) ? DragDropEffects.Move : DragDropEffects.None;
+                RefreshFolders();
+                return;
+            }
+
+            foreach (var f in DroppedFolders(e))
+                if (!folders.Contains(f, StringComparer.OrdinalIgnoreCase)) folders.Add(f);
+            RefreshFolders();
+        };
+        d.AddElement(dropZone);
+        var addFolder = new Button { Content = L("フォルダを追加… (複数選べます)"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
+        addFolder.Click += (_, _) =>
+        {
+            var dlg = new OpenFolderDialog { Title = L("Git リポジトリが入っているフォルダを選択 (複数選べます)"), Multiselect = true };
+            if (dlg.ShowDialog(d) != true) return;
+            foreach (var f in dlg.FolderNames.Select(f => f.TrimEnd('\\')))
+                if (!folders.Contains(f, StringComparer.OrdinalIgnoreCase)) folders.Add(f);
+            RefreshFolders();
+        };
+        d.AddElement(addFolder);
+        return folders;
+    }
+
+    private static (int Insertion, double CueY) RepoFolderDropPosition(StackPanel rows, double y)
+    {
+        double bottom = 0;
+        for (int i = 0; i < rows.Children.Count; i++)
+        {
+            var row = (FrameworkElement)rows.Children[i];
+            double top = row.TranslatePoint(new Point(), rows).Y;
+            if (y < top + row.ActualHeight / 2) return (i, top - 2);
+            bottom = top + row.ActualHeight;
+        }
+        return (rows.Children.Count, bottom + 1);
+    }
+
+    private static bool MoveRepoFolder(List<string> folders, int from, int insertion)
+    {
+        int to = insertion > from ? insertion - 1 : insertion;
+        if (to == from) return false;
+        var folder = folders[from];
+        folders.RemoveAt(from);
+        folders.Insert(to, folder);
+        return true;
+    }
 
     private void ShowRepoFolders()
     {
