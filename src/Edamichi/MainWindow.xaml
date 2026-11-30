@@ -123,6 +123,16 @@
                     </Button>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,6,0" VerticalAlignment="Center">
+                    <!-- 新しい版があるときだけ出る (クイック起動の左。押すと内容と「更新して再起動」のポップアップ。自動では更新しない) -->
+                    <Button x:Name="UpdateButton" Style="{StaticResource LinkButton}" Click="OnUpdateButton" VerticalAlignment="Center" Margin="0,0,6,0"
+                            Padding="4" Cursor="Hand" Visibility="Collapsed" AutomationProperties.Name="{l:T '更新があります'}">
+                        <Border Background="{StaticResource Accent}" CornerRadius="10" Padding="8,2,9,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="11" Foreground="White" VerticalAlignment="Center" Margin="0,1,5,0"/>
+                                <TextBlock Text="{l:T '更新があります'}" FontSize="11.5" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                    </Button>
                     <!-- クイック起動 (Ctrl+P) の入口 -->
                     <Border x:Name="QuickBar" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5"
                             Height="24" Width="260" Margin="0,0,8,0" VerticalAlignment="Center" Cursor="IBeam"
@@ -136,16 +146,6 @@
                             <TextBlock Text="{l:T 'クイック起動'}" Foreground="{StaticResource TextDim}" FontSize="12" VerticalAlignment="Center"/>
                         </DockPanel>
                     </Border>
-                    <!-- 新しい版があるときだけ出る (押すと内容と「更新して再起動」のポップアップ。自動では更新しない) -->
-                    <Button x:Name="UpdateButton" Style="{StaticResource LinkButton}" Click="OnUpdateButton" VerticalAlignment="Center" Margin="0,0,4,0"
-                            Padding="4" Cursor="Hand" Visibility="Collapsed" AutomationProperties.Name="{l:T '更新があります'}">
-                        <Border Background="{StaticResource Accent}" CornerRadius="10" Padding="8,2,9,2">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="11" Foreground="White" VerticalAlignment="Center" Margin="0,1,5,0"/>
-                                <TextBlock Text="{l:T '更新があります'}" FontSize="11.5" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                    </Button>
                     <!-- 通知センター: 自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼 (未読の数をバッジで表示) -->
                     <Button x:Name="NotifButton" Style="{StaticResource LinkButton}" Click="OnNotifButton" VerticalAlignment="Center" Margin="0,0,2,0"
                             Padding="4" Cursor="Hand" ToolTip="{l:T '通知'}">
