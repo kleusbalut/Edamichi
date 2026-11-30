@@ -1,7 +1,7 @@
 // 実際に Edamichi を起動して、マウスとキーボードで操作する UI テスト (FlaUI)。
 // スクリーンショットのテストでは通らない、本物のダイアログ表示やクリック操作を確かめる。
 //
-// 使い方: dotnet run --project tests/Edamichi.UiTests -- --exe <Edamichi.exe> [--work <作業フォルダ>]
+// 使い方: dotnet run --project tests/Edamichi.UiTests -- --exe <Edamichi.exe> [--work <作業フォルダ>] [--filter <テスト名の一部>]
 //   - テスト用のリポジトリを作業フォルダに作り、設定は作業フォルダの settings に保存する (本物の設定は使わない)
 //   - 画面の英語表示 (--lang en) で操作する。失敗したときは作業フォルダの failures にスクリーンショットを残す
 //   - 実行中はマウスとキーボードを使うので、触らないこと
@@ -16,11 +16,13 @@ using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 
 string? exe = null;
+string? filter = null;
 string work = Path.Combine(Path.GetTempPath(), "Edamichi-uitest");
 for (int i = 0; i < args.Length; i++)
 {
     if (args[i] == "--exe" && i + 1 < args.Length) exe = Path.GetFullPath(args[++i]);
     else if (args[i] == "--work" && i + 1 < args.Length) work = Path.GetFullPath(args[++i]);
+    else if (args[i] == "--filter" && i + 1 < args.Length) filter = args[++i];
 }
 if (exe == null || !File.Exists(exe))
 {
@@ -31,6 +33,7 @@ if (exe == null || !File.Exists(exe))
 if (Directory.Exists(work)) ForceDelete(work);
 Directory.CreateDirectory(work);
 var settingsDir = Path.Combine(work, "settings");
+Directory.CreateDirectory(settingsDir);
 var failuresDir = Path.Combine(work, "failures");
 
 int failures = 0, passed = 0;
@@ -80,7 +83,7 @@ await Test("タブ: Ctrl + クリックで 2 つ選んで閉じる (確認あり
     await WaitUntil(() => Tabs(main).Count == 1, $"タブが 1 つにならない ({Tabs(main).Count})");
 });
 
-await Test("タブ: Shift + クリックで範囲を選んでグループに入れる", new[] { repoA, repoB, repoC }, async (app, main) =>
+await Test("タブグループ: Shift + クリックで範囲を選んでグループに入れる", new[] { repoA, repoB, repoC }, async (app, main) =>
 {
     var tabs = await WaitTabs(main, 3);
     tabs[0].Click();
@@ -90,8 +93,13 @@ await Test("タブ: Shift + クリックで範囲を選んでグループに入�
     tabs[1].RightClick();
     var item = await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Add to new group (3 tabs)")));
     item.Click();
-    var d = await WaitWindow(app, "Tab group");
-    Click(d, "OkButton");
+    await NameGroup("Range");
+    (await WaitElement(main, cf.ByName("Range"))).Click();
+    var visible = await WaitTabs(main, 1);
+    if (visible[0].Name != "New tab") throw new Exception("グループ外の新しいタブに切り替わらない");
+    using (Keyboard.Pressing(VirtualKeyShort.CONTROL)) Keyboard.Press(VirtualKeyShort.TAB);
+    await Task.Delay(200);
+    if (Tabs(main).Count != 1) throw new Exception("Ctrl+Tab で折りたたんだグループが展開された");
 });
 
 await Test("タブ: 名前を変更すると表示と設定に残る", repoA, async (app, main) =>
@@ -108,7 +116,7 @@ await Test("タブ: 名前を変更すると表示と設定に残る", repoA, as
     if (!json.Contains("My tab")) throw new Exception("設定に名前が保存されていない");
 });
 
-await Test("タブのグループ: アプリを開き直しても残る (#11)", new[] { MakeRepo("echo", feature: false), MakeRepo("foxtrot", feature: false) }, async (app, main) =>
+await Test("タブグループ: アプリを開き直しても残る (#11)", new[] { MakeRepo("echo", feature: false), MakeRepo("foxtrot", feature: false) }, async (app, main) =>
 {
     var tabs = await WaitTabs(main, 2);
     tabs[0].Click();
@@ -117,9 +125,7 @@ await Test("タブのグループ: アプリを開き直しても残る (#11)", 
     await Task.Delay(300);
     tabs[1].RightClick();
     (await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Add to new group (2 tabs)")))).Click();
-    var d = await WaitWindow(app, "Tab group");
-    (await WaitElement(d, cf.ByControlType(ControlType.Edit))).AsTextBox().Text = "Keep";
-    Click(d, "OkButton");
+    await NameGroup("Keep");
     await WaitUntil(() => main.FindFirstDescendant(cf.ByName("Keep")) != null, "グループのラベルが出ない");
 
     // 閉じて、リポジトリを指定せずに開き直す (前回のタブとグループを設定から戻す)
@@ -131,6 +137,49 @@ await Test("タブのグループ: アプリを開き直しても残る (#11)", 
         var main2 = again.GetMainWindow(automation, TimeSpan.FromSeconds(30)) ?? throw new Exception("開き直したウィンドウが開かない");
         await WaitTabs(main2, 2);
         await WaitUntil(() => main2.FindFirstDescendant(cf.ByName("Keep")) != null, "開き直したらグループが消えている");
+    }
+    finally { try { again.Kill(); } catch { } }
+});
+
+await Test("タブグループ: ドラッグで出入りでき、ラベルでまとめて移動できる", new[] { repoA, repoB, repoC }, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 3);
+    tabs[1].RightClick();
+    (await WaitElement(automation.GetDesktop(), cf.ByName("Add to new group"))).Click();
+    await NameGroup("Drag group");
+    var chip = await WaitElement(main, cf.ByName("Drag group"));
+    await Drag(tabs[0].GetClickablePoint(), chip.GetClickablePoint());
+    await WaitUntil(() => GroupRepositories().SequenceEqual(new[] { repoA, repoB }), "単独タブのグループに追加できない");
+    chip = await WaitElement(main, cf.ByName("Drag group"));
+    var last = Tabs(main)[2].BoundingRectangle;
+    await Drag(chip.GetClickablePoint(), new System.Drawing.Point(last.Right + 15, last.Top + last.Height / 2));
+    await WaitUntil(() => Tabs(main).Select(t => t.Name).SequenceEqual(new[] { "charlie", "alpha", "bravo" }), "グループがひとかたまりで移動しない");
+    tabs = Tabs(main);
+    var first = tabs[0].BoundingRectangle;
+    await Drag(tabs[2].GetClickablePoint(), new System.Drawing.Point(first.Left - 5, first.Top + first.Height / 2));
+    await WaitUntil(() => GroupRepositories().SequenceEqual(new[] { repoA }), "タブがグループから外れない");
+});
+
+await Test("タブグループ: 閉じたグループを再起動後に復元できる", new[] { repoA, repoB }, async (app, main) =>
+{
+    var tabs = await WaitTabs(main, 2);
+    tabs[0].RightClick();
+    (await WaitElement(automation.GetDesktop(), cf.ByName("Add to new group"))).Click();
+    await NameGroup("Restore group");
+    (await WaitElement(main, cf.ByName("Restore group"))).RightClick();
+    (await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.Button).And(cf.ByName("Close group")))).Click();
+    await WaitTabs(main, 1);
+    main.Close();
+    await WaitUntil(() => app.HasExited, "アプリが終了しない");
+    using var again = Launch(Array.Empty<string>());
+    try
+    {
+        var main2 = again.GetMainWindow(automation, TimeSpan.FromSeconds(30)) ?? throw new Exception("開き直したウィンドウが開かない");
+        await WaitTabs(main2, 1);
+        Click(main2, "ClosedGroupsButton");
+        (await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Restore group")))).Click();
+        await WaitTabs(main2, 2);
+        await WaitUntil(() => GroupRepositories().SequenceEqual(new[] { repoA }), "グループのタブ構成を復元できない");
     }
     finally { try { again.Kill(); } catch { } }
 });
@@ -262,10 +311,12 @@ return failures == 0 ? 0 : 1;
 
 async Task Test(string name, object repos, Func<Application, Window, Task> body)
 {
+    if (filter != null && !name.Contains(filter, StringComparison.OrdinalIgnoreCase)) return;
     var list = repos as string[] ?? new[] { (string)repos };
     Application? app = null;
     try
     {
+        File.Delete(Path.Combine(settingsDir, "settings.json"));
         app = Launch(list);
         var main = app.GetMainWindow(automation, TimeSpan.FromSeconds(30))
                    ?? throw new Exception("メインウィンドウが開かない");
@@ -292,6 +343,22 @@ async Task Test(string name, object repos, Func<Application, Window, Task> body)
         app?.Dispose();
         await Task.Delay(500);
     }
+}
+
+async Task NameGroup(string name)
+{
+    var box = (await WaitElement(automation.GetDesktop(), cf.ByAutomationId("TabGroupName"))).AsTextBox();
+    box.Text = name;
+    box.Focus();
+    Keyboard.Press(VirtualKeyShort.RETURN);
+    await WaitUntil(() => automation.GetDesktop().FindFirstDescendant(cf.ByAutomationId("TabGroupName")) == null, "グループの編集が閉じない");
+}
+
+IEnumerable<string?> GroupRepositories()
+{
+    using var settings = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(settingsDir, "settings.json")));
+    return settings.RootElement.GetProperty("TabGroups").EnumerateArray()
+        .SelectMany(g => g.GetProperty("Paths").EnumerateArray()).Select(p => p.GetString()).ToList();
 }
 
 Application Launch(string[] repos)
@@ -417,12 +484,17 @@ string MakeChangesRepo(string name)
 }
 
 /// <summary>要素を掴んで、少しずつ動かしてから target の中央で離す (WPF のドラッグの開始には途中の移動が要る)。</summary>
-static async Task DragTo(AutomationElement item, AutomationElement target)
+static Task DragTo(AutomationElement item, AutomationElement target)
 {
     var a = item.BoundingRectangle;
     var b = target.BoundingRectangle;
     var from = new System.Drawing.Point(a.Left + 40, a.Top + a.Height / 2);
     var to = new System.Drawing.Point(b.Left + b.Width / 2, b.Top + b.Height / 2);
+    return Drag(from, to);
+}
+
+static async Task Drag(System.Drawing.Point from, System.Drawing.Point to)
+{
     Mouse.MoveTo(from);
     await Task.Delay(200);
     Mouse.Down(MouseButton.Left);

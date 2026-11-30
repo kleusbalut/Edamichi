@@ -82,11 +82,6 @@ public partial class MainWindow : Window
     /// <summary>必要なツールの確認は起動時に 1 回だけ (テーマ切替でウィンドウを作り直したときは出さない)。</summary>
     private static bool s_setupChecked;
 
-    // タブのドラッグ並べ替え
-    private RepoTab? _dragTab;
-    private Point _dragStart;
-    private bool _dragging;
-
     public MainWindow()
     {
         InitializeComponent();
@@ -109,6 +104,8 @@ public partial class MainWindow : Window
         if (App.TestHideQuickBar) _settings.ShowQuickLaunchBar = false;
         ApplyQuickBarVisibility();
         TabStrip.ItemsSource = _tabs;
+        Deactivated += (_, _) => EndTabDrag();
+        UpdateClosedGroupsButton();
         // コミット欄の「作成者」: ログインしているアカウントと、名前とメールを変えたときの反映
         RepoView.AccountsForHost = host => _ghAccounts.Where(a => a.Ok && string.Equals(a.Host, host, StringComparison.OrdinalIgnoreCase)).Select(a => a.User).ToList();
         RepoView.IdentitiesChanged = RefreshIdentitiesAsync;
@@ -164,17 +161,24 @@ public partial class MainWindow : Window
         // git・GitHub CLI などが見つからなければ、インストールのガイドを出す
         if (!App.TestMode && !s_setupChecked) { s_setupChecked = true; Dialogs.SetupGuide.ShowIfNeeded(this, _settings); }
         bool fromArgs = App.StartupRepos.Count > 0;
-        var paths = fromArgs ? App.StartupRepos.ToList() : _settings.OpenRepos.ToList();
+        var paths = fromArgs ? App.StartupRepos.ToList() : (_settings.OpenTabs ?? _settings.OpenRepos).ToList();
         if (!App.TestMode) App.StartupRepos.Clear(); // テーマ切替でウィンドウを作り直したときは設定から復元する
         var activeIndex = fromArgs ? paths.Count - 1 : _settings.ActiveIndex;
 
         // 前回のタブを復元: まずタブだけ並べ (git rev-parse のみ)、選択中のタブを先に読み込む
         // (グループを戻すまでは保存しない。途中で保存すると、まだ戻していないグループが空で保存される)
         _restoringTabs = true;
-        var repos = await Task.WhenAll(paths.Select(GitRepo.OpenAsync));
+        var repos = await Task.WhenAll(paths.Select(path => path.Length == 0
+            ? Task.FromResult<GitRepo?>(null) : GitRepo.OpenAsync(path)));
+        var restored = new RepoTab?[paths.Count];
         for (int i = 0; i < repos.Length; i++)
         {
-            if (repos[i] is { } repo) AddRepoTab(repo, activate: false);
+            if (repos[i] is { } repo) restored[i] = AddRepoTab(repo, activate: false);
+            else if (paths[i].Length == 0)
+            {
+                restored[i] = new RepoTab(null);
+                _tabs.Add(restored[i]!);
+            }
             else if (fromArgs && Directory.Exists(paths[i]))
             {
                 if (App.ScreenshotDialog == "init") _dialogHook = d => SaveDialogImage(d, App.ScreenshotPath!);
@@ -183,19 +187,19 @@ public partial class MainWindow : Window
             }
             else if (fromArgs) MessageDialog.Show(this, L("リポジトリを開く"), L($"フォルダが見つかりません:\n{paths[i]}"));
         }
-        if (!fromArgs || App.TestMode) RestoreGroups();
+        if (!fromArgs || App.TestMode) RestoreGroups(restored, restoreSession: !fromArgs);
         _restoringTabs = false;
-        SaveOpenRepos();
         if (_tabs.Count > 0)
         {
-            var first = _tabs[Math.Clamp(activeIndex, 0, _tabs.Count - 1)];
-            Activate(first);
-            await first.View!.EnsureInitializedAsync();
+            var first = restored.ElementAtOrDefault(activeIndex) ?? _tabs.FirstOrDefault(t => t.Group?.Collapsed != true);
+            if (first != null) Activate(first);
+            else NewTab();
+            if (first?.View is { } firstView) await firstView.EnsureInitializedAsync();
             // 残りのタブは順番に裏で読み込む (切り替えたタブはその場で読み込まれる)
             foreach (var t in _tabs.ToList())
                 if (t.View != null && t != first) await t.View.EnsureInitializedAsync();
         }
-        else ShowWelcome();
+        else { ShowWelcome(); SaveOpenRepos(); }
 
         // リポジトリのフォルダの中を裏で探しておく (クイック起動の一覧に使う)
         if (!_foldersScanned && _settings.RepoFolders.Count > 0) _folderScan = ScanRepoFoldersAsync();
@@ -228,7 +232,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>タブを追加する (読み込みはまだしない。表示時か EnsureInitializedAsync で読み込む)。</summary>
-    private RepoTab AddRepoTab(GitRepo repo, bool activate)
+    private RepoTab AddRepoTab(GitRepo repo, bool activate, bool save = true)
     {
         var view = new RepoView(repo, _settings) { Visibility = Visibility.Collapsed };
         var tab = new RepoTab(view);
@@ -256,12 +260,11 @@ public partial class MainWindow : Window
             tab.Group = empty.Group;   // グループの中の「新しいタブ」から開いたら、そのグループに入る
             _tabs[_tabs.IndexOf(empty)] = tab;
         }
-        else
-            _tabs.Add(tab);
+        else _tabs.Add(tab);
 
         _settings.AddRecent(repo.Root);
-        SaveOpenRepos();
         if (activate) Activate(tab);
+        else if (save) SaveOpenRepos();
         return tab;
     }
 
@@ -281,7 +284,8 @@ public partial class MainWindow : Window
 
     private void Activate(RepoTab tab)
     {
-        if (tab.Group is { Collapsed: true } cg) { cg.Collapsed = false; RefreshTabGroups(); }
+        if (tab.Group is { Collapsed: true } cg) cg.Collapsed = false;
+        RefreshTabGroups();
         foreach (var t in _tabs)
         {
             t.IsActive = t == tab;
@@ -292,29 +296,38 @@ public partial class MainWindow : Window
         if (tab.IsEmpty) ShowWelcomeContent();
         else Welcome.Visibility = Visibility.Collapsed;
         UpdateTitle();
-        _settings.ActiveIndex = Math.Max(0, _tabs.Where(t => !t.IsEmpty).ToList().IndexOf(tab));
         SaveOpenRepos();
         if (tab.View != null) _ = tab.View.OnActivatedAsync();
     }
 
-    private void CloseTab(RepoTab tab)
+    private void CloseTab(RepoTab tab) => RemoveTabs(new[] { tab });
+
+    private void RemoveTabs(IReadOnlyCollection<RepoTab> tabs, bool keepNewTab = false)
     {
-        int idx = _tabs.IndexOf(tab);
-        _tabs.Remove(tab);
-        if (tab.View != null)
+        var active = _active;
+        bool closingActive = active != null && tabs.Contains(active);
+        int idx = _tabs.TakeWhile(t => t != active).Count(t => !tabs.Contains(t));
+        foreach (var tab in tabs)
         {
-            tab.View.Dispose();
-            Host.Children.Remove(tab.View);
+            if (!_tabs.Remove(tab)) continue;
+            if (tab.View != null)
+            {
+                tab.View.Dispose();
+                Host.Children.Remove(tab.View);
+            }
         }
-        if (_active == tab)
+        if (closingActive)
         {
-            _active = null;
-            // 折りたたまれていないタブのうち、閉じたタブの位置に近いものへ
-            var visible = _tabs.Where(t => t.Group?.Collapsed != true).ToList();
-            var next = visible.FirstOrDefault(t => _tabs.IndexOf(t) >= idx) ?? visible.LastOrDefault();
+            var right = _tabs.Skip(idx);
+            var left = _tabs.Take(idx).Reverse();
+            var nearby = right.Concat(left);
+            var next = nearby.FirstOrDefault(t => active!.Group != null && t.Group == active.Group)
+                ?? nearby.FirstOrDefault(t => t.Group?.Collapsed != true)
+                ?? nearby.FirstOrDefault();
             if (next != null) Activate(next);
-            else if (_tabs.Count > 0) Activate(_tabs[Math.Min(idx, _tabs.Count - 1)]);
+            else if (keepNewTab) NewTab();
             else ShowWelcome();
+            if (_active != null) return;
         }
         RefreshTabGroups();
         SaveOpenRepos();
@@ -349,6 +362,8 @@ public partial class MainWindow : Window
     {
         if (_restoringTabs) return;
         _settings.OpenRepos = _tabs.Where(t => !t.IsEmpty).Select(t => t.Path).ToList();
+        _settings.OpenTabs = _tabs.Select(t => t.Path).ToList();
+        _settings.ActiveIndex = _active == null ? 0 : Math.Max(0, _tabs.IndexOf(_active));
         _settings.TabGroups = GroupSettings();
         _settings.Save();
     }
@@ -380,7 +395,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        ClearTabSelection();
+        if (!t.IsSelected) ClearTabSelection();
         _selectAnchor = t;
         Activate(t);
     }
@@ -407,9 +422,8 @@ public partial class MainWindow : Window
                 L($"{tabs.Count} 個のタブを閉じます。") + "\n\n" + string.Join("\n", tabs.Take(8).Select(t => "・" + t.Name)) + (tabs.Count > 8 ? L($"\n… ほか {tabs.Count - 8} 個") : ""),
                 L("閉じる")))
             return;
-        foreach (var t in tabs) CloseTab(t);
         ClearTabSelection();
-        RefreshTabGroups();
+        RemoveTabs(tabs);
     }
 
     /// <summary>タブの名前を変更する (空にするとリポジトリの名前に戻る)。</summary>
@@ -556,64 +570,6 @@ public partial class MainWindow : Window
         RootFrame.BorderThickness = new Thickness(max ? 0 : 1);
         // 元のサイズに戻したときに、画面の外 (特に上) にはみ出さないようにする
         if (WindowState == WindowState.Normal && IsLoaded) NativeMethods.FitToWorkArea(this, Left, Top);
-    }
-
-    // ---- ドラッグで並べ替え
-    private void OnTabStripMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        // グループのラベルからはドラッグしない (クリックで折りたたむ)
-        for (var o = e.OriginalSource as DependencyObject; o != null && o != TabStrip; o = VisualTreeHelper.GetParent(o))
-            if (o is FrameworkElement { Tag: "chip" }) { _dragTab = null; return; }
-        _dragTab = (e.OriginalSource as FrameworkElement)?.DataContext as RepoTab;
-        _dragStart = e.GetPosition(TabStrip);
-        _dragging = false;
-    }
-
-    private void OnTabStripMouseMove(object sender, MouseEventArgs e)
-    {
-        if (_dragTab == null || e.LeftButton != MouseButtonState.Pressed) return;
-        var pos = e.GetPosition(TabStrip);
-        if (!_dragging)
-        {
-            if (Math.Abs(pos.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance) return;
-            _dragging = true;
-            TabStrip.CaptureMouse();
-        }
-        int target = TabIndexAt(pos.X);
-        int from = _tabs.IndexOf(_dragTab);
-        if (target >= 0 && from >= 0 && target != from) _tabs.Move(from, target);
-    }
-
-    private void OnTabStripMouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (_dragging)
-        {
-            e.Handled = true;
-            TabStrip.ReleaseMouseCapture();
-            if (_dragTab != null) AdoptGroupAfterDrag(_dragTab);
-            SaveOpenRepos();
-        }
-        _dragTab = null;
-        _dragging = false;
-    }
-
-    private void OnTabStripLostCapture(object sender, MouseEventArgs e)
-    {
-        if (_dragging) SaveOpenRepos();
-        _dragTab = null;
-        _dragging = false;
-    }
-
-    /// <summary>TabStrip 内の x 座標にあるタブの番号 (左端より左なら 0、右端より右なら最後)。</summary>
-    private int TabIndexAt(double x)
-    {
-        for (int i = 0; i < _tabs.Count; i++)
-        {
-            if (TabStrip.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement c) continue;
-            var left = c.TransformToAncestor(TabStrip).Transform(new Point(0, 0)).X;
-            if (x < left + c.ActualWidth) return i;
-        }
-        return _tabs.Count - 1;
     }
 
     // ================================================================== レイアウト / 設定
@@ -1227,14 +1183,20 @@ public partial class MainWindow : Window
             return;
         }
         if (ctrl && !shift && key == Key.B) { e.Handled = true; ToggleSidebar(); return; }
+        if (key == Key.Escape && _dragTabs != null) { e.Handled = true; EndTabDrag(); return; }
         if (ctrl && !shift && key == Key.O) { e.Handled = true; await BrowseAndOpenAsync(); return; }
         if (ctrl && !shift && key == Key.T) { e.Handled = true; NewTab(); return; }
         if (ctrl && !shift && key == Key.W && _active != null) { e.Handled = true; CloseTab(_active); return; }
-        if (ctrl && key == Key.Tab && _tabs.Count > 1 && _active != null)
+        if (ctrl && key == Key.Tab && _active != null)
         {
             e.Handled = true;
-            int i = _tabs.IndexOf(_active);
-            Activate(_tabs[(i + (shift ? _tabs.Count - 1 : 1)) % _tabs.Count]);
+            var visible = _tabs.Where(t => t.Group?.Collapsed != true).ToList();
+            int i = visible.IndexOf(_active);
+            if (visible.Count > 1 && i >= 0)
+            {
+                ClearTabSelection();
+                Activate(visible[(i + (shift ? visible.Count - 1 : 1)) % visible.Count]);
+            }
             return;
         }
         var v = _active?.View;

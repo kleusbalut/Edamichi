@@ -1827,6 +1827,36 @@ If you stage it now, the markers will be committed with the file. Continue?</val
   <data name="グループに追加" xml:space="preserve">
     <value>Add to group</value>
   </data>
+  <data name="グループ名" xml:space="preserve">
+    <value>Group name</value>
+  </data>
+  <data name="グループを開く" xml:space="preserve">
+    <value>Open group</value>
+  </data>
+  <data name="グループを削除" xml:space="preserve">
+    <value>Delete group</value>
+  </data>
+  <data name="グループを解除" xml:space="preserve">
+    <value>Ungroup</value>
+  </data>
+  <data name="グループ「{0}」を解除しますか？" xml:space="preserve">
+    <value>Ungroup the tabs in “{0}”?</value>
+  </data>
+  <data name="グループ「{0}」を削除しますか？" xml:space="preserve">
+    <value>Delete the group “{0}”?</value>
+  </data>
+  <data name="以下のリポジトリを開けません。" xml:space="preserve">
+    <value>These repositories couldn't be opened.</value>
+  </data>
+  <data name="閉じたタブグループ" xml:space="preserve">
+    <value>Closed tab groups</value>
+  </data>
+  <data name="{0} タブ" xml:space="preserve">
+    <value>{0} tabs</value>
+  </data>
+  <data name="新しいグループ" xml:space="preserve">
+    <value>New group</value>
+  </data>
   <data name="グループを解除 (タブは残す)" xml:space="preserve">
     <value>Ungroup (keep tabs)</value>
   </data>
