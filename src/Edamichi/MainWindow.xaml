@@ -161,8 +161,8 @@
                         </Grid>
                     </Button>
                     <!-- GitHub のアカウント (開いているリポジトリで使うもの)。クリックで切り替え・ログイン -->
-                    <Button x:Name="AccountButton" Style="{StaticResource LinkButton}" Click="OnAccountButton" VerticalAlignment="Center" Margin="0,0,2,0"
-                            Padding="4" Cursor="Hand" ToolTip="{l:T 'GitHub のアカウント'}"/>
+                    <Button x:Name="AccountButton" Style="{StaticResource RoundIconButton}" Click="OnAccountButton" VerticalAlignment="Center" Margin="0,0,2,0"
+                            ToolTip="{l:T 'GitHub のアカウント'}"/>
                     <Button Style="{StaticResource LinkButton}" Click="OnSettingsClick" ToolTip="{l:T '設定 (テーマ・Git 用語の表示・自動フェッチ)'}" VerticalAlignment="Center" Margin="2,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="13" Foreground="{StaticResource TextDim}" Margin="4"/>
                     </Button>
