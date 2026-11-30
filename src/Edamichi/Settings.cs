@@ -119,6 +119,10 @@ public sealed class Settings
     public string? DismissedToolGuide { get; set; }
     /// <summary>マージ / リベースのダイアログで、結果のプレビューをアニメーションで再生する (オフなら結果だけ)。</summary>
     public bool IntegrateAnimation { get; set; } = true;
+    /// <summary>起動時と数時間ごとに、新しい版がないかを確かめる (見つかってもタイトルバーに知らせるだけ。更新はユーザーが押したときだけ)。</summary>
+    public bool CheckForUpdates { get; set; } = true;
+    /// <summary>「この版はスキップ」にした版 (この版の通知は出さない。もっと新しい版が出たら知らせる)。</summary>
+    public string? SkippedUpdateVersion { get; set; }
 
     public static Settings Load()
     {

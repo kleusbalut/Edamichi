@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath (SignPath Foundation の無料のコード署名) で署名するものの設定。SignPath のプロジェクトの
+  Artifact configuration (slug: release) に、この内容を貼る (SignPath 側に保存されるので、変えたらそちらも直す)。
+
+  release.yml は、署名する 2 つのファイルを 1 つの zip にまとめて送る (リリース 1 回につき承認 1 回):
+    Edamichi-<版>-Setup.exe               … インストーラ (Inno Setup。ダウンロードしたとき SmartScreen が確かめるのはこれ)
+    Edamichi-<版>-win-x64-portable.zip    … ポータブル版。中の Edamichi 自身のファイルだけに署名する
+  Velopack の起動用の exe (Edamichi.exe・Update.exe) はほかのプロジェクトの成果物なので署名しない
+  (SignPath Foundation の条件: 自分のプロジェクトでビルドしたものだけに署名する)。
+  更新用のパッケージ (.nupkg) は署名しない (中身を変えると releases.win.json のハッシュと合わなくなるため)。
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="Edamichi-*-Setup.exe">
+      <authenticode-sign />
+    </pe-file>
+    <zip-file path="Edamichi-*-win-x64-portable.zip">
+      <pe-file-set>
+        <include path="current/Edamichi.exe" />
+        <include path="current/Edamichi.dll" />
+        <include path="current/Edamichi.Core.dll" />
+        <for-each>
+          <authenticode-sign />
+        </for-each>
+      </pe-file-set>
+    </zip-file>
+  </zip-file>
+</artifact-configuration>
