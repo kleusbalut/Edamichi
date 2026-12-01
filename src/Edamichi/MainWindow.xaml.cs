@@ -1470,6 +1470,13 @@ public partial class MainWindow : Window
                     SaveElementImage(BuildDefaultMenu(), App.ScreenshotPath!);
                     return;
                 }
+                if (spec == "tabgroup" && BuildGroupEditorForTest() is { } editor)
+                {
+                    // タブのグループの編集 (右クリックのポップアップの中身。角の外は透明)
+                    var host = new ContentControl { Content = editor, Foreground = (Brush)FindResource("Text"), FontFamily = FontFamily, FontSize = FontSize };
+                    SaveElementImage(host, App.ScreenshotPath!);
+                    return;
+                }
                 if (spec == "notifications" || spec.StartsWith("notifications:"))
                 {
                     // 通知センター (ポップアップの中身だけを描画)。notifications:mention などで絞り込み

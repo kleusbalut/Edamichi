@@ -16,12 +16,15 @@ public sealed class TabGroup
     public string Color { get; set; } = "blue";
     public bool Collapsed { get; set; }
 
-    /// <summary>グループの色 (ダーク・ライトのどちらでも見える中間の明るさ)。</summary>
+    /// <summary>
+    /// グループの色。ラベルは白い文字で書くので、どの色も白とのコントラスト比が 4.5 以上 (WCAG AA) になる濃さにしている
+    /// (ダーク・ライトのどちらの背景でも、ラベルや下線が見分けられる)。
+    /// </summary>
     public static readonly (string Key, string Label, string Hex)[] Palette =
     {
-        ("grey", L("グレー"), "#8B9099"), ("blue", L("青"), "#4C8DF6"), ("red", L("赤"), "#E5534B"), ("yellow", L("黄"), "#D4A72C"),
-        ("green", L("緑"), "#3FB950"), ("pink", L("ピンク"), "#DB61A2"), ("purple", L("紫"), "#A371F7"), ("cyan", L("シアン"), "#39C5CF"),
-        ("orange", L("オレンジ"), "#F0883E"),
+        ("grey", L("グレー"), "#70757F"), ("blue", L("青"), "#196DF3"), ("red", L("赤"), "#DF2D23"), ("yellow", L("黄"), "#8F701D"),
+        ("green", L("緑"), "#2D8439"), ("pink", L("ピンク"), "#D13387"), ("purple", L("紫"), "#8C4DF5"), ("cyan", L("シアン"), "#218086"),
+        ("orange", L("オレンジ"), "#BC570F"),
     };
 
     public static Brush BrushOf(string key)
@@ -168,63 +171,88 @@ public partial class MainWindow
         Activate(tab);
     }
 
-    private void EditGroup(TabGroup g, FrameworkElement chip)
+    private Popup EditGroup(TabGroup g, FrameworkElement chip, bool open = true)
     {
-        var panel = new StackPanel { Width = 270, Margin = new Thickness(10) };
+        var panel = new StackPanel { Width = 300, Margin = new Thickness(12, 10, 12, 8) };
+        // 角丸の外側を透明にする (AllowsTransparency がないと、角の外が黒く塗られる)。影の分だけ余白を取る
         var popup = new Popup
         {
-            PlacementTarget = chip, Placement = PlacementMode.Bottom, StaysOpen = false,
+            PlacementTarget = chip, Placement = PlacementMode.Bottom, StaysOpen = false, VerticalOffset = 2,
+            AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade,
             Child = new Border
             {
                 Child = panel, Background = (Brush)FindResource("Bg1"), BorderBrush = (Brush)FindResource("BorderBrush"),
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Margin = new Thickness(8, 0, 8, 10),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Opacity = 0.35, Color = Colors.Black },
             },
         };
         var originalName = g.Name;
         var originalColor = g.Color;
-        panel.Children.Add(new TextBlock { Text = L("グループ名"), Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(new TextBlock { Text = L("グループ名"), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
         var name = new TextBox { Text = g.Name, Margin = new Thickness(0, 0, 0, 8) };
         AutomationProperties.SetName(name, L("グループ名"));
         AutomationProperties.SetAutomationId(name, "TabGroupName");
         panel.Children.Add(name);
         name.TextChanged += (_, _) => { g.Name = name.Text.Trim(); RefreshTabGroups(); };
-        var colors = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var colors = new WrapPanel { Margin = new Thickness(-3, 0, 0, 6) };
         panel.Children.Add(colors);
-        var swatches = new List<(Button Button, string Key)>();
+        var swatches = new List<(Border Ring, TextBlock Check, string Key)>();
         foreach (var (key, label, _) in TabGroup.Palette)
         {
+            // 選んでいる色は、外側のリングとチェックで示す (薄くするだけだと見分けにくい)
+            var check = new TextBlock
+            {
+                Style = (Style)FindResource("Icon"), Text = "\uE73E", FontSize = 10, Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
             var swatch = new Border
             {
-                Width = 19, Height = 19, CornerRadius = new CornerRadius(10), Background = TabGroup.BrushOf(key),
+                Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = TabGroup.BrushOf(key), Child = check,
+            };
+            var ring = new Border
+            {
+                Padding = new Thickness(1.5), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), Child = swatch,
             };
             var button = new Button
             {
-                Content = swatch, Style = (Style)FindResource("LinkButton"), Focusable = true, ToolTip = label,
+                Content = ring, Style = (Style)FindResource("LinkButton"), Focusable = true, ToolTip = label, Padding = new Thickness(1),
             };
             AutomationProperties.SetName(button, label);
             button.Click += (_, _) => { g.Color = key; MarkColor(); RefreshTabGroups(); };
             colors.Children.Add(button);
-            swatches.Add((button, key));
+            swatches.Add((ring, check, key));
         }
         void MarkColor()
         {
-            foreach (var (button, key) in swatches)
-                button.Opacity = key == g.Color ? 1 : 0.65;
+            foreach (var (ring, check, key) in swatches)
+            {
+                bool on = key == g.Color;
+                ring.BorderBrush = on ? (Brush)FindResource("Text") : Brushes.Transparent;
+                check.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
         MarkColor();
-        void ActionButton(string label, Action action)
+        // 操作はメニューと同じ見た目 (本文の色の文字・行全体にマウスを合わせると背景が変わる)。削除だけ赤
+        void ActionButton(string label, Action action, bool danger = false)
         {
             var button = new Button
             {
-                Content = label, Style = (Style)FindResource("LinkButton"), Focusable = true,
+                Content = new TextBlock
+                {
+                    Text = label, Margin = new Thickness(4, 4, 4, 4),
+                    Foreground = (Brush)FindResource(danger ? "Diff.DelFg" : "Text"),
+                },
+                Style = (Style)FindResource("LinkButton"), Focusable = true, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Margin = new Thickness(-4, 0, -4, 0),
             };
             button.Click += (_, _) => { popup.IsOpen = false; action(); };
             panel.Children.Add(button);
         }
+        panel.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("BorderBrush"), Margin = new Thickness(0, 2, 0, 4) });
         ActionButton(L("新しいタブをグループに追加"), () => NewTabInGroup(g));
         ActionButton(L("グループを解除 (タブは残す)"), () => Ungroup(g));
         ActionButton(L("グループを閉じる"), () => CloseGroup(g));
-        ActionButton(L("グループを削除"), () => ConfirmDeleteGroup(g.Name, () => CloseGroup(g, delete: true)));
+        ActionButton(L("グループを削除"), () => ConfirmDeleteGroup(g.Name, () => CloseGroup(g, delete: true)), danger: true);
         panel.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape && (e.Key != Key.Enter || !name.IsKeyboardFocusWithin)) return;
@@ -240,7 +268,18 @@ public partial class MainWindow
             name.Focus();
             name.SelectAll();
         };
-        popup.IsOpen = true;
+        popup.IsOpen = open;
+        return popup;
+    }
+
+    /// <summary>テスト用: 最初のグループの編集ポップアップの中身 (開かずに描画する)。</summary>
+    internal FrameworkElement? BuildGroupEditorForTest()
+    {
+        if (Groups.FirstOrDefault() is not { } g) return null;
+        var popup = EditGroup(g, this, open: false);
+        var child = popup.Child;
+        popup.Child = null;
+        return child as FrameworkElement;
     }
 
     // ---- 右クリックのメニュー
