@@ -67,7 +67,10 @@ public class PromptDialog : Window
         System.Windows.Automation.AutomationProperties.SetAutomationId(cancel, "CancelButton");
         buttons.Children.Add(_ok);
         buttons.Children.Add(cancel);
-        footer.Child = buttons;
+        _footerRow = new DockPanel { LastChildFill = false };
+        DockPanel.SetDock(buttons, Dock.Right);
+        _footerRow.Children.Add(buttons);
+        footer.Child = _footerRow;
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
         root.Children.Add(_body);
@@ -86,6 +89,15 @@ public class PromptDialog : Window
     }
 
     public Button OkButton => _ok;
+
+    private readonly DockPanel _footerRow;
+
+    /// <summary>ボタンの行の左側に置く (控えめなリンクなど)。</summary>
+    public void SetFooterLeft(UIElement e)
+    {
+        DockPanel.SetDock(e, Dock.Left);
+        _footerRow.Children.Add(e);
+    }
 
     private readonly DockPanel _root;
 

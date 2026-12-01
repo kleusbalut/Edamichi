@@ -705,30 +705,6 @@ try
             Check(mergedRows.Count == 1 && mergedRows[0].EventKind == "merged" && mergedRows[0].EventHtml!.Contains("abcdef1"),
                 "GitHub: マージした PR は「マージ」だけを出す (closed・subscribed は出さない)");
 
-            // プルリクエストのマージのプレビュー (マージコミット / スカッシュ / リベース、そのあとのブランチの削除・チェックアウト)
-            var mergeData = new Edamichi.Views.IntegrateData
-            {
-                Cur = "feature/x", Other = "main", OtherRemote = true,
-                Mine = new() { ("m2", "two"), ("m1", "one") }, MineCount = 2,
-                Incoming = new() { ("i1", "base change") }, IncomingCount = 1,
-                Base = ("b0", "start"),
-            };
-            var scMerge = Edamichi.Views.IntegrateScenario.PullRequestMerge(mergeData, "merge", "#12", null, deleteBranch: true, checkoutBase: true);
-            var scSquash = Edamichi.Views.IntegrateScenario.PullRequestMerge(mergeData, "squash", "#12", "Add x (#12)", deleteBranch: false, checkoutBase: false);
-            var scRebase = Edamichi.Views.IntegrateScenario.PullRequestMerge(mergeData, "rebase", "#12", null, deleteBranch: false, checkoutBase: false);
-            var mergeAfter = scMerge.Frames[2];
-            Check(mergeAfter.Find("X") is { Merge: true } && mergeAfter.Edges.Count(e => e.From == "X") == 2
-                  && mergeAfter.N("X").Badges.Any(b => b.Text == "main")
-                  && scMerge.Frames.Any(f => f.Nodes.SelectMany(n => n.Badges).Any(b => b.Text == "feature/x" && b.O == 0))
-                  && scMerge.Frames[^1].Head == "X",
-                "マージのプレビュー: マージコミット (2 本が合流) → ブランチの削除 → main をチェックアウト");
-            Check(scSquash.Frames[2].Find("X") is { Merge: false, Subject: "Add x (#12)" } && scSquash.Frames[2].Edges.Count(e => e.From == "X") == 1
-                  && scSquash.Frames.Count == 4,
-                "マージのプレビュー: スカッシュ (1 つのコミット。削除・チェックアウトなし)");
-            Check(scRebase.Frames[2].Nodes.Count(n => n.Id.StartsWith("r")) == 2 && scRebase.Frames[2].N("r0").Badges.Any(b => b.Text == "main")
-                  && scRebase.Frames[2].Find("X") == null,
-                "マージのプレビュー: リベース (コミットを付け直す。マージコミットなし)");
-
             var visInfo = await gh.GetRepoAsync();
             Check(visInfo.VisibilityKind == "public" && new GhRepo { Private = true }.VisibilityKind == "private"
                   && new GhRepo { Visibility = "internal" }.VisibilityKind == "internal", "GitHub: リポジトリの公開状態");

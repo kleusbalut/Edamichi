@@ -5596,4 +5596,79 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="GitHub の検索の利用回数の上限 (1 分あたり {0} 回) に達しました。{1}再度お試しください" xml:space="preserve">
     <value>GitHub search rate limit reached ({0} searches per minute). Please try again {1}.</value>
   </data>
+  <data name="コミットをそのまま残す" xml:space="preserve">
+    <value>Keeps every commit</value>
+  </data>
+  <data name="スカッシュ" xml:space="preserve">
+    <value>Squash</value>
+  </data>
+  <data name="1 つのコミットにまとめる" xml:space="preserve">
+    <value>Combines into one commit</value>
+  </data>
+  <data name="1 つずつ付け直す" xml:space="preserve">
+    <value>Replays commits one by one</value>
+  </data>
+  <data name="下書き (Draft) のためマージできません" xml:space="preserve">
+    <value>Draft: can't be merged</value>
+  </data>
+  <data name="コンフリクトがあります" xml:space="preserve">
+    <value>Has conflicts</value>
+  </data>
+  <data name="保護ルール: 管理者としてマージ" xml:space="preserve">
+    <value>Protection rules: merge as admin</value>
+  </data>
+  <data name="取り込み先より古くなっています" xml:space="preserve">
+    <value>Behind the base branch</value>
+  </data>
+  <data name="失敗・実行中のチェックがあります" xml:space="preserve">
+    <value>Some checks failed or are running</value>
+  </data>
+  <data name="コンフリクトなし" xml:space="preserve">
+    <value>No conflicts</value>
+  </data>
+  <data name="GitHub が確認中" xml:space="preserve">
+    <value>GitHub is still checking</value>
+  </data>
+  <data name="＋ 説明を追加" xml:space="preserve">
+    <value>+ Add description</value>
+  </data>
+  <data name="gh コマンド" xml:space="preserve">
+    <value>gh command</value>
+  </data>
+  <data name="(同じ操作を GitHub CLI で行う場合。クリックでコピー)" xml:space="preserve">
+    <value>(the same operation with GitHub CLI; click to copy)</value>
+  </data>
+  <data name="gh コマンドをコピーしました" xml:space="preserve">
+    <value>gh command copied</value>
+  </data>
+  <data name="設定で無効" xml:space="preserve">
+    <value>Disabled in settings</value>
+  </data>
+  <data name="{0} のコミットはそのまま残り、{1} にマージコミットが 1 つ増えます。" xml:space="preserve">
+    <value>The commits on {0} are kept as they are, and one merge commit is added to {1}.</value>
+  </data>
+  <data name="{0} にコミットが 1 つ増えます。{1} の個々のコミットは {2} の履歴に残りません。" xml:space="preserve">
+    <value>One commit is added to {0}. The individual commits on {1} won't appear in the history of {2}.</value>
+  </data>
+  <data name="{0} のコミットを 1 つずつ {1} の先頭に付け直します。マージコミットは作りません。" xml:space="preserve">
+    <value>The commits on {0} are replayed one by one on top of {1}. No merge commit is created.</value>
+  </data>
+  <data name=" ・ {0} コミット ・ {1} ファイル (+{2} −{3})" xml:space="preserve">
+    <value> · {0} commits · {1} files (+{2} −{3})</value>
+  </data>
+  <data name="チェック: 失敗 {0} 件" xml:space="preserve">
+    <value>Checks: {0} failing</value>
+  </data>
+  <data name="チェック: 実行中 ({0}/{1})" xml:space="preserve">
+    <value>Checks: running ({0}/{1})</value>
+  </data>
+  <data name="チェック {0}/{1} 成功" xml:space="preserve">
+    <value>Checks {0}/{1} passed</value>
+  </data>
+  <data name="マージ後に手元を {0} に切り替えて最新にする" xml:space="preserve">
+    <value>After merging, switch to {0} locally and update it</value>
+  </data>
+  <data name="リモートのブランチ {0} は自動で削除されます (リポジトリの設定)" xml:space="preserve">
+    <value>The remote branch {0} is deleted automatically (repository setting)</value>
+  </data>
 </root>
