@@ -454,15 +454,15 @@ public partial class GitHubView : UserControl
         try
         {
             var client = await _svc.GetClientAsync();
-            var author = client.SearchCountAsync(pulls, "author:@me", "open");
-            var assignee = client.SearchCountAsync(pulls, "assignee:@me", "open");
-            var review = pulls ? client.SearchCountAsync(true, "review-requested:@me", "open") : Task.FromResult(0);
-            await Task.WhenAll(author, assignee, review);
+            var c = pulls
+                ? await client.OpenCountsAsync((true, "author:@me"), (true, "assignee:@me"), (true, "review-requested:@me"))
+                : await client.OpenCountsAsync((false, "author:@me"), (false, "assignee:@me"));
+            int review = pulls ? c[2] : 0;
             if (req != _countReq) return;
-            MineAuthorText.Text = L($"自分が作成 ({author.Result})");
-            MineAssigneeText.Text = L($"担当 ({assignee.Result})");
-            MineReviewText.Text = L($"レビュー依頼 ({review.Result})");
-            MineReviewText.FontWeight = review.Result > 0 ? FontWeights.SemiBold : FontWeights.Normal;
+            MineAuthorText.Text = L($"自分が作成 ({c[0]})");
+            MineAssigneeText.Text = L($"担当 ({c[1]})");
+            MineReviewText.Text = L($"レビュー依頼 ({review})");
+            MineReviewText.FontWeight = review > 0 ? FontWeights.SemiBold : FontWeights.Normal;
         }
         catch (GitHubException) { /* 件数は出せなくても一覧は使える */ }
     }

@@ -197,6 +197,33 @@ public sealed class MockGitHub
     public List<string> DeletedBranches { get; } = new();
     /// <summary>最後の検索の q (テスト用)。</summary>
     public string LastSearch { get; private set; } = "";
+    /// <summary>REST の検索 (/search/issues) の回数。GitHub では 1 分に 30 回までなので、件数のバッジでは使わない。</summary>
+    public int SearchCalls { get; private set; }
+    public int GraphQlCalls { get; private set; }
+
+    /// <summary>GitHub の検索 (is:pr / is:issue・state:・author:・label:・assignee:@me・review-requested:@me・本文の語)。</summary>
+    private List<JsonObject> Search(string text, string sort, string order)
+    {
+        var q = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool? pr = q.Contains("is:pr") ? true : q.Contains("is:issue") ? false : null;
+        var st = q.FirstOrDefault(t => t.StartsWith("state:"))?[6..];
+        var label = q.FirstOrDefault(t => t.StartsWith("label:"))?[6..];
+        var author = q.FirstOrDefault(t => t.StartsWith("author:") && t != "author:@me")?[7..];
+        var words = q.Where(t => !t.Contains(':')).ToList();   // タイトル・本文が対象 (GitHub はコメントも)
+        bool Has(JsonObject i, string field) => i[field] is JsonArray a && a.Any(u => (string?)u?["login"] == Me);
+        var key = sort == "created" ? "created_at" : "updated_at";
+        var filtered = _items.Where(i =>
+            (pr == null || i.ContainsKey("head") == pr) &&
+            (st == null || (string)i["state"]! == st) &&
+            (!q.Contains("author:@me") || (string?)i["user"]?["login"] == Me) &&
+            (author == null || (string?)i["user"]?["login"] == author) &&
+            (label == null || (i["labels"] as JsonArray)!.Any(l => (string?)l?["name"] == label)) &&
+            (!q.Contains("assignee:@me") || Has(i, "assignees")) &&
+            (!q.Contains("review-requested:@me") || Has(i, "requested_reviewers")) &&
+            words.All(w => ((string?)i["title"] ?? "").Contains(w, StringComparison.OrdinalIgnoreCase) ||
+                           ((string?)i["body"] ?? "").Contains(w, StringComparison.OrdinalIgnoreCase)));
+        return (order == "asc" ? filtered.OrderBy(i => (string)i[key]!) : filtered.OrderByDescending(i => (string)i[key]!)).ToList();
+    }
 
     public MockGitHub(int port)
     {
@@ -647,28 +674,21 @@ public sealed class MockGitHub
             ctx.Response.OutputStream.Close();
             return;
         }
+        if (method == "POST" && path == "/graphql" && body?["variables"] is JsonObject gv)
+        {
+            // 件数だけの検索 (c0: search(query: $q0, type: ISSUE, first: 0) { issueCount })
+            GraphQlCalls++;
+            var data = new JsonObject();
+            foreach (var (k, v) in gv)
+                data["c" + k[1..]] = new JsonObject { ["issueCount"] = Search((string?)v ?? "", "updated", "desc").Count };
+            Reply(ctx, 200, new JsonObject { ["data"] = data });
+            return;
+        }
         if (method == "GET" && path == "/search/issues")
         {
             LastSearch = query["q"] ?? "";
-            var q = (query["q"] ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            bool? pr = q.Contains("is:pr") ? true : q.Contains("is:issue") ? false : null;
-            var st = q.FirstOrDefault(t => t.StartsWith("state:"))?[6..];
-            var label = q.FirstOrDefault(t => t.StartsWith("label:"))?[6..];
-            var author = q.FirstOrDefault(t => t.StartsWith("author:") && t != "author:@me")?[7..];
-            var words = q.Where(t => !t.Contains(':')).ToList();   // タイトル・本文が対象 (GitHub はコメントも)
-            bool Has(JsonObject i, string field) => i[field] is JsonArray a && a.Any(u => (string?)u?["login"] == Me);
-            var key = (query["sort"] ?? "updated") == "created" ? "created_at" : "updated_at";
-            var filtered = _items.Where(i =>
-                (pr == null || i.ContainsKey("head") == pr) &&
-                (st == null || (string)i["state"]! == st) &&
-                (!q.Contains("author:@me") || (string?)i["user"]?["login"] == Me) &&
-                (author == null || (string?)i["user"]?["login"] == author) &&
-                (label == null || (i["labels"] as JsonArray)!.Any(l => (string?)l?["name"] == label)) &&
-                (!q.Contains("assignee:@me") || Has(i, "assignees")) &&
-                (!q.Contains("review-requested:@me") || Has(i, "requested_reviewers")) &&
-                words.All(w => ((string?)i["title"] ?? "").Contains(w, StringComparison.OrdinalIgnoreCase) ||
-                               ((string?)i["body"] ?? "").Contains(w, StringComparison.OrdinalIgnoreCase)));
-            var found = ((query["order"] ?? "desc") == "asc" ? filtered.OrderBy(i => (string)i[key]!) : filtered.OrderByDescending(i => (string)i[key]!)).ToList();
+            SearchCalls++;
+            var found = Search(LastSearch, query["sort"] ?? "updated", query["order"] ?? "desc");
             var (skip, take) = Paging(query);
             Reply(ctx, 200, new JsonObject
             {

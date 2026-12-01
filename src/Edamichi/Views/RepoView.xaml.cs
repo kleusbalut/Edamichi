@@ -2593,10 +2593,9 @@ public partial class RepoView : UserControl
         try
         {
             var client = await _github.GetClientAsync();
-            var p = client.SearchCountAsync(pulls: true, "", "open");
-            var i = client.SearchCountAsync(pulls: false, "", "open");
-            pulls = await p;
-            issues = await i;
+            var c = await client.OpenCountsAsync((true, ""), (false, ""));
+            pulls = c[0];
+            issues = c[1];
         }
         catch (GitHubException) { }   // 未ログインなど: 数は出さない
         catch (System.Net.Http.HttpRequestException) { }

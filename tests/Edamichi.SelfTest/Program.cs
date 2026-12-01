@@ -633,6 +633,33 @@ try
             Check(assigned.Count == 1 && assigned[0].Number == 10 && !assigned[0].IsPull, "GitHub: 担当の Issue を検索 (PR を含まない)");
             Check(await gh.SearchCountAsync(true, "review-requested:@me", "open") == 1 && await gh.SearchCountAsync(true, "review-requested:@me", "closed") == 0,
                 "GitHub: 検索の件数 (状態で絞り込み)");
+            // 件数のバッジは GraphQL で数える (REST の検索は 1 分に 30 回までなので使わない)
+            int searchBefore = mock.SearchCalls, gqlBefore = mock.GraphQlCalls;
+            var counts = await gh.OpenCountsAsync((true, "review-requested:@me"), (false, "assignee:@me"), (true, ""), (false, ""));
+            Check(counts[0] == 1 && counts[1] == 1 && counts[2] == await gh.SearchCountAsync(true, "", "open") && counts[3] == await gh.SearchCountAsync(false, "", "open")
+                  && mock.GraphQlCalls == gqlBefore + 1 && mock.SearchCalls == searchBefore + 2,
+                $"GitHub: オープンな件数をまとめて数える (GraphQL 1 回・REST の検索を使わない) ({string.Join(",", counts)})");
+            // 上限のメッセージ: どの上限か・あと何秒か
+            using (var rl = new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.Forbidden))
+            {
+                var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+                rl.Headers.Add("x-ratelimit-resource", "search");
+                rl.Headers.Add("x-ratelimit-limit", "30");
+                rl.Headers.Add("x-ratelimit-remaining", "0");
+                rl.Headers.Add("x-ratelimit-reset", "1800000042");
+                var msg = GitHubClient.RateLimitMessage("API rate limit exceeded", rl.Headers, now);
+                Check(msg.Contains("検索") && msg.Contains("30 回") && msg.Contains("42 秒"), "GitHub: 検索の上限のメッセージ (残り秒数) " + msg);
+                rl.Headers.Remove("x-ratelimit-resource");
+                rl.Headers.Remove("x-ratelimit-limit");
+                rl.Headers.Remove("x-ratelimit-reset");
+                rl.Headers.Add("x-ratelimit-limit", "5000");
+                rl.Headers.Add("x-ratelimit-reset", "1800001500");
+                msg = GitHubClient.RateLimitMessage("API rate limit exceeded", rl.Headers, now);
+                Check(msg.Contains("1 時間あたり 5000 回") && msg.Contains("25 分"), "GitHub: API 全体の上限のメッセージ (残り分数) " + msg);
+                rl.Headers.Add("retry-after", "60");
+                msg = GitHubClient.RateLimitMessage("You have exceeded a secondary rate limit", rl.Headers, now);
+                Check(msg.Contains("一時的に制限") && msg.Contains("1 分"), "GitHub: 短時間の使いすぎの制限のメッセージ " + msg);
+            }
 
             // G3: CI のチェック
             var prDetail = await gh.GetPullAsync(12);
