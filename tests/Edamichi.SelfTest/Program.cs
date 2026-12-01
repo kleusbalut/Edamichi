@@ -346,6 +346,32 @@ try
                 "PR: チェックのチップは「状態・完了数/全体」の短い表記");
         }
 
+        // マージした PR の手元のブランチ: PR の最後のコミットに含まれていれば消してよい、手元にだけあるコミットがあれば残す
+        {
+            var md = Path.Combine(Path.GetTempPath(), "edamichi-selftest-mergedlocal-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(md);
+            async Task<string> G(params string[] a) => (await GitRunner.RunAsync(md, a)).Stdout.Trim();
+            await G("init", "-b", "main");
+            await G("config", "user.name", "t"); await G("config", "user.email", "t@example.com");
+            File.WriteAllText(Path.Combine(md, "a.txt"), "1\n");
+            await G("add", "."); await G("commit", "-m", "1");
+            var older = await G("rev-parse", "HEAD");
+            File.WriteAllText(Path.Combine(md, "a.txt"), "2\n");
+            await G("commit", "-am", "2");
+            var head = await G("rev-parse", "HEAD");          // PR の最後のコミット
+            await G("checkout", "-b", "extra");
+            File.WriteAllText(Path.Combine(md, "a.txt"), "3\n");
+            await G("commit", "-am", "3");
+            var ahead = await G("rev-parse", "HEAD");         // 手元にだけあるコミット
+            Check(await Edamichi.Views.RepoView.IsContainedInAsync(md, head, head)
+                  && await Edamichi.Views.RepoView.IsContainedInAsync(md, older, head)
+                  && !await Edamichi.Views.RepoView.IsContainedInAsync(md, ahead, head)
+                  && !await Edamichi.Views.RepoView.IsContainedInAsync(md, older, null)
+                  && !await Edamichi.Views.RepoView.IsContainedInAsync(md, older, "0123456789abcdef0123456789abcdef01234567"),
+                "マージ後の手元のブランチ: PR に含まれていれば削除、手元にだけあるコミットや不明な PR なら残す");
+            try { Directory.Delete(md, true); } catch { }
+        }
+
         // ローカルの変更で切り替えられないチェックアウト: git の出力から判定し、止めたファイルを取り出す
         {
             var cd = Path.Combine(Path.GetTempPath(), "edamichi-selftest-co-" + Guid.NewGuid().ToString("N")[..8]);

@@ -2308,7 +2308,7 @@ public partial class RepoView : UserControl
     /// プルリクエストをマージしたあと: リモートの状態を取り込み (fetch --prune)、手元の後片付けを提案する
     /// (そのブランチにいれば取り込み先に切り替えて最新にする / 手元のブランチを削除する)。
     /// </summary>
-    public async Task AfterPullRequestMergedAsync(GhItem pr, string methodLabel, string? deleteNote, bool checkoutBase = false)
+    public async Task AfterPullRequestMergedAsync(GhItem pr, string methodLabel, string? deleteNote, bool checkoutBase = false, bool deleteLocal = false)
     {
         var remote = DefaultRemote();
         await RunOp(L("フェッチ"), () => Repo.ExecAsync("fetch", "--prune", remote));
@@ -2316,15 +2316,25 @@ public partial class RepoView : UserControl
         var head = pr.Head?.Ref;
         var @base = pr.Base?.Ref;
         bool sameRepo = string.Equals(pr.Head?.Repo?.FullName, _github?.Repo.FullName, StringComparison.OrdinalIgnoreCase);
+        deleteLocal &= sameRepo && head != null;
+        // 今いるブランチは消せないので、手元を削除するなら取り込み先に切り替える
+        if (deleteLocal && _refs.CurrentBranch == head) checkoutBase = true;
+        var merged = L($"✓ {pr.NumberText} を {@base} にマージしました ({methodLabel})") + (deleteNote != null ? L(" ・ ") + deleteNote : "");
         // マージのダイアログで「取り込み先をチェックアウト」を選んでいれば、そのまま切り替えて最新にする
         if (checkoutBase && @base != null)
         {
-            ShowNotice(L($"✓ {pr.NumberText} を {@base} にマージしました ({methodLabel})") + (deleteNote != null ? L(" ・ ") + deleteNote : ""), new());
+            ShowNotice(merged, new());
             if (_refs.CurrentBranch == @base)
             {
-                if (_refs.Current?.Upstream != null) await RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Only));
+                if (_refs.Current?.Upstream != null && !await RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Only))) return;
+                if (deleteLocal && await DeleteMergedLocalAsync(pr) is { } note) ShowNotice(merged + L(" ・ ") + note, new());
             }
-            else await SwitchToMergedBaseAsync(pr, remote);
+            else await SwitchToMergedBaseAsync(pr, remote, deleteLocal);
+            return;
+        }
+        if (deleteLocal)
+        {
+            ShowNotice(merged + (await DeleteMergedLocalAsync(pr) is { } note ? L(" ・ ") + note : ""), new());
             return;
         }
         var actions = new List<(string Label, Func<Task> Action)>();
@@ -2335,11 +2345,32 @@ public partial class RepoView : UserControl
         ShowNotice(L($"✓ {pr.NumberText} を {@base} にマージしました ({methodLabel})") + (deleteNote != null ? L(" ・ ") + deleteNote : ""), actions);
     }
 
+    /// <summary>PR のマージのダイアログ用: 手元にそのブランチがあるか、今そのブランチにいるか。</summary>
+    public (bool Exists, bool IsCurrent) LocalBranchState(string name) =>
+        (_refs.Locals.Any(l => l.Name == name), _refs.CurrentBranch == name);
+
+    /// <summary>
+    /// マージした PR の手元のブランチを削除する (スカッシュでは -d が通らないので -D)。
+    /// 手元にだけあるコミット (PR の最後のコミットに含まれないもの) があれば、失わないように残す。結果の一言を返す。
+    /// </summary>
+    private async Task<string?> DeleteMergedLocalAsync(GhItem pr)
+    {
+        if (pr.Head?.Ref is not { } h || _refs.Locals.FirstOrDefault(l => l.Name == h) is not { } local) return null;
+        if (_refs.CurrentBranch == h) return L($"手元の {h} は今いるブランチのため残しました");
+        if (!await IsContainedInAsync(Repo.Root, local.Sha, pr.Head.Sha)) return L($"手元の {h} にはプルリクエストにないコミットがあるため残しました");
+        return await RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(h, force: true)) ? L($"手元の {h} を削除しました") : null;
+    }
+
+    /// <summary>手元のコミット localSha が、PR の最後のコミット headSha とその祖先に含まれるか (消しても失うものがないか)。headSha が手元になければ false。</summary>
+    public static async Task<bool> IsContainedInAsync(string root, string localSha, string? headSha) =>
+        localSha == headSha ||
+        (headSha is { Length: > 0 } && (await GitRunner.RunAsync(root, new[] { "merge-base", "--is-ancestor", localSha, headSha })).Ok);
+
     /// <summary>手元のブランチが PR の最後のコミットと同じなら、消しても失うものはない (スカッシュでは -d が通らないので -D で消す)。</summary>
     private bool CanDeleteMergedLocal(GhItem pr) =>
         pr.Head?.Ref is { } h && _refs.CurrentBranch != h && _refs.Locals.FirstOrDefault(l => l.Name == h) is { } local && local.Sha == pr.Head.Sha;
 
-    private async Task SwitchToMergedBaseAsync(GhItem pr, string remote)
+    private async Task SwitchToMergedBaseAsync(GhItem pr, string remote, bool deleteLocal = false)
     {
         var @base = pr.Base!.Ref;
         bool ok = _refs.Locals.Any(l => l.Name == @base)
@@ -2347,6 +2378,11 @@ public partial class RepoView : UserControl
             : await CheckoutWithConfirmAsync(@base, "-b", @base, "--track", $"{remote}/{@base}");
         if (!ok) return;
         if (_refs.Current?.Upstream != null && !await RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Only))) return;
+        if (deleteLocal)
+        {
+            ShowNotice(L($"✓ {@base} に切り替えて最新にしました") + (await DeleteMergedLocalAsync(pr) is { } note ? L(" ・ ") + note : ""), new());
+            return;
+        }
         var actions = new List<(string Label, Func<Task> Action)>();
         if (pr.Head?.Ref is { } h && CanDeleteMergedLocal(pr))
             actions.Add((L($"手元の {h} を削除"), () => RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(h, force: true))));
