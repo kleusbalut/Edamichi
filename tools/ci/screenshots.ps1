@@ -39,6 +39,7 @@ $scenes = @(
     @{ Name = 'changes-split';           Repo = 'repo'; Args = @('--view', 'changes', '--diff-side', '--select-lines', '2') }
     @{ Name = 'files';                   Repo = 'repo'; Args = @('--view', 'files', '--browse-file', 'src/Views/LoginForm.cs') }
     @{ Name = 'pulls';                   Repo = 'repo'; Args = @('--github-view', 'pulls:12') }
+    @{ Name = 'pulls-comment';           Repo = 'repo'; Args = @('--github-view', 'pulls:12:comment') }
     @{ Name = 'issues';                  Repo = 'repo'; Args = @('--github-view', 'issues:10') }
     @{ Name = 'quick';                   Repo = 'repo'; Args = @('--quick', 'login') }
     @{ Name = 'search';                  Repo = 'repo'; Args = @('--search', 'Hanako') }

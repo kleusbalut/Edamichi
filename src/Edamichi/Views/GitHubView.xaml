@@ -354,11 +354,35 @@
                                 </DockPanel>
                             </Border>
                             <Border Grid.Row="2" x:Name="CommentArea" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}"
-                                    BorderThickness="0,1,0,0" Padding="16,10,16,10">
-                                <StackPanel>
+                                    BorderThickness="0,1,0,0" Padding="16,8,16,8">
+                                <Grid>
+                                <!-- 閉じた状態: 1 行のバー (クリックか C キーで開く) と、控えめなクローズのリンク。会話の欄を広く使うため -->
+                                <DockPanel x:Name="CommentCollapsed">
+                                    <TextBlock x:Name="CloseLink" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
+                                               Cursor="Hand" FontSize="11.5" Foreground="{StaticResource TextDim}" Background="Transparent"
+                                               MouseLeftButtonUp="OnCloseLinkClick">
+                                        <Run x:Name="CloseLinkText"/>
+                                    </TextBlock>
+                                    <Border x:Name="CommentBar" Cursor="IBeam" CornerRadius="5" Padding="10,6,10,6" BorderThickness="1"
+                                            Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}"
+                                            MouseLeftButtonUp="OnCommentBarClick" MouseEnter="OnCommentBarHover" MouseLeave="OnCommentBarHover">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="C" FontSize="11" Foreground="{StaticResource TextDim}" VerticalAlignment="Center"
+                                                       ToolTip="{l:T 'C キーでも開けます'}"/>
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="13" Foreground="{StaticResource TextDim}"
+                                                       VerticalAlignment="Center" Margin="0,1,8,0"/>
+                                            <TextBlock x:Name="CommentBarText" Text="{l:T 'コメントを書く…'}" Foreground="{StaticResource TextDim}"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </Border>
+                                </DockPanel>
+                                <StackPanel x:Name="CommentExpanded" Visibility="Collapsed">
                                     <ContentControl x:Name="CommentHost" Focusable="False"/>
-                                    <!-- GitHub と同じく、コメント欄の右下に「クローズ」と「コメントする」 -->
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                    <!-- GitHub と同じく、コメント欄の右下に「クローズ」と「コメントする」。左に「閉じる」 -->
+                                    <DockPanel Margin="0,8,0,0">
+                                    <Button DockPanel.Dock="Left" Style="{StaticResource LinkButton}" Content="{l:T '閉じる'}" Click="OnCommentCollapse"
+                                            VerticalAlignment="Center" ToolTip="{l:T '書きかけの内容は残ります'}"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                         <Button x:Name="CloseButton" Style="{StaticResource GhButton}" Click="OnCloseReopen" Margin="0,0,8,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <Path x:Name="CloseButtonIcon" StrokeThickness="1.5" Width="13" Height="13" Stretch="Uniform"
@@ -369,7 +393,9 @@
                                         <Button x:Name="CommentButton" Style="{StaticResource GhPrimaryButton}" Content="{l:T 'コメントする'}" Click="OnComment"
                                                 ToolTip="Ctrl+Enter"/>
                                     </StackPanel>
+                                    </DockPanel>
                                 </StackPanel>
+                                </Grid>
                             </Border>
                         </Grid>
 

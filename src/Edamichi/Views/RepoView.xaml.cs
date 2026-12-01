@@ -2532,6 +2532,7 @@ public partial class RepoView : UserControl
         if (mine != null) { GitHubPanel.SelectMineForTest(mine); await Task.Delay(800); }
         if (number is { } n) await GitHubPanel.LoadDetailAsync(n, pulls);
         App.Trace("github: detail loaded");
+        if (tab == "comment") GitHubPanel.ExpandCommentForTest();   // コメント欄を開いた状態
         if (tab == "switch")
         {
             // 開いた状態で反対の種類 (PR ⇔ Issue) に切り替える (前の詳細が残らないことの確認)
