@@ -208,6 +208,8 @@ try {
                         New-Item -ItemType Directory -Force $tdir | Out-Null
                         $bmp.Save((Join-Path $tdir "$($r.Shot.Name).png"))
                         $g.Dispose(); $bmp.Dispose()
+                        $trace = Join-Path (Get-LaneDir $l) "trace-$($r.Shot.Name).log"
+                        if (Test-Path $trace) { Copy-Item $trace (Join-Path $tdir "$($r.Shot.Name).log") }
                     } catch { Write-Warning "時間切れの画面を撮れませんでした: $_" }
                     Stop-Process -Id $r.Process.Id -Force -ErrorAction SilentlyContinue
                     $failed.Add("$($r.Shot.Name) (時間切れ)")
@@ -224,6 +226,9 @@ try {
                 $env:EDAMICHI_SETTINGS_DIR = Join-Path $dir 'settings'
                 $env:GIT_OPTIONAL_LOCKS = '0'
                 $env:EDAMICHI_LOC_MISSING = if ($s.Lang -eq 'en') { Join-Path $missingDir "$($s.Name).txt" } else { '' }
+                # 途中経過 (時間切れのときに timeouts/ に残す)
+                $env:EDAMICHI_TRACE = Join-Path $dir "trace-$($s.Name).log"
+                Remove-Item $env:EDAMICHI_TRACE -ErrorAction SilentlyContinue
                 $p = Start-Process -FilePath $exe -ArgumentList $a -PassThru
                 $running[$l] = @{ Process = $p; Shot = $s; File = $file; Start = Get-Date }
             }
@@ -234,7 +239,7 @@ try {
 finally {
     foreach ($r in $running.Values) { Stop-Process -Id $r.Process.Id -Force -ErrorAction SilentlyContinue }
     if ($mocks) { Stop-Process -Id $mocks.Id -Force -ErrorAction SilentlyContinue }
-    Remove-Item Env:EDAMICHI_LOC_MISSING, Env:EDAMICHI_SETTINGS_DIR, Env:GIT_OPTIONAL_LOCKS -ErrorAction SilentlyContinue
+    Remove-Item Env:EDAMICHI_LOC_MISSING, Env:EDAMICHI_SETTINGS_DIR, Env:GIT_OPTIONAL_LOCKS, Env:EDAMICHI_TRACE -ErrorAction SilentlyContinue
 }
 
 # ================================================================== 結果

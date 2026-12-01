@@ -1628,7 +1628,18 @@ public partial class MainWindow : Window
                 if (dlg != null) { SaveDialogImage(dlg, App.ScreenshotPath!); return; }
             }
             await Task.Delay(App.TestAutoFetch ? 4000 : 1500);
+            App.Trace("screenshot: waiting for idle");
+            if (Environment.GetEnvironmentVariable("EDAMICHI_TRACE") is { Length: > 0 })
+            {
+                // 画面の配置 (レイアウト) が止まらずに、いつまでも暇にならないときに気づけるよう、1 秒ごとの回数を書く
+                int layouts = 0;
+                LayoutUpdated += (_, _) => layouts++;
+                var t = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromSeconds(1) };
+                t.Tick += (_, _) => { App.Trace($"layouts/s={layouts} left={Left} top={Top} state={WindowState} active={IsActive}"); layouts = 0; };
+                t.Start();
+            }
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            App.Trace("screenshot: idle");
 
             var root = (FrameworkElement)Content;
             var dpi = VisualTreeHelper.GetDpi(this);
@@ -1642,6 +1653,7 @@ public partial class MainWindow : Window
             bmp.Render(bg);
             bmp.Render(root);
             await DrawWebViewsAsync(root, bmp, dpi);
+            App.Trace("screenshot: web views drawn");
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));
             using var fs = File.Create(App.ScreenshotPath!);
