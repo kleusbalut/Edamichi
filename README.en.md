@@ -148,7 +148,7 @@ The full list of features by screen is in [Features (docs/FEATURES.en.md)](docs/
 
 ## Contributing
 
-Building, testing, recreating screenshots and the folder layout are described in [docs/DEVELOPMENT.en.md](docs/DEVELOPMENT.en.md). Bug reports and feature requests are welcome in [Issues](https://github.com/kleusbalut/Edamichi/issues).
+Building, testing, recreating screenshots and the folder layout are described in [docs/DEVELOPMENT.en.md](docs/DEVELOPMENT.en.md), and the UI design rules in [docs/DESIGN.en.md](docs/DESIGN.en.md). Bug reports and feature requests are welcome in [Issues](https://github.com/kleusbalut/Edamichi/issues).
 
 ## License
 

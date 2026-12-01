@@ -4,6 +4,8 @@
 
 Edamichi のビルド・テスト・スクリーンショットの作り方・フォルダ構成をまとめています。使い方は [README](../README.md) を見てください。
 
+画面やダイアログを追加・変更するときは、[画面づくりの決まり (DESIGN.md)](DESIGN.md) を先に読んでください。色・文言・部品の使い分けと、新しい画面のチェックリストがあります。
+
 ## 必要なもの
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
