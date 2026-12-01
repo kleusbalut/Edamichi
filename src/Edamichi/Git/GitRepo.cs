@@ -855,6 +855,13 @@ public sealed class GitRepo
         };
     }
 
+    /// <summary>プルリクエストのコミットを取ってくる (refs/pull/番号/head。FETCH_HEAD にだけ入れ、ブランチは作らない)。失敗しても例外にしない。</summary>
+    public Task<GitResult> FetchPullHeadQuietAsync(string remote, int number) =>
+        GitRunner.RunAsync(Root, WithConfig(new[] { "fetch", "--no-tags", remote, $"+refs/pull/{number}/head" }), env: GitRunner.NonInteractiveEnv);
+
+    /// <summary>手元にそのコミット (または参照) があるか。</summary>
+    public async Task<bool> HasCommitAsync(string rev) => (await ProbeAsync("rev-parse", "--verify", "--quiet", rev + "^{commit}")).Ok;
+
     /// <summary>手元のタグが指すコミット (なければ null)。</summary>
     public async Task<string?> TagCommitAsync(string tag)
     {

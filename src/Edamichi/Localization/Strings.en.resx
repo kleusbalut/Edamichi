@@ -5397,4 +5397,179 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="コミットしていない変更があるため、リベースを始められませんでした。スタッシュかコミットしてください" xml:space="preserve">
     <value>Could not start the rebase because you have uncommitted changes. Stash or commit them</value>
   </data>
+  <data name="&lt;a class=&quot;label&quot; href=&quot;edamichi:label:{0}&quot; style=&quot;{1}&quot; title=&quot;ラベル「{2}」で絞り込む&quot;&gt;{3}&lt;/a&gt;" xml:space="preserve">
+    <value>&lt;a class="label" href="edamichi:label:{0}" style="{1}" title="Filter by the label &amp;quot;{2}&amp;quot;"&gt;{3}&lt;/a&gt;</value>
+  </data>
+  <data name="&lt;span class=&quot;author&quot;&gt;(不明)&lt;/span&gt;" xml:space="preserve">
+    <value>&lt;span class="author"&gt;(unknown)&lt;/span&gt;</value>
+  </data>
+  <data name="&lt;span class=&quot;author&quot;&gt;{0}&lt;/span&gt; が {1} 件のコミットを追加しました" xml:space="preserve">
+    <value>&lt;span class="author"&gt;{0}&lt;/span&gt; added {1} commits</value>
+  </data>
+  <data name="Issue をクローズ" xml:space="preserve">
+    <value>Close issue</value>
+  </data>
+  <data name="{0:yyyy/MM/dd HH:mm} にクローズ。「再オープン」でまたマージできるようになります" xml:space="preserve">
+    <value>Closed on {0:yyyy/MM/dd HH:mm}. Reopen it to be able to merge again</value>
+  </data>
+  <data name="{0} が {1} にレビューを依頼しました" xml:space="preserve">
+    <value>{0} requested a review from {1}</value>
+  </data>
+  <data name="{0} が {1} へのレビューの依頼を取り消しました" xml:space="preserve">
+    <value>{0} removed the review request for {1}</value>
+  </data>
+  <data name="{0} が {1} を担当から外しました" xml:space="preserve">
+    <value>{0} unassigned {1}</value>
+  </data>
+  <data name="{0} が {1} を担当にしました" xml:space="preserve">
+    <value>{0} assigned {1}</value>
+  </data>
+  <data name="{0} が「対応しない」としてクローズしました" xml:space="preserve">
+    <value>{0} closed this as not planned</value>
+  </data>
+  <data name="{0} がクローズしました" xml:space="preserve">
+    <value>{0} closed this</value>
+  </data>
+  <data name="{0} がコミット {1} でクローズしました" xml:space="preserve">
+    <value>{0} closed this in {1}</value>
+  </data>
+  <data name="{0} がタイトルを &lt;del&gt;{1}&lt;/del&gt; から &lt;b&gt;{2}&lt;/b&gt; に変えました" xml:space="preserve">
+    <value>{0} changed the title &lt;del&gt;{1}&lt;/del&gt; to &lt;b&gt;{2}&lt;/b&gt;</value>
+  </data>
+  <data name="{0} がマイルストーン &lt;b&gt;{1}&lt;/b&gt; から外しました" xml:space="preserve">
+    <value>{0} removed this from the &lt;b&gt;{1}&lt;/b&gt; milestone</value>
+  </data>
+  <data name="{0} がマイルストーン &lt;b&gt;{1}&lt;/b&gt; に追加しました" xml:space="preserve">
+    <value>{0} added this to the &lt;b&gt;{1}&lt;/b&gt; milestone</value>
+  </data>
+  <data name="{0} がラベル {1} を外しました" xml:space="preserve">
+    <value>{0} removed the {1} label</value>
+  </data>
+  <data name="{0} がラベル {1} を追加しました" xml:space="preserve">
+    <value>{0} added the {1} label</value>
+  </data>
+  <data name="{0} がレビューできる状態にしました (Ready for review)" xml:space="preserve">
+    <value>{0} marked this pull request as ready for review</value>
+  </data>
+  <data name="{0} が下書きに戻しました" xml:space="preserve">
+    <value>{0} marked this pull request as draft</value>
+  </data>
+  <data name="{0} が会話のロックを外しました" xml:space="preserve">
+    <value>{0} unlocked this conversation</value>
+  </data>
+  <data name="{0} が会話をロックしました" xml:space="preserve">
+    <value>{0} locked this conversation</value>
+  </data>
+  <data name="{0} が再オープンしました" xml:space="preserve">
+    <value>{0} reopened this</value>
+  </data>
+  <data name="{0} が取り込み先のブランチを変えました" xml:space="preserve">
+    <value>{0} changed the base branch</value>
+  </data>
+  <data name="{0} が担当から外れました" xml:space="preserve">
+    <value>{0} removed their assignment</value>
+  </data>
+  <data name="{0} が自分を担当にしました" xml:space="preserve">
+    <value>{0} self-assigned this</value>
+  </data>
+  <data name="{0} がコミット {1} を {2} にマージしました" xml:space="preserve">
+    <value>{0} merged commit {1} into {2}</value>
+  </data>
+  <data name="{0} が {1} からこの{2}に言及しました" xml:space="preserve">
+    <value>{0} mentioned this {2} in {1}</value>
+  </data>
+  <data name="{0} がコミット {1} でこの{2}に言及しました" xml:space="preserve">
+    <value>{0} referenced this {2} in commit {1}</value>
+  </data>
+  <data name="{0} が {1} ブランチを強制プッシュしました" xml:space="preserve">
+    <value>{0} force-pushed the {1} branch</value>
+  </data>
+  <data name="{0} が {1} ブランチを削除しました" xml:space="preserve">
+    <value>{0} deleted the {1} branch</value>
+  </data>
+  <data name="{0} が {1} ブランチを復元しました" xml:space="preserve">
+    <value>{0} restored the {1} branch</value>
+  </data>
+  <data name=" Issue " xml:space="preserve">
+    <value> issue </value>
+  </data>
+  <data name="{0} の {1} 件を **1 つのコミットにまとめて** {2} に追加します" xml:space="preserve">
+    <value>Combine the {1} commits of {0} into **one commit** and add it to {2}</value>
+  </data>
+  <data name="{0} の {1} 件をまとめたコミット ({2})" xml:space="preserve">
+    <value>The {1} commits of {0} combined ({2})</value>
+  </data>
+  <data name="{0} のコミットを {1} の先頭に **1 つずつ付け直し** ます。付け直したコミットは SHA が変わります" xml:space="preserve">
+    <value>Reapply the commits of {0} **one by one** on top of {1}. Reapplied commits get new SHAs</value>
+  </data>
+  <data name="{0} の個々のコミットは {1} の履歴に残らない" xml:space="preserve">
+    <value>{0}'s individual commits won't be in {1}'s history</value>
+  </data>
+  <data name="{0} を {1} にマージしました ({2:yyyy/MM/dd HH:mm})" xml:space="preserve">
+    <value>Merged {0} into {1} ({2:yyyy/MM/dd HH:mm})</value>
+  </data>
+  <data name="{0} を削除" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="このプルリクエストのコミットが手元にないため、結果の図は出せません (フェッチすると表示できます)" xml:space="preserve">
+    <value>This pull request's commits aren't in your local repository, so the result can't be drawn (fetch to see it)</value>
+  </data>
+  <data name="クリックでこのラベルに絞り込む" xml:space="preserve">
+    <value>Click to filter by this label</value>
+  </data>
+  <data name="コミット +1 ({0} 件をまとめたもの)" xml:space="preserve">
+    <value>Commits +1 ({0} combined)</value>
+  </data>
+  <data name="コミット +{0} (付け直したもの)" xml:space="preserve">
+    <value>Commits +{0} (reapplied)</value>
+  </data>
+  <data name="プルリクエスト {0}: **{1}** のコミット {2} 件を **{3}** に入れます (GitHub で行います)" xml:space="preserve">
+    <value>Pull request {0}: bring {2} commits from **{1}** into **{3}** (done on GitHub)</value>
+  </data>
+  <data name="プルリクエストをクローズ" xml:space="preserve">
+    <value>Close pull request</value>
+  </data>
+  <data name="プルリクエストをマージ…" xml:space="preserve">
+    <value>Merge pull request…</value>
+  </data>
+  <data name="プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)。押すとダイアログで結果を確かめられます" xml:space="preserve">
+    <value>Merge the pull request into its base branch (merge commit / squash / rebase). The dialog shows the result before you merge</value>
+  </data>
+  <data name="マージしたあと、リモートの **{0}** を削除します (GitHub のページからあとで復元できます)" xml:space="preserve">
+    <value>After merging, delete the remote **{0}** (you can restore it later on GitHub)</value>
+  </data>
+  <data name="マージせずにクローズしました" xml:space="preserve">
+    <value>Closed without merging</value>
+  </data>
+  <data name="マージせずにプルリクエストを閉じます" xml:space="preserve">
+    <value>Close the pull request without merging</value>
+  </data>
+  <data name="マージコミットは作らない" xml:space="preserve">
+    <value>No merge commit</value>
+  </data>
+  <data name="ラベル「{0}」で絞り込む" xml:space="preserve">
+    <value>Filter by the label "{0}"</value>
+  </data>
+  <data name="レビュー…" xml:space="preserve">
+    <value>Review…</value>
+  </data>
+  <data name="付け直したコミットは SHA が変わる" xml:space="preserve">
+    <value>Reapplied commits get new SHAs</value>
+  </data>
+  <data name="完了: **{0}** に {1} の変更が入りました" xml:space="preserve">
+    <value>Done: **{0}** now has the changes from {1}</value>
+  </data>
+  <data name="手元を **{0}** に切り替えて、プルで最新にします" xml:space="preserve">
+    <value>Switch your local repository to **{0}** and pull to update it</value>
+  </data>
+  <data name="手元を {0} に切り替える" xml:space="preserve">
+    <value>Switch to {0} locally</value>
+  </data>
+  <data name="結果のプレビューを準備しています…" xml:space="preserve">
+    <value>Preparing the preview…</value>
+  </data>
+  <data name="プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)。押すとダイアログで結果を確かめられます&#10;" xml:space="preserve">
+    <value>Merge the pull request into its base branch (merge commit / squash / rebase). The dialog shows the result before you merge
+</value>
+  </data>
 </root>

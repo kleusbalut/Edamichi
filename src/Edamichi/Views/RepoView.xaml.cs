@@ -3206,6 +3206,9 @@ public partial class RepoView : UserControl
         }
     }
 
+    /// <summary>GitHub のリモート (origin があれば origin)。プルリクエストのマージのプレビューで使う。</summary>
+    public string GitHubRemoteName => DefaultRemote();
+
     private string DefaultRemote() =>
         _refs.RemoteNames.Contains("origin") ? "origin" : _refs.RemoteNames.FirstOrDefault() ?? "origin";
 

@@ -89,6 +89,10 @@ public sealed class GitHubClient
     public Task<List<GhComment>> ListCommentsAsync(int number) =>
         SendAsync<List<GhComment>>(HttpMethod.Get, $"{R}/issues/{number}/comments?per_page=100");
 
+    /// <summary>出来事 (ラベル・担当・レビューの依頼・クローズ・マージ・参照・コミットなど) の一覧 (古い順。最初の 100 件)。</summary>
+    public Task<List<GhTimelineEvent>> ListTimelineAsync(int number) =>
+        SendAsync<List<GhTimelineEvent>>(HttpMethod.Get, $"{R}/issues/{number}/timeline?per_page=100");
+
     public Task<List<GhFile>> ListPullFilesAsync(int number) =>
         SendAsync<List<GhFile>>(HttpMethod.Get, $"{R}/pulls/{number}/files?per_page=100");
 

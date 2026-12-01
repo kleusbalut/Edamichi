@@ -363,6 +363,71 @@ public sealed class MockGitHub
 
     private static string Ago(double hours) => DateTimeOffset.UtcNow.AddHours(-hours).ToString("yyyy-MM-ddTHH:mm:ssZ");
 
+    /// <summary>GitHub の既定のラベルと同じ色。</summary>
+    private static string LabelColor(string name) => name switch
+    {
+        "bug" => "d73a4a",
+        "enhancement" => "a2eeef",
+        "question" => "d876e3",
+        "triage" => "fbca04",
+        "docs" or "documentation" => "0075ca",
+        _ => "0e8a16",
+    };
+
+    /// <summary>出来事 (Timeline API)。会話にコメントと一緒に並ぶ。</summary>
+    private readonly Dictionary<int, List<JsonObject>> _events = new();
+
+    private static JsonObject Ev(string ev, string actor, double hoursAgo, Action<JsonObject>? more = null)
+    {
+        var o = new JsonObject { ["event"] = ev, ["actor"] = new JsonObject { ["login"] = actor }, ["created_at"] = Ago(hoursAgo) };
+        more?.Invoke(o);
+        return o;
+    }
+
+    private static JsonObject Committed(string sha, string message, string author, double hoursAgo) => new()
+    {
+        ["event"] = "committed", ["sha"] = sha, ["message"] = message,
+        ["author"] = new JsonObject { ["name"] = author, ["date"] = Ago(hoursAgo) },
+    };
+
+    private void SeedEvents()
+    {
+        // #12 (プルリクエスト): コミット 2 件 → ラベル → レビューの依頼 → #10 から言及
+        _events[12] = new()
+        {
+            Committed("a1b2c3d4e5f6", E("メールアドレスの形式チェックを追加", "Validate the email address format"), "hanako", 31.5),
+            Committed("b2c3d4e5f6a7", E("未入力のときのエラーメッセージを表示", "Show an error message for empty fields"), "hanako", 31.2),
+            Ev("labeled", "hanako", 31, o => o["label"] = new JsonObject { ["name"] = "enhancement", ["color"] = LabelColor("enhancement") }),
+            Ev("review_requested", "hanako", 30.8, o => o["requested_reviewer"] = new JsonObject { ["login"] = Me }),
+            Ev("cross-referenced", "taro", 6, o => o["source"] = new JsonObject
+            {
+                ["type"] = "issue",
+                ["issue"] = new JsonObject
+                {
+                    ["number"] = 10, ["title"] = E("パスワードに記号を含めるとログインできない", "Can't log in when the password contains symbols"),
+                    ["html_url"] = $"https://github.com/{Owner}/{Name}/issues/10", ["state"] = "open",
+                    ["repository"] = new JsonObject { ["full_name"] = $"{Owner}/{Name}" },
+                },
+            }),
+        };
+        // #10 (Issue): ラベル → 担当 → #12 から言及
+        _events[10] = new()
+        {
+            Ev("labeled", "hanako", 34.5, o => o["label"] = new JsonObject { ["name"] = "bug", ["color"] = LabelColor("bug") }),
+            Ev("assigned", "hanako", 34, o => o["assignee"] = new JsonObject { ["login"] = Me }),
+            Ev("cross-referenced", "hanako", 31, o => o["source"] = new JsonObject
+            {
+                ["type"] = "issue",
+                ["issue"] = new JsonObject
+                {
+                    ["number"] = 12, ["title"] = E("ログイン画面にバリデーションを追加", "Add validation to the login screen"),
+                    ["html_url"] = $"https://github.com/{Owner}/{Name}/pull/12", ["state"] = "open", ["pull_request"] = new JsonObject(),
+                    ["repository"] = new JsonObject { ["full_name"] = $"{Owner}/{Name}" },
+                },
+            }),
+        };
+    }
+
     private JsonObject Item(int n, string title, string user, string state, double updatedHoursAgo, string body, string[] labels,
         bool pull = false, string? head = null, string? @base = null, bool draft = false, bool merged = false, int comments = 0)
     {
@@ -370,7 +435,7 @@ public sealed class MockGitHub
         {
             ["id"] = 100000 + n, ["number"] = n, ["title"] = title, ["body"] = body, ["state"] = state,
             ["user"] = new JsonObject { ["login"] = user },
-            ["labels"] = new JsonArray(labels.Select(l => (JsonNode)new JsonObject { ["name"] = l, ["color"] = "0e8a16" }).ToArray()),
+            ["labels"] = new JsonArray(labels.Select(l => (JsonNode)new JsonObject { ["name"] = l, ["color"] = LabelColor(l) }).ToArray()),
             ["assignees"] = new JsonArray(),
             ["comments"] = comments,
             ["created_at"] = Ago(updatedHoursAgo + 30), ["updated_at"] = Ago(updatedHoursAgo),
@@ -394,6 +459,7 @@ public sealed class MockGitHub
 
     private void Seed()
     {
+        SeedEvents();
         _items.Add(Item(12, E("ログイン画面にバリデーションを追加", "Add validation to the login screen"), "hanako", "open", 2,
             E("## 変更内容\n- メールアドレスの形式チェックを追加\n- 未入力時のエラーメッセージを表示 (#10 の対応の一部)\n\n", "## Changes\n- Validate the email address format\n- Show an error message for empty fields (part of #10)\n\n") +
             E("## 確認方法\n1. ログイン画面を開く\n2. 空のまま送信してエラーが出ることを確認\n\n", "## How to test\n1. Open the login screen\n2. Submit it empty and check that an error appears\n\n") +
@@ -727,6 +793,13 @@ public sealed class MockGitHub
                 if ((string)it["state"]! == "closed") it["closed_at"] = Ago(0);
             }
             Reply(ctx, 200, it.DeepClone());
+            return;
+        }
+        if ((m = Regex.Match(path, $"^{repo}/issues/(\\d+)/timeline$")).Success && method == "GET")
+        {
+            var n = int.Parse(m.Groups[1].Value);
+            var list = _events.TryGetValue(n, out var evs) ? evs : new();
+            Reply(ctx, 200, new JsonArray(list.Select(e => (JsonNode)e.DeepClone()).ToArray()));
             return;
         }
         if ((m = Regex.Match(path, $"^{repo}/issues/(\\d+)/comments$")).Success)

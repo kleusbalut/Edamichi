@@ -13,6 +13,12 @@ public sealed record TimelineEntry(string Author, DateTimeOffset At, string? Htm
     public string? ReviewLabel { get; init; }
     /// <summary>行コメントのスレッド (レビュー)。</summary>
     public IReadOnlyList<ReviewThreadView>? Threads { get; init; }
+    /// <summary>出来事 (ラベル・担当・クローズなど) の 1 行。あればコメントではなく、アイコン付きの 1 行で出す (TimelineEvents)。</summary>
+    public string? EventHtml { get; init; }
+    /// <summary>出来事のアイコンの色 (open / closed / done / merged / draft / commit / "")。</summary>
+    public string? EventKind { get; init; }
+    /// <summary>出来事のアイコン (16x16 の SVG のパス)。</summary>
+    public string? EventIcon { get; init; }
 }
 
 /// <summary>会話タブに出す行コメントのスレッド (差分の抜粋 + コメント)。</summary>
@@ -40,6 +46,15 @@ public static class MarkdownHtml
         int count = 0;
         foreach (var e in entries)
         {
+            if (e.EventHtml != null)
+            {
+                // 出来事: GitHub と同じく、左の線の上にアイコン、その横に 1 行
+                sb.Append("<div class=\"event event-").Append(e.EventKind).Append("\"><span class=\"ev-icon\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\"><path d=\"")
+                  .Append(e.EventIcon).Append("\"/></svg></span><div class=\"ev-text\">").Append(e.EventHtml)
+                  .Append(" <span class=\"time\" title=\"").Append(e.At.LocalDateTime.ToString("yyyy/MM/dd HH:mm")).Append("\">")
+                  .Append(Esc(RelativeTime.Format(e.At))).Append("</span></div></div>");
+                continue;
+            }
             if (!e.IsBody) count++;
             bool review = e.ReviewKind != null;
             sb.Append("<div class=\"comment").Append(e.IsBody ? " body-comment" : "").Append(review ? " review review-" + e.ReviewKind : "").Append("\">");
@@ -131,6 +146,24 @@ a.author{{text-decoration:none}} a.author:hover{{text-decoration:underline}}
 .comment-header .badge{{border:1px solid {c.border};border-radius:2em;padding:0 7px;font-size:12px;font-weight:500;color:{c.muted};background:{c.badge}}}
 .comment-header a.edit{{color:{c.muted};font-size:12px;margin-left:8px}} .comment-header a.edit:hover{{color:{c.accent}}}
 .none{{color:{c.muted};font-style:italic;margin:4px 2px}}
+.event{{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px 16px;padding:2px 0;color:{c.muted};font-size:13.5px;position:relative}}
+.event::before{{content:'';position:absolute;left:13px;top:-14px;bottom:-14px;width:2px;background:{c.borderMuted};z-index:0}}
+.ev-icon{{flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:{c.header};border:2px solid {c.bg};position:relative;z-index:1;margin-top:-4px}}
+.ev-icon svg{{fill:none;stroke:{c.muted};stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}}
+.event-open .ev-icon{{background:{(dark ? "#238636" : "#1F883D")}}} .event-closed .ev-icon{{background:{(dark ? "#DA3633" : "#CF222E")}}}
+.event-done .ev-icon,.event-merged .ev-icon{{background:{(dark ? "#8957E5" : "#8250DF")}}} .event-draft .ev-icon{{background:{(dark ? "#656C76" : "#59636E")}}}
+.event-open .ev-icon svg,.event-closed .ev-icon svg,.event-done .ev-icon svg,.event-merged .ev-icon svg,.event-draft .ev-icon svg{{stroke:#fff}}
+.ev-text{{flex:1;line-height:20px;padding-top:0}}
+.ev-text .author{{color:{c.fg};font-weight:600}}
+.ev-text .time{{color:{c.muted};margin-left:2px}}
+.ev-text code{{padding:.15em .4em;font-size:85%;background:{c.codeBg};border-radius:6px;font-family:ui-monospace,Consolas,'Cascadia Mono',monospace}}
+.ev-text del{{color:{c.muted}}} .ev-text b{{color:{c.fg}}}
+.ev-text a.ref{{color:{c.fg};font-weight:600}} .ev-text a.ref .num{{color:{c.muted};font-weight:400}}
+a.label{{display:inline-block;padding:0 7px;font-size:12px;font-weight:600;line-height:18px;border-radius:2em;text-decoration:none!important;vertical-align:1px}}
+ul.commits{{list-style:none;margin:6px 0 0;padding:0}}
+ul.commits li{{display:flex;gap:8px;align-items:center;padding:2px 0;color:{c.fg}}}
+ul.commits li .msg{{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+ul.commits li code.sha{{color:{c.muted};background:transparent;padding:0}}
 .review-icon{{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:12px;background:{c.badge};border:1px solid {c.border};color:{c.muted}}}
 .review-ok .review-icon{{background:#1F883D;border-color:#1F883D;color:#fff}} .review-fail .review-icon{{background:#CF222E;border-color:#CF222E;color:#fff}}
 .state{{border-radius:2em;padding:0 8px;font-size:12px;font-weight:600;color:#fff;background:#6E7781}}

@@ -69,4 +69,22 @@
     <SolidColorBrush x:Key="Badge.Fg" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="StatusBadge.Fg" Color="#FFFFFF"/>
 
+    <!-- GitHub (Primer) の配色: プルリクエスト / Issue の状態と、GitHub と同じボタン -->
+    <SolidColorBrush x:Key="Gh.Open" Color="#1F883D"/>
+    <SolidColorBrush x:Key="Gh.Merged" Color="#8250DF"/>
+    <SolidColorBrush x:Key="Gh.Closed" Color="#CF222E"/>
+    <SolidColorBrush x:Key="Gh.Done" Color="#8250DF"/>
+    <SolidColorBrush x:Key="Gh.Draft" Color="#59636E"/>
+    <SolidColorBrush x:Key="Gh.OpenFg" Color="#1A7F37"/>
+    <SolidColorBrush x:Key="Gh.MergedFg" Color="#8250DF"/>
+    <SolidColorBrush x:Key="Gh.ClosedFg" Color="#D1242F"/>
+    <SolidColorBrush x:Key="Gh.DoneFg" Color="#8250DF"/>
+    <SolidColorBrush x:Key="Gh.Primary" Color="#1F883D"/>
+    <SolidColorBrush x:Key="Gh.PrimaryHover" Color="#1C8139"/>
+    <SolidColorBrush x:Key="Gh.PrimaryFg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Gh.Btn" Color="#F6F8FA"/>
+    <SolidColorBrush x:Key="Gh.BtnHover" Color="#EFF2F5"/>
+    <SolidColorBrush x:Key="Gh.BtnBorder" Color="#D1D9E0"/>
+    <SolidColorBrush x:Key="Gh.BtnFg" Color="#25292E"/>
+
 </ResourceDictionary>

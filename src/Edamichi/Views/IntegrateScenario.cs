@@ -456,4 +456,112 @@ public sealed class IntegrateScenario
         Chips.Add((L($"{d.Other} の履歴を書き換える"), "bad"));
         Chips.Add((L("同じブランチを使う全員に影響"), "bad"));
     }
+
+    // ---------------------------------------------------------------- プルリクエストのマージ (GitHub で行う)
+
+    /// <summary>
+    /// プルリクエストのマージのプレビュー。d.Cur = プルリクエストのブランチ (head)、d.Other = 取り込み先 (base)。
+    /// method: merge (マージコミット) / squash (1 つにまとめる) / rebase (付け直す)。マージは GitHub で行うので、手元の HEAD は動かない。
+    /// そのあと head のブランチを消す・取り込み先をチェックアウトする、も順に見せる。
+    /// </summary>
+    public static IntegrateScenario PullRequestMerge(IntegrateData d, string method, string number, string? squashTitle, bool deleteBranch, bool checkoutBase)
+    {
+        var s = new IntegrateScenario();
+        var head = d.Cur;
+        var @base = d.Other;
+        var f0 = Start(d, curIsCurrent: false);
+        f0.Head = null;   // GitHub で行うので、手元のいまの位置は関係ない
+        EditBadge(f0, @base, b => { b.Current = false; b.Remote = true; });
+        EditBadge(f0, head, b => b.Remote = true);
+        f0.Caption = L($"プルリクエスト {number}: **{head}** のコミット {d.MineCount} 件を **{@base}** に入れます (GitHub で行います)");
+        s.Frames.Add(f0);
+
+        var f1 = f0.Clone();
+        foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("m"))) n.Glow = 1;
+        EditBadge(f1, head, b => b.Lock = true);
+        f1.Caption = L($"取り込むのは **{head} の {d.MineCount} 件**。{head} は変わりません");
+        f1.Dur = 600;
+        s.Frames.Add(f1);
+
+        var f2 = f1.Clone();
+        foreach (var n in f2.Nodes) n.Glow = 0;
+        var curTip = CurTip(f2);
+        var otherTip = OtherTip(f2);
+        if (method == "squash")
+        {
+            ShiftDown(f2);
+            f2.Nodes.Insert(0, new PNode { Id = "X", R = 0, L = 0, Bold = true, Color = OtherColor,
+                Subject = squashTitle is { Length: > 0 } t ? t : L($"{head} の {d.MineCount} 件をまとめたコミット ({number})"), Sha = L("(新規)") });
+            f2.Edges.Add(("X", otherTip, 1));
+            MoveBadge(f2, @base, "X", b => { b.Remote = true; b.Current = false; });
+            f2.Caption = L($"{head} の {d.MineCount} 件を **1 つのコミットにまとめて** {@base} に追加します");
+            s.Chips.Add((L($"コミット +1 ({d.MineCount} 件をまとめたもの)"), "ok"));
+            s.Chips.Add((L($"{head} の個々のコミットは {@base} の履歴に残らない"), ""));
+        }
+        else if (method == "rebase")
+        {
+            // head のコミットを、取り込み先の先頭に 1 つずつ付け直す (SHA が変わる)
+            var mine = f2.Nodes.Where(n => n.Id.StartsWith("m")).ToList();
+            ShiftDown(f2, mine.Count);
+            string below = otherTip;
+            for (int i = mine.Count - 1; i >= 0; i--)
+            {
+                var id = "r" + i;
+                f2.Nodes.Insert(0, new PNode { Id = id, R = i, L = 0, Color = OtherColor, More = mine[i].More, Subject = mine[i].Subject,
+                    Sha = mine[i].More ? null : L("(新規)"), ShaHi = !mine[i].More });
+                f2.Edges.Add((id, below, 1));
+                below = id;
+            }
+            MoveBadge(f2, @base, "r0", b => { b.Remote = true; b.Current = false; });
+            f2.Caption = L($"{head} のコミットを {@base} の先頭に **1 つずつ付け直し** ます。付け直したコミットは SHA が変わります");
+            s.Chips.Add((L($"コミット +{d.MineCount} (付け直したもの)"), "ok"));
+            s.Chips.Add((L("付け直したコミットは SHA が変わる"), "warn"));
+            s.Chips.Add((L("マージコミットは作らない"), ""));
+        }
+        else
+        {
+            ShiftDown(f2);
+            f2.Nodes.Insert(0, new PNode { Id = "X", R = 0, L = 0, Merge = true, Bold = true, Color = OtherColor,
+                Subject = $"Merge pull request {number} from {head}", Sha = L("(新規)") });
+            f2.Edges.Add(("X", otherTip, 1));
+            f2.Edges.Add(("X", curTip, 1));
+            MoveBadge(f2, @base, "X", b => { b.Remote = true; b.Current = false; });
+            f2.Caption = L($"{@base} に **マージコミット** ができて、{head} の線が合流します");
+            s.Chips.Add((L("コミット +1 (マージコミット)"), "ok"));
+            s.Chips.Add((L("既存のコミットの SHA は変わらない"), "ok"));
+        }
+        f2.Dur = 1100;
+        s.Frames.Add(f2);
+
+        var last = f2;
+        if (deleteBranch)
+        {
+            var f3 = last.Clone();
+            EditBadge(f3, head, b => b.O = 0);
+            f3.Caption = L($"マージしたあと、リモートの **{head}** を削除します (GitHub のページからあとで復元できます)");
+            f3.Dur = 700;
+            s.Frames.Add(f3);
+            s.Chips.Add((L($"{head} を削除"), "warn"));
+            last = f3;
+        }
+        if (checkoutBase)
+        {
+            var f4 = last.Clone();
+            var top = f4.Nodes.FirstOrDefault(n => n.Badges.Any(b => b.Text == @base))?.Id;
+            EditBadge(f4, @base, b => { b.Current = true; b.Remote = false; });
+            f4.Head = top;
+            f4.Caption = L($"手元を **{@base}** に切り替えて、プルで最新にします");
+            f4.Dur = 700;
+            s.Frames.Add(f4);
+            s.Chips.Add((L($"手元を {@base} に切り替える"), ""));
+            last = f4;
+        }
+        var fEnd = last.Clone();
+        fEnd.Caption = L($"完了: **{@base}** に {head} の変更が入りました");
+        fEnd.Dur = 300;
+        fEnd.Hold = 1400;
+        s.Frames.Add(fEnd);
+        s.Chips.Add((L($"{head} は変わらない"), "lock"));
+        return s;
+    }
 }

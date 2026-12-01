@@ -48,6 +48,15 @@ public partial class GitHubView : UserControl
     private List<GhItem> _items = new();
     private GhItem? _current;
     private List<GhComment> _comments = new();
+    /// <summary>出来事 (ラベル・担当・クローズ・マージ・参照・コミットなど)。会話にコメントと一緒に並べる。</summary>
+    private List<GhTimelineEvent> _events = new();
+
+    /// <summary>出来事を読む。取れなくても (古い GitHub Enterprise など) 会話は出す。</summary>
+    private static async Task<List<GhTimelineEvent>> LoadEventsAsync(GitHubClient client, int number)
+    {
+        try { return await client.ListTimelineAsync(number); }
+        catch (GitHubException) { return new(); }
+    }
     private int _listReq, _detailReq, _countReq;
     private bool _loaded;
     private bool _filesLoaded;
@@ -95,7 +104,7 @@ public partial class GitHubView : UserControl
     }
 
     /// <summary>ダイアログを開く (テスト時は表示せずにフックへ渡す)。</summary>
-    private async Task<bool> ShowDialogAsync(Window d) => _host != null ? await _host.ShowDialogAsync(d) : d.ShowDialog() == true;
+    private async Task<bool> ShowDialogAsync(Window d, Action? onShown = null) => _host != null ? await _host.ShowDialogAsync(d, onShown) : d.ShowDialog() == true;
 
     private GhSort _sort = GhSort.Default;
     private bool _settingSort;
@@ -106,11 +115,10 @@ public partial class GitHubView : UserControl
         _svc = svc;
         _loaded = false;
         _nav.Clear();
-        _sort = GhSort.Parse(host.AppSettings.GitHubSort);
         _settingSort = true;
         SortBox.ItemsSource = GhSort.Options;
-        SortBox.SelectedValue = _sort.Id;
         _settingSort = false;
+        _filterKind = null;   // 次の ShowKindAsync で、その種類の絞り込みを読み直す
         _commentBox = new MarkdownBox(RenderAsync, height: 90, placeholder: L("コメントを書く (Markdown が使えます)"));
         ApplySubmitKey();
         _commentBox.SubmitRequested += async () => await PostCommentAsync();
@@ -129,11 +137,11 @@ public partial class GitHubView : UserControl
     {
         bool changed = pulls != _pulls;
         _pulls = pulls;
+        if (_filterKind != pulls) ApplyFilter(pulls);
         HeaderText.Text = Terms.T(pulls ? Pick("プルリクエスト", "Pull requests") : Pick("Issue", "Issues")) + (_svc != null ? $" — {_svc.Repo.FullName}" : "");
         HeaderText.ToolTip = Terms.Tip(pulls ? L("プルリクエスト") : "Issue");
         NewButton.Content = Terms.T(pulls ? L("＋ プルリクエストを作成") : L("＋ Issue を作成"));
         MineReview.Visibility = pulls ? Visibility.Visible : Visibility.Collapsed;
-        if (!pulls && _mine.StartsWith("review-requested")) MineAll.IsChecked = true;
         // 種類が変わったら、前の種類で開いていたものは消す (Issue が 0 件なのに PR が残る、などを防ぐ)
         if (changed && _current != null && _current.IsPull != pulls) ClearDetail();
         if (changed || reload || !_loaded) await LoadListAsync();
@@ -146,6 +154,7 @@ public partial class GitHubView : UserControl
         _detailReq++;
         _current = null;
         _comments = new();
+        _events = new();
         _reviews = new();
         _reviewComments = new();
         _goto = null;
@@ -491,7 +500,9 @@ public partial class GitHubView : UserControl
 
     /// <summary>読み込み済みの項目が検索欄の文字に合うか (番号・タイトル・作成者・ラベル・ブランチ名。author:名前 は作成者)。</summary>
     private static bool LocalMatch(GhItem i, string q) =>
-        q.StartsWith("author:", StringComparison.OrdinalIgnoreCase) && !q.Contains(' ')
+        q.StartsWith("label:", StringComparison.OrdinalIgnoreCase)
+            ? i.Labels.Any(l => string.Equals(l.Name, q[6..].Trim('"'), StringComparison.OrdinalIgnoreCase))
+        : q.StartsWith("author:", StringComparison.OrdinalIgnoreCase) && !q.Contains(' ')
             ? string.Equals(i.User?.Login, q[7..], StringComparison.OrdinalIgnoreCase)
             : i.NumberText.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Number.ToString() == q.TrimStart('#') ||
         i.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
@@ -528,16 +539,69 @@ public partial class GitHubView : UserControl
 
     private async void OnStateChanged(object sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { Tag: string s } || _svc == null) return;
+        if (_applyingFilter || sender is not RadioButton { Tag: string s } || _svc == null) return;
         _state = s;
+        SaveFilter();
         await LoadListAsync();
     }
 
     private async void OnMineChanged(object sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { Tag: string m } || _svc == null) return;
+        if (_applyingFilter || sender is not RadioButton { Tag: string m } || _svc == null) return;
         _mine = m;
+        SaveFilter();
         await LoadListAsync();
+    }
+
+    // ---- 絞り込み (状態・自分の作業・並び順) はプルリクエストと Issue で別々に覚える
+
+    /// <summary>セレクターに表示している絞り込みの種類 (true = プルリクエスト。null = まだ読み込んでいない)。</summary>
+    private bool? _filterKind;
+    private bool _applyingFilter;
+
+    private GhListFilter FilterOf(bool pulls)
+    {
+        var s = _host!.AppSettings;
+        var f = pulls ? s.GitHubPullsFilter : s.GitHubIssuesFilter;
+        if (f != null) return f;
+        f = new GhListFilter { Sort = s.GitHubSort };   // 種類ごとの設定がまだない: 前の共通の並び順から始める
+        if (pulls) s.GitHubPullsFilter = f; else s.GitHubIssuesFilter = f;
+        return f;
+    }
+
+    /// <summary>種類 (プルリクエスト / Issue) の絞り込みをセレクターに出す (読み込みはしない)。</summary>
+    private void ApplyFilter(bool pulls)
+    {
+        if (_host == null) return;
+        var f = FilterOf(pulls);
+        _filterKind = pulls;
+        _state = f.State is "open" or "closed" or "all" ? f.State : "open";
+        _mine = f.Mine;
+        if (!pulls && _mine.StartsWith("review-requested")) _mine = "";   // レビュー依頼はプルリクエストだけ
+        _sort = GhSort.Parse(f.Sort);
+        _applyingFilter = true;
+        try
+        {
+            (_state switch { "closed" => StateClosed, "all" => StateAll, _ => StateOpen }).IsChecked = true;
+            (_mine switch { "author:@me" => MineAuthor, "review-requested:@me" => MineReview, "assignee:@me" => MineAssignee, _ => MineAll }).IsChecked = true;
+            _settingSort = true;
+            SortBox.SelectedValue = _sort.Id;
+        }
+        finally
+        {
+            _settingSort = false;
+            _applyingFilter = false;
+        }
+    }
+
+    private void SaveFilter()
+    {
+        if (_host == null || _filterKind is not { } pulls) return;
+        var f = FilterOf(pulls);
+        f.State = _state;
+        f.Mine = _mine;
+        f.Sort = _sort.Id;
+        _host.AppSettings.Save();
     }
 
     /// <summary>
@@ -589,8 +653,7 @@ public partial class GitHubView : UserControl
     {
         if (_settingSort || SortBox.SelectedValue is not string id || _host == null) return;
         _sort = GhSort.Parse(id);
-        _host.AppSettings.GitHubSort = id;
-        _host.AppSettings.Save();
+        SaveFilter();
         if (_svc != null && _loaded) await LoadListAsync();
     }
 
@@ -616,8 +679,9 @@ public partial class GitHubView : UserControl
             var commentsTask = client.ListCommentsAsync(number);
             var reviewsTask = item.IsPull ? client.ListReviewsAsync(number) : Task.FromResult(new List<GhReview>());
             var reviewCommentsTask = item.IsPull ? client.ListReviewCommentsAsync(number) : Task.FromResult(new List<GhReviewComment>());
+            var eventsTask = LoadEventsAsync(client, number);
             var meTask = _svc.GetMeAsync();
-            await Task.WhenAll(commentsTask, reviewsTask, reviewCommentsTask, meTask);
+            await Task.WhenAll(commentsTask, reviewsTask, reviewCommentsTask, eventsTask, meTask);
             if (req != _detailReq) return;
             var comments = commentsTask.Result;
             var me = meTask.Result;
@@ -627,6 +691,7 @@ public partial class GitHubView : UserControl
             _comments = comments;
             _reviews = reviewsTask.Result;
             _reviewComments = reviewCommentsTask.Result;
+            _events = eventsTask.Result;
             _me = me;
             RenderHeader(item);
             await RenderTimelineAsync(item, comments, me, req, keepScroll);
@@ -694,15 +759,11 @@ public partial class GitHubView : UserControl
         DetailPlaceholder.Visibility = Visibility.Collapsed;
         DetailPanel.Visibility = Visibility.Visible;
         DetailTitle.Text = item.Title;
+        DetailTitleLink.ToolTip = L("GitHub のページをブラウザで開く") + "\n" + item.HtmlUrl;
         DetailNumber.Text = " " + item.NumberText;
         DetailState.Text = item.StateText;
-        DetailChip.Background = item.StateKey switch
-        {
-            "closed" => (Brush)FindResource("Badge.Head"),
-            "merged" => (Brush)FindResource("Badge.Remote"),
-            "draft" => new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80)),
-            _ => (Brush)FindResource("Badge.Current"),
-        };
+        DetailChip.Background = StateBrush(item);
+        DetailStateIcon.Data = StateIcon(item);
         // アカウント名はリンク: クリックでその人が作成したものを検索
         DetailMeta.Inlines.Clear();
         void Users(IEnumerable<GhUser> users)
@@ -725,17 +786,24 @@ public partial class GitHubView : UserControl
             ? Terms.T(L($"{item.Head.Ref}  →  {item.Base.Ref} にマージ") + (item.ChangedFiles is { } cf ? L($"   (+{item.Additions} −{item.Deletions}, {cf} ファイル)") : ""))
             : "";
         DetailBranch.Visibility = item.IsPull ? Visibility.Visible : Visibility.Collapsed;
-        DetailLabels.Text = item.Labels.Count > 0 ? L("ラベル: ") + string.Join("  ", item.Labels.Select(l => l.Name)) : "";
+        DetailLabels.Children.Clear();
+        foreach (var label in item.Labels) DetailLabels.Children.Add(GhLabelColors.Pill(label, l => _ = FilterByLabelAsync(l.Name), 12));
         DetailLabels.Visibility = item.Labels.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        CloseButton.Content = item.State == "open" ? (item.IsPull ? L("クローズ (マージせずに閉じる)") : L("クローズ")) : L("再オープン");
-        CloseButton.IsEnabled = !item.IsMerged;
+        // GitHub と同じく、コメント欄の横に「クローズ」(マージ済みなら出さない)
+        bool open = item.State == "open";
+        CloseButtonText.Text = Terms.T(open ? (item.IsPull ? L("プルリクエストをクローズ") : L("Issue をクローズ")) : L("再オープン"));
+        CloseButtonIcon.Data = (Geometry)FindResource(open ? (item.IsPull ? "Icon.PrClosed" : "Icon.IssueClosed") : (item.IsPull ? "Icon.PrOpen" : "Icon.IssueOpen"));
+        CloseButtonIcon.Stroke = (Brush)FindResource(open ? (item.IsPull ? "Gh.ClosedFg" : "Gh.DoneFg") : "Gh.OpenFg");
+        CloseButton.ToolTip = open && item.IsPull ? L("マージせずにプルリクエストを閉じます") : null;
+        CloseButton.Visibility = item.IsMerged ? Visibility.Collapsed : Visibility.Visible;
         CheckoutButton.Visibility = item.IsPull ? Visibility.Visible : Visibility.Collapsed;
-        ReviewButton.Visibility = item.IsPull && item.State == "open" ? Visibility.Visible : Visibility.Collapsed;
-        UpdateMergeButton(item);
+        ReviewButton.Visibility = item.IsPull && open ? Visibility.Visible : Visibility.Collapsed;
         _checkSummary = null;
+        UpdateMergeBox(item);
         UpdatePendingUi();
         TabsBox.Visibility = item.IsPull ? Visibility.Visible : Visibility.Collapsed;
+        NoTabsSpacer.Visibility = item.IsPull ? Visibility.Collapsed : Visibility.Visible;
         TabFilesText.Text = item.ChangedFiles is { } n ? L($"変更ファイル ({n})") : L("変更ファイル");
         TabChecksText.Text = L("チェック");
         ChecksChip.Visibility = Visibility.Collapsed;
@@ -800,6 +868,9 @@ public partial class GitHubView : UserControl
                 Action = L("が行にコメントしました"), ReviewKind = "none", Threads = new[] { Thread(c) },
             });
 
+        // 出来事 (ラベル・担当・クローズなど) もコメントと一緒に時刻の順に並べる (GitHub の会話タブと同じ)
+        others.AddRange(TimelineEvents.Build(_events, item, App.IsDark));
+
         var entries = new List<TimelineEntry>
         {
             new(item.User?.Login ?? "", item.CreatedAt, bodyTask.Result, item.Body, IsBody: true, IsItemAuthor: true, EditCommand: "edit:body"),
@@ -820,6 +891,8 @@ public partial class GitHubView : UserControl
             _ = ReplyAsync(root);
         else if (cmd.StartsWith("author:"))
             _ = SearchByAuthorAsync(Uri.UnescapeDataString(cmd["author:".Length..]));
+        else if (cmd.StartsWith("label:"))
+            _ = FilterByLabelAsync(Uri.UnescapeDataString(cmd["label:".Length..]));
         else if (cmd.StartsWith("goto:") && long.TryParse(cmd["goto:".Length..], out var gid) &&
                  _reviewComments.FirstOrDefault(x => x.Id == gid) is { } target)
             GoToComment(target);
@@ -875,10 +948,11 @@ public partial class GitHubView : UserControl
                 + (_checksRunning ? L("\n実行中は 15 秒ごとに結果を確かめます") : "");
             ChecksChip.Background = summary.Key switch
             {
-                "fail" => (Brush)FindResource("Badge.Head"),
+                "fail" => (Brush)FindResource("Gh.Closed"),
                 "running" => (Brush)FindResource("Badge.Tag"),
-                _ => (Brush)FindResource("Badge.Current"),
+                _ => (Brush)FindResource("Gh.Open"),
             };
+            if (_current != null) UpdateMergeBox(_current);   // マージの欄にもチェックの結果を出す
         }
         catch (GitHubException ex)
         {
@@ -1344,6 +1418,48 @@ public partial class GitHubView : UserControl
     private void OnOpenInBrowser(object sender, RoutedEventArgs e)
     {
         if (_current != null) OpenUrl(_current.HtmlUrl);
+    }
+
+    // タイトルのリンク: マウスを乗せたら下線 (GitHub と同じ)
+    private void OnTitleLinkEnter(object sender, MouseEventArgs e) => DetailTitleLink.TextDecorations = TextDecorations.Underline;
+    private void OnTitleLinkLeave(object sender, MouseEventArgs e) => DetailTitleLink.TextDecorations = null;
+
+    /// <summary>状態の色 (GitHub と同じ)。</summary>
+    private Brush StateBrush(GhItem item) => (Brush)FindResource(item.ChipKey switch
+    {
+        "merged" => "Gh.Merged",
+        "closed" => "Gh.Closed",
+        "done" => "Gh.Done",
+        "draft" => "Gh.Draft",
+        _ => "Gh.Open",
+    });
+
+    /// <summary>状態のアイコン (GitHub と同じ形)。</summary>
+    private Geometry StateIcon(GhItem item) => (Geometry)FindResource(item.ChipKey switch
+    {
+        "merged" => "Icon.Merge",
+        "closed" => "Icon.PrClosed",
+        "done" => "Icon.IssueClosed",
+        _ => item.IsPull ? "Icon.PrOpen" : "Icon.IssueOpen",
+    });
+
+    // ---- ラベルで絞り込む (一覧・見出しのラベルをクリック)
+
+    private void OnLabelPillDown(object sender, MouseButtonEventArgs e) => e.Handled = true;   // 一覧の行を選ばない
+
+    private async void OnLabelPillClick(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not GhLabel label) return;
+        e.Handled = true;
+        await FilterByLabelAsync(label.Name);
+    }
+
+    /// <summary>そのラベルの付いたものを検索する (検索欄に label:"名前" を入れて GitHub で検索)。</summary>
+    public async Task FilterByLabelAsync(string name)
+    {
+        if (name.Length == 0 || _svc == null) return;
+        SearchBox.Text = name.Contains(' ') ? $"label:\"{name}\"" : $"label:{name}";
+        await RunSearchAsync();
     }
 
     /// <summary>gh の使用中のアカウントが変わった: 一覧と表示中のものを、新しいアカウントで読み直す。</summary>
