@@ -344,6 +344,10 @@
                                         <Button x:Name="ReviewButton" Style="{StaticResource GhButton}" Margin="0,0,6,0" Content="{l:T 'レビュー…'}"
                                                 Click="OnReview" Visibility="Collapsed"
                                                 ToolTip="{l:T '承認 / 変更を要求 / コメント を選んでレビューを送信します。&#10;行へのコメントは「変更ファイル」で行を右クリック →「この行にコメント」'}"/>
+                                        <!-- コンフリクトがあるときだけ: 手元で解決する手順へ (切り替え → 取り込み → 解決 → プッシュ) -->
+                                        <Button x:Name="ResolveConflictButton" Style="{StaticResource AccentButton}" Height="28" Padding="12,0" Margin="0,0,6,0"
+                                                Content="{l:T 'コンフリクトを解決…'}" Click="OnResolveConflict" Visibility="Collapsed"
+                                                ToolTip="{l:T '手元でこのプルリクエストのブランチに取り込み先を取り込み、コンフリクトを解決してプッシュします。手順を案内します'}"/>
                                         <Button x:Name="MergeButton" Style="{StaticResource GhPrimaryButton}" Content="{l:T 'プルリクエストをマージ…'}"
                                                 Click="OnMerge" Visibility="Collapsed"/>
                                     </StackPanel>

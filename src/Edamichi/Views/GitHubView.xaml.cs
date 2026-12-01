@@ -1610,6 +1610,11 @@ public partial class GitHubView : UserControl
             SearchBox.Text = tab[7..];
             await Task.Delay(1800);
         }
+        else if (tab == "conflict")
+        {
+            // GitHub がコンフリクトありと判定したことにする (マージの欄の「コンフリクトを解決」を撮る)
+            if (_current is { IsPull: true } pr) { pr.Mergeable = false; pr.MergeableState = "dirty"; UpdateMergeBox(pr); }
+        }
         else if (tab == "closed")
         {
             // クローズ済みに切り替える (空の一覧の表示を撮る)

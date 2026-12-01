@@ -338,6 +338,13 @@ try
             try { Directory.Delete(fresh, true); } catch { }
         }
 
+        // コンフリクトの判定 (「コンフリクトを解決」のボタンを出すか)
+        Check(Edamichi.Views.GitHubView.HasConflict(new GhItem { Mergeable = false })
+              && Edamichi.Views.GitHubView.HasConflict(new GhItem { MergeableState = "dirty" })
+              && !Edamichi.Views.GitHubView.HasConflict(new GhItem { Mergeable = true, MergeableState = "clean" })
+              && !Edamichi.Views.GitHubView.HasConflict(new GhItem()),
+            "PR: コンフリクトありのときだけ「コンフリクトを解決」を出す");
+
         // PR の見出しのチェックのチップは短く: 「チェック完了・9/9」
         {
             string Chip(string k, int d, int t) => Edamichi.Views.GitHubView.ChecksChipLabel(k, d, t);

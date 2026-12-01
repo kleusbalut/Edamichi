@@ -1611,6 +1611,12 @@ public partial class MainWindow : Window
                     await v.ShowTagClobberForTestAsync("v1.1.0", "v1.0.0");
                     return;
                 }
+                if (spec.StartsWith("prconflict:") && int.TryParse(spec[11..], out var conflictNo) && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.OpenResolveConflictForTestAsync(conflictNo);
+                    return;
+                }
                 if (spec.StartsWith("prmerge:") && int.TryParse(spec[8..], out var mergeNo) && v != null)
                 {
                     v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);

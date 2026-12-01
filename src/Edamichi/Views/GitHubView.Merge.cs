@@ -37,7 +37,7 @@ public partial class GitHubView
     private static (string Text, string Short, string Kind, bool Block) MergeStatus(GhItem pr) => (pr.Draft, pr.Mergeable, pr.MergeableState) switch
     {
         (true, _, _) or (_, _, "draft") => (L("下書き (Draft) のため、マージできません。GitHub のページで「Ready for review」にしてください"), L("下書き (Draft) のためマージできません"), "fail", true),
-        (_, false, _) or (_, _, "dirty") => (L("✗ コンフリクトがあります。手元で取り込み先を取り込んで解決し、プッシュしてからマージしてください"), L("コンフリクトがあります"), "fail", true),
+        (_, false, _) or (_, _, "dirty") => (L("✗ コンフリクトがあります。「コンフリクトを解決」から、手元で取り込み先を取り込んで解決できます"), L("コンフリクトがあります"), "fail", true),
         (_, _, "blocked") => (L("⚠ ブランチの保護ルールを満たしていません (必要な承認や CI のチェックが足りない可能性があります)。管理者の権限があればマージできることがあります"), L("保護ルール: 管理者としてマージ"), "warn", false),
         (_, _, "behind") => (L("⚠ 取り込み先より古くなっています。保護ルールで最新化が必要な場合はマージできません"), L("取り込み先より古くなっています"), "warn", false),
         (_, _, "unstable") => (L("⚠ 失敗した、または実行中の CI のチェックがあります。マージはできます"), L("失敗・実行中のチェックがあります"), "warn", false),
@@ -54,6 +54,7 @@ public partial class GitHubView
         if (!item.IsPull) { MergeBox.Visibility = Visibility.Collapsed; return; }
         MergeBox.Visibility = Visibility.Visible;
         bool open = item.State == "open";
+        ResolveConflictButton.Visibility = open && !item.IsMerged && HasConflict(item) ? Visibility.Visible : Visibility.Collapsed;
         MergeButton.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (item.IsMerged)
         {
@@ -82,6 +83,14 @@ public partial class GitHubView
         MergeBoxDetail.Visibility = details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         MergeButton.ToolTip = L("プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)。押すとダイアログで結果を確かめられます\n") + st.Text;
         MergeButton.Opacity = st.Block ? 0.6 : 1;
+    }
+
+    /// <summary>GitHub がコンフリクトありと判定しているか (下書きでも、コンフリクトの解決はできる)。</summary>
+    public static bool HasConflict(GhItem pr) => pr.Mergeable == false || pr.MergeableState == "dirty";
+
+    private async void OnResolveConflict(object sender, RoutedEventArgs e)
+    {
+        if (_current is { IsPull: true } pr && _host != null) await _host.ResolvePullConflictsAsync(pr);
     }
 
     /// <summary>マージの欄が狭いとき (狭いウィンドウ) は、ボタンを文の下に回して、文が 1 語ずつ折り返さないようにする。</summary>
@@ -437,4 +446,7 @@ public partial class GitHubView
 
     // ---- テスト用
     public Task MergeForTestAsync() => MergeAsync();
+
+    /// <summary>テスト用: 表示中のプルリクエストの「コンフリクトを解決」の案内を開く。</summary>
+    public Task ResolveConflictForTestAsync() => _current is { IsPull: true } pr && _host != null ? _host.ResolvePullConflictsAsync(pr) : Task.CompletedTask;
 }
