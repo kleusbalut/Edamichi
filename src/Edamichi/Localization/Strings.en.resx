@@ -5683,6 +5683,21 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="書きかけの内容は残ります" xml:space="preserve">
     <value>Your draft is kept</value>
   </data>
+  <data name="チェック失敗" xml:space="preserve">
+    <value>Checks failed</value>
+  </data>
+  <data name="チェック実行中" xml:space="preserve">
+    <value>Checks running</value>
+  </data>
+  <data name="チェック完了" xml:space="preserve">
+    <value>Checks passed</value>
+  </data>
+  <data name="クリックで履歴の {0} を表示" xml:space="preserve">
+    <value>Click to show {0} in the history</value>
+  </data>
+  <data name="ブランチ {0} は手元にもリモートにも見つかりません (削除されたか、まだフェッチしていません)" xml:space="preserve">
+    <value>Branch {0} was not found locally or on the remote (it was deleted or has not been fetched yet)</value>
+  </data>
   <data name="手元にだけあるコミット (プルリクエストに含まれていないもの) があるときは、失わないように削除せずに残します。" xml:space="preserve">
     <value>If the local branch has commits that are not in the pull request, it is kept so they are not lost.</value>
   </data>
@@ -5700,5 +5715,50 @@ While checks are running, results are checked every 15 seconds</value>
   </data>
   <data name="手元の {0} を削除しました" xml:space="preserve">
     <value>Deleted local {0}</value>
+  </data>
+  <data name="✗ コンフリクトがあります。「コンフリクトを解決」から、手元で取り込み先を取り込んで解決できます" xml:space="preserve">
+    <value>✗ There are conflicts. Use "Resolve conflicts" to bring the base branch into your local copy and resolve them</value>
+  </data>
+  <data name="ほかのマージやリベースが進行中です。先に完了するか中止してください。" xml:space="preserve">
+    <value>Another merge or rebase is in progress. Finish or abort it first.</value>
+  </data>
+  <data name="始める" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="ぶつかったファイルごとに使う内容を選んで解決し、「マージをコミット」" xml:space="preserve">
+    <value>For each conflicting file, choose what to keep, then click "Commit merge"</value>
+  </data>
+  <data name="プッシュして、プルリクエストを更新する" xml:space="preserve">
+    <value>Push to update the pull request</value>
+  </data>
+  <data name="1 と 2 は「始める」で自動で行います。途中でやめたくなったら、上部の「中止」で取り込む前の状態に戻せます。" xml:space="preserve">
+    <value>Steps 1 and 2 run automatically when you click Start. To stop partway, click "Abort" at the top to go back to before the merge.</value>
+  </data>
+  <data name="手元ではコンフリクトなく取り込めました" xml:space="preserve">
+    <value>The base branch merged locally without conflicts</value>
+  </data>
+  <data name="コンフリクトを解決しました" xml:space="preserve">
+    <value>Conflicts resolved</value>
+  </data>
+  <data name="{0} のコンフリクトを解決" xml:space="preserve">
+    <value>Resolve conflicts in {0}</value>
+  </data>
+  <data name="フォークからのプルリクエストのため、手元から {0} にプッシュできません。作成者に、{1} を取り込んでコンフリクトを解決してもらってください。" xml:space="preserve">
+    <value>This pull request comes from a fork, so you cannot push to {0} from here. Ask the author to merge {1} and resolve the conflicts.</value>
+  </data>
+  <data name="{0} に入った変更と、このプルリクエストの変更が同じ箇所でぶつかっています。手元で次の順に進めると、GitHub でマージできるようになります。" xml:space="preserve">
+    <value>Changes on {0} and changes in this pull request touch the same lines. Follow these steps locally, and the pull request can be merged on GitHub.</value>
+  </data>
+  <data name="最新の {0}/{1} を取り込む (マージ)" xml:space="preserve">
+    <value>Merge the latest {0}/{1} into it</value>
+  </data>
+  <data name="✓ {0}。プッシュすると {1} が更新され、マージできるようになります" xml:space="preserve">
+    <value>✓ {0}. Push to update {1} so it can be merged</value>
+  </data>
+  <data name="コンフリクトを解決…" xml:space="preserve">
+    <value>Resolve conflicts…</value>
+  </data>
+  <data name="手元でこのプルリクエストのブランチに取り込み先を取り込み、コンフリクトを解決してプッシュします。手順を案内します" xml:space="preserve">
+    <value>Merge the base branch into this pull request's branch locally, resolve the conflicts, and push. Edamichi guides you through each step</value>
   </data>
 </root>

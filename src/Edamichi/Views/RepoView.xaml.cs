@@ -1103,6 +1103,18 @@ public partial class RepoView : UserControl
         CommitList.ScrollIntoView(c);
     }
 
+    /// <summary>ブランチの先頭のコミットへ (手元 → リモートの順に探す。どちらにもなければ fallbackSha)。</summary>
+    public void JumpToBranch(string name, string? fallbackSha = null)
+    {
+        var remote = DefaultRemote();
+        var sha = _refs.Locals.FirstOrDefault(l => l.Name == name)?.Sha
+                  ?? _refs.Remotes.FirstOrDefault(r => r.Name == $"{remote}/{name}")?.Sha
+                  ?? _refs.Remotes.FirstOrDefault(r => r.ShortName == name)?.Sha
+                  ?? fallbackSha;
+        if (sha == null) { ShowNotice(L($"ブランチ {name} は手元にもリモートにも見つかりません (削除されたか、まだフェッチしていません)"), new()); return; }
+        JumpTo(sha);
+    }
+
     public void JumpTo(string sha)
     {
         NavHistory.IsChecked = true;
@@ -2518,6 +2530,81 @@ public partial class RepoView : UserControl
     }
 
     /// <summary>プルリクエストのブランチを手元に取り出す (同じリポジトリならそのブランチ、フォークなら pr-番号)。</summary>
+    /// <summary>コンフリクトを解決中のプルリクエスト (「マージをコミット」のあとにプッシュを案内する)。</summary>
+    private GhItem? _prConflict;
+
+    /// <summary>
+    /// プルリクエストのコンフリクトを手元で解決する: head に切り替え → 最新の取り込み先を取り込む (マージ) →
+    /// ぶつかったファイルを解決して「マージをコミット」→ プッシュ。最初に手順を見せてから始める。
+    /// </summary>
+    public async Task ResolvePullConflictsAsync(GhItem pr)
+    {
+        if (pr.Head == null || pr.Base == null) return;
+        var head = pr.Head.Ref;
+        var @base = pr.Base.Ref;
+        var remote = DefaultRemote();
+        bool sameRepo = string.Equals(pr.Head.Repo?.FullName, _github?.Repo.FullName, StringComparison.OrdinalIgnoreCase);
+        var title = L($"{pr.NumberText} のコンフリクトを解決");
+        if (!sameRepo)
+        {
+            MessageDialog.Show(Owner, title, L($"フォークからのプルリクエストのため、手元から {head} にプッシュできません。作成者に、{@base} を取り込んでコンフリクトを解決してもらってください。"));
+            return;
+        }
+        if (_state != RepoState.Normal)
+        {
+            MessageDialog.Show(Owner, title, L("ほかのマージやリベースが進行中です。先に完了するか中止してください。"));
+            ShowChanges();
+            return;
+        }
+        var d = new PromptDialog(Owner, title, L("始める"), width: 560);
+        d.AddText(L($"{@base} に入った変更と、このプルリクエストの変更が同じ箇所でぶつかっています。手元で次の順に進めると、GitHub でマージできるようになります。"))
+            .Margin = new Thickness(0, 0, 0, 10);
+        string[] steps =
+        {
+            L($"{head} に切り替える"),
+            L($"最新の {remote}/{@base} を取り込む (マージ)"),
+            L("ぶつかったファイルごとに使う内容を選んで解決し、「マージをコミット」"),
+            L("プッシュして、プルリクエストを更新する"),
+        };
+        for (int i = 0; i < steps.Length; i++)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var num = new Border
+            {
+                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top,
+                Background = (Brush)FindResource("Bg3"),
+                Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            DockPanel.SetDock(num, Dock.Left);
+            row.Children.Add(num);
+            row.Children.Add(new TextBlock { Text = Terms.T(steps[i]), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+            d.AddElement(row);
+        }
+        d.AddText(L("1 と 2 は「始める」で自動で行います。途中でやめたくなったら、上部の「中止」で取り込む前の状態に戻せます。"), dim: true)
+            .Margin = new Thickness(0, 8, 0, 0);
+        if (!await ShowDialogAsync(d)) return;
+
+        if (!await RunOp(L("フェッチ"), () => Repo.ExecAsync("fetch", remote))) return;
+        if (_refs.CurrentBranch != head)
+        {
+            await CheckoutPullRequestAsync(pr);
+            if (_refs.CurrentBranch != head) return;   // 切り替えなかった (未コミットの変更で止めた など)
+        }
+        // 手元のブランチが GitHub より古ければ先に最新にする (古いまま取り込むとプッシュで拒否される)
+        if (_refs.Current is { Upstream: not null, Behind: > 0 } && !await RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Only))) return;
+        _prConflict = pr;
+        bool merged = await RunOp(L("マージ"), () => Repo.MergeAsync($"{remote}/{@base}", MergeMode.Default));
+        ShowChanges();
+        if (merged && _state == RepoState.Normal) OfferPullConflictPush(pr, L("手元ではコンフリクトなく取り込めました"));
+    }
+
+    /// <summary>コンフリクトを解決したあと: プッシュしてプルリクエストを更新するよう案内する。</summary>
+    private void OfferPullConflictPush(GhItem pr, string what)
+    {
+        ShowNotice(L($"✓ {what}。プッシュすると {pr.NumberText} が更新され、マージできるようになります"),
+            new() { (L("プッシュ"), async () => { await PushAsync(null); _prConflict = null; }) });
+    }
+
     public async Task CheckoutPullRequestAsync(GhItem pr)
     {
         if (pr.Head == null) return;
@@ -2585,6 +2672,13 @@ public partial class RepoView : UserControl
             return;
         }
         if (tab != null) await GitHubPanel.SelectTabForTest(tab);
+    }
+
+    public async Task OpenResolveConflictForTestAsync(int number)
+    {
+        await OpenGitHubForTestAsync("pulls", number, null, null);
+        await Task.Delay(500);
+        await GitHubPanel.ResolveConflictForTestAsync();
     }
 
     public async Task OpenMergeForTestAsync(int number)
@@ -3038,7 +3132,9 @@ public partial class RepoView : UserControl
             return;
         }
         var st = _state;
-        await RunOp(L("続行"), () => Repo.ContinueAsync(st));
+        if (await RunOp(L("続行"), () => Repo.ContinueAsync(st)) && _state == RepoState.Normal
+            && _prConflict is { } pr && _refs.CurrentBranch == pr.Head?.Ref)
+            OfferPullConflictPush(pr, L("コンフリクトを解決しました"));
     }
 
     private async void OnAbortOp(object sender, RoutedEventArgs e)

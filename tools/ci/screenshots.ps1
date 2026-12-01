@@ -40,7 +40,9 @@ $scenes = @(
     @{ Name = 'files';                   Repo = 'repo'; Args = @('--view', 'files', '--browse-file', 'src/Views/LoginForm.cs') }
     @{ Name = 'pulls';                   Repo = 'repo'; Args = @('--github-view', 'pulls:12') }
     @{ Name = 'pulls-comment';           Repo = 'repo'; Args = @('--github-view', 'pulls:12:comment') }
+    @{ Name = 'pulls-conflict';          Repo = 'repo'; Args = @('--github-view', 'pulls:12:conflict') }
     @{ Name = 'issues';                  Repo = 'repo'; Args = @('--github-view', 'issues:10') }
+    @{ Name = 'issues-mine-empty';       Repo = 'repo'; Args = @('--github-view', 'issues::closed', '--github-mine', 'author') }
     @{ Name = 'quick';                   Repo = 'repo'; Args = @('--quick', 'login') }
     @{ Name = 'search';                  Repo = 'repo'; Args = @('--search', 'Hanako') }
     @{ Name = 'newtab';                  Repo = 'repo'; Args = @('--new-tab') }
@@ -65,6 +67,7 @@ $scenes = @(
     # フェッチでタグが拒否されたとき (手元の v1.1.0 と GitHub 側のタグが別のコミット)
     @{ Name = 'dlg-tagclobber';          Repo = 'repo'; Args = @('--dialog', 'tagclobber') }
     @{ Name = 'dlg-prmerge';             Repo = 'repo'; Args = @('--dialog', 'prmerge:12') }
+    @{ Name = 'dlg-prconflict';          Repo = 'repo'; Args = @('--dialog', 'prconflict:12') }
     @{ Name = 'changes-lfs';             Repo = 'lfs';  Args = @('--view', 'changes', '--path-mode', 'tree') }
     # 大きなファイルの確認 (すべてステージしたとき。50 MB 以上: assets/intro.mp4 120 MB・assets/bgm.wav 64 MB)
     @{ Name = 'dlg-largefiles';          Repo = 'lfs';  Args = @('--dialog', "largefiles:$(50MB)") }

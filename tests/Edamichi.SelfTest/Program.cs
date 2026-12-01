@@ -338,6 +338,21 @@ try
             try { Directory.Delete(fresh, true); } catch { }
         }
 
+        // コンフリクトの判定 (「コンフリクトを解決」のボタンを出すか)
+        Check(Edamichi.Views.GitHubView.HasConflict(new GhItem { Mergeable = false })
+              && Edamichi.Views.GitHubView.HasConflict(new GhItem { MergeableState = "dirty" })
+              && !Edamichi.Views.GitHubView.HasConflict(new GhItem { Mergeable = true, MergeableState = "clean" })
+              && !Edamichi.Views.GitHubView.HasConflict(new GhItem()),
+            "PR: コンフリクトありのときだけ「コンフリクトを解決」を出す");
+
+        // PR の見出しのチェックのチップは短く: 「チェック完了・9/9」
+        {
+            string Chip(string k, int d, int t) => Edamichi.Views.GitHubView.ChecksChipLabel(k, d, t);
+            Check(Chip("ok", 9, 9).EndsWith("9/9") && Chip("fail", 9, 9).EndsWith("9/9") && Chip("running", 4, 9).EndsWith("4/9") && !Chip("ok", 9, 9).Contains(" 9/9")
+                  && new[] { Chip("ok", 9, 9), Chip("fail", 9, 9), Chip("running", 9, 9) }.Distinct().Count() == 3,
+                "PR: チェックのチップは「状態・完了数/全体」の短い表記");
+        }
+
         // マージした PR の手元のブランチ: PR の最後のコミットに含まれていれば消してよい、手元にだけあるコミットがあれば残す
         {
             var md = Path.Combine(Path.GetTempPath(), "edamichi-selftest-mergedlocal-" + Guid.NewGuid().ToString("N")[..8]);

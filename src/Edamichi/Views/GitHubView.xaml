@@ -148,13 +148,7 @@
         <Border Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
             <StackPanel>
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Style="{StaticResource SmallButton}" Click="OnOpenRepoInBrowser" ToolTip="{l:T 'GitHub のページをブラウザで開く'}">
-                            <TextBlock Text="{l:T 'ブラウザで開く'}"/>
-                        </Button>
-                        <Button x:Name="NewButton" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Click="OnNew"/>
-                    </StackPanel>
-                    <TextBlock x:Name="HeaderText" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" Margin="2,0,14,0"/>
+                    <Button x:Name="NewButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Click="OnNew"/>
                     <Border CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}" Padding="1"
                             VerticalAlignment="Center" Margin="0,0,10,0">
                         <StackPanel Orientation="Horizontal">
@@ -180,20 +174,9 @@
                             </RadioButton>
                         </StackPanel>
                     </Border>
-                    <ComboBox x:Name="SortBox" DockPanel.Dock="Left" Width="150" VerticalAlignment="Center" Margin="0,0,10,0"
+                    <ComboBox x:Name="SortBox" HorizontalAlignment="Left" Width="150" VerticalAlignment="Center" Margin="0,0,10,0"
                               SelectedValuePath="Id" SelectionChanged="OnSortChanged"
                               ToolTip="{l:T '並び順 (作成日時・更新日時・番号)。選んだ順番は保存されます'}"/>
-                    <Grid MaxWidth="320" HorizontalAlignment="Left" MinWidth="200" VerticalAlignment="Center">
-                        <TextBox x:Name="SearchBox" Tag="{l:T '検索 (番号・タイトル・本文・作成者・ラベル)'}" Padding="5,0,26,0"
-                                 Height="26" VerticalContentAlignment="Center"
-                                 TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"/>
-                        <!-- 入力があるときだけ出す「×」(検索をやめて一覧に戻る。Esc でも同じ) -->
-                        <Button x:Name="SearchClear" Style="{StaticResource LinkButton}" Padding="5,3" Margin="0,0,2,0" Cursor="Hand"
-                                HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" Click="OnSearchClear"
-                                ToolTip="{l:T '検索をクリア (Esc)'}" Focusable="False">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource TextDim}"/>
-                        </Button>
-                    </Grid>
                 </DockPanel>
                 <!-- 自分が作成 / レビュー依頼 / 担当 で絞り込む (G5)。プルリクエストと Issue で別々に覚える -->
                 <StackPanel Orientation="Horizontal" Margin="2,6,0,0">
@@ -230,6 +213,20 @@
             <!-- 一覧 -->
             <Grid Background="{StaticResource Bg1}">
                 <DockPanel>
+                    <!-- 検索 (一覧の最上段に固定。スクロールしても動かない) -->
+                    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,8">
+                        <Grid>
+                            <TextBox x:Name="SearchBox" Tag="{l:T '検索 (番号・タイトル・本文・作成者・ラベル)'}" Padding="5,0,26,0"
+                                     Height="26" VerticalContentAlignment="Center"
+                                     TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"/>
+                            <!-- 入力があるときだけ出す「×」(検索をやめて一覧に戻る。Esc でも同じ) -->
+                            <Button x:Name="SearchClear" Style="{StaticResource LinkButton}" Padding="5,3" Margin="0,0,2,0" Cursor="Hand"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" Click="OnSearchClear"
+                                    ToolTip="{l:T '検索をクリア (Esc)'}" Focusable="False">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource TextDim}"/>
+                            </Button>
+                        </Grid>
+                    </Border>
                     <!-- 何件表示しているか・続きの読み込み・検索の範囲 -->
                     <Border x:Name="ListFooterBar" DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
                             Padding="12,4,8,4" Visibility="Collapsed">
@@ -245,10 +242,13 @@
                              SelectionChanged="OnItemSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              VirtualizingPanel.ScrollUnit="Pixel"/>
                 </DockPanel>
-                <StackPanel x:Name="ListMessagePanel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24" Visibility="Collapsed">
+                <StackPanel x:Name="ListMessagePanel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,66,24,24" Visibility="Collapsed">
                     <TextBlock x:Name="ListMessage" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource TextDim}" LineHeight="20"/>
                     <Button x:Name="LoginButton" Style="{StaticResource FlatButton}" Content="{l:T 'ターミナルを開く (gh auth login)'}" Margin="0,12,0,0"
                             HorizontalAlignment="Center" Click="OnOpenTerminal" Visibility="Collapsed"/>
+                    <!-- 「すべて」「自分が作成」が空のとき: その場で作れるように (右上のボタンと同じ) -->
+                    <Button x:Name="EmptyNewButton" Style="{StaticResource AccentButton}" Height="28" Padding="14,0" Margin="0,14,0,0"
+                            HorizontalAlignment="Center" Click="OnNew" Visibility="Collapsed"/>
                 </StackPanel>
             </Grid>
 
@@ -344,6 +344,10 @@
                                         <Button x:Name="ReviewButton" Style="{StaticResource GhButton}" Margin="0,0,6,0" Content="{l:T 'レビュー…'}"
                                                 Click="OnReview" Visibility="Collapsed"
                                                 ToolTip="{l:T '承認 / 変更を要求 / コメント を選んでレビューを送信します。&#10;行へのコメントは「変更ファイル」で行を右クリック →「この行にコメント」'}"/>
+                                        <!-- コンフリクトがあるときだけ: 手元で解決する手順へ (切り替え → 取り込み → 解決 → プッシュ) -->
+                                        <Button x:Name="ResolveConflictButton" Style="{StaticResource AccentButton}" Height="28" Padding="12,0" Margin="0,0,6,0"
+                                                Content="{l:T 'コンフリクトを解決…'}" Click="OnResolveConflict" Visibility="Collapsed"
+                                                ToolTip="{l:T '手元でこのプルリクエストのブランチに取り込み先を取り込み、コンフリクトを解決してプッシュします。手順を案内します'}"/>
                                         <Button x:Name="MergeButton" Style="{StaticResource GhPrimaryButton}" Content="{l:T 'プルリクエストをマージ…'}"
                                                 Click="OnMerge" Visibility="Collapsed"/>
                                     </StackPanel>
