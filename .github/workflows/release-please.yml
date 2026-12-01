@@ -1,0 +1,39 @@
+# Release Please: main に入った PR のタイトル (Conventional Commits) から、次の版と変更履歴を決めてリリース PR を作り・更新し続ける。
+# リリース PR をマージすると、タグ (vX.Y.Z) と GitHub Release (下書きでない公開) を作る。配布物の添付は release.yml (タグの push で起動)
+#   設定: release-please-config.json (変更履歴の節・タグの形・版を書き換えるファイル)、.release-please-manifest.json (いまの版)
+#   リリース PR で書き換えるもの: CHANGELOG.md、version.txt、Directory.Build.props の Version (x-release-please-version の行)
+# 規約と流れは docs/RELEASING.md
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write        # リリース PR のブランチ・タグ・Release を作る
+  pull-requests: write   # リリース PR を作る・更新する・ラベルを付ける
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # トークンはシークレット RELEASE_PLEASE_TOKEN (PAT か GitHub App のトークン) があればそれを使う。
+      # GITHUB_TOKEN で作ったタグ・PR は、ほかのワークフローを起動しない (GitHub の仕様)。そのため GITHUB_TOKEN だけだと
+      #   - タグを作っても release.yml (タグの push で起動) が走らず、Release に配布物が添付されない
+      #   - リリース PR で CI (必須のチェック build) が走らない
+      # 専用のトークンがなくても動くが (GITHUB_TOKEN に切り替える)、設定を勧める (作り方は docs/RELEASING.md)
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Summary
+        if: steps.release.outputs.release_created == 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: echo "- リリース $TAG を作りました。配布物は release.yml が添付します" >> "$GITHUB_STEP_SUMMARY"

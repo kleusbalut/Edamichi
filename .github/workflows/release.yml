@@ -13,6 +13,11 @@
 # 紹介文 docs/release-notes/<タグ>.md があれば、Release の本文の先頭に入れる (その下に自動のリリースノート)。
 # 紹介文の ![…](shot:<名前>) は、このビルドで撮ったスクリーンショットを添付して、その画像に置き換える
 # (書き方は docs/release-notes/README.md)。紹介文がなければ、これまでどおり自動のリリースノートだけ。
+#
+# 画面の変更: 前のタグからこのタグまでにマージした PR のうち、本文に screenshots ブランチの画像 (pr-<番号>/) を載せたものは、
+# その画像を Release に添付し (pr-<番号>-<名前>.png)、本文に「## 画面の変更」の節を作って並べる (紹介文の後ろ)。
+# Release Please (release-please.yml) がタグと Release を先に作ったときは、その Release に配布物を添付し、
+# 本文の先頭に紹介文・画面の変更を足す (Release Please の変更履歴はその下に残す)。規約は docs/RELEASING.md
 name: Release
 
 on:
@@ -21,6 +26,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: read   # 画面の変更: このリリースに入った PR の本文を読む
 
 jobs:
   release:
@@ -110,22 +116,124 @@ jobs:
           if ($LASTEXITCODE) { Write-Warning "スクリーンショットの確認で問題がありました (Summary を確認)"; $global:LASTEXITCODE = 0 }
           ./tools/release-notes.ps1 -Notes '${{ steps.notes.outputs.file }}' -Shots artifacts/screenshots -Out artifacts/release -Repo '${{ github.repository }}' -Tag '${{ github.ref_name }}'
 
+      # 画面の変更: 前のタグからこのタグまでにマージした PR の本文で使っている screenshots ブランチの画像 (pr-<番号>/<名前>.png) を集め、
+      # artifacts/pr-screenshots に pr-<番号>-<名前>.png (添付する画像) と section.md (本文の「画面の変更」の節) を作る。
+      # PR のフォルダの画像は全場面 (約 50 枚) なので、PR の本文に載せた画像 (= 変えた画面) だけを使う。見つからなければ節は作らない
+      # 画面の変更は添えるだけなので、ここで失敗してもリリースは続ける (節を作らずに Release を作る)
+      - name: Screenshots of merged pull requests
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)   # gh の出力 (PR のタイトル・本文) を UTF-8 で読む
+          $repo = '${{ github.repository }}'
+          $tag = '${{ github.ref_name }}'
+          $out = 'artifacts/pr-screenshots'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $ThumbWidth = 400   # tools/release-notes.ps1 と同じサムネイルの幅 (クリックで元の大きさ)
+          # 前のタグ: vX.Y.Z の形のタグのうち、このタグより版が小さいもので一番新しいもの
+          $semver = '^v(\d+)\.(\d+)\.(\d+)$'
+          if ($tag -notmatch $semver) { Write-Host "タグ $tag は vX.Y.Z の形ではないので、画面の変更は作りません"; exit 0 }
+          $cur = [version]$tag.TrimStart('v')
+          $prev = gh api "repos/$repo/tags" --paginate --jq '.[].name' | Where-Object { $_ -match $semver -and [version]$_.TrimStart('v') -lt $cur } |
+            Sort-Object { [version]$_.TrimStart('v') } | Select-Object -Last 1
+          if (-not $prev) { Write-Host '前のタグがないので、画面の変更は作りません'; exit 0 }
+          # 前のタグからこのタグまでのコミットと、その間にマージした PR (マージのコミットがこの範囲にあるもの。マージ・スカッシュ・リベースのどれでも)
+          $cmp = gh api "repos/$repo/compare/$prev...$tag" | ConvertFrom-Json
+          $shas = @($cmp.commits | ForEach-Object sha)
+          $since = ([datetime]$cmp.base_commit.commit.committer.date).ToUniversalTime().ToString('yyyy-MM-dd')
+          $prs = @(gh pr list --repo $repo --state merged --limit 300 --search "merged:>=$since" --json number,title,url,body,mergeCommit | ConvertFrom-Json |
+            Where-Object { $_.mergeCommit -and $shas -contains $_.mergeCommit.oid } | Sort-Object number)
+          Write-Host "$prev..$tag にマージした PR: $(($prs | ForEach-Object { "#$($_.number)" }) -join ', ')"
+          if (-not $prs) { exit 0 }
+          # screenshots ブランチ (なければ画面の変更なし)
+          git fetch --depth 1 origin screenshots 2>$null
+          if ($LASTEXITCODE) { Write-Host 'screenshots ブランチがありません'; $global:LASTEXITCODE = 0; exit 0 }
+          $files = @(git ls-tree -r --name-only FETCH_HEAD)
+          $picked = @()   # @{ Pr; Path; Asset }
+          foreach ($pr in $prs) {
+            $n = $pr.number
+            # 本文で使っている pr-<番号>/<名前>.png (blob/…?raw=true・raw/…・raw.githubusercontent.com のどの書き方でも)。本文の順に、重複なし
+            $names = @([regex]::Matches("$($pr.body)", "screenshots/pr-$n/([A-Za-z0-9_.\-]+\.png)") | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+            foreach ($name in $names) {
+              if ($files -notcontains "pr-$n/$name") { Write-Warning "#$n の本文の画像が screenshots ブランチにありません: pr-$n/$name"; continue }
+              $picked += [pscustomobject]@{ Pr = $pr; Path = "pr-$n/$name"; Asset = "pr-$n-$name" }
+            }
+          }
+          if (-not $picked) { Write-Host '本文に screenshots ブランチの画像を載せた PR はありません'; exit 0 }
+          # 画像を取り出し、添付する名前 (pr-<番号>-<名前>.png。紹介文の screenshot-*.png・配布物とは重ならない) にする
+          $tmp = Join-Path $env:RUNNER_TEMP 'pr-screenshots'
+          git archive --format=zip -o "$tmp.zip" FETCH_HEAD @($picked.Path)
+          if ($LASTEXITCODE) { throw 'screenshots ブランチから画像を取り出せませんでした' }
+          Expand-Archive "$tmp.zip" -DestinationPath $tmp -Force
+          foreach ($p in $picked) { Copy-Item (Join-Path $tmp $p.Path) (Join-Path $out $p.Asset) }
+          # 本文の節: PR ごとに見出し (PR へのリンク) と画像 (Release に添付した画像のサムネイル)
+          $lines = @('## 画面の変更', '')
+          foreach ($g in $picked | Group-Object { $_.Pr.number }) {
+            $pr = $g.Group[0].Pr
+            $title = $pr.title -replace '([\[\]])', '\$1'
+            $lines += "### [$title (#$($pr.number))]($($pr.url))", ''
+            $lines += ($g.Group | ForEach-Object {
+              $url = "https://github.com/$repo/releases/download/$tag/$($_.Asset)"
+              $alt = [Net.WebUtility]::HtmlEncode([IO.Path]::GetFileNameWithoutExtension($_.Path))
+              "<a href=""$url""><img src=""$url"" alt=""$alt"" width=""$ThumbWidth""></a>"
+            }) -join ' '
+            $lines += ''
+          }
+          [IO.File]::WriteAllText((Join-Path $out 'section.md'), ($lines -join "`n").Trim() + "`n", [Text.UTF8Encoding]::new($false))
+          "- 画面の変更: $($picked.Count) 枚 ($(($picked | ForEach-Object Asset) -join ', '))" >> $env:GITHUB_STEP_SUMMARY
+
       - name: Create release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)   # gh の出力 (Release の本文) を UTF-8 で読む
           $v = '${{ github.ref_name }}'.TrimStart('v')
           $assets = @("artifacts/installer/Edamichi-$v-Setup.exe", "artifacts/installer/Edamichi-$v-win-x64-portable.zip")
           # アプリ内の更新が読むファイル (この版のパッケージと一覧)
           $assets += Get-ChildItem artifacts/installer/feed -File | ForEach-Object { $_.FullName }
           $notes = @()
+          $body = ''   # Release の本文の先頭に入れるもの (紹介文・画面の変更)
           if (Test-Path artifacts/release/body.md) {
             $assets += Get-ChildItem artifacts/release -Filter 'screenshot-*.png' | ForEach-Object { $_.FullName }
-            # 紹介文の下に、自動のリリースノート (マージした PR の一覧) が続く
-            $notes = @('--notes-file', 'artifacts/release/body.md')
+            $body = [IO.File]::ReadAllText((Resolve-Path artifacts/release/body.md).Path)
           }
-          gh release create '${{ github.ref_name }}' @assets --title "Edamichi $v" --generate-notes @notes
+          # 画面の変更 (マージした PR の本文の画像) は紹介文の後ろに
+          if (Test-Path artifacts/pr-screenshots/section.md) {
+            $assets += Get-ChildItem artifacts/pr-screenshots -Filter 'pr-*.png' | ForEach-Object { $_.FullName }
+            $section = [IO.File]::ReadAllText((Resolve-Path artifacts/pr-screenshots/section.md).Path)
+            $body = (@($body.Trim(), $section.Trim()) | Where-Object { $_ }) -join "`n`n"
+          }
+          if ($body) {
+            New-Item -ItemType Directory -Force artifacts/release-body | Out-Null
+            [IO.File]::WriteAllText("$PWD/artifacts/release-body/head.md", $body.Trim() + "`n", [Text.UTF8Encoding]::new($false))
+            # 紹介文・画面の変更の下に、自動のリリースノート (マージした PR の一覧) が続く
+            $notes = @('--notes-file', 'artifacts/release-body/head.md')
+          }
+          gh release view '${{ github.ref_name }}' --json tagName *> $null
+          if ($LASTEXITCODE -ne 0) {
+            $global:LASTEXITCODE = 0
+            gh release create '${{ github.ref_name }}' @assets --title "Edamichi $v" --generate-notes @notes
+          } else {
+            # Release Please がタグと Release を作ってある: 配布物を添付し、本文の先頭に紹介文・画面の変更を足す
+            # (Release Please の変更履歴はその下に残す。自動のリリースノートは変更履歴と重なるので付けない)
+            gh release upload '${{ github.ref_name }}' @assets --clobber
+            if ($LASTEXITCODE) { throw '配布物を Release に添付できませんでした' }
+            $edit = @('--title', "Edamichi $v")
+            if ($body) {
+              $current = (gh release view '${{ github.ref_name }}' --json body --jq '.body') -join "`n"
+              if ($LASTEXITCODE) { throw 'Release の本文を読めませんでした' }
+              # ジョブをやり直したときに二重に足さない
+              if (-not $current.Contains($body.Trim())) {
+                $full = (@($body.Trim(), $current.Trim()) | Where-Object { $_ }) -join "`n`n"
+                [IO.File]::WriteAllText("$PWD/artifacts/release-body/full.md", $full + "`n", [Text.UTF8Encoding]::new($false))
+                $edit += @('--notes-file', 'artifacts/release-body/full.md')
+              }
+            }
+            gh release edit '${{ github.ref_name }}' @edit
+          }
 
       # 添付した画像が本文で表示できるか (画像として配信されているか) を確かめる
       - name: Check screenshots in release
