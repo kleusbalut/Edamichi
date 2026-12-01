@@ -107,7 +107,7 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 dotnet run --project tests\Edamichi.SelfTest
 ```
 
-ハンクのステージ、日本語・Shift-JIS、ブランチ、スタッシュ、分岐の判定、マージ / リベース / プル / 取り消しのプレビュー、GitHub 連携 (偽の API) などを検証します。プッシュとプルリクエストのたびに CI でも実行されます。
+ハンクのステージ、日本語・Shift-JIS、ブランチ、スタッシュ、分岐の判定、マージ / リベース / プル / 取り消しのプレビュー、プルの前のコミットしていない変更の確認 (止まるかの見積もりと、スタッシュ / コミットしてからのプル)、GitHub 連携 (偽の API) などを検証します。プッシュとプルリクエストのたびに CI でも実行されます。
 
 ### 画面の確認 (スクリーンショットモード)
 
@@ -152,7 +152,7 @@ $E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
 & $E --screenshot out.png --dialog deliver:main <repo>                # 取り込み: 「いまのブランチを main に入れる」で開く
 & $E --screenshot out.png --animate --dialog merge:main <repo>        # プレビューのアニメーションの途中を撮る
 & $E --screenshot "f-{0:000}.png" --frames 1 --dialog rebase:origin/main <repo>  # プレビューを連番画像で (GIF 用)
-& $E --screenshot out.png --dialog pull <repo>                        # プル
+& $E --screenshot out.png --dialog pull <repo>                        # プル (コミットしていない変更で止まる見込みなら、プルの前にどうするかの選択肢も)
 & $E --screenshot out.png --dialog push <repo>                        # プッシュ
 & $E --screenshot out.png --dialog undo:5 <repo>                      # コミットを取り消す (5 = 一覧の 6 番目。:revert でリバートを選んで開く)
 & $E --screenshot out.png --dialog diverge <repo>                     # 分岐の解決 (--run-dialog でおすすめのまま実行して結果を撮る)

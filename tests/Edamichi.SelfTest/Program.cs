@@ -1022,6 +1022,152 @@ finally
     catch { }
 }
 
+// ---- プル: コミットしていない変更で止まるかの見積もり (Issue #31) と、止まるときの選択肢 (スタッシュ / スタッシュして戻す / コミット)
+Console.WriteLine("\nプル: コミットしていない変更");
+{
+    StatusEntry S(string path, char x, char y, string? orig = null) => new() { Path = path, Index = x, Work = y, OrigPath = orig };
+    var inc = new[] { "a.txt", "new.txt" };
+    var p0 = PullBlock.Predict(Array.Empty<StatusEntry>(), inc, false, PullFastForward.Allow, 0, 1);
+    Check(!p0.Blocked && p0.ChangedFiles == 0, "見積もり: 変更がなければ止まらない");
+    var pr = PullBlock.Predict(new[] { S("b.txt", ' ', 'M') }, inc, true, PullFastForward.Allow, 0, 1);
+    var prU = PullBlock.Predict(new[] { S("x.txt", '?', '?') }, inc, true, PullFastForward.Allow, 0, 1);
+    var prA = PullBlock.Predict(new[] { S("b.txt", ' ', 'M') }, inc, true, PullFastForward.Allow, 0, 1, autoStash: true);
+    var pr0 = PullBlock.Predict(new[] { S("b.txt", 'M', ' ') }, Array.Empty<string>(), true, PullFastForward.Allow, 1, 0);
+    Check(pr.Reason == PullBlockReason.RebaseDirty && !prU.Blocked && !prA.Blocked && prA.AutoStash && pr0.Reason == PullBlockReason.RebaseDirty,
+        "見積もり: リベースは追跡中のファイルの変更があれば止まる (未追跡だけ・自動スタッシュなら止まらない、取り込むものがなくても止まる)");
+    var mo = PullBlock.Predict(new[] { S("a.txt", ' ', 'M'), S("b.txt", ' ', 'M') }, inc, false, PullFastForward.Allow, 0, 1);
+    var mn = PullBlock.Predict(new[] { S("b.txt", 'M', ' ') }, inc, false, PullFastForward.Allow, 0, 1);
+    var mr = PullBlock.Predict(new[] { S("c.txt", 'R', ' ', "a.txt") }, inc, false, PullFastForward.Allow, 0, 1);
+    Check(mo.Reason == PullBlockReason.Overwritten && mo.Files.SequenceEqual(new[] { "a.txt" }) && !mn.Blocked && mn.ChangedFiles == 1 && mr.Reason == PullBlockReason.Overwritten,
+        "見積もり: マージは取り込む変更と重なるファイルがあれば止まる (重ならなければ止まらない、名前の変更は元の名前も見る)");
+    var ms1 = PullBlock.Predict(new[] { S("b.txt", 'M', ' ') }, inc, false, PullFastForward.Allow, 1, 1);
+    var ms2 = PullBlock.Predict(new[] { S("b.txt", 'A', ' ') }, inc, false, PullFastForward.Never, 0, 1);
+    var ms3 = PullBlock.Predict(new[] { S("b.txt", ' ', 'M') }, inc, false, PullFastForward.Allow, 1, 1);
+    Check(ms1.Reason == PullBlockReason.StagedForMerge && ms2.Reason == PullBlockReason.StagedForMerge && !ms3.Blocked,
+        "見積もり: マージコミットを作るときはステージ済みの変更で止まる (ステージしていない変更では止まらない)");
+    var mu = PullBlock.Predict(new[] { S("new.txt", '?', '?') }, inc, false, PullFastForward.Allow, 0, 1);
+    var m0 = PullBlock.Predict(new[] { S("a.txt", ' ', 'M') }, Array.Empty<string>(), false, PullFastForward.Allow, 0, 0);
+    var mff = PullBlock.Predict(new[] { S("a.txt", ' ', 'M') }, inc, false, PullFastForward.Only, 2, 1);
+    Check(mu.Reason == PullBlockReason.UntrackedOverwritten && mu.Files.Single() == "new.txt" && mu.Message != null && !m0.Blocked && m0.Message == null && !mff.Blocked,
+        "見積もり: 同じ名前の未追跡のファイルで止まる・取り込むものがなければ止まらない・--ff-only の中止は別に知らせる");
+    const string mergeOut = "error: Your local changes to the following files would be overwritten by merge:\n\ta.txt\n\tsrc/b.txt\nPlease commit your changes or stash them before you merge.\nAborting\n";
+    const string ortOut = "error: Your local changes to the following files would be overwritten by merge:\n  b.txt\nMerge with strategy ort failed.\n";
+    Check(PullBlock.IsBlockedOutput(mergeOut) && PullBlock.IsBlockedOutput("error: cannot pull with rebase: You have unstaged changes.\nerror: Please commit or stash them.")
+          && !PullBlock.IsBlockedOutput("fatal: Not possible to fast-forward, aborting.")
+          && PullBlock.BlockingFiles(mergeOut).SequenceEqual(new[] { "a.txt", "src/b.txt" }) && PullBlock.BlockingFiles(ortOut).SequenceEqual(new[] { "b.txt" }),
+        "プルの出力: コミットしていない変更で止まったことと、そのファイルを判定");
+
+    // 実際のリポジトリで: 見積もりと実際の git pull の結果が合うこと、選択肢の流れで取り込めること
+    var pd = Path.Combine(Path.GetTempPath(), "edamichi-selftest-pull-" + Guid.NewGuid().ToString("N")[..8]);
+    var bareP = Path.Combine(pd, "origin.git");
+    var pa = Path.Combine(pd, "a");
+    var pb = Path.Combine(pd, "b");
+    Directory.CreateDirectory(pd);
+    try
+    {
+        async Task<GitResult> G(string cwd, params string[] a) => await GitRunner.RunAsync(cwd, a);
+        async Task Setup(string d)
+        {
+            await G(d, "config", "user.name", "T"); await G(d, "config", "user.email", "t@example.com"); await G(d, "config", "core.autocrlf", "false");
+            // 全体の設定 (自動スタッシュ) に左右されないように
+            await G(d, "config", "rebase.autoStash", "false"); await G(d, "config", "merge.autoStash", "false");
+        }
+        string Lines(IEnumerable<string> ls) => string.Join("\n", ls) + "\n";
+        await G(pd, "init", "-q", "--bare", "-b", "main", bareP);
+        await G(pd, "clone", "-q", bareP, pa);
+        await Setup(pa);
+        File.WriteAllText(Path.Combine(pa, "a.txt"), Lines(Enumerable.Range(1, 10).Select(i => $"a{i}")));
+        File.WriteAllText(Path.Combine(pa, "b.txt"), "b\n");
+        await G(pa, "add", "-A"); await G(pa, "commit", "-qm", "init"); await G(pa, "push", "-q", "-u", "origin", "main");
+        await G(pd, "clone", "-q", bareP, pb);
+        await Setup(pb);
+        async Task Remote(string msg, string file, string content)
+        {
+            File.WriteAllText(Path.Combine(pb, file), content);
+            await G(pb, "add", "-A"); await G(pb, "commit", "-qm", msg); await G(pb, "push", "-q", "origin", "main");
+        }
+        var repoA = (await GitRepo.OpenAsync(pa))!;
+        async Task<PullBlockCheck> Predict(bool rebase)
+        {
+            var inputs = await PullBlock.LoadAsync(repoA, "origin/main");
+            return inputs.Predict(rebase, PullFastForward.Allow, await repoA.CountCommitsAsync("origin/main..HEAD"), await repoA.CountCommitsAsync("HEAD..origin/main"));
+        }
+        async Task<string?> PullError(bool rebase)
+        {
+            try { await repoA.PullAsync(rebase, PullFastForward.Allow); return null; }
+            catch (GitException ex) { return ex.Result.Message; }
+        }
+
+        // 取り込む変更と同じファイル (a.txt) の変更 → マージでも止まる
+        await Remote("remote a1", "a.txt", Lines(Enumerable.Range(1, 10).Select(i => i == 1 ? "a1 remote" : $"a{i}")));
+        await repoA.FetchAsync();
+        File.WriteAllText(Path.Combine(pa, "a.txt"), Lines(Enumerable.Range(1, 10).Select(i => i == 10 ? "a10 local" : $"a{i}")));
+        var c1 = await Predict(false);
+        var out1 = await PullError(false);
+        Check(c1.Reason == PullBlockReason.Overwritten && c1.Files.SequenceEqual(new[] { "a.txt" }) && out1 != null && PullBlock.IsBlockedOutput(out1) && PullBlock.BlockingFiles(out1).Contains("a.txt"),
+            "プル: 重なる変更があると「止まる」と見積もり、実際にも止まる" + (out1 == null ? " (プルが通った)" : ""));
+
+        // 「スタッシュしてプルし、終わったら戻す」: 取り込んだ変更と手元の変更の両方が残る
+        await repoA.StashAsync("Edamichi: main のプル前の変更", true);
+        await repoA.PullAsync(false, PullFastForward.Allow);
+        await repoA.StashPopAsync("stash@{0}");
+        var merged = File.ReadAllText(Path.Combine(pa, "a.txt"));
+        var refsA = await repoA.GetRefsAsync();
+        Check(merged.Contains("a1 remote") && merged.Contains("a10 local") && refsA.Stashes.Count == 0 && refsA.Current?.Behind == 0,
+            "プル: スタッシュしてプルし、戻すと、取り込んだ変更と手元の変更の両方が残る");
+
+        // 重ならない変更 (a.txt) のまま b.txt を取り込む → マージは止まらない・リベースは止まる
+        await Remote("remote b", "b.txt", "b remote\n");
+        await repoA.FetchAsync();
+        var c2m = await Predict(false);
+        var c2r = await Predict(true);
+        var out2 = await PullError(true);
+        Check(!c2m.Blocked && c2m.ChangedFiles == 1 && c2r.Reason == PullBlockReason.RebaseDirty && out2 != null && PullBlock.IsBlockedOutput(out2),
+            "プル: 重ならない変更は、マージなら止まらない・リベースなら止まると見積もり、リベースは実際にも止まる" + (out2 == null ? " (リベースが通った)" : ""));
+        var out2m = await PullError(false);
+        Check(out2m == null && File.ReadAllText(Path.Combine(pa, "a.txt")).Contains("a10 local") && File.ReadAllText(Path.Combine(pa, "b.txt")) == "b remote\n",
+            "プル: 重ならない変更はそのまま残って、マージ (fast-forward) で取り込める" + (out2m != null ? ": " + out2m : ""));
+
+        // 取り込むファイルと同じ名前の未追跡のファイル → 止まる。「スタッシュしてからプル」なら変更はスタッシュに残る
+        await Remote("remote new", "new.txt", "remote\n");
+        await repoA.FetchAsync();
+        File.WriteAllText(Path.Combine(pa, "new.txt"), "local\n");
+        var c3 = await Predict(false);
+        var out3 = await PullError(false);
+        Check(c3.Reason == PullBlockReason.UntrackedOverwritten && c3.Files.SequenceEqual(new[] { "new.txt" }) && out3 != null && PullBlock.IsBlockedOutput(out3),
+            "プル: 取り込むファイルと同じ名前の未追跡のファイルがあると「止まる」と見積もり、実際にも止まる");
+        await repoA.StashAsync("Edamichi: main のプル前の変更", true);
+        await repoA.PullAsync(false, PullFastForward.Allow);
+        refsA = await repoA.GetRefsAsync();
+        Check(File.ReadAllText(Path.Combine(pa, "new.txt")) == "remote\n" && refsA.Stashes.Count == 1 && (await repoA.GetStatusAsync()).Count == 0,
+            "プル: スタッシュしてからプルすると、取り込めて、変更はスタッシュに残る");
+        await repoA.StashDropAsync("stash@{0}");
+
+        // 「コミットしてからプル」(リベース): 手元の変更がコミットになり、取り込んだコミットの上に載る
+        await Remote("remote b2", "b.txt", "b remote 2\n");
+        await repoA.FetchAsync();
+        File.AppendAllText(Path.Combine(pa, "a.txt"), "a11 local\n");
+        File.WriteAllText(Path.Combine(pa, "local.txt"), "x\n");
+        var c4 = await Predict(true);
+        await repoA.StageAllAsync();
+        await repoA.CommitAsync("作業途中の変更", false);
+        await repoA.PullAsync(true, PullFastForward.Allow);
+        var logA = await repoA.GetLogAsync(3, await repoA.GetRefsAsync());
+        Check(c4.Reason == PullBlockReason.RebaseDirty && logA[0].Subject == "作業途中の変更" && logA[1].Subject == "remote b2" && (await repoA.GetStatusAsync()).Count == 0,
+            "プル: コミットしてからプル (リベース) で、手元の変更のコミットが取り込んだコミットの上に載る");
+    }
+    catch (Exception ex) { Console.WriteLine("  FAIL 例外: " + ex.Message); failures++; }
+    finally
+    {
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(pd, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+            Directory.Delete(pd, true);
+        }
+        catch { }
+    }
+}
+
 // ---- ワークツリー (git worktree list --porcelain の読み取りと、実際の追加・削除)
 Console.WriteLine("\nワークツリー");
 {

@@ -3137,6 +3137,8 @@ public partial class RepoView : UserControl
             return L("ブランチが分岐しているため fast-forward できません。「分岐を解決」で原因と対応を確認できます");
         if (Has("would be overwritten"))
             return L("コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください");
+        if (Has("cannot pull with rebase") || Has("cannot rebase: You have unstaged changes") || Has("Your index contains uncommitted changes"))
+            return L("コミットしていない変更があるため、リベースを始められませんでした。スタッシュかコミットしてください");
         if (Has("has no upstream branch") || Has("no tracking information"))
             return L("上流ブランチが設定されていません");
         if (Has("CONFLICT") || Has("could not apply"))
@@ -3176,7 +3178,7 @@ public partial class RepoView : UserControl
             yield return (L("分岐を解決…"), ResolveDivergenceAsync);
             yield return (L("マージでプル"), () => RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Allow)));
         }
-        if (Has("would be overwritten") || Has("commit your changes or stash them"))
+        if (Has("would be overwritten") || Has("commit your changes or stash them") || Has("commit or stash them"))
             yield return (L("スタッシュする"), StashAsync);
         if (Has("has no upstream branch") || Has("no tracking information"))
             yield return (L("上流を設定してプッシュ"), () => PushAsync(null));
