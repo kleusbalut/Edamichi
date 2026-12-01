@@ -109,7 +109,7 @@ The rules live in `.github/rulesets/main.json`; run the script again after chang
 dotnet run --project tests\Edamichi.SelfTest
 ```
 
-Covers hunk staging, Japanese text and Shift-JIS, branches, stashes, divergence analysis, the merge / rebase / pull / undo previews, GitHub integration (fake API) and more. CI runs it on every push and pull request.
+Covers hunk staging, Japanese text and Shift-JIS, branches, stashes, divergence analysis, the merge / rebase / pull / undo previews, the uncommitted-changes check before a pull (whether the pull would stop, and pulling after a stash / commit), GitHub integration (fake API) and more. CI runs it on every push and pull request.
 
 ### Screenshot mode
 
@@ -154,7 +154,7 @@ $E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
 & $E --screenshot out.png --dialog deliver:main <repo>                # "put the current branch into main"
 & $E --screenshot out.png --animate --dialog merge:main <repo>        # capture the preview mid-animation
 & $E --screenshot "f-{0:000}.png" --frames 1 --dialog rebase:origin/main <repo>  # preview as numbered frames (for GIFs)
-& $E --screenshot out.png --dialog pull <repo>                        # pull
+& $E --screenshot out.png --dialog pull <repo>                        # pull (with the choices for what to do first when uncommitted changes would stop it)
 & $E --screenshot out.png --dialog push <repo>                        # push
 & $E --screenshot out.png --dialog undo:5 <repo>                      # undo a commit (5 = 6th in the list; add :revert to preselect revert)
 & $E --screenshot out.png --dialog diverge <repo>                     # divergence helper (--run-dialog runs the recommendation)

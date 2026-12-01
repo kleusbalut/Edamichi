@@ -5316,4 +5316,85 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="手元のタグとリモートの同じ名前のタグが、別のコミットを指しています ({0})" xml:space="preserve">
     <value>Your local tag and the remote tag with the same name point to different commits ({0})</value>
   </data>
+  <data name="コミットしていない変更 ({0} ファイル) があるため、このままではリベースでプルできません (リベースは変更のない状態でしか始められません)" xml:space="preserve">
+    <value>You have uncommitted changes ({0} files), so you cannot pull with rebase as is (a rebase can only start with no changes)</value>
+  </data>
+  <data name="ステージ済みの変更 ({0} ファイル) があるため、このままではマージコミットを作るプルはできません" xml:space="preserve">
+    <value>You have staged changes ({0} files), so a pull that creates a merge commit cannot run as is</value>
+  </data>
+  <data name="コミットしていない変更のうち {0} ファイルが取り込む変更と重なるため、このままではプルできません" xml:space="preserve">
+    <value>{0} files with uncommitted changes overlap with the incoming changes, so you cannot pull as is</value>
+  </data>
+  <data name="取り込むファイルと同じ名前の未追跡のファイル ({0} 個) があるため、このままではプルできません" xml:space="preserve">
+    <value>Untracked files ({0}) have the same names as incoming files, so you cannot pull as is</value>
+  </data>
+  <data name="スタッシュしてプルし、終わったら戻す" xml:space="preserve">
+    <value>Stash, pull, then restore the changes</value>
+  </data>
+  <data name="変更をスタッシュに退避してプルし、終わったらスタッシュを取り出します (git stash pop)。重なる部分はコンフリクトになることがあります (おすすめ)" xml:space="preserve">
+    <value>Stashes your changes, pulls, then pops the stash (git stash pop). Overlapping parts may conflict (recommended)</value>
+  </data>
+  <data name="スタッシュしてからプルする" xml:space="preserve">
+    <value>Stash, then pull</value>
+  </data>
+  <data name="変更をスタッシュに退避してからプルします。変更はスタッシュに残るので、あとで「スタッシュ適用」で戻せます" xml:space="preserve">
+    <value>Stashes your changes, then pulls. The changes stay in the stash, so you can bring them back later with "Apply stash"</value>
+  </data>
+  <data name="コミットしてからプルする" xml:space="preserve">
+    <value>Commit, then pull</value>
+  </data>
+  <data name="すべての変更 (未追跡のファイルを含む) をコミットしてからプルします。そのコミットも一緒にマージ (リベース) されます" xml:space="preserve">
+    <value>Commits all changes (including untracked files), then pulls. That commit is merged (rebased) along with the rest</value>
+  </data>
+  <data name="Edamichi: {0} のプル前の変更" xml:space="preserve">
+    <value>Edamichi: changes on {0} before pull</value>
+  </data>
+  <data name="プルの前に退避 (スタッシュ) した、コミットしていない変更を戻します" xml:space="preserve">
+    <value>Restores the uncommitted changes that were stashed before the pull</value>
+  </data>
+  <data name="✓ 変更をスタッシュしてプルしました。戻すときはサイドバーのスタッシュから「適用」" xml:space="preserve">
+    <value>✓ Stashed your changes and pulled. To bring them back, use "Apply" on the stash in the sidebar</value>
+  </data>
+  <data name="変更を戻す" xml:space="preserve">
+    <value>Restore changes</value>
+  </data>
+  <data name="✓ 変更を退避してプルし、退避した変更を戻しました" xml:space="preserve">
+    <value>✓ Stashed your changes, pulled, and restored the changes</value>
+  </data>
+  <data name="✗ コミットしていない変更があるため、プルできませんでした" xml:space="preserve">
+    <value>✗ Could not pull because of uncommitted changes</value>
+  </data>
+  <data name="コミットしていない変更があるため、プルできませんでした" xml:space="preserve">
+    <value>Could not pull because of uncommitted changes</value>
+  </data>
+  <data name="コミットしていない変更があるため、プルは何もせずに中止されました。どうするかを選んでください。" xml:space="preserve">
+    <value>The pull stopped without changing anything because you have uncommitted changes. Choose what to do.</value>
+  </data>
+  <data name="「fast-forward だけ」でプルするときは、コミットすると分岐してプルが中止されるため選べません" xml:space="preserve">
+    <value>Not available with "fast-forward only": committing would make the branches diverge and the pull would be aborted</value>
+  </data>
+  <data name="コミットメッセージ" xml:space="preserve">
+    <value>Commit message</value>
+  </data>
+  <data name="コミットメッセージを入力してください。" xml:space="preserve">
+    <value>Enter a commit message.</value>
+  </data>
+  <data name="コミットしていない変更があるため、**このままではプルは中止** されます。下でプルの前にどうするかを選んでください" xml:space="preserve">
+    <value>You have uncommitted changes, so **the pull would be aborted as is**. Choose below what to do before pulling</value>
+  </data>
+  <data name="このままではプルできない (コミットしていない変更)" xml:space="preserve">
+    <value>Cannot pull as is (uncommitted changes)</value>
+  </data>
+  <data name="スタッシュかコミットをしてからプルします" xml:space="preserve">
+    <value>Stash or commit first, then pull</value>
+  </data>
+  <data name="コミットしていない変更 ({0} ファイル) は git が自動でスタッシュして戻す" xml:space="preserve">
+    <value>Git automatically stashes and restores your uncommitted changes ({0} files)</value>
+  </data>
+  <data name="コミットしていない変更 ({0} ファイル) はそのまま残る" xml:space="preserve">
+    <value>Uncommitted changes ({0} files) stay as they are</value>
+  </data>
+  <data name="コミットしていない変更があるため、リベースを始められませんでした。スタッシュかコミットしてください" xml:space="preserve">
+    <value>Could not start the rebase because you have uncommitted changes. Stash or commit them</value>
+  </data>
 </root>
