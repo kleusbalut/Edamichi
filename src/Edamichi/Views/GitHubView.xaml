@@ -292,18 +292,19 @@
                                         <TextBlock x:Name="DetailState" Foreground="White" FontSize="12.5" FontWeight="SemiBold"/>
                                     </StackPanel>
                                 </Border>
+                                <!-- CI の要約 (G3)。クリックでチェックのタブ -->
+                                <Border x:Name="ChecksChip" CornerRadius="10" Padding="9,2,9,3" Margin="0,0,10,0" Visibility="Collapsed"
+                                        Cursor="Hand" VerticalAlignment="Center" MouseLeftButtonUp="OnChecksChipClick" ToolTip="{l:T 'クリックでチェックの一覧を表示'}">
+                                    <TextBlock x:Name="ChecksChipText" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
+                                </Border>
                                 <TextBlock x:Name="DetailMeta" Foreground="{StaticResource TextDim}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                             </WrapPanel>
                             <TextBlock x:Name="DetailBranch" FontFamily="{StaticResource MonoFont}" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
                             <!-- ラベル (GitHub と同じ色。クリックでそのラベルの一覧に絞り込む) -->
                             <WrapPanel x:Name="DetailLabels" Margin="0,6,0,0" Visibility="Collapsed"/>
-                            <!-- タブ (GitHub と同じ下線のタブ)。CI の要約はチェックのタブの横 -->
+                            <!-- タブ (GitHub と同じ下線のタブ) -->
                             <DockPanel x:Name="TabsBox" Margin="0,10,0,0">
-                                <Border x:Name="ChecksChip" DockPanel.Dock="Right" CornerRadius="10" Padding="9,2,9,3" Margin="10,0,0,6" Visibility="Collapsed"
-                                        Cursor="Hand" VerticalAlignment="Center" MouseLeftButtonUp="OnChecksChipClick" ToolTip="{l:T 'クリックでチェックの一覧を表示'}">
-                                    <TextBlock x:Name="ChecksChipText" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
-                                </Border>
-                                <StackPanel Orientation="Horizontal">
+                                <WrapPanel>
                                     <RadioButton x:Name="TabConversation" Style="{StaticResource GhTab}" IsChecked="True" Checked="OnTabChanged">
                                         <TextBlock Text="{l:T '会話'}"/>
                                     </RadioButton>
@@ -313,7 +314,7 @@
                                     <RadioButton x:Name="TabFiles" Style="{StaticResource GhTab}" Checked="OnTabChanged">
                                         <TextBlock x:Name="TabFilesText" Text="{l:T '変更ファイル'}"/>
                                     </RadioButton>
-                                </StackPanel>
+                                </WrapPanel>
                             </DockPanel>
                             <Border x:Name="NoTabsSpacer" Height="12" Visibility="Collapsed"/>
                         </StackPanel>
@@ -323,14 +324,15 @@
                     <Grid>
                         <Grid x:Name="ConversationPanel">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
+                                <!-- 本文・コメントの欄は潰さない (狭い・低いウィンドウでも読めるように) -->
+                                <RowDefinition Height="*" MinHeight="160"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <!-- 本文・コメント・関連する出来事: GitHub と同じ見た目 -->
                             <v:MarkdownView x:Name="Timeline"/>
                             <!-- マージの欄 (GitHub の会話の最後にあるもの): マージできるか・チェック・レビュー と「プルリクエストをマージ」 -->
-                            <Border Grid.Row="1" x:Name="MergeBox" Visibility="Collapsed" Background="{StaticResource Bg1}"
+                            <Border Grid.Row="1" x:Name="MergeBox" Visibility="Collapsed" Background="{StaticResource Bg1}" SizeChanged="OnMergeBoxSizeChanged"
                                     BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
                                 <DockPanel>
                                     <Border x:Name="MergeBoxIcon" DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Margin="0,0,12,0"
@@ -338,7 +340,7 @@
                                         <Path x:Name="MergeBoxGlyph" Data="{StaticResource Icon.Merge}" Stroke="White" StrokeThickness="1.5" Width="15" Height="15"
                                               Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <StackPanel x:Name="MergeBoxButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                                         <Button x:Name="ReviewButton" Style="{StaticResource GhButton}" Margin="0,0,6,0" Content="{l:T 'レビュー…'}"
                                                 Click="OnReview" Visibility="Collapsed"
                                                 ToolTip="{l:T '承認 / 変更を要求 / コメント を選んでレビューを送信します。&#10;行へのコメントは「変更ファイル」で行を右クリック →「この行にコメント」'}"/>

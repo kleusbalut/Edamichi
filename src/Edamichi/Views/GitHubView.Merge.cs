@@ -73,6 +73,17 @@ public partial class GitHubView
         MergeButton.Opacity = st.Block ? 0.6 : 1;
     }
 
+    /// <summary>マージの欄が狭いとき (狭いウィンドウ) は、ボタンを文の下に回して、文が 1 語ずつ折り返さないようにする。</summary>
+    private void OnMergeBoxSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < 560;
+        var dock = narrow ? Dock.Bottom : Dock.Right;
+        if (DockPanel.GetDock(MergeBoxButtons) == dock) return;
+        DockPanel.SetDock(MergeBoxButtons, dock);
+        MergeBoxButtons.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(12, 0, 0, 0);
+        MergeBoxButtons.HorizontalAlignment = narrow ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+    }
+
     private async void OnMerge(object sender, RoutedEventArgs e) => await MergeAsync();
 
     private async Task MergeAsync()
