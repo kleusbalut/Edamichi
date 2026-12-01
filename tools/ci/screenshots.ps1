@@ -64,6 +64,8 @@ $scenes = @(
     @{ Name = 'dlg-review';              Repo = 'repo'; Args = @('--dialog', 'review:12') }
     @{ Name = 'dlg-accounts';            Repo = 'repo'; Args = @('--dialog', 'accounts') }
     @{ Name = 'dlg-notifications';       Repo = 'repo'; Args = @('--dialog', 'notifications') }
+    @{ Name = 'dlg-tabgroup';            Repo = 'repo'; Args = @('--new-tab', '--tab-group', 'VRC:blue:0', '--dialog', 'tabgroup') }
+    @{ Name = 'tabgroups';               Repo = 'repo'; Args = @('--new-tab', '--tab-group', 'VRC:blue:0', '--tab-group', 'NP1:cyan:1') }
     # フェッチでタグが拒否されたとき (手元の v1.1.0 と GitHub 側のタグが別のコミット)
     @{ Name = 'dlg-tagclobber';          Repo = 'repo'; Args = @('--dialog', 'tagclobber') }
     @{ Name = 'dlg-prmerge';             Repo = 'repo'; Args = @('--dialog', 'prmerge:12') }

@@ -338,6 +338,17 @@ try
             try { Directory.Delete(fresh, true); } catch { }
         }
 
+        // タブのグループの色: ラベルは白い文字なので、どの色も白とのコントラスト比 4.5 以上 (WCAG AA)
+        {
+            static double Lum(string hex)
+            {
+                double Ch(int i) { var c = Convert.ToInt32(hex.Substring(1 + i * 2, 2), 16) / 255.0; return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
+                return 0.2126 * Ch(0) + 0.7152 * Ch(1) + 0.0722 * Ch(2);
+            }
+            var low = Edamichi.TabGroup.Palette.Where(p => 1.05 / (Lum(p.Hex) + 0.05) < 4.5).Select(p => p.Key).ToList();
+            Check(low.Count == 0, "タブのグループ: すべての色で白い文字が読める (コントラスト比 4.5 以上)" + (low.Count > 0 ? " (" + string.Join(", ", low) + ")" : ""));
+        }
+
         // コンフリクトの判定 (「コンフリクトを解決」のボタンを出すか)
         Check(Edamichi.Views.GitHubView.HasConflict(new GhItem { Mergeable = false })
               && Edamichi.Views.GitHubView.HasConflict(new GhItem { MergeableState = "dirty" })

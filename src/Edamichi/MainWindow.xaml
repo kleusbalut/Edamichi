@@ -64,7 +64,7 @@
             <Border x:Name="chip" Tag="chip" Visibility="{Binding ChipVisibility}" Background="{Binding GroupBrush}" CornerRadius="9" Height="18"
                     MinWidth="{Binding ChipMinWidth}" Padding="{Binding ChipPadding}" Margin="6,0,4,7" VerticalAlignment="Bottom" Cursor="Hand"
                     MouseLeftButtonUp="OnGroupChipClick" MouseRightButtonUp="OnGroupChipRightClick" ToolTip="{Binding ChipToolTip}">
-                <TextBlock Text="{Binding ChipText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#1E1F22"
+                <TextBlock Text="{Binding ChipText}" FontSize="11.5" FontWeight="SemiBold" Foreground="White"
                            MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             </Border>
             <Grid Visibility="{Binding TabVisibility}">
