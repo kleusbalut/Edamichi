@@ -5671,4 +5671,16 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="リモートのブランチ {0} は自動で削除されます (リポジトリの設定)" xml:space="preserve">
     <value>The remote branch {0} is deleted automatically (repository setting)</value>
   </data>
+  <data name="書きかけのコメント: " xml:space="preserve">
+    <value>Draft comment: </value>
+  </data>
+  <data name="コメントを書く…" xml:space="preserve">
+    <value>Write a comment…</value>
+  </data>
+  <data name="C キーでも開けます" xml:space="preserve">
+    <value>You can also press C to open it</value>
+  </data>
+  <data name="書きかけの内容は残ります" xml:space="preserve">
+    <value>Your draft is kept</value>
+  </data>
 </root>

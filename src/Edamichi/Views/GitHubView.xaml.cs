@@ -744,6 +744,14 @@ public partial class GitHubView : UserControl
     private void OnHistoryKeyDown(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        // C キー: コメント欄を開く (入力欄にいないとき)
+        if (key == Key.C && Keyboard.Modifiers == ModifierKeys.None && Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase
+            && CommentCollapsed.IsVisible)
+        {
+            e.Handled = true;
+            SetCommentExpanded(true, focus: true);
+            return;
+        }
         int delta = key switch
         {
             Key.BrowserBack => -1,
@@ -800,6 +808,11 @@ public partial class GitHubView : UserControl
         CloseButtonIcon.Stroke = (Brush)FindResource(open ? (item.IsPull ? "Gh.ClosedFg" : "Gh.DoneFg") : "Gh.OpenFg");
         CloseButton.ToolTip = open && item.IsPull ? L("マージせずにプルリクエストを閉じます") : null;
         CloseButton.Visibility = item.IsMerged ? Visibility.Collapsed : Visibility.Visible;
+        // 閉じた状態のコメント欄の横の、控えめなクローズ / 再オープンのリンク
+        CloseLinkText.Text = CloseButtonText.Text;
+        CloseLink.ToolTip = CloseButton.ToolTip;
+        CloseLink.Visibility = CloseButton.Visibility;
+        SetCommentExpanded(_commentBox is { Text.Length: > 0 });   // 書きかけがあれば開いたまま
         CheckoutButton.Visibility = item.IsPull ? Visibility.Visible : Visibility.Collapsed;
         ReviewButton.Visibility = item.IsPull && open ? Visibility.Visible : Visibility.Collapsed;
         _checkSummary = null;
@@ -1314,6 +1327,30 @@ public partial class GitHubView : UserControl
 
     private async void OnComment(object sender, RoutedEventArgs e) => await PostCommentAsync();
 
+    // ---- コメント欄: ふだんは 1 行のバー。クリック (または C キー) で開く
+
+    private void SetCommentExpanded(bool expanded, bool focus = false)
+    {
+        CommentCollapsed.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+        CommentExpanded.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        var draft = _commentBox?.Text.Trim() ?? "";
+        CommentBarText.Text = draft.Length > 0 ? L("書きかけのコメント: ") + draft.ReplaceLineEndings(" ") : L("コメントを書く…");
+        if (expanded && focus && _commentBox != null)
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => _commentBox.Editor.Focus());
+    }
+
+    private void OnCommentBarClick(object sender, MouseButtonEventArgs e) => SetCommentExpanded(true, focus: true);
+
+    private void OnCommentBarHover(object sender, MouseEventArgs e) =>
+        CommentBar.BorderBrush = (Brush)FindResource(CommentBar.IsMouseOver ? "Accent" : "BorderBrush");
+
+    private void OnCommentCollapse(object sender, RoutedEventArgs e) => SetCommentExpanded(false);
+
+    private void OnCloseLinkClick(object sender, MouseButtonEventArgs e) => OnCloseReopen(sender, e);
+
+    /// <summary>テスト用: コメント欄を開いた状態にする (スクリーンショット)。</summary>
+    public void ExpandCommentForTest() => SetCommentExpanded(true);
+
     private async Task PostCommentAsync()
     {
         var body = _commentBox?.Text.Trim() ?? "";
@@ -1324,6 +1361,7 @@ public partial class GitHubView : UserControl
             await (await _svc.GetClientAsync()).AddCommentAsync(_current.Number, body);
             _commentBox!.Text = "";
             _commentBox.ShowWrite();
+            SetCommentExpanded(false);
             await LoadDetailAsync(_current.Number, _current.IsPull);
             _host?.Notify(L($"✓ {_current.NumberText} にコメントしました"));
         }

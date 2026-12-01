@@ -1368,7 +1368,7 @@ public partial class MainWindow : Window
             if (App.ScreenshotView == "files" && v != null) { await v.ShowFilesForTestAsync(App.TestBrowseFile); await Task.Delay(600); }
             if (App.ScreenshotGitHubView is { } ghv && v != null)
             {
-                // pulls / pulls:12 / pulls:12:files / pulls:12:checks / issues:7 / history  (+ --github-mine review|author|assignee)
+                // pulls / pulls:12 / pulls:12:files / pulls:12:checks / pulls:12:comment / issues:7 / history  (+ --github-mine review|author|assignee)
                 var parts = ghv.Split(':');
                 await v.OpenGitHubForTestAsync(parts[0], parts.Length > 1 && parts[1].Length > 0 ? int.Parse(parts[1]) : null,
                     parts.Length > 2 ? parts[2] : null, App.ScreenshotGitHubMine);
