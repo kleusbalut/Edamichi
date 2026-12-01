@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/kleusbalut/Edamichi/compare/v0.7.0...v0.8.0) (2026-12-01)
+
+
+### 新機能
+
+* Issue / プルリクエストの画面を整理し、コンフリクトの導線を追加 ([#44](https://github.com/kleusbalut/Edamichi/issues/44)) ([fc3c7cc](https://github.com/kleusbalut/Edamichi/commit/fc3c7ccc714f12f76285d3a5b212f8e80e693a69))
+* プルリクエストのマージ時に、手元のブランチも一緒に削除できるように ([#43](https://github.com/kleusbalut/Edamichi/issues/43)) ([4aabad6](https://github.com/kleusbalut/Edamichi/commit/4aabad6992b27070c174d288dee99d11260c3a1f))
+
+
+### 不具合修正
+
+* タブのグループの編集ポップアップと、グループのラベルの見やすさを改善 ([#46](https://github.com/kleusbalut/Edamichi/issues/46)) ([7657326](https://github.com/kleusbalut/Edamichi/commit/7657326e6f5eb3c3e1130045365b55c1287a85a7))
+
 ## [0.7.0](https://github.com/kleusbalut/Edamichi/compare/v0.6.0...v0.7.0) (2026-12-01)
 
 
