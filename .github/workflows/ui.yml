@@ -3,6 +3,7 @@
 #     4 つのジョブ (日本語 2・英語 2) に分け、それぞれ 4 つ同時に撮る (tools/ci/screenshots.ps1 の -Shard / -Lanes)
 #   - release-notes-preview: まだリリースしていない紹介文 (docs/release-notes) を撮った画像で組み立てて確認 (成果物 release-notes-preview)
 #   - ui-tests: 実際に起動してマウス・キーボードで操作する UI テスト (FlaUI)。失敗したときの画面は成果物に
+#   - publish-screenshots: 日本語・ダークの画像を専用ブランチ screenshots の pr-<PR 番号>/ に発行し、PR にコメントで案内 (docs/RELEASING.md)
 # main へのマージでは実行しない (PR で確認済みのため)。マージに必須のチェック (CI の build) はここには含めない
 name: UI checks
 
@@ -131,3 +132,120 @@ jobs:
           name: ui-test-failures
           path: artifacts/ui-tests/failures
           retention-days: 14
+
+  # 撮った画像のうち日本語・ダークの組 (ja-*.png で -light でないもの) を、専用ブランチ screenshots の pr-<PR 番号>/ に発行し、
+  # PR にコメントで案内する (コメントは 1 つを更新し続ける)。PR 本文にはこのブランチの画像を載せ、リリースでも使う (docs/RELEASING.md)。
+  # 同じリポジトリからの PR だけ (fork の PR のトークンではブランチに書き込めない)。撮影がすべて成功したときだけ (欠けた組で置き換えない)。
+  # 発行は確認のための補助なので、失敗しても PR のチェックは落とさない (continue-on-error)
+  publish-screenshots:
+    needs: screenshots
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write        # screenshots ブランチへの push
+      pull-requests: write   # PR へのコメント
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: screenshots-*
+          path: artifacts/screenshots
+          merge-multiple: true
+
+      # screenshots ブランチを取ってくる (なければ orphan で作り、README.md を置く)
+      - uses: actions/checkout@v7
+        with:
+          path: branch
+          fetch-depth: 1
+
+      - name: Publish to screenshots branch
+        id: publish
+        shell: pwsh
+        run: |
+          $shots = @(Get-ChildItem artifacts/screenshots -Filter 'ja-*.png' -File | Where-Object { $_.BaseName -notmatch '-light' } | Sort-Object Name)
+          if (-not $shots) { Write-Warning '日本語・ダークのスクリーンショットがありません'; exit 0 }
+          Set-Location branch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          $dir = "pr-$env:PR"
+          # ブランチに履歴は残さない: 発行のたびに、いまの中身 (ほかの PR のフォルダ + この PR の新しい画像) を親のない 1 つのコミットにして上書きする。
+          # 積み増すと、git clone (既定ですべてのブランチを取る) のたびに、過去のすべての版の画像までダウンロードされるため。
+          # 同時に別の PR が上書きしたときは --force-with-lease で失敗するので、最新のブランチに置き直してやり直す (PR ごとにフォルダが別なので、置き直せば足りる)
+          for ($try = 1; $try -le 3; $try++) {
+            $base = ''   # 取ってきたときのブランチのコミット (上書きしてよいのは、まだこれのときだけ。空ならブランチがまだないこと)
+            git fetch --depth 1 origin screenshots 2>$null
+            if ($LASTEXITCODE -eq 0) {
+              $base = (git rev-parse FETCH_HEAD).Trim()
+              git checkout -q -f --detach FETCH_HEAD
+              git clean -fdxq
+            } else {
+              $global:LASTEXITCODE = 0
+              # ブランチがまだない: 履歴を持たないブランチを作り、用途を書いた README.md だけを置く
+              # (ローカルのブランチ名は何でもよい。push 先で screenshots にする)
+              git switch -q --orphan "screenshots-init-$try"
+              git clean -fdxq
+              @(
+                '# screenshots ブランチ (生成物置き場)'
+                ''
+                'PR の CI (`.github/workflows/ui.yml` の publish-screenshots) が撮ったスクリーンショットのうち、日本語・ダークの組を `pr-<PR 番号>/` に置くブランチです。'
+                ''
+                '- PR の本文には、変更した画面の画像をこのブランチのアドレス (`https://github.com/<owner>/<repo>/blob/screenshots/pr-<番号>/<名前>.png?raw=true`) で載せます。'
+                '- リリースでは、対象の PR の本文で使っている画像を Release に添付し、本文の「画面の変更」に載せます (`.github/workflows/release.yml`)。'
+                '- CI が書き込むので、手で編集しないでください。古い PR のフォルダは残してかまいません (消すときはリリース済みのものから)。'
+                '- 履歴は残しません。発行のたびに、いまの中身を 1 つのコミットにして上書きします (クローンを重くしないため)。'
+                ''
+                '規約は main の `docs/RELEASING.md` にあります。'
+              ) -join "`n" | Set-Content README.md -Encoding utf8NoBOM
+            }
+            if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }   # 前回の分は置き換える
+            New-Item -ItemType Directory $dir | Out-Null
+            $shots | Copy-Item -Destination $dir
+            git add -A .
+            $tree = (git write-tree).Trim()
+            if ($base -and $tree -eq (git rev-parse "$base^{tree}").Trim()) { Write-Host '画像に変更はありません'; "changed=false" >> $env:GITHUB_OUTPUT; exit 0 }
+            $commit = (git commit-tree $tree -m "PR #$env:PR のスクリーンショット ($env:GITHUB_SHA)").Trim()
+            # 取ってきたときから変わっていなければ上書きする (ブランチがまだなければ、ないときだけ作る)
+            git push -q "--force-with-lease=refs/heads/screenshots:$base" origin "${commit}:refs/heads/screenshots"
+            if ($LASTEXITCODE -eq 0) { "changed=true" >> $env:GITHUB_OUTPUT; "- screenshots ブランチの $dir/ に $($shots.Count) 枚を発行" >> $env:GITHUB_STEP_SUMMARY; exit 0 }
+            Write-Warning "push できませんでした (${try} 回目)。最新のブランチで置き直します"
+          }
+          throw 'screenshots ブランチに push できませんでした'
+
+      # PR に案内のコメントを付ける。目印 (<!-- edamichi-screenshots -->) の付いたコメントがあれば、それを書き換える
+      - name: Comment on pull request
+        shell: pwsh
+        run: |
+          $marker = '<!-- edamichi-screenshots -->'
+          $names = @(Get-ChildItem "branch/pr-$env:PR" -Filter '*.png' -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object Name)
+          if (-not $names) { Write-Host '発行した画像がありません'; exit 0 }
+          $jq = '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- edamichi-screenshots -->"))) | .id'
+          $comments = @(gh api "repos/$env:REPO/issues/$env:PR/comments" --paginate --jq $jq)
+          if ($comments -and '${{ steps.publish.outputs.changed }}' -ne 'true') { Write-Host '画像に変更がないので、コメントはそのまま'; exit 0 }
+          $base = "https://github.com/$env:REPO/blob/screenshots/pr-$env:PR"
+          $lines = @(
+            $marker
+            "### スクリーンショット (日本語・ダーク)"
+            ""
+            "この PR のビルドで撮った画像を [``screenshots`` ブランチの ``pr-$env:PR/``](https://github.com/$env:REPO/tree/screenshots/pr-$env:PR) に発行しました ($($names.Count) 枚、$("${{ github.event.pull_request.head.sha }}".Substring(0, 7)) で撮影)。"
+            "画面を変えた PR では、変えた画面の画像を下の書き方で PR の本文に載せてください。本文に載せた画像は、リリースのときに Release の「画面の変更」にも使われます ([docs/RELEASING.md](https://github.com/$env:REPO/blob/main/docs/RELEASING.md))。"
+            ""
+            "<details><summary>画像の一覧</summary>"
+            ""
+          )
+          $lines += $names | ForEach-Object { "- [$_]($base/$($_)?raw=true)" }
+          $lines += @("", "</details>", "", "<details><summary>本文に載せる書き方 (コピー用)</summary>", "", '```markdown')
+          $lines += $names | ForEach-Object { "![$([IO.Path]::GetFileNameWithoutExtension($_))]($base/$($_)?raw=true)" }
+          $lines += @('```', "", "</details>")
+          $file = Join-Path $env:RUNNER_TEMP 'screenshots-comment.md'
+          $lines -join "`n" | Set-Content $file -Encoding utf8NoBOM
+          if ($comments) {
+            gh api -X PATCH "repos/$env:REPO/issues/comments/$($comments[0])" -F "body=@$file" --silent
+          } else {
+            gh api -X POST "repos/$env:REPO/issues/$env:PR/comments" -F "body=@$file" --silent
+          }
+          if ($LASTEXITCODE) { throw 'PR にコメントできませんでした' }
