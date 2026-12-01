@@ -168,14 +168,15 @@ public partial class GitHubView
         TextBox? title = null, message = null;
         UIElement[] messageGroup = Array.Empty<UIElement>();
         TextBlock? addMessage = null;
-        CheckBox? delete = null;
+        CheckBox? delete = null, deleteLocal = null;
         CheckBox? checkoutBase = null;
+        var local = sameRepo && head.Length > 0 ? _host.LocalBranchState(head) : (Exists: false, IsCurrent: false);
         bool autoDelete = sameRepo && head.Length > 0 && repo.DeleteBranchOnMerge == true;
         int selected = initial;
         var hint = new TextBlock { FontSize = 11.5, Foreground = (Brush)FindResource("TextDim"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 14) };
         var cardGrid = new UniformGrid { Rows = 1, Columns = MergeMethods.Length };
         var frames = new List<Border>();
-        string GhCommand() => $"gh pr merge {pr.Number} {MergeMethods[selected].Gh}" + (delete is { IsEnabled: true, IsChecked: true } ? " --delete-branch" : "");
+        string GhCommand() => $"gh pr merge {pr.Number} {MergeMethods[selected].Gh}" + (delete is { IsChecked: true } || deleteLocal is { IsChecked: true } ? " --delete-branch" : "");
         bool titleEdited = false, settingTitle = false, messageOpen = false;
         void Update()
         {
@@ -253,12 +254,36 @@ public partial class GitHubView
         if (sameRepo && head.Length > 0 && !autoDelete)
         {
             delete = d.AddCheckBox(L($"マージ後にリモートのブランチ {head} を削除する (GitHub のページからあとで復元できます)"), settings.GitHubDeleteBranchAfterMerge);
+            delete.Margin = new Thickness(0, 2, 0, 4);   // マージのあとの 3 つのチェックは同じ間隔で
+        }
+        if (local.Exists)
+        {
+            // スカッシュ / リベースでは手元のブランチが「マージ済み」と見なされず残り続けるので、ここで一緒に片付ける
+            deleteLocal = d.AddCheckBox(L($"マージ後に手元のブランチ {head} も削除する"), settings.GitHubDeleteLocalBranchAfterMerge,
+                L("手元にだけあるコミット (プルリクエストに含まれていないもの) があるときは、失わないように削除せずに残します。") +
+                (local.IsCurrent ? L($"今いるブランチなので、{@base} に切り替えてから削除します。") : ""));
+            deleteLocal.Margin = new Thickness(0, 2, 0, 4);
         }
         if (@base.Length > 0)
         {
             checkoutBase = d.AddCheckBox(L($"マージ後に手元を {@base} に切り替えて最新にする"), settings.GitHubCheckoutBaseAfterMerge,
                 L("マージしたあと、手元を取り込み先のブランチに切り替えてプル (fast-forward) します。コミットしていない変更があるときは、切り替える前に確認します。"));
             checkoutBase.Margin = new Thickness(0, 2, 0, 4);
+            if (deleteLocal != null && local.IsCurrent)
+            {
+                // 今いるブランチは消せないので、手元を削除するなら取り込み先への切り替えは必須
+                bool before = checkoutBase.IsChecked == true;
+                void Sync()
+                {
+                    bool forced = deleteLocal.IsChecked == true;
+                    if (forced && checkoutBase.IsEnabled) before = checkoutBase.IsChecked == true;
+                    checkoutBase.IsChecked = forced || before;
+                    checkoutBase.IsEnabled = !forced;
+                }
+                deleteLocal.Checked += (_, _) => Sync();
+                deleteLocal.Unchecked += (_, _) => Sync();
+                Sync();
+            }
         }
         if (autoDelete) d.AddText(L($"リモートのブランチ {head} は自動で削除されます (リポジトリの設定)"), dim: true).FontSize = 11.5;
         else if (!sameRepo && head.Length > 0) d.AddText(L($"フォークからのプルリクエストのため、ブランチ {head} は削除しません。"), dim: true).FontSize = 11.5;
@@ -286,8 +311,10 @@ public partial class GitHubView
         bool deleteBranch = delete is { IsChecked: true };
         settings.GitHubMergeMethod = m.Key;
         if (delete != null) settings.GitHubDeleteBranchAfterMerge = delete.IsChecked == true;
+        bool removeLocal = deleteLocal?.IsChecked == true;
+        if (deleteLocal != null) settings.GitHubDeleteLocalBranchAfterMerge = removeLocal;
         bool checkout = checkoutBase?.IsChecked == true;
-        if (checkoutBase != null) settings.GitHubCheckoutBaseAfterMerge = checkout;
+        if (checkoutBase is { IsEnabled: true }) settings.GitHubCheckoutBaseAfterMerge = checkout;
         settings.Save();
         try
         {
@@ -309,7 +336,7 @@ public partial class GitHubView
         else if (autoDelete) deleteNote = L($"リモートの {head} は GitHub が自動で削除します");
         await LoadListAsync(pr.Number);
         await LoadDetailAsync(pr.Number, true);
-        await _host.AfterPullRequestMergedAsync(pr, m.Label, deleteNote, checkout);
+        await _host.AfterPullRequestMergedAsync(pr, m.Label, deleteNote, checkout, removeLocal);
     }
 
     /// <summary>状態のチップ (ok = 緑・warn = 黄・fail = 赤・plain = 灰)。tip はマウスを合わせたときの説明。</summary>

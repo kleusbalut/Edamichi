@@ -5683,4 +5683,22 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="書きかけの内容は残ります" xml:space="preserve">
     <value>Your draft is kept</value>
   </data>
+  <data name="手元にだけあるコミット (プルリクエストに含まれていないもの) があるときは、失わないように削除せずに残します。" xml:space="preserve">
+    <value>If the local branch has commits that are not in the pull request, it is kept so they are not lost.</value>
+  </data>
+  <data name="マージ後に手元のブランチ {0} も削除する" xml:space="preserve">
+    <value>Also delete the local branch {0} after merging</value>
+  </data>
+  <data name="今いるブランチなので、{0} に切り替えてから削除します。" xml:space="preserve">
+    <value> It is the current branch, so Edamichi switches to {0} first and then deletes it.</value>
+  </data>
+  <data name="手元の {0} は今いるブランチのため残しました" xml:space="preserve">
+    <value>Kept local {0} because it is the current branch</value>
+  </data>
+  <data name="手元の {0} にはプルリクエストにないコミットがあるため残しました" xml:space="preserve">
+    <value>Kept local {0} because it has commits that are not in the pull request</value>
+  </data>
+  <data name="手元の {0} を削除しました" xml:space="preserve">
+    <value>Deleted local {0}</value>
+  </data>
 </root>
