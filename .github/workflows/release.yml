@@ -192,8 +192,11 @@ jobs:
           [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)   # gh の出力 (Release の本文) を UTF-8 で読む
           $v = '${{ github.ref_name }}'.TrimStart('v')
           $assets = @("artifacts/installer/Edamichi-$v-Setup.exe", "artifacts/installer/Edamichi-$v-win-x64-portable.zip")
-          # アプリ内の更新が読むファイル (この版のパッケージと一覧)
-          $assets += Get-ChildItem artifacts/installer/feed -File | ForEach-Object { $_.FullName }
+          # アプリ内の更新が読むファイル: この版のパッケージ (.nupkg) と、一覧 (releases.win.json・RELEASES・assets.win.json)。
+          # 一覧は、公開済みの Release に添付するときはパッケージより後に送る (下)
+          $feed = @(Get-ChildItem artifacts/installer/feed -File)
+          $assets += $feed | Where-Object Extension -eq '.nupkg' | ForEach-Object { $_.FullName }
+          $index = @($feed | Where-Object Extension -ne '.nupkg' | ForEach-Object { $_.FullName })
           $notes = @()
           $body = ''   # Release の本文の先頭に入れるもの (紹介文・画面の変更)
           if (Test-Path artifacts/release/body.md) {
@@ -215,12 +218,18 @@ jobs:
           gh release view '${{ github.ref_name }}' --json tagName *> $null
           if ($LASTEXITCODE -ne 0) {
             $global:LASTEXITCODE = 0
-            gh release create '${{ github.ref_name }}' @assets --title "Edamichi $v" --generate-notes @notes
+            # gh release create は、すべて添付し終えてから公開するので、一覧も一緒に送ってよい
+            gh release create '${{ github.ref_name }}' @assets @index --title "Edamichi $v" --generate-notes @notes
           } else {
             # Release Please がタグと Release を作ってある: 配布物を添付し、本文の先頭に紹介文・画面の変更を足す
             # (Release Please の変更履歴はその下に残す。自動のリリースノートは変更履歴と重なるので付けない)
+            # Release はもう公開されているので、更新の一覧 (releases.win.json など) はパッケージを送り終えてから最後に送る。
+            # gh release upload は複数のファイルを並べて送るため、一緒に送ると一覧が先に届くことがあり、
+            # その間に更新を確かめたアプリが、まだ無いパッケージを取りに行って失敗する (一覧の無い Release は、アプリは読み飛ばす)
             gh release upload '${{ github.ref_name }}' @assets --clobber
             if ($LASTEXITCODE) { throw '配布物を Release に添付できませんでした' }
+            gh release upload '${{ github.ref_name }}' @index --clobber
+            if ($LASTEXITCODE) { throw '更新の一覧を Release に添付できませんでした' }
             $edit = @('--title', "Edamichi $v")
             if ($body) {
               $current = (gh release view '${{ github.ref_name }}' --json body --jq '.body') -join "`n"

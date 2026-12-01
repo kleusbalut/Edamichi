@@ -173,12 +173,18 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           $dir = "pr-$env:PR"
-          # 同時に別の PR が push したときは、最新のブランチに置き直してやり直す (PR ごとにフォルダが別なので、置き直せば足りる)
+          # ブランチに履歴は残さない: 発行のたびに、いまの中身 (ほかの PR のフォルダ + この PR の新しい画像) を親のない 1 つのコミットにして上書きする。
+          # 積み増すと、git clone (既定ですべてのブランチを取る) のたびに、過去のすべての版の画像までダウンロードされるため。
+          # 同時に別の PR が上書きしたときは --force-with-lease で失敗するので、最新のブランチに置き直してやり直す (PR ごとにフォルダが別なので、置き直せば足りる)
           for ($try = 1; $try -le 3; $try++) {
+            $base = ''   # 取ってきたときのブランチのコミット (上書きしてよいのは、まだこれのときだけ。空ならブランチがまだないこと)
             git fetch --depth 1 origin screenshots 2>$null
             if ($LASTEXITCODE -eq 0) {
-              git checkout -q -f -B screenshots FETCH_HEAD
+              $base = (git rev-parse FETCH_HEAD).Trim()
+              git checkout -q -f --detach FETCH_HEAD
+              git clean -fdxq
             } else {
+              $global:LASTEXITCODE = 0
               # ブランチがまだない: 履歴を持たないブランチを作り、用途を書いた README.md だけを置く
               # (ローカルのブランチ名は何でもよい。push 先で screenshots にする)
               git switch -q --orphan "screenshots-init-$try"
@@ -191,6 +197,7 @@ jobs:
                 '- PR の本文には、変更した画面の画像をこのブランチのアドレス (`https://github.com/<owner>/<repo>/blob/screenshots/pr-<番号>/<名前>.png?raw=true`) で載せます。'
                 '- リリースでは、対象の PR の本文で使っている画像を Release に添付し、本文の「画面の変更」に載せます (`.github/workflows/release.yml`)。'
                 '- CI が書き込むので、手で編集しないでください。古い PR のフォルダは残してかまいません (消すときはリリース済みのものから)。'
+                '- 履歴は残しません。発行のたびに、いまの中身を 1 つのコミットにして上書きします (クローンを重くしないため)。'
                 ''
                 '規約は main の `docs/RELEASING.md` にあります。'
               ) -join "`n" | Set-Content README.md -Encoding utf8NoBOM
@@ -199,10 +206,11 @@ jobs:
             New-Item -ItemType Directory $dir | Out-Null
             $shots | Copy-Item -Destination $dir
             git add -A .
-            git diff --cached --quiet
-            if ($LASTEXITCODE -eq 0) { Write-Host '画像に変更はありません'; "changed=false" >> $env:GITHUB_OUTPUT; exit 0 }
-            git commit -q -m "PR #$env:PR のスクリーンショット ($env:GITHUB_SHA)"
-            git push -q origin HEAD:refs/heads/screenshots
+            $tree = (git write-tree).Trim()
+            if ($base -and $tree -eq (git rev-parse "$base^{tree}").Trim()) { Write-Host '画像に変更はありません'; "changed=false" >> $env:GITHUB_OUTPUT; exit 0 }
+            $commit = (git commit-tree $tree -m "PR #$env:PR のスクリーンショット ($env:GITHUB_SHA)").Trim()
+            # 取ってきたときから変わっていなければ上書きする (ブランチがまだなければ、ないときだけ作る)
+            git push -q "--force-with-lease=refs/heads/screenshots:$base" origin "${commit}:refs/heads/screenshots"
             if ($LASTEXITCODE -eq 0) { "changed=true" >> $env:GITHUB_OUTPUT; "- screenshots ブランチの $dir/ に $($shots.Count) 枚を発行" >> $env:GITHUB_STEP_SUMMARY; exit 0 }
             Write-Warning "push できませんでした (${try} 回目)。最新のブランチで置き直します"
           }
