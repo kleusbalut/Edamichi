@@ -5572,4 +5572,28 @@ While checks are running, results are checked every 15 seconds</value>
     <value>Merge the pull request into its base branch (merge commit / squash / rebase). The dialog shows the result before you merge
 </value>
   </data>
+  <data name="しばらく待ってから" xml:space="preserve">
+    <value>later</value>
+  </data>
+  <data name="{0} 秒ほど待ってから" xml:space="preserve">
+    <value>in about {0} seconds</value>
+  </data>
+  <data name="{0} 分ほど待ってから" xml:space="preserve">
+    <value>in about {0} minutes</value>
+  </data>
+  <data name="GitHub でエラーが発生しました: {0}" xml:space="preserve">
+    <value>GitHub returned an error: {0}</value>
+  </data>
+  <data name="GitHub API を短い時間に多く使ったため、一時的に制限されています。{0}再度お試しください" xml:space="preserve">
+    <value>GitHub API is temporarily limited because too many requests were made in a short time. Please try again {0}.</value>
+  </data>
+  <data name="GitHub API の利用回数の上限 (1 時間あたり {0} 回) に達しました。{1}再度お試しください" xml:space="preserve">
+    <value>GitHub API rate limit reached ({0} requests per hour). Please try again {1}.</value>
+  </data>
+  <data name="GitHub API の利用回数の上限に達しました。{0}再度お試しください" xml:space="preserve">
+    <value>GitHub API rate limit reached. Please try again {0}.</value>
+  </data>
+  <data name="GitHub の検索の利用回数の上限 (1 分あたり {0} 回) に達しました。{1}再度お試しください" xml:space="preserve">
+    <value>GitHub search rate limit reached ({0} searches per minute). Please try again {1}.</value>
+  </data>
 </root>

@@ -130,6 +130,66 @@ public sealed class GitHubClient
         return r.TotalCount;
     }
 
+    /// <summary>
+    /// オープンなものの件数をまとめて数える (例: (true, "author:@me"))。
+    /// GraphQL の検索を 1 回だけ使う。REST の検索 (/search/issues) は 1 分に 30 回までと少なく、
+    /// 画面を切り替えるたびに件数のバッジで使うと、一覧の検索 (自分が作成など) が上限に当たってしまうため。
+    /// GraphQL が使えないとき (古い GitHub Enterprise など) は REST の検索で数える。
+    /// </summary>
+    public async Task<int[]> OpenCountsAsync(params (bool Pulls, string Qualifier)[] queries)
+    {
+        if (queries.Length == 0) return Array.Empty<int>();
+        var vars = new Dictionary<string, object>();
+        var fields = new StringBuilder();
+        for (int i = 0; i < queries.Length; i++)
+        {
+            vars[$"q{i}"] = SearchQuery(queries[i].Pulls, queries[i].Qualifier, "open");
+            fields.Append($" c{i}: search(query: $q{i}, type: ISSUE, first: 0) {{ issueCount }}");
+        }
+        var decl = string.Join(", ", Enumerable.Range(0, queries.Length).Select(i => $"$q{i}: String!"));
+        try
+        {
+            var doc = await GraphQlAsync($"query({decl}) {{{fields} }}", vars);
+            var data = doc.RootElement.GetProperty("data");
+            return Enumerable.Range(0, queries.Length).Select(i => data.GetProperty($"c{i}").GetProperty("issueCount").GetInt32()).ToArray();
+        }
+        catch (GitHubException ex) when (ex.Status is HttpStatusCode.NotFound or null)
+        {
+            var r = new int[queries.Length];
+            for (int i = 0; i < queries.Length; i++) r[i] = await SearchCountAsync(queries[i].Pulls, queries[i].Qualifier, "open");
+            return r;
+        }
+    }
+
+    /// <summary>GraphQL の URL (github.com は api.github.com/graphql、GitHub Enterprise は /api/v3 の代わりに /api/graphql)。</summary>
+    private string GraphQlUrl => _apiBase.EndsWith("/api/v3", StringComparison.OrdinalIgnoreCase)
+        ? _apiBase[..^"/v3".Length] + "/graphql"
+        : _apiBase + "/graphql";
+
+    private async Task<JsonDocument> GraphQlAsync(string query, Dictionary<string, object> variables)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, GraphQlUrl)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { query, variables }), Encoding.UTF8, "application/json"),
+        };
+        HttpResponseMessage res;
+        try { res = await _http.SendAsync(req); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new GitHubException(L($"{Repo.Host} に接続できません。ネットワークやプロキシの設定を確認してください"), null, ex.Message);
+        }
+        var text = await res.Content.ReadAsStringAsync();
+        if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, text, res.Headers), res.StatusCode, text);
+        var doc = JsonDocument.Parse(text);
+        if (doc.RootElement.TryGetProperty("errors", out var errs) && errs.ValueKind == JsonValueKind.Array && errs.GetArrayLength() > 0)
+        {
+            var msg = errs[0].TryGetProperty("message", out var m) ? m.GetString() ?? "" : "";
+            doc.Dispose();
+            throw new GitHubException(L($"GitHub でエラーが発生しました: {msg}"), null, text);
+        }
+        return doc;
+    }
+
     private string SearchQuery(bool pulls, string qualifier, string state) =>
         $"repo:{Repo.Owner}/{Repo.Name} {(pulls ? "is:pr" : "is:issue")} {qualifier.Trim()}".TrimEnd() + (state == "all" ? "" : $" state:{state}");
 
@@ -214,7 +274,7 @@ public sealed class GitHubClient
             throw new GitHubException(L("Markdown を表示用に変換できませんでした (接続エラー)"), null, ex.Message);
         }
         var html = await res.Content.ReadAsStringAsync();
-        if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, html), res.StatusCode, html);
+        if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, html, res.Headers), res.StatusCode, html);
         if (_markdownCache.Count > 200) _markdownCache.Clear();
         return _markdownCache[text] = html;
     }
@@ -395,13 +455,44 @@ public sealed class GitHubClient
             throw new GitHubException(L($"{Repo.Host} からの応答がありません (タイムアウト)"));
         }
         var text = await res.Content.ReadAsStringAsync();
-        if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, text), res.StatusCode, text);
+        if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, text, res.Headers), res.StatusCode, text);
         if (string.IsNullOrWhiteSpace(text) && typeof(T) == typeof(object)) return default!;   // 204 No Content (削除など)
         return JsonSerializer.Deserialize<T>(text, Json) ?? throw new GitHubException(L("GitHub の応答を読み取れませんでした"), res.StatusCode, text);
     }
 
+    /// <summary>上限に当たったか (本文の文言、または残り回数のヘッダーが 0)。</summary>
+    private static bool IsRateLimited(HttpStatusCode status, string apiMessage, HttpResponseHeaders? headers) =>
+        (int)status == 429 ||
+        apiMessage.Contains("rate limit", StringComparison.OrdinalIgnoreCase) ||
+        Header(headers, "x-ratelimit-remaining") == "0";
+
+    private static string? Header(HttpResponseHeaders? headers, string name) =>
+        headers != null && headers.TryGetValues(name, out var v) ? v.FirstOrDefault() : null;
+
+    /// <summary>
+    /// 上限に当たったときの説明。どの上限か (検索は 1 分に 30 回・API 全体は 1 時間に 5000 回・短時間の使いすぎ) と、
+    /// あとどのくらいで使えるようになるか (retry-after または x-ratelimit-reset) を出す。
+    /// </summary>
+    public static string RateLimitMessage(string apiMessage, HttpResponseHeaders? headers, DateTimeOffset now)
+    {
+        TimeSpan? wait = null;
+        if (int.TryParse(Header(headers, "retry-after"), out var sec)) wait = TimeSpan.FromSeconds(sec);
+        else if (long.TryParse(Header(headers, "x-ratelimit-reset"), out var reset))
+            wait = DateTimeOffset.FromUnixTimeSeconds(reset) - now;
+        string when = wait is not { } w ? L("しばらく待ってから")
+            : w.TotalSeconds < 60 ? L($"{Math.Max(1, (int)Math.Ceiling(w.TotalSeconds))} 秒ほど待ってから")
+            : L($"{(int)Math.Ceiling(w.TotalMinutes)} 分ほど待ってから");
+        if (apiMessage.Contains("secondary rate limit", StringComparison.OrdinalIgnoreCase))
+            return L($"GitHub API を短い時間に多く使ったため、一時的に制限されています。{when}再度お試しください");
+        if (Header(headers, "x-ratelimit-resource") == "search")
+            return L($"GitHub の検索の利用回数の上限 (1 分あたり {Header(headers, "x-ratelimit-limit") ?? "30"} 回) に達しました。{when}再度お試しください");
+        if (Header(headers, "x-ratelimit-limit") is { } limit)
+            return L($"GitHub API の利用回数の上限 (1 時間あたり {limit} 回) に達しました。{when}再度お試しください");
+        return L($"GitHub API の利用回数の上限に達しました。{when}再度お試しください");
+    }
+
     /// <summary>API のエラーを日本語で説明する。</summary>
-    private static string Explain(HttpStatusCode status, string body)
+    private static string Explain(HttpStatusCode status, string body, HttpResponseHeaders? headers = null)
     {
         string apiMessage = "";
         try
@@ -420,7 +511,7 @@ public sealed class GitHubClient
         return (int)status switch
         {
             401 => L("GitHub の認証に失敗しました。ターミナルで gh auth login を実行してログインし直してください"),
-            403 when apiMessage.Contains("rate limit", StringComparison.OrdinalIgnoreCase) => L("GitHub API の利用回数の上限に達しました。しばらく待ってから再度お試しください"),
+            403 or 429 when IsRateLimited(status, apiMessage, headers) => RateLimitMessage(apiMessage, headers, DateTimeOffset.UtcNow),
             403 => L("この操作をする権限がありません (リポジトリへの書き込み権限、または組織の SSO の承認が必要な可能性があります)"),
             404 => L("リポジトリまたは項目が見つかりません (非公開リポジトリの場合は、権限のあるアカウントでログインしているか確認してください)"),
             422 when apiMessage.Contains("A pull request already exists", StringComparison.OrdinalIgnoreCase) => L("このブランチのプルリクエストはすでにあります"),
