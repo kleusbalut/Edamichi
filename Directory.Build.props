@@ -2,10 +2,11 @@
 
   <!--
     すべてのプロジェクト (Windows 版・Edamichi.Core・Linux 版・テスト) に共通の設定。
-    版はここだけに書く (リリースのときはここを上げてから v0.x.y のタグをプッシュする。タグの版がビルドに渡されるので、ずれたらタグが優先)
+    版はここだけに書く (タグの版がビルドに渡されるので、ずれたらタグが優先)。
+    リリースでは Release Please がリリース PR でここを上げる (下の注釈の行の版を書き換える。手で上げなくてよい。docs/RELEASING.md)
   -->
   <PropertyGroup>
-    <Version>0.5.0</Version>
+    <Version>0.5.0</Version> <!-- x-release-please-version -->
   </PropertyGroup>
 
 </Project>

@@ -60,6 +60,8 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 
 ## リリース
 
+版の付け方・リリースの流れ (Release Please)・PR のタイトルとスクリーンショットの決まりは [RELEASING.md](RELEASING.md) にあります。
+
 `v0.2.0` のようなタグをプッシュすると、GitHub Actions (`.github/workflows/release.yml`) が `tools\pack.ps1` で配布物を作って Release に添付します。
 
 - `Edamichi-<版>-Setup.exe` — インストーラー (Inno Setup のウィザードでインストール先を選び、中の Velopack の Setup.exe で入れる)
