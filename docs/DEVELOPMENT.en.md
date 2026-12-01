@@ -4,6 +4,8 @@
 
 How to build, test and take screenshots of Edamichi, and how the source is organized. For how to use the app, see the [README](../README.en.md).
 
+Before adding or changing a screen or dialog, read the [UI design guide (DESIGN.en.md)](DESIGN.en.md). It covers colors, wording, which component to use, and a checklist for new screens.
+
 ## Prerequisites
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)

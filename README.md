@@ -146,7 +146,7 @@
 
 ## 開発に参加する
 
-ビルド・テスト・スクリーンショットの作り方・フォルダ構成は [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) にまとめています。不具合の報告や要望は [Issues](https://github.com/kleusbalut/Edamichi/issues) へどうぞ。
+ビルド・テスト・スクリーンショットの作り方・フォルダ構成は [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)、画面づくりの決まりは [docs/DESIGN.md](docs/DESIGN.md) にまとめています。不具合の報告や要望は [Issues](https://github.com/kleusbalut/Edamichi/issues) へどうぞ。
 
 ## ライセンス
 
