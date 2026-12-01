@@ -6,7 +6,7 @@
     リリースでは Release Please がリリース PR でここを上げる (下の注釈の行の版を書き換える。手で上げなくてよい。docs/RELEASING.md)
   -->
   <PropertyGroup>
-    <Version>0.6.0</Version> <!-- x-release-please-version -->
+    <Version>0.7.0</Version> <!-- x-release-please-version -->
   </PropertyGroup>
 
 </Project>
