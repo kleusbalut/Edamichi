@@ -1228,9 +1228,20 @@ public partial class MainWindow : Window
         {
             foreach (var w in webs)
             {
-                using var ms = new MemoryStream();
-                try { await w.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, ms); }
-                catch { continue; }
+                // 画面の取得が終わらないことがある (表示の途中など) ので、待つのは 5 秒まで。だめならもう一度だけ試す
+                MemoryStream? ms = null;
+                for (int attempt = 1; attempt <= 2 && ms == null; attempt++)
+                {
+                    var buf = new MemoryStream();
+                    try
+                    {
+                        var cap = w.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, buf);
+                        if (await Task.WhenAny(cap, Task.Delay(5000)) == cap) { await cap; ms = buf; }
+                        else App.Trace($"screenshot: web view capture timed out (attempt {attempt})");
+                    }
+                    catch (Exception ex) { App.Trace("screenshot: web view capture failed: " + ex.Message); }
+                }
+                if (ms == null) continue;
                 ms.Position = 0;
                 var img = new BitmapImage();
                 img.BeginInit(); img.CacheOption = BitmapCacheOption.OnLoad; img.StreamSource = ms; img.EndInit();
