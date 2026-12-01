@@ -233,6 +233,27 @@
         </Setter>
     </Style>
 
+    <!-- アイコン画像 (アカウントのアバターなど丸いもの) のボタン。マウスを乗せると、画像の後ろに丸く色が付く -->
+    <Style x:Key="RoundIconButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="b" Fill="Transparent"/>
+                        <ContentPresenter Margin="3" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="Fill" Value="{StaticResource Bg3}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- サイドバー上部のナビ (ローカル変更 / すべてのコミット) -->
     <Style x:Key="NavItem" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Text}"/>
