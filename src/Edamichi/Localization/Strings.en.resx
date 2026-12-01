@@ -5683,4 +5683,19 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="書きかけの内容は残ります" xml:space="preserve">
     <value>Your draft is kept</value>
   </data>
+  <data name="チェック失敗" xml:space="preserve">
+    <value>Checks failed</value>
+  </data>
+  <data name="チェック実行中" xml:space="preserve">
+    <value>Checks running</value>
+  </data>
+  <data name="チェック完了" xml:space="preserve">
+    <value>Checks passed</value>
+  </data>
+  <data name="クリックで履歴の {0} を表示" xml:space="preserve">
+    <value>Click to show {0} in the history</value>
+  </data>
+  <data name="ブランチ {0} は手元にもリモートにも見つかりません (削除されたか、まだフェッチしていません)" xml:space="preserve">
+    <value>Branch {0} was not found locally or on the remote (it was deleted or has not been fetched yet)</value>
+  </data>
 </root>

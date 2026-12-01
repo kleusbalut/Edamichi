@@ -338,6 +338,14 @@ try
             try { Directory.Delete(fresh, true); } catch { }
         }
 
+        // PR の見出しのチェックのチップは短く: 「チェック完了・9/9」
+        {
+            string Chip(string k, int d, int t) => Edamichi.Views.GitHubView.ChecksChipLabel(k, d, t);
+            Check(Chip("ok", 9, 9).EndsWith("9/9") && Chip("fail", 9, 9).EndsWith("9/9") && Chip("running", 4, 9).EndsWith("4/9") && !Chip("ok", 9, 9).Contains(" 9/9")
+                  && new[] { Chip("ok", 9, 9), Chip("fail", 9, 9), Chip("running", 9, 9) }.Distinct().Count() == 3,
+                "PR: チェックのチップは「状態・完了数/全体」の短い表記");
+        }
+
         // ローカルの変更で切り替えられないチェックアウト: git の出力から判定し、止めたファイルを取り出す
         {
             var cd = Path.Combine(Path.GetTempPath(), "edamichi-selftest-co-" + Guid.NewGuid().ToString("N")[..8]);

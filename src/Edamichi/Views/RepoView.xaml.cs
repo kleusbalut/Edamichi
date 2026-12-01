@@ -1103,6 +1103,18 @@ public partial class RepoView : UserControl
         CommitList.ScrollIntoView(c);
     }
 
+    /// <summary>ブランチの先頭のコミットへ (手元 → リモートの順に探す。どちらにもなければ fallbackSha)。</summary>
+    public void JumpToBranch(string name, string? fallbackSha = null)
+    {
+        var remote = DefaultRemote();
+        var sha = _refs.Locals.FirstOrDefault(l => l.Name == name)?.Sha
+                  ?? _refs.Remotes.FirstOrDefault(r => r.Name == $"{remote}/{name}")?.Sha
+                  ?? _refs.Remotes.FirstOrDefault(r => r.ShortName == name)?.Sha
+                  ?? fallbackSha;
+        if (sha == null) { ShowNotice(L($"ブランチ {name} は手元にもリモートにも見つかりません (削除されたか、まだフェッチしていません)"), new()); return; }
+        JumpTo(sha);
+    }
+
     public void JumpTo(string sha)
     {
         NavHistory.IsChecked = true;

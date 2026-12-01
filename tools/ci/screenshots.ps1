@@ -41,6 +41,7 @@ $scenes = @(
     @{ Name = 'pulls';                   Repo = 'repo'; Args = @('--github-view', 'pulls:12') }
     @{ Name = 'pulls-comment';           Repo = 'repo'; Args = @('--github-view', 'pulls:12:comment') }
     @{ Name = 'issues';                  Repo = 'repo'; Args = @('--github-view', 'issues:10') }
+    @{ Name = 'issues-mine-empty';       Repo = 'repo'; Args = @('--github-view', 'issues::closed', '--github-mine', 'author') }
     @{ Name = 'quick';                   Repo = 'repo'; Args = @('--quick', 'login') }
     @{ Name = 'search';                  Repo = 'repo'; Args = @('--search', 'Hanako') }
     @{ Name = 'newtab';                  Repo = 'repo'; Args = @('--new-tab') }

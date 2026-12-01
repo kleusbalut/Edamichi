@@ -141,9 +141,8 @@ public partial class GitHubView : UserControl
         bool changed = pulls != _pulls;
         _pulls = pulls;
         if (_filterKind != pulls) ApplyFilter(pulls);
-        HeaderText.Text = Terms.T(pulls ? Pick("プルリクエスト", "Pull requests") : Pick("Issue", "Issues")) + (_svc != null ? $" — {_svc.Repo.FullName}" : "");
-        HeaderText.ToolTip = Terms.Tip(pulls ? L("プルリクエスト") : "Issue");
         NewButton.Content = Terms.T(pulls ? L("＋ プルリクエストを作成") : L("＋ Issue を作成"));
+        EmptyNewButton.Content = Terms.T(pulls ? L("プルリクエストを作成") : L("Issue を作成"));
         MineReview.Visibility = pulls ? Visibility.Visible : Visibility.Collapsed;
         // 種類が変わったら、前の種類で開いていたものは消す (Issue が 0 件なのに PR が残る、などを防ぐ)
         if (changed && _current != null && _current.IsPull != pulls) ClearDetail();
@@ -470,11 +469,12 @@ public partial class GitHubView : UserControl
         catch (GitHubException) { /* 件数は出せなくても一覧は使える */ }
     }
 
-    private void ShowListMessage(string? text, bool showLogin = false)
+    private void ShowListMessage(string? text, bool showLogin = false, bool showCreate = false)
     {
         ListMessagePanel.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
         ListMessage.Text = text == null ? "" : Terms.T(text);
         LoginButton.Visibility = showLogin ? Visibility.Visible : Visibility.Collapsed;
+        EmptyNewButton.Visibility = showCreate ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>アカウント名のリンク (詳細の見出し)。</summary>
@@ -535,7 +535,9 @@ public partial class GitHubView : UserControl
                : _mine.StartsWith("author") ? L($"自分が作成した{what}はありません")
                : _mine.StartsWith("assignee") ? L($"自分が担当の{what}はありません")
                : _state == "open" ? L($"オープンな{what}はありません") : L("ありません"))
-            : null);
+            : null,
+            // 「すべて」「自分が作成」が空なら、その下に作成のボタン (検索の結果が空のときは出さない)
+            showCreate: list.Count == 0 && q.Length == 0 && _query.Length == 0 && (_mine.Length == 0 || _mine.StartsWith("author")));
         DetailPlaceholder.Text = list.Count == 0 ? "" : L("左の一覧から選んでください");
         UpdateFooter();
     }
@@ -793,9 +795,24 @@ public partial class GitHubView : UserControl
                                 item.State == "closed" && item.ClosedAt != null ? L($" ・ {item.ClosedAt.Value.LocalDateTime:yyyy/MM/dd HH:mm} にクローズ") : ""));
         if (item.Assignees.Count > 0) { DetailMeta.Inlines.Add(L(" ・ 担当: ")); Users(item.Assignees); }
         if (item.RequestedReviewers.Count > 0) { DetailMeta.Inlines.Add(L(" ・ レビュー依頼: ")); Users(item.RequestedReviewers); }
-        DetailBranch.Text = item.IsPull && item.Head != null && item.Base != null
-            ? Terms.T(L($"{item.Head.Ref}  →  {item.Base.Ref} にマージ") + (item.ChangedFiles is { } cf ? L($"   (+{item.Additions} −{item.Deletions}, {cf} ファイル)") : ""))
-            : "";
+        DetailBranch.Inlines.Clear();
+        if (item.IsPull && item.Head != null && item.Base != null)
+        {
+            var text = Terms.T(L($"{item.Head.Ref}  →  {item.Base.Ref} にマージ") + (item.ChangedFiles is { } cf ? L($"   (+{item.Additions} −{item.Deletions}, {cf} ファイル)") : ""));
+            // マージ元・マージ先のブランチ名はリンク: クリックで履歴のそのブランチへ
+            bool sameRepo = string.Equals(item.Head.Repo?.FullName, _svc?.Repo.FullName, StringComparison.OrdinalIgnoreCase);
+            var links = new List<(string Name, string? Sha)> { (item.Head.Ref, sameRepo ? item.Head.Sha : null), (item.Base.Ref, null) };
+            int at = 0;
+            foreach (var (name, sha) in links)
+            {
+                int i = text.IndexOf(name, at, StringComparison.Ordinal);
+                if (i < 0) continue;
+                if (i > at) DetailBranch.Inlines.Add(new System.Windows.Documents.Run(text[at..i]));
+                DetailBranch.Inlines.Add(BranchLink(name, sha));
+                at = i + name.Length;
+            }
+            if (at < text.Length) DetailBranch.Inlines.Add(new System.Windows.Documents.Run(text[at..]));
+        }
         DetailBranch.Visibility = item.IsPull ? Visibility.Visible : Visibility.Collapsed;
         DetailLabels.Children.Clear();
         foreach (var label in item.Labels) DetailLabels.Children.Add(GhLabelColors.Pill(label, l => _ = FilterByLabelAsync(l.Name), 12));
@@ -959,7 +976,7 @@ public partial class GitHubView : UserControl
             TabChecksText.Text = summary.Checks.Count == 0 ? L("チェック") : L($"チェック ({summary.Done} / {summary.Checks.Count})");
             if (summary.Checks.Count == 0) return;
             ChecksChip.Visibility = Visibility.Visible;
-            ChecksChipText.Text = summary.Text;
+            ChecksChipText.Text = ChecksChipLabel(summary.Key, summary.Done, summary.Checks.Count);
             ChecksChip.ToolTip = summary.Title + "\n" + summary.Progress + L(" (") + summary.Breakdown + L(")")
                 + (_checksRunning ? L("\n実行中は 15 秒ごとに結果を確かめます") : "");
             ChecksChip.Background = summary.Key switch
@@ -1510,9 +1527,22 @@ public partial class GitHubView : UserControl
         if (_loaded) await RefreshAsync();
     }
 
-    private void OnOpenRepoInBrowser(object sender, RoutedEventArgs e)
+    /// <summary>見出しのチェックのチップ: 「チェック完了・9/9」のように短く (詳しくはマウスを合わせると出る)。</summary>
+    public static string ChecksChipLabel(string key, int done, int total) =>
+        (key switch { "fail" => L("チェック失敗"), "running" => L("チェック実行中"), _ => L("チェック完了") }) + (Loc.English ? " · " : "・") + $"{done}/{total}";
+
+    /// <summary>詳細の見出しのブランチ名のリンク。クリックで履歴のそのブランチの先頭のコミットへ。</summary>
+    private System.Windows.Documents.Hyperlink BranchLink(string name, string? sha)
     {
-        if (_svc != null) OpenUrl(_svc.Repo.WebUrl + (_pulls ? "/pulls" : "/issues"));
+        var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(name))
+        {
+            TextDecorations = null, Foreground = (Brush)FindResource("Accent"), Cursor = Cursors.Hand,
+            ToolTip = Terms.T(L($"クリックで履歴の {name} を表示")),
+        };
+        link.MouseEnter += (_, _) => link.TextDecorations = TextDecorations.Underline;
+        link.MouseLeave += (_, _) => link.TextDecorations = null;
+        link.Click += (_, _) => _host?.JumpToBranch(name, sha);
+        return link;
     }
 
     private void OnOpenTerminal(object sender, RoutedEventArgs e) => _host?.OpenTerminal();
@@ -1579,6 +1609,12 @@ public partial class GitHubView : UserControl
         {
             SearchBox.Text = tab[7..];
             await Task.Delay(1800);
+        }
+        else if (tab == "closed")
+        {
+            // クローズ済みに切り替える (空の一覧の表示を撮る)
+            StateClosed.IsChecked = true;
+            await Task.Delay(1200);
         }
         else if (tab == "pending") await AddPendingForTestAsync();
         else if (tab == "files") TabFiles.IsChecked = true;
