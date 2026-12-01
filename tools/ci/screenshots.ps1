@@ -197,6 +197,18 @@ try {
                     $running.Remove($l)
                 }
                 elseif ($elapsed -gt 120) {
+                    # 原因を調べられるよう、止める前に画面全体を撮っておく (成果物の timeouts/ に。ダイアログが出たままなどがわかる)
+                    try {
+                        Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+                        $bounds = [Windows.Forms.SystemInformation]::VirtualScreen
+                        $bmp = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+                        $g = [Drawing.Graphics]::FromImage($bmp)
+                        $g.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bmp.Size)
+                        $tdir = Join-Path $Out 'timeouts'
+                        New-Item -ItemType Directory -Force $tdir | Out-Null
+                        $bmp.Save((Join-Path $tdir "$($r.Shot.Name).png"))
+                        $g.Dispose(); $bmp.Dispose()
+                    } catch { Write-Warning "時間切れの画面を撮れませんでした: $_" }
                     Stop-Process -Id $r.Process.Id -Force -ErrorAction SilentlyContinue
                     $failed.Add("$($r.Shot.Name) (時間切れ)")
                     $running.Remove($l)
