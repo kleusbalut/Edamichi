@@ -79,6 +79,22 @@ public static class Terms
         new("HEAD", "HEAD", "いまチェックアウトしている位置 (コミット) を指す目印です。", "Marks the position (commit) you currently have checked out."),
     };
 
+    /// <summary>
+    /// プルリクエスト / Issue の状態の名前 (open / closed / merged / draft)。Git 用語と同じく設定に合わせる:
+    /// 英語の用語なら GitHub と同じ Open / Closed / Merged / Draft、カタカナならオープン / クローズ / マージ済み / 下書き。
+    /// </summary>
+    public static string State(string key)
+    {
+        var (ja, en) = key switch
+        {
+            "merged" => ("マージ済み", "Merged"),
+            "closed" or "done" => ("クローズ", "Closed"),
+            "draft" => ("下書き", "Draft"),
+            _ => ("オープン", "Open"),
+        };
+        return English || Loc.English ? en : ja;
+    }
+
     /// <summary>文言中の Git 用語を現在の表示言語に置き換える。</summary>
     public static string T(string? ja)
     {
