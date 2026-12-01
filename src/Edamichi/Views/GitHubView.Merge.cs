@@ -34,14 +34,54 @@ public partial class GitHubView
         _ => (L("マージできるかは GitHub がまだ確認中です。このままマージを試すこともできます"), "warn", false),
     };
 
-    private void UpdateMergeButton(GhItem item)
+    /// <summary>
+    /// 会話の最後のマージの欄 (GitHub と同じ): オープンならマージできるか・チェック・レビューと「プルリクエストをマージ」、
+    /// マージ済み / クローズならその状態。Issue では出さない。
+    /// </summary>
+    private void UpdateMergeBox(GhItem item)
     {
-        bool open = item.IsPull && item.State == "open";
+        if (!item.IsPull) { MergeBox.Visibility = Visibility.Collapsed; return; }
+        MergeBox.Visibility = Visibility.Visible;
+        bool open = item.State == "open";
         MergeButton.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        if (!open) return;
+        if (item.IsMerged)
+        {
+            MergeBoxIcon.Background = (Brush)FindResource("Gh.Merged");
+            MergeBoxGlyph.Data = (Geometry)FindResource("Icon.Merge");
+            MergeBoxTitle.Text = L("マージ済み");
+            MergeBoxDetail.Text = Terms.T(L($"{item.Head?.Ref} を {item.Base?.Ref} にマージしました ({item.MergedAt!.Value.LocalDateTime:yyyy/MM/dd HH:mm})"));
+            return;
+        }
+        if (!open)
+        {
+            MergeBoxIcon.Background = (Brush)FindResource("Gh.Closed");
+            MergeBoxGlyph.Data = (Geometry)FindResource("Icon.PrClosed");
+            MergeBoxTitle.Text = L("マージせずにクローズしました");
+            MergeBoxDetail.Text = item.ClosedAt is { } c ? L($"{c.LocalDateTime:yyyy/MM/dd HH:mm} にクローズ。「再オープン」でまたマージできるようになります") : "";
+            return;
+        }
         var st = MergeStatus(item);
-        MergeButton.ToolTip = L("プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)\n") + st.Text;
+        MergeBoxIcon.Background = (Brush)FindResource(st.Kind switch { "ok" => "Gh.Open", "fail" => "Gh.Closed", _ => "Badge.Tag" });
+        MergeBoxGlyph.Data = (Geometry)FindResource("Icon.Merge");
+        MergeBoxTitle.Text = st.Text.TrimStart('✓', '⚠', '✗', ' ');
+        var details = new List<string>();
+        if (_checkSummary is { Checks.Count: > 0 } cs) details.Add(L("チェック: ") + cs.Title + L(" ・ ") + cs.Progress);
+        if (ReviewSummaryText() is { } review) details.Add(review);
+        MergeBoxDetail.Text = string.Join("\n", details);
+        MergeBoxDetail.Visibility = details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        MergeButton.ToolTip = L("プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)。押すとダイアログで結果を確かめられます\n") + st.Text;
         MergeButton.Opacity = st.Block ? 0.6 : 1;
+    }
+
+    /// <summary>マージの欄が狭いとき (狭いウィンドウ) は、ボタンを文の下に回して、文が 1 語ずつ折り返さないようにする。</summary>
+    private void OnMergeBoxSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < 560;
+        var dock = narrow ? Dock.Bottom : Dock.Right;
+        if (DockPanel.GetDock(MergeBoxButtons) == dock) return;
+        DockPanel.SetDock(MergeBoxButtons, dock);
+        MergeBoxButtons.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(12, 0, 0, 0);
+        MergeBoxButtons.HorizontalAlignment = narrow ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
     }
 
     private async void OnMerge(object sender, RoutedEventArgs e) => await MergeAsync();
@@ -82,7 +122,9 @@ public partial class GitHubView
         if (initial < 0 || !allowed[initial]) initial = Array.FindIndex(allowed, a => a);
         if (initial < 0) initial = 0;
 
-        var d = new PromptDialog(Owner, L($"プルリクエスト {pr.NumberText} をマージ"), L("マージ"), width: 640);
+        var d = new PromptDialog(Owner, L($"プルリクエスト {pr.NumberText} をマージ"), L("マージ"), width: 680);
+        d.FitToScreen();   // 結果の図が入るので、低い画面ではスクロールできるように
+        d.OkButton.Style = (Style)FindResource("GhPrimaryButton");   // GitHub と同じ緑のマージのボタン
         d.AddElement(Plain($"{pr.Title}\n{head}  →  {@base}" +
                            (pr.Commits is { } c ? L($"   ({c} コミット, +{pr.Additions} −{pr.Deletions}, {pr.ChangedFiles} ファイル)") : ""), mono: false));
 
@@ -98,6 +140,23 @@ public partial class GitHubView
         TextBox? title = null, message = null;
         TextBlock? cmd = null;
         CheckBox? delete = null;
+        CheckBox? checkoutBase = null;
+        // 結果のプレビュー (追従・リベースのダイアログと同じ図)。手元のコミットから作るので、ダイアログを開いてから読み込む
+        var preview = new IntegratePreview { Margin = new Thickness(0, 4, 0, 6) };
+        var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var previewNote = new TextBlock { FontSize = 11.5, Foreground = (Brush)FindResource("TextDim"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
+                                          Text = L("結果のプレビューを準備しています…") };
+        IntegrateData? previewData = null;
+        void RenderPreview(int m)
+        {
+            if (previewData == null) return;
+            var sc = IntegrateScenario.PullRequestMerge(previewData, MergeMethods[m].Key, pr.NumberText,
+                MergeMethods[m].Key == "squash" ? title?.Text.Trim() : null,
+                delete is { IsChecked: true }, checkoutBase?.IsChecked == true);
+            preview.Play(sc.Frames);
+            chips.Children.Clear();
+            foreach (var (text, kind) in sc.Chips) chips.Children.Add(PreviewChip(text, kind));
+        }
         bool titleEdited = false, settingTitle = false;
         void Update(int m)
         {
@@ -114,8 +173,12 @@ public partial class GitHubView
             d.OkButton.Content = Terms.T(MergeMethods[m].Label);
             cmd.Text = $"$ gh pr merge {pr.Number} {MergeMethods[m].Gh}" + (delete?.IsChecked == true && delete.IsEnabled ? " --delete-branch" : "") +
                        L("   (同じ操作を GitHub CLI で行う場合)");
+            RenderPreview(m);
         }
         var method = d.AddRadios(MergeMethods.Select((m, i) => (m.Label, allowed[i] ? m.Desc : L("このリポジトリの設定で許可されていません"))).ToList(), initial, Update);
+        d.AddElement(preview);
+        d.AddElement(chips);
+        d.AddElement(previewNote);
         for (int i = 0; i < MergeMethods.Length; i++)
             if (!allowed[i])
             {
@@ -139,16 +202,32 @@ public partial class GitHubView
         }
         else if (head.Length > 0) d.AddText(L($"フォークからのプルリクエストのため、ブランチ {head} は削除しません。"), dim: true);
         // マージ後に取り込み先をチェックアウトして最新にする (次の作業を取り込み先から始められる)
-        CheckBox? checkoutBase = null;
         if (@base.Length > 0)
+        {
             checkoutBase = d.AddCheckBox(L($"マージ後に {@base} をチェックアウトして最新にする"), settings.GitHubCheckoutBaseAfterMerge,
                 L("マージしたあと、手元を取り込み先のブランチに切り替えてプル (fast-forward) します。コミットしていない変更があるときは、切り替える前に確認します。"));
+            checkoutBase.Checked += (_, _) => RenderPreview(method());
+            checkoutBase.Unchecked += (_, _) => RenderPreview(method());
+        }
 
         cmd = d.AddText("", dim: true, mono: true);
         cmd.Margin = new Thickness(0, 4, 0, 0);
         Update(method());
+        title.LostFocus += (_, _) => RenderPreview(method());   // スカッシュのコミットの名前を図にも出す
         d.AddValidator(() => status.Block ? status.Text.TrimStart('✗', ' ') : !allowed[method()] ? L("このマージの方法はリポジトリで許可されていません。") : null);
-        if (!await ShowDialogAsync(d)) return;
+        async Task LoadPreviewAsync()
+        {
+            previewData = await LoadMergePreviewAsync(pr);
+            if (previewData == null)
+            {
+                preview.Visibility = Visibility.Collapsed;
+                previewNote.Text = L("このプルリクエストのコミットが手元にないため、結果の図は出せません (フェッチすると表示できます)");
+                return;
+            }
+            previewNote.Visibility = Visibility.Collapsed;
+            RenderPreview(method());
+        }
+        if (!await ShowDialogAsync(d, () => _ = LoadPreviewAsync())) return;
 
         var m = MergeMethods[method()];
         bool deleteBranch = delete is { IsEnabled: true, IsChecked: true };
@@ -178,6 +257,60 @@ public partial class GitHubView
         await LoadListAsync(pr.Number);
         await LoadDetailAsync(pr.Number, true);
         await _host.AfterPullRequestMergedAsync(pr, m.Label, deleteNote, checkout);
+    }
+
+    /// <summary>
+    /// マージのプレビューに使う、手元のコミット。プルリクエストのコミット (refs/pull/番号/head) がなければ取ってくる。
+    /// それでもなければリモートのブランチ (origin/head) を使う。取り込み先 (origin/base) がなければ null。
+    /// </summary>
+    private async Task<IntegrateData?> LoadMergePreviewAsync(GhItem pr)
+    {
+        if (_host == null || pr.Head == null || pr.Base == null) return null;
+        var repo = _host.Repo;
+        var remote = _host.GitHubRemoteName;
+        try
+        {
+            string? headRev = null;
+            if (pr.Head.Sha is { Length: > 0 } sha)
+            {
+                if (!await repo.HasCommitAsync(sha)) await repo.FetchPullHeadQuietAsync(remote, pr.Number);
+                if (await repo.HasCommitAsync(sha)) headRev = sha;
+            }
+            if (headRev == null && await repo.HasCommitAsync($"{remote}/{pr.Head.Ref}")) headRev = $"{remote}/{pr.Head.Ref}";
+            var baseRev = $"{remote}/{pr.Base.Ref}";
+            if (headRev == null || !await repo.HasCommitAsync(baseRev)) return null;
+            var mine = repo.ListCommitsAsync(3, $"{baseRev}..{headRev}");
+            var mineCount = repo.CountCommitsAsync($"{baseRev}..{headRev}");
+            var inc = repo.ListCommitsAsync(3, $"{headRev}..{baseRev}");
+            var incCount = repo.CountCommitsAsync($"{headRev}..{baseRev}");
+            var mergeBase = repo.MergeBaseAsync(headRev, baseRev);
+            await Task.WhenAll(mine, mineCount, inc, incCount, mergeBase);
+            return new IntegrateData
+            {
+                Cur = pr.Head.Ref,
+                Other = pr.Base.Ref,
+                OtherRemote = true,
+                Mine = mine.Result,
+                MineCount = mineCount.Result,
+                Incoming = inc.Result,
+                IncomingCount = incCount.Result,
+                Base = mergeBase.Result,
+            };
+        }
+        catch { return null; }
+    }
+
+    /// <summary>プレビューの要点 (追従・リベースのダイアログと同じ見た目のチップ)。</summary>
+    private Border PreviewChip(string text, string kind)
+    {
+        Brush B(string key) => (Brush)FindResource(key);
+        var fg = kind switch { "ok" => B("Diff.AddFg"), "warn" => B("St.Modified"), "bad" => B("Diff.DelFg"), "lock" => B("TextDim"), _ => B("Text") };
+        var bg = kind switch { "ok" => B("Diff.AddBg"), "warn" => B("Banner.Warn"), "bad" => B("Diff.DelBg"), _ => B("Bg3") };
+        return new Border
+        {
+            Background = bg, CornerRadius = new CornerRadius(9), Padding = new Thickness(9, 1, 9, 2), Margin = new Thickness(0, 0, 6, 4),
+            Child = new TextBlock { Text = Terms.T(text), FontSize = 11.5, Foreground = fg },
+        };
     }
 
     /// <summary>レビューの状況 (人ごとの最新の承認 / 変更の要求)。</summary>

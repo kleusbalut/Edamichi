@@ -72,6 +72,7 @@ public class PromptDialog : Window
         root.Children.Add(footer);
         root.Children.Add(_body);
         Content = root;
+        _root = root;
 
         Loaded += (_, _) =>
         {
@@ -85,6 +86,19 @@ public class PromptDialog : Window
     }
 
     public Button OkButton => _ok;
+
+    private readonly DockPanel _root;
+
+    /// <summary>
+    /// 内容が画面より高くなりうるダイアログ: 高さを画面 (作業領域) までにして、本文をスクロールできるようにする (ボタンの行はいつも見える)。
+    /// </summary>
+    public void FitToScreen()
+    {
+        if (_body.Parent is ScrollViewer) return;
+        _root.Children.Remove(_body);
+        _root.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
+        MaxHeight = SystemParameters.WorkArea.Height - 24;
+    }
 
     /// <summary>これ以降の AddText などの追加先を変える (null で本体に戻す)。</summary>
     public void SetTarget(Panel? target) => _target = target ?? _body;

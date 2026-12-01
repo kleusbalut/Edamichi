@@ -2525,10 +2525,13 @@ public partial class RepoView : UserControl
         if (kind == "history") { ShowHistory(); return; }
         bool pulls = kind == "pulls";
         if (pulls) NavPulls.IsChecked = true; else NavIssues.IsChecked = true;
+        App.Trace("github: show kind");
         await GitHubPanel.ShowKindAsync(pulls, reload: true);
+        App.Trace("github: list loaded");
         if (App.ScreenshotGitHubSort != null) { GitHubPanel.SetSortForTest(App.ScreenshotGitHubSort); await Task.Delay(800); }
         if (mine != null) { GitHubPanel.SelectMineForTest(mine); await Task.Delay(800); }
         if (number is { } n) await GitHubPanel.LoadDetailAsync(n, pulls);
+        App.Trace("github: detail loaded");
         if (tab == "switch")
         {
             // 開いた状態で反対の種類 (PR ⇔ Issue) に切り替える (前の詳細が残らないことの確認)
@@ -3205,6 +3208,9 @@ public partial class RepoView : UserControl
             Spinner.Visibility = Visibility.Collapsed;
         }
     }
+
+    /// <summary>GitHub のリモート (origin があれば origin)。プルリクエストのマージのプレビューで使う。</summary>
+    public string GitHubRemoteName => DefaultRemote();
 
     private string DefaultRemote() =>
         _refs.RemoteNames.Contains("origin") ? "origin" : _refs.RemoteNames.FirstOrDefault() ?? "origin";

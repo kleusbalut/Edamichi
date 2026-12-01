@@ -161,6 +161,8 @@ public sealed class GhItem
     [JsonIgnore] public bool IsMerged => MergedAt != null;
     [JsonIgnore] public string NumberText => "#" + Number;
     [JsonIgnore] public string StateKey => IsMerged ? "merged" : State == "closed" ? "closed" : Draft ? "draft" : "open";
+    /// <summary>状態の色 (GitHub と同じ): open 緑 / draft 灰 / merged 紫 / closed (プルリクエスト) 赤 / done (クローズした Issue) 紫。</summary>
+    [JsonIgnore] public string ChipKey => StateKey == "closed" && !IsPull ? "done" : StateKey;
     [JsonIgnore] public string StateText => StateKey switch
     {
         "merged" => L("マージ済み"),

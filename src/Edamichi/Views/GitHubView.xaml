@@ -6,6 +6,7 @@
              Background="{StaticResource Bg0}">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
+        <v:GhLabelBrushConverter x:Key="LabelBrush"/>
 
         <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
             <Setter Property="Padding" Value="10,0"/>
@@ -26,8 +27,8 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Border x:Name="chip" CornerRadius="9" Padding="7,1,7,2" Margin="0,1,10,0" VerticalAlignment="Top"
-                        Background="{StaticResource Badge.Current}">
-                    <TextBlock Text="{Binding StateText}" FontSize="10.5" Foreground="White"/>
+                        Background="{StaticResource Gh.Open}">
+                    <TextBlock Text="{Binding StateText}" FontSize="10.5" Foreground="White" FontWeight="SemiBold"/>
                 </Border>
                 <StackPanel Grid.Column="1">
                     <TextBlock TextWrapping="Wrap" TextTrimming="None">
@@ -38,19 +39,40 @@
                                Visibility="{Binding HasBranchText, Converter={StaticResource B2V}}" Margin="0,2,0,0"/>
                     <TextBlock Text="{Binding Meta}" FontSize="11" Foreground="{StaticResource TextDim}" Margin="0,2,0,0"
                                TextWrapping="Wrap" ToolTip="{Binding DatesTip}"/>
-                    <TextBlock Text="{Binding LabelText}" FontSize="11" Foreground="{StaticResource Accent}" Margin="0,2,0,0"
-                               Visibility="{Binding HasLabels, Converter={StaticResource B2V}}"/>
+                    <!-- ラベル: GitHub と同じ色の札。クリックでそのラベルに絞り込む -->
+                    <ItemsControl ItemsSource="{Binding Labels}" Margin="0,2,0,0" Focusable="False"
+                                  Visibility="{Binding HasLabels, Converter={StaticResource B2V}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding Converter={StaticResource LabelBrush}, ConverterParameter=bg}"
+                                        BorderBrush="{Binding Converter={StaticResource LabelBrush}, ConverterParameter=border}"
+                                        BorderThickness="1" CornerRadius="10" Padding="7,0,7,1" Margin="0,1,5,1" Cursor="Hand"
+                                        PreviewMouseLeftButtonDown="OnLabelPillDown" MouseLeftButtonUp="OnLabelPillClick"
+                                        ToolTip="{l:T 'クリックでこのラベルに絞り込む'}">
+                                    <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{Binding Converter={StaticResource LabelBrush}, ConverterParameter=fg}"/>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Grid>
+            <!-- 状態の色は GitHub と同じ (Issue のクローズ = 紫、プルリクエストのクローズ = 赤、マージ済み = 紫) -->
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding StateKey}" Value="closed">
-                    <Setter TargetName="chip" Property="Background" Value="{StaticResource Badge.Head}"/>
+                <DataTrigger Binding="{Binding ChipKey}" Value="closed">
+                    <Setter TargetName="chip" Property="Background" Value="{StaticResource Gh.Closed}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding StateKey}" Value="merged">
-                    <Setter TargetName="chip" Property="Background" Value="{StaticResource Badge.Remote}"/>
+                <DataTrigger Binding="{Binding ChipKey}" Value="done">
+                    <Setter TargetName="chip" Property="Background" Value="{StaticResource Gh.Done}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding StateKey}" Value="draft">
-                    <Setter TargetName="chip" Property="Background" Value="#6B7280"/>
+                <DataTrigger Binding="{Binding ChipKey}" Value="merged">
+                    <Setter TargetName="chip" Property="Background" Value="{StaticResource Gh.Merged}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ChipKey}" Value="draft">
+                    <Setter TargetName="chip" Property="Background" Value="{StaticResource Gh.Draft}"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -136,11 +158,22 @@
                     <Border CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}" Padding="1"
                             VerticalAlignment="Center" Margin="0,0,10,0">
                         <StackPanel Orientation="Horizontal">
+                            <!-- GitHub と同じ色: Open は緑の丸、Closed は紫のチェック -->
                             <RadioButton x:Name="StateOpen" Style="{StaticResource SegItem}" IsChecked="True" Checked="OnStateChanged" Tag="open">
-                                <TextBlock Text="Open" FontSize="11.5"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Grid Width="11" Height="11" Margin="0,0,5,0" VerticalAlignment="Center">
+                                        <Ellipse Stroke="{StaticResource Gh.OpenFg}" StrokeThickness="1.5"/>
+                                        <Ellipse Width="3.5" Height="3.5" Fill="{StaticResource Gh.OpenFg}"/>
+                                    </Grid>
+                                    <TextBlock Text="Open" FontSize="11.5" Foreground="{StaticResource Gh.OpenFg}" FontWeight="SemiBold"/>
+                                </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="StateClosed" Style="{StaticResource SegItem}" Checked="OnStateChanged" Tag="closed">
-                                <TextBlock Text="Closed" FontSize="11.5"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="11" Foreground="{StaticResource Gh.DoneFg}"
+                                               Margin="0,1,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Closed" FontSize="11.5" Foreground="{StaticResource Gh.DoneFg}" FontWeight="SemiBold"/>
+                                </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="StateAll" Style="{StaticResource SegItem}" Checked="OnStateChanged" Tag="all">
                                 <TextBlock Text="{l:T 'すべて'}" FontSize="11.5"/>
@@ -162,9 +195,8 @@
                         </Button>
                     </Grid>
                 </DockPanel>
-                <!-- 自分の作業 (G5) -->
+                <!-- 自分が作成 / レビュー依頼 / 担当 で絞り込む (G5)。プルリクエストと Issue で別々に覚える -->
                 <StackPanel Orientation="Horizontal" Margin="2,6,0,0">
-                    <TextBlock Text="{l:T '自分の作業:'}" Foreground="{StaticResource TextDim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <Border CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}" Padding="1">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="MineAll" Style="{StaticResource SegItem}" IsChecked="True" Checked="OnMineChanged" Tag="">
@@ -227,55 +259,64 @@
                 <TextBlock x:Name="DetailPlaceholder" Text="{l:T '左の一覧から選んでください'}" Foreground="{StaticResource TextDim}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <DockPanel x:Name="DetailPanel" Visibility="Collapsed">
+                    <!-- 見出し: GitHub のページと同じ並び (タイトル #番号 / 右上に編集・チェックアウト、状態・作成者、ラベル、タブ) -->
                     <Border DockPanel.Dock="Top" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
-                            Padding="16,12,16,8">
+                            Padding="16,12,16,0">
                         <StackPanel>
-                            <TextBlock TextWrapping="Wrap" TextTrimming="None" FontSize="16">
-                                <Run x:Name="DetailTitle" FontWeight="SemiBold"/>
-                                <Run x:Name="DetailNumber" Foreground="{StaticResource TextDim}"/>
-                            </TextBlock>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,2,0,0">
+                                    <Button Style="{StaticResource GhButton}" Content="{l:T '編集'}" Click="OnEdit" Margin="0,0,6,0"
+                                            ToolTip="{l:T 'タイトル・説明・ラベルを編集'}"/>
+                                    <Button x:Name="CheckoutButton" Style="{StaticResource GhButton}" Click="OnCheckout"
+                                            ToolTip="{l:Tip チェックアウト, Extra='このプルリクエストのブランチを手元に取り出して切り替えます'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource Icon.Branch}" Stroke="{StaticResource Gh.BtnFg}" StrokeThickness="1.4" Width="12" Height="12"
+                                                  Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{l:T 'ブランチをチェックアウト'}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                                <!-- タイトルはリンク: クリックで GitHub のページをブラウザで開く -->
+                                <TextBlock TextWrapping="Wrap" TextTrimming="None" FontSize="20">
+                                    <Hyperlink x:Name="DetailTitleLink" Click="OnOpenInBrowser" TextDecorations="{x:Null}" Foreground="{StaticResource Text}"
+                                               MouseEnter="OnTitleLinkEnter" MouseLeave="OnTitleLinkLeave"><Run x:Name="DetailTitle"/></Hyperlink>
+                                    <Run x:Name="DetailNumber" Foreground="{StaticResource TextDim}"/>
+                                </TextBlock>
+                            </DockPanel>
                             <WrapPanel Margin="0,8,0,0">
-                                <Border x:Name="DetailChip" CornerRadius="10" Padding="9,2,9,3" Margin="0,0,8,0" Background="{StaticResource Badge.Current}">
-                                    <TextBlock x:Name="DetailState" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
+                                <Border x:Name="DetailChip" CornerRadius="14" Padding="10,4,12,4" Margin="0,0,10,0" Background="{StaticResource Gh.Open}"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path x:Name="DetailStateIcon" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"
+                                              Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="DetailState" Foreground="White" FontSize="12.5" FontWeight="SemiBold"/>
+                                    </StackPanel>
                                 </Border>
-                                <!-- CI の要約 (G3) -->
-                                <Border x:Name="ChecksChip" CornerRadius="10" Padding="9,2,9,3" Margin="0,0,10,0" Visibility="Collapsed" Cursor="Hand"
-                                        MouseLeftButtonUp="OnChecksChipClick" ToolTip="{l:T 'クリックでチェックの一覧を表示'}">
+                                <!-- CI の要約 (G3)。クリックでチェックのタブ -->
+                                <Border x:Name="ChecksChip" CornerRadius="10" Padding="9,2,9,3" Margin="0,0,10,0" Visibility="Collapsed"
+                                        Cursor="Hand" VerticalAlignment="Center" MouseLeftButtonUp="OnChecksChipClick" ToolTip="{l:T 'クリックでチェックの一覧を表示'}">
                                     <TextBlock x:Name="ChecksChipText" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
                                 </Border>
                                 <TextBlock x:Name="DetailMeta" Foreground="{StaticResource TextDim}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                             </WrapPanel>
                             <TextBlock x:Name="DetailBranch" FontFamily="{StaticResource MonoFont}" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
-                            <TextBlock x:Name="DetailLabels" Foreground="{StaticResource Accent}" FontSize="12" Margin="0,4,0,0" Visibility="Collapsed"/>
-                            <DockPanel Margin="0,10,0,0">
-                                <Border DockPanel.Dock="Right" x:Name="TabsBox" CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                        Background="{StaticResource Bg0}" Padding="1" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="TabConversation" Style="{StaticResource SegItem}" IsChecked="True" Checked="OnTabChanged">
-                                            <TextBlock Text="{l:T '会話'}" FontSize="11.5"/>
-                                        </RadioButton>
-                                        <RadioButton x:Name="TabChecks" Style="{StaticResource SegItem}" Checked="OnTabChanged">
-                                            <TextBlock x:Name="TabChecksText" Text="{l:T 'チェック'}" FontSize="11.5"/>
-                                        </RadioButton>
-                                        <RadioButton x:Name="TabFiles" Style="{StaticResource SegItem}" Checked="OnTabChanged">
-                                            <TextBlock x:Name="TabFilesText" Text="{l:T '変更ファイル'}" FontSize="11.5"/>
-                                        </RadioButton>
-                                    </StackPanel>
-                                </Border>
+                            <!-- ラベル (GitHub と同じ色。クリックでそのラベルの一覧に絞り込む) -->
+                            <WrapPanel x:Name="DetailLabels" Margin="0,6,0,0" Visibility="Collapsed"/>
+                            <!-- タブ (GitHub と同じ下線のタブ) -->
+                            <DockPanel x:Name="TabsBox" Margin="0,10,0,0">
                                 <WrapPanel>
-                                    <Button x:Name="ReviewButton" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Margin="0,0,6,0"
-                                            Content="{l:T 'レビュー'}" Click="OnReview" Focusable="False" Visibility="Collapsed"
-                                            ToolTip="{l:T '承認 / 変更を要求 / コメント を選んでレビューを送信します。&#10;行へのコメントは「変更ファイル」で行を右クリック →「この行にコメント」'}"/>
-                                    <Button x:Name="MergeButton" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Margin="0,0,6,0"
-                                            Background="{StaticResource Badge.Current}" BorderBrush="{StaticResource Badge.Current}"
-                                            Content="{l:T 'マージ…'}" Click="OnMerge" Focusable="False" Visibility="Collapsed"/>
-                                    <Button Style="{StaticResource SmallButton}" Content="{l:T '編集'}" Click="OnEdit" ToolTip="{l:T 'タイトル・説明・ラベルを編集'}"/>
-                                    <Button x:Name="CloseButton" Style="{StaticResource SmallButton}" Click="OnCloseReopen"/>
-                                    <Button x:Name="CheckoutButton" Style="{StaticResource SmallButton}" Content="{l:T 'ブランチをチェックアウト'}" Click="OnCheckout"
-                                            ToolTip="{l:Tip チェックアウト, Extra='このプルリクエストのブランチを手元に取り出して切り替えます'}"/>
-                                    <Button Style="{StaticResource SmallButton}" Content="{l:T 'ブラウザで開く'}" Click="OnOpenInBrowser"/>
+                                    <RadioButton x:Name="TabConversation" Style="{StaticResource GhTab}" IsChecked="True" Checked="OnTabChanged">
+                                        <TextBlock Text="{l:T '会話'}"/>
+                                    </RadioButton>
+                                    <RadioButton x:Name="TabChecks" Style="{StaticResource GhTab}" Checked="OnTabChanged">
+                                        <TextBlock x:Name="TabChecksText" Text="{l:T 'チェック'}"/>
+                                    </RadioButton>
+                                    <RadioButton x:Name="TabFiles" Style="{StaticResource GhTab}" Checked="OnTabChanged">
+                                        <TextBlock x:Name="TabFilesText" Text="{l:T '変更ファイル'}"/>
+                                    </RadioButton>
                                 </WrapPanel>
                             </DockPanel>
+                            <Border x:Name="NoTabsSpacer" Height="12" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
 
@@ -283,18 +324,52 @@
                     <Grid>
                         <Grid x:Name="ConversationPanel">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
+                                <!-- 本文・コメントの欄は潰さない (狭い・低いウィンドウでも読めるように) -->
+                                <RowDefinition Height="*" MinHeight="160"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <!-- 本文とコメント: GitHub と同じ見た目 -->
+                            <!-- 本文・コメント・関連する出来事: GitHub と同じ見た目 -->
                             <v:MarkdownView x:Name="Timeline"/>
-                            <Border Grid.Row="1" x:Name="CommentArea" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}"
-                                    BorderThickness="0,1,0,0" Padding="16,10,16,4">
+                            <!-- マージの欄 (GitHub の会話の最後にあるもの): マージできるか・チェック・レビュー と「プルリクエストをマージ」 -->
+                            <Border Grid.Row="1" x:Name="MergeBox" Visibility="Collapsed" Background="{StaticResource Bg1}" SizeChanged="OnMergeBoxSizeChanged"
+                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
                                 <DockPanel>
-                                    <Button x:Name="CommentButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{l:T 'コメントする'}"
-                                            VerticalAlignment="Bottom" Margin="10,0,0,10" Click="OnComment" ToolTip="Ctrl+Enter"/>
-                                    <ContentControl x:Name="CommentHost" Focusable="False"/>
+                                    <Border x:Name="MergeBoxIcon" DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Margin="0,0,12,0"
+                                            VerticalAlignment="Top" Background="{StaticResource Gh.Open}">
+                                        <Path x:Name="MergeBoxGlyph" Data="{StaticResource Icon.Merge}" Stroke="White" StrokeThickness="1.5" Width="15" Height="15"
+                                              Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel x:Name="MergeBoxButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <Button x:Name="ReviewButton" Style="{StaticResource GhButton}" Margin="0,0,6,0" Content="{l:T 'レビュー…'}"
+                                                Click="OnReview" Visibility="Collapsed"
+                                                ToolTip="{l:T '承認 / 変更を要求 / コメント を選んでレビューを送信します。&#10;行へのコメントは「変更ファイル」で行を右クリック →「この行にコメント」'}"/>
+                                        <Button x:Name="MergeButton" Style="{StaticResource GhPrimaryButton}" Content="{l:T 'プルリクエストをマージ…'}"
+                                                Click="OnMerge" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="MergeBoxTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="MergeBoxDetail" FontSize="11.5" Foreground="{StaticResource TextDim}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
                                 </DockPanel>
+                            </Border>
+                            <Border Grid.Row="2" x:Name="CommentArea" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="0,1,0,0" Padding="16,10,16,10">
+                                <StackPanel>
+                                    <ContentControl x:Name="CommentHost" Focusable="False"/>
+                                    <!-- GitHub と同じく、コメント欄の右下に「クローズ」と「コメントする」 -->
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                        <Button x:Name="CloseButton" Style="{StaticResource GhButton}" Click="OnCloseReopen" Margin="0,0,8,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path x:Name="CloseButtonIcon" StrokeThickness="1.5" Width="13" Height="13" Stretch="Uniform"
+                                                      Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="CloseButtonText"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="CommentButton" Style="{StaticResource GhPrimaryButton}" Content="{l:T 'コメントする'}" Click="OnComment"
+                                                ToolTip="Ctrl+Enter"/>
+                                    </StackPanel>
+                                </StackPanel>
                             </Border>
                         </Grid>
 
@@ -325,7 +400,7 @@
                                 <DockPanel>
                                     <StackPanel x:Name="PendingActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
                                         <Button Style="{StaticResource SmallButton}" Content="{l:T '未送信のコメントを破棄'}" Click="OnDiscardPending"/>
-                                        <Button Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Content="{l:T 'レビューを送信'}" Click="OnReview" Focusable="False"/>
+                                        <Button Style="{StaticResource GhPrimaryButton}" Content="{l:T 'レビューを送信'}" Click="OnReview" Focusable="False"/>
                                     </StackPanel>
                                     <TextBlock x:Name="ReviewBarText" VerticalAlignment="Center" Foreground="{StaticResource TextDim}" TextWrapping="Wrap"
                                                Text="{l:T '行を右クリック →「この行にコメント」でレビューのコメントを書けます (Shift / Ctrl + クリックで複数行を選ぶと範囲に)'}"/>

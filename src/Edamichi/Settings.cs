@@ -95,8 +95,12 @@ public sealed class Settings
     public double ColumnsDetailWidth { get; set; } = 560;
     public double ColumnsInfoHeight { get; set; } = 300;
     public string? CloneDirectory { get; set; }
-    /// <summary>プルリクエスト / Issue 一覧の並び順 (created / updated / number と -desc / -asc)。</summary>
+    /// <summary>プルリクエスト / Issue 一覧の並び順 (created / updated / number と -desc / -asc)。古い設定 (種類ごとの設定がないときの並び順)。</summary>
     public string GitHubSort { get; set; } = "updated-desc";
+    /// <summary>プルリクエストの一覧の絞り込み (状態・自分の作業・並び順)。Issue とは別に覚える。</summary>
+    public GhListFilter? GitHubPullsFilter { get; set; }
+    /// <summary>Issue の一覧の絞り込み (状態・自分の作業・並び順)。プルリクエストとは別に覚える。</summary>
+    public GhListFilter? GitHubIssuesFilter { get; set; }
     /// <summary>コメントの送信・コミットを Enter で行う (false = Ctrl+Enter。既定)。</summary>
     public bool EnterToSend { get; set; }
     /// <summary>ファイル一覧の表示: "name" = ファイル名の後ろにフォルダ (既定) / "full" = リポジトリのルートからのパス。</summary>
@@ -211,4 +215,15 @@ public sealed class TabGroupSetting
     public bool Collapsed { get; set; }
     public int? StartIndex { get; set; }
     public List<string> Paths { get; set; } = new();
+}
+
+/// <summary>プルリクエスト / Issue の一覧の絞り込み (画面の上のセレクター)。</summary>
+public sealed class GhListFilter
+{
+    /// <summary>open / closed / all。</summary>
+    public string State { get; set; } = "open";
+    /// <summary>"" (すべて) / author:@me / review-requested:@me / assignee:@me。</summary>
+    public string Mine { get; set; } = "";
+    /// <summary>並び順 (GhSort の Id)。</summary>
+    public string Sort { get; set; } = "updated-desc";
 }

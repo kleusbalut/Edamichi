@@ -113,6 +113,15 @@ public partial class App : Application
     }
     public static bool TestMode { get => AppEnv.TestMode; private set => AppEnv.TestMode = value; }
 
+    /// <summary>
+    /// テスト用: 撮影の途中経過を書き出す (環境変数 EDAMICHI_TRACE のファイルに)。撮影が時間切れになったとき、どこで止まったかを調べるため。
+    /// </summary>
+    public static void Trace(string message)
+    {
+        if (Environment.GetEnvironmentVariable("EDAMICHI_TRACE") is not { Length: > 0 } path) return;
+        try { File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} {message}\n"); } catch { }
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);

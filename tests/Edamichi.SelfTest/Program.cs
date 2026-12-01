@@ -655,6 +655,53 @@ try
                 "更新: ダウンロードの大きさの表示");
             Edamichi.Updates.AppUpdater.Fake = null;
             Check(!Edamichi.Updates.AppUpdater.IsAvailable, "更新: 開発中のビルドでは更新しない (Velopack で入れていない)");
+            // 出来事 (Timeline API): 会話に出す 1 行 (コミットはまとめる・コメントなどは出さない・マージした PR の closed は出さない)
+            var prEvents = await gh.ListTimelineAsync(12);
+            var issueEvents = await gh.ListTimelineAsync(10);
+            var tlPr = await gh.GetPullAsync(12);
+            var evRows = Edamichi.Views.TimelineEvents.Build(prEvents, tlPr, dark: true);
+            Check(prEvents.Count == 5 && evRows.Count == 4 && evRows[0].EventKind == "commit" && evRows[0].EventHtml!.Contains("2 件のコミット")
+                  && evRows[1].EventHtml!.Contains("class=\"label\"") && evRows[1].EventHtml!.Contains("enhancement")
+                  && evRows[2].EventHtml!.Contains("レビューを依頼") && evRows[3].EventHtml!.Contains("#10"),
+                $"GitHub: プルリクエストの出来事 (コミット 2 件をまとめる・ラベル・レビューの依頼・言及) ({evRows.Count} 行)");
+            var issue10 = await gh.GetIssueAsync(10);
+            var issueRows = Edamichi.Views.TimelineEvents.Build(issueEvents, issue10, dark: false);
+            Check(issueRows.Count == 3 && issueRows[1].EventHtml!.Contains("を担当にしました") && issueRows[2].EventHtml!.Contains("/pull/12"),
+                "GitHub: Issue の出来事 (ラベル・担当・プルリクエストからの言及)");
+            var mergedPr = new GhItem { IsPull = true, MergedAt = DateTimeOffset.Now, State = "closed", Base = new GhBranchRef { Ref = "main" } };
+            var mergedRows = Edamichi.Views.TimelineEvents.Build(new[]
+            {
+                new GhTimelineEvent { Event = "merged", Actor = new GhUser { Login = "taro" }, CommitId = "abcdef1234567", CreatedAt = DateTimeOffset.Now },
+                new GhTimelineEvent { Event = "closed", Actor = new GhUser { Login = "taro" }, CreatedAt = DateTimeOffset.Now },
+                new GhTimelineEvent { Event = "subscribed", Actor = new GhUser { Login = "taro" }, CreatedAt = DateTimeOffset.Now },
+            }, mergedPr, dark: true);
+            Check(mergedRows.Count == 1 && mergedRows[0].EventKind == "merged" && mergedRows[0].EventHtml!.Contains("abcdef1"),
+                "GitHub: マージした PR は「マージ」だけを出す (closed・subscribed は出さない)");
+
+            // プルリクエストのマージのプレビュー (マージコミット / スカッシュ / リベース、そのあとのブランチの削除・チェックアウト)
+            var mergeData = new Edamichi.Views.IntegrateData
+            {
+                Cur = "feature/x", Other = "main", OtherRemote = true,
+                Mine = new() { ("m2", "two"), ("m1", "one") }, MineCount = 2,
+                Incoming = new() { ("i1", "base change") }, IncomingCount = 1,
+                Base = ("b0", "start"),
+            };
+            var scMerge = Edamichi.Views.IntegrateScenario.PullRequestMerge(mergeData, "merge", "#12", null, deleteBranch: true, checkoutBase: true);
+            var scSquash = Edamichi.Views.IntegrateScenario.PullRequestMerge(mergeData, "squash", "#12", "Add x (#12)", deleteBranch: false, checkoutBase: false);
+            var scRebase = Edamichi.Views.IntegrateScenario.PullRequestMerge(mergeData, "rebase", "#12", null, deleteBranch: false, checkoutBase: false);
+            var mergeAfter = scMerge.Frames[2];
+            Check(mergeAfter.Find("X") is { Merge: true } && mergeAfter.Edges.Count(e => e.From == "X") == 2
+                  && mergeAfter.N("X").Badges.Any(b => b.Text == "main")
+                  && scMerge.Frames.Any(f => f.Nodes.SelectMany(n => n.Badges).Any(b => b.Text == "feature/x" && b.O == 0))
+                  && scMerge.Frames[^1].Head == "X",
+                "マージのプレビュー: マージコミット (2 本が合流) → ブランチの削除 → main をチェックアウト");
+            Check(scSquash.Frames[2].Find("X") is { Merge: false, Subject: "Add x (#12)" } && scSquash.Frames[2].Edges.Count(e => e.From == "X") == 1
+                  && scSquash.Frames.Count == 4,
+                "マージのプレビュー: スカッシュ (1 つのコミット。削除・チェックアウトなし)");
+            Check(scRebase.Frames[2].Nodes.Count(n => n.Id.StartsWith("r")) == 2 && scRebase.Frames[2].N("r0").Badges.Any(b => b.Text == "main")
+                  && scRebase.Frames[2].Find("X") == null,
+                "マージのプレビュー: リベース (コミットを付け直す。マージコミットなし)");
+
             var visInfo = await gh.GetRepoAsync();
             Check(visInfo.VisibilityKind == "public" && new GhRepo { Private = true }.VisibilityKind == "private"
                   && new GhRepo { Visibility = "internal" }.VisibilityKind == "internal", "GitHub: リポジトリの公開状態");
