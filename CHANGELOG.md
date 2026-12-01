@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.7.0](https://github.com/kleusbalut/Edamichi/compare/v0.6.0...v0.7.0) (2026-12-01)
+
+
+### 新機能
+
+* プルリクエスト / Issue の画面のコメント欄を、ふだんは 1 行のバーに ([#42](https://github.com/kleusbalut/Edamichi/issues/42)) ([8320894](https://github.com/kleusbalut/Edamichi/commit/8320894eb9d8b0b95c5ce6ebe3077d9230c3ce20))
+* プルリクエストのマージ画面をシンプルに ([#39](https://github.com/kleusbalut/Edamichi/issues/39)) ([8db074e](https://github.com/kleusbalut/Edamichi/commit/8db074ef499336062fa34e3454c9adf9be835a06))
+
+
+### 不具合修正
+
+* プルリクエスト / Issue の状態の名前を Git 用語の設定に合わせる ([#41](https://github.com/kleusbalut/Edamichi/issues/41)) ([b63be77](https://github.com/kleusbalut/Edamichi/commit/b63be779fcd3fd59baaced9034422cee83d1c130))
+* 件数の表示で GitHub の検索の上限を使い切らないように ([#37](https://github.com/kleusbalut/Edamichi/issues/37)) ([d69a7a0](https://github.com/kleusbalut/Edamichi/commit/d69a7a0d8e7fcba85bda28394932dd6cdde04a82))
+
+
+### ドキュメント
+
+* 画面づくりの決まり (デザインガイド) を追加 ([#40](https://github.com/kleusbalut/Edamichi/issues/40)) ([12b6793](https://github.com/kleusbalut/Edamichi/commit/12b6793496590861af7fc2b5320dc3cbafdedbc2))
+
 ## [0.6.0](https://github.com/kleusbalut/Edamichi/compare/v0.5.0...v0.6.0) (2026-12-01)
 
 
