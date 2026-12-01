@@ -47,6 +47,8 @@ $scenes = @(
     @{ Name = 'dlg-settings-folders';    Repo = 'repo'; Args = @('--dialog', 'settings', '--settings-page', '1') }
     @{ Name = 'dlg-settings-tools';      Repo = 'repo'; Args = @('--dialog', 'settings', '--settings-page', '6') }
     @{ Name = 'dlg-pull';                Repo = 'div';  Args = @('--dialog', 'pull') }
+    # コミットしていない変更でプルが止まる見込みのとき (取り込むコミットが変えるファイルを、手元でも変えている)
+    @{ Name = 'dlg-pull-blocked';        Repo = 'pullblock'; Args = @('--dialog', 'pull') }
     @{ Name = 'dlg-push';                Repo = 'repo'; Args = @('--dialog', 'push') }
     @{ Name = 'dlg-merge';               Repo = 'repo'; Args = @('--dialog', 'merge:main') }
     @{ Name = 'dlg-rebase';              Repo = 'repo'; Args = @('--dialog', 'rebase:origin/main') }
@@ -104,6 +106,7 @@ Write-Host "撮る場面: $($shots.Count) (同時に $Lanes)"
 $langs = @($shots.Lang | Select-Object -Unique)
 $needDiv = $shots.Repo -contains 'div'
 $needLfs = $shots.Repo -contains 'lfs'
+$needPullBlock = $shots.Repo -contains 'pullblock'
 $base = Join-Path $Work 'base'
 if ($Phase -ne 'shoot') {
 foreach ($lang in $langs) {
@@ -121,6 +124,20 @@ foreach ($lang in $langs) {
         git -C $div add -A
         git -C $div -c user.name=Sample -c user.email=sample@example.com commit -q -m 'Local fix'
         git -C $div branch -q -u origin/main main
+    }
+    if ($needPullBlock) {
+        # プルが止まる見込みのとき用: 追跡先より 1 つ前のコミットにいて (fast-forward でプルできる)、
+        # 取り込むコミットが変えるファイルを、手元でもコミットせずに変えておく
+        $pb = Join-Path $base "$lang\pullblock"
+        git clone -q $path $pb 2>$null
+        git -C $pb remote set-url origin "$path.origin.git"
+        git -C $pb fetch -q origin
+        git -C $pb checkout -q -B main origin/main
+        git -C $pb reset -q --hard origin/main~1
+        git -C $pb branch -q -u origin/main main
+        $incoming = @(git -C $pb diff --name-only --diff-filter=M HEAD origin/main)
+        if (-not $incoming) { throw "pullblock: 取り込むコミットが変えるファイルがありません ($pb)" }
+        Add-Content (Join-Path $pb $incoming[0]) 'local edit (not committed)'
     }
     if ($needLfs) {
         # Git LFS の印・大きなファイルの確認・.gitignore のメニュー用: *.psd を LFS で管理するコピー
@@ -188,7 +205,7 @@ try {
             if (-not $running.ContainsKey($l) -and $queue.Count -gt 0) {
                 $s = $queue.Dequeue()
                 $dir = Get-LaneDir $l
-                $repoPath = switch ($s.Repo) { 'div' { "$base\$($s.Lang)\diverged" } 'lfs' { "$base\$($s.Lang)\lfs" } default { "$base\$($s.Lang)\sample-app" } }
+                $repoPath = switch ($s.Repo) { 'div' { "$base\$($s.Lang)\diverged" } 'lfs' { "$base\$($s.Lang)\lfs" } 'pullblock' { "$base\$($s.Lang)\pullblock" } default { "$base\$($s.Lang)\sample-app" } }
                 $file = Join-Path $Out "$($s.Name).png"
                 $a = @('--screenshot', $file, '--lang', $s.Lang, '--github-api', "http://localhost:$($ports[$s.Lang])", '--github-repo', 'sample-org/sample-app') + $s.Args + @($repoPath)
                 # 設定と error.log は列ごとのフォルダに (本物の設定は使わない)。訳のない文言は場面ごとのファイルに
