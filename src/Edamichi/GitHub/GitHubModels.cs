@@ -163,13 +163,8 @@ public sealed class GhItem
     [JsonIgnore] public string StateKey => IsMerged ? "merged" : State == "closed" ? "closed" : Draft ? "draft" : "open";
     /// <summary>状態の色 (GitHub と同じ): open 緑 / draft 灰 / merged 紫 / closed (プルリクエスト) 赤 / done (クローズした Issue) 紫。</summary>
     [JsonIgnore] public string ChipKey => StateKey == "closed" && !IsPull ? "done" : StateKey;
-    [JsonIgnore] public string StateText => StateKey switch
-    {
-        "merged" => L("マージ済み"),
-        "closed" => L("クローズ"),
-        "draft" => L("下書き"),
-        _ => L("オープン"),
-    };
+    /// <summary>状態の名前 (Git 用語の設定に合わせて Open / オープン など)。</summary>
+    [JsonIgnore] public string StateText => Terms.State(StateKey);
     /// <summary>一覧で強調する日時 (並び順に合わせる: created / updated)。</summary>
     [JsonIgnore] public string SortKey { get; set; } = "updated";
     /// <summary>このプルリクエストに残っている未送信の行コメント数 (Edamichi に保存されている分)。</summary>

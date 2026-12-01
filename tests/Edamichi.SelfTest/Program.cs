@@ -604,7 +604,17 @@ try
             Check(issues.Count is > 0 and < GitHubClient.PageSize && issues.All(i => !i.IsPull) && issues.Any(i => i.Number == 10) && !issues.Any(i => i.Number is 12 or 9),
                 $"GitHub: Issue の一覧から PR を除く (1 ページ目 {issues.Count} 件)");
             var all = await gh.ListPullsAsync("all");
-            Check(all.Any(p => p.IsMerged && p.StateText == "マージ済み"), "GitHub: マージ済みの PR を判定");
+            Check(all.Any(p => p.IsMerged && p.StateKey == "merged" && p.StateText == Edamichi.Terms.State("merged")), "GitHub: マージ済みの PR を判定");
+            // 状態の名前は Git 用語の設定に合わせる (英語の用語: Open / Merged、カタカナ: オープン / マージ済み)
+            {
+                var keep = Edamichi.Terms.English;
+                Edamichi.Terms.English = true;
+                bool en = Edamichi.Terms.State("open") == "Open" && Edamichi.Terms.State("merged") == "Merged" && Edamichi.Terms.State("closed") == "Closed" && Edamichi.Terms.State("draft") == "Draft";
+                Edamichi.Terms.English = false;
+                bool ja = Edamichi.Loc.English || (Edamichi.Terms.State("open") == "オープン" && Edamichi.Terms.State("merged") == "マージ済み" && Edamichi.Terms.State("closed") == "クローズ");
+                Edamichi.Terms.English = keep;
+                Check(en && ja, "GitHub: 状態の名前が Git 用語の設定に合う (Open / オープン)");
+            }
 
             var pr = await gh.GetPullAsync(12);
             Check(pr.Head?.Ref == "feature/login-validation" && pr.Base?.Ref == "main" && pr.BranchText == "feature/login-validation → main", "GitHub: PR の詳細 (ブランチ)");
@@ -624,7 +634,7 @@ try
             var c2 = await gh.EditCommentAsync(c.Id, "コメントを修正");
             Check(c2.Body == "コメントを修正" && (await gh.ListCommentsAsync(issue.Number)).Single().Body == "コメントを修正", "GitHub: コメントの追加と編集");
             var closed = await gh.UpdateAsync(edited, state: "closed");
-            Check(closed.State == "closed" && closed.StateText == "クローズ", "GitHub: クローズ");
+            Check(closed.State == "closed" && closed.StateText == Edamichi.Terms.State("closed"), "GitHub: クローズ");
 
             // G5: 自分の作業
             var review = await gh.SearchAsync(true, "review-requested:@me", "open");

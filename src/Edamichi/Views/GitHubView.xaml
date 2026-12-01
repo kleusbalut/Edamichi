@@ -165,14 +165,14 @@
                                         <Ellipse Stroke="{StaticResource Gh.OpenFg}" StrokeThickness="1.5"/>
                                         <Ellipse Width="3.5" Height="3.5" Fill="{StaticResource Gh.OpenFg}"/>
                                     </Grid>
-                                    <TextBlock Text="Open" FontSize="11.5" Foreground="{StaticResource Gh.OpenFg}" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StateOpenText" Text="Open" FontSize="11.5" Foreground="{StaticResource Gh.OpenFg}" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="StateClosed" Style="{StaticResource SegItem}" Checked="OnStateChanged" Tag="closed">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="11" Foreground="{StaticResource Gh.DoneFg}"
                                                Margin="0,1,5,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Closed" FontSize="11.5" Foreground="{StaticResource Gh.DoneFg}" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StateClosedText" Text="Closed" FontSize="11.5" Foreground="{StaticResource Gh.DoneFg}" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="StateAll" Style="{StaticResource SegItem}" Checked="OnStateChanged" Tag="all">

@@ -73,6 +73,9 @@ public partial class GitHubView : UserControl
     public GitHubView()
     {
         InitializeComponent();
+        // 状態の名前は Git 用語の設定に合わせる (一覧のチップと同じ Open / オープン)
+        StateOpenText.Text = Terms.State("open");
+        StateClosedText.Text = Terms.State("closed");
         Timeline.CommandRequested += OnTimelineCommand;
         // 戻る/進む: プレビュー (WebView2) の中の操作と、一覧など WPF 側の操作の両方を同じ履歴で扱う
         Timeline.HistoryRequested += d => _ = GoHistoryAsync(d);

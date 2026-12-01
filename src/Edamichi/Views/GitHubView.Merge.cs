@@ -59,7 +59,7 @@ public partial class GitHubView
         {
             MergeBoxIcon.Background = (Brush)FindResource("Gh.Merged");
             MergeBoxGlyph.Data = (Geometry)FindResource("Icon.Merge");
-            MergeBoxTitle.Text = L("マージ済み");
+            MergeBoxTitle.Text = Terms.State("merged");
             MergeBoxDetail.Text = Terms.T(L($"{item.Head?.Ref} を {item.Base?.Ref} にマージしました ({item.MergedAt!.Value.LocalDateTime:yyyy/MM/dd HH:mm})"));
             return;
         }
