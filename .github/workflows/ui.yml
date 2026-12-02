@@ -129,7 +129,7 @@ jobs:
           git config --global user.email "ci@example.com"
           $build = Start-Process dotnet -ArgumentList 'build', 'tests/Edamichi.SelfTest', '-c', 'Release', '-nologo' -NoNewWindow -PassThru
           $null = $build.Handle   # 終了コードを読めるように
-          $only = @(if ($env:ONLY) { '-Only', $env:ONLY })
+          $only = @{}; if ($env:ONLY) { $only.Only = $env:ONLY }   # 撮る名前 (なければ全場面)
           ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Shard ${{ matrix.shard }} -Shards $env:SHARDS -Phase prepare @only
           $build.WaitForExit()
           if ($build.ExitCode) { throw "ビルドに失敗しました ($($build.ExitCode))" }
@@ -137,7 +137,7 @@ jobs:
       - name: Screenshots
         shell: pwsh
         run: |
-          $only = @(if ($env:ONLY) { '-Only', $env:ONLY })
+          $only = @{}; if ($env:ONLY) { $only.Only = $env:ONLY }   # 撮る名前 (なければ全場面)
           ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots -Shard ${{ matrix.shard }} -Shards $env:SHARDS -Lanes 4 -Phase shoot @only
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
