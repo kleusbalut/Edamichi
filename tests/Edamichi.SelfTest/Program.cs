@@ -1669,6 +1669,20 @@ Console.WriteLine("\n戻る・進む (リポジトリの画面の履歴)");
     Check(h.Current == null && !h.CanGoBack && !h.CanGoForward, "履歴: 消去");
 }
 
+Console.WriteLine("\nポップアップの間の WebView2 の隠し方");
+{
+    var state = new Dictionary<string, bool>();   // 画面 → 隠れているか
+    var hider = new Edamichi.Views.PopupWebHider<string>((v, hidden) => state[v] = hidden);
+    hider.Hide("tabA");                            // タブ A でクイック起動を開く
+    hider.Hide("tabA");                            // 重ねて開いても 1 回だけ
+    Check(state["tabA"] && hider.HiddenCount == 1, "ポップアップ: 開いたときのタブの WebView2 を隠す");
+    hider.RestoreAll();                            // クイック起動でタブ B に切り替えてから閉じた
+    Check(!state["tabA"] && hider.HiddenCount == 0, "ポップアップ: 閉じる前にほかのタブへ切り替えても、隠したタブを戻す (本文が表示されないままにならない)");
+    hider.Hide(null);
+    hider.RestoreAll();
+    Check(state.Count == 1, "ポップアップ: タブがないときは何もしない");
+}
+
 Console.WriteLine("\n英語の画面 (訳)");
 {
     var en = Edamichi.Loc.LoadEnglish();

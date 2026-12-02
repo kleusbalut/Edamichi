@@ -145,11 +145,11 @@ public partial class MainWindow
         _notifPopup.Closed -= OnNotifPopupClosed;
         _notifPopup.Closed += OnNotifPopupClosed;
         RenderNotifPanel();
-        _active?.View?.SetWebHidden(true);   // WebView2 はポップアップより手前に描かれるので隠す
+        _webHider.Hide(_active?.View);   // WebView2 はポップアップより手前に描かれるので隠す
         _notifPopup.IsOpen = true;
     }
 
-    private void OnNotifPopupClosed(object? sender, EventArgs e) => _active?.View?.SetWebHidden(false);
+    private void OnNotifPopupClosed(object? sender, EventArgs e) => _webHider.RestoreAll();
 
     private async Task LoadNotifCommentsAsync()
     {
