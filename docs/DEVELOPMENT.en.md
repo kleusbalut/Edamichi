@@ -103,7 +103,7 @@ After making the repository public, run this once (GitHub's free plan cannot app
 - Pull requests from outside contributors need approval before GitHub Actions runs.
 - Workflows can only use actions pinned to a commit hash (write `uses: owner/action@<hash> # v1.2.3`; Dependabot opens pull requests to update them, see `.github/dependabot.yml`).
 - Secret scanning, with pushes that contain a secret rejected.
-- Dependabot vulnerability alerts and fix pull requests, and private vulnerability reporting (`SECURITY.md`).
+- Dependabot vulnerability alerts and fix pull requests, and private vulnerability reporting (`SECURITY.md`). Vulnerability fixes arrive right away, one per pull request; other updates arrive once a month (patch and minor grouped into one, each major separately).
 
 The rules live in `.github/rulesets/`; run the script again after changing them.
 

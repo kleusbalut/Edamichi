@@ -1,4 +1,6 @@
-# 依存の更新のプルリクエストを Dependabot が週に 1 回まとめて作る (脆弱性の修正は週を待たずに個別に来る)
+# 依存の更新のプルリクエストを Dependabot が月に 1 回作る
+#  - パッチ・マイナーの更新は種類ごとに 1 つにまとめる。メジャーの更新は互換性のない変更があり得るので、1 つずつ別のプルリクエストで来る
+#  - 脆弱性の修正 (セキュリティの更新) は月を待たずに、ほかとまとめずに 1 つずつ来る (groups はバージョンの更新にだけ効く)
 #  - github-actions: ワークフローの actions はコミットのハッシュで固定してあり (タグの差し替えで中身が変わらないように)、
 #    その固定を新しい版に上げる。行末の「# v1.2.3」も一緒に書き換わる
 #  - nuget: 各プロジェクトの NuGet パッケージ
@@ -8,21 +10,21 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: ci
       include: scope
     groups:
       actions:
-        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: nuget
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
       include: scope
     groups:
       nuget:
-        patterns: ["*"]
+        update-types: [minor, patch]
