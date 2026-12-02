@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.0](https://github.com/kleusbalut/Edamichi/compare/v0.9.0...v0.10.0) (2026-12-02)
+
+
+### 新機能
+
+* プッシュが容量の上限で拒否されたら、どのファイルかを示してどうするかを聞く ([#56](https://github.com/kleusbalut/Edamichi/issues/56)) ([31371d0](https://github.com/kleusbalut/Edamichi/commit/31371d0264b429d36d9cb2bb35983ce5d3cb41f7))
+* プルリクエストのマージ時に、ブランチをチェックアウト中のワークツリーも一緒に削除する ([#70](https://github.com/kleusbalut/Edamichi/issues/70)) ([f123972](https://github.com/kleusbalut/Edamichi/commit/f1239725301c1c3f5bf8ec618b4497a53e3601e8))
+
+
+### 不具合修正
+
+* .gitignore のエディタで、ファイルを読み込む前に操作すると補完が出ない・追加したパターンが消える ([#55](https://github.com/kleusbalut/Edamichi/issues/55)) ([9f91fd0](https://github.com/kleusbalut/Edamichi/commit/9f91fd0ebb1870bd9218ad857d95dd9c1acbe2e7))
+* .gitignore のエディタを閉じると、メインウィンドウがほかのアプリの後ろに隠れる ([#71](https://github.com/kleusbalut/Edamichi/issues/71)) ([7b7e5de](https://github.com/kleusbalut/Edamichi/commit/7b7e5de218d0f247a1a462168b3ee078e3ed8d23))
+* protect-repo.ps1 の秘密の情報の検出の設定で 400 になる ([#66](https://github.com/kleusbalut/Edamichi/issues/66)) ([4828354](https://github.com/kleusbalut/Edamichi/commit/4828354c8b48d01ae63cd62a322293405f0ccd8e))
+* スタッシュして切り替え・プルするとき、未追跡のファイルまで退避して途中で止まる ([#52](https://github.com/kleusbalut/Edamichi/issues/52)) ([c86533e](https://github.com/kleusbalut/Edamichi/commit/c86533e01bbffe95f5c8db1aa8001d75ecd304d0))
+
 ## [0.9.0](https://github.com/kleusbalut/Edamichi/compare/v0.8.0...v0.9.0) (2026-12-02)
 
 
