@@ -146,9 +146,34 @@
 
         <!-- ツールバー -->
         <Border Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
-            <StackPanel>
-                <DockPanel>
-                    <Button x:Name="NewButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Click="OnNew"/>
+            <!-- 1 行: 自分が作成 / レビュー依頼 / 担当 (G5) と、Open / Closed / すべて。右端に並び順と作成のボタン -->
+            <DockPanel>
+                <Button x:Name="NewButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Click="OnNew"/>
+                <ComboBox x:Name="SortBox" DockPanel.Dock="Right" Width="150" VerticalAlignment="Center" Margin="10,0,10,0"
+                          SelectedValuePath="Id" SelectionChanged="OnSortChanged"
+                          ToolTip="{l:T '並び順 (作成日時・更新日時・番号)。選んだ順番は保存されます'}"/>
+                <WrapPanel VerticalAlignment="Center">
+                    <!-- 自分が作成 / レビュー依頼 / 担当 で絞り込む。プルリクエストと Issue で別々に覚える -->
+                    <Border CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}" Padding="1"
+                            VerticalAlignment="Center" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="MineAll" Style="{StaticResource SegItem}" IsChecked="True" Checked="OnMineChanged" Tag="">
+                                <TextBlock Text="{l:T 'すべて'}" FontSize="11.5"/>
+                            </RadioButton>
+                            <RadioButton x:Name="MineAuthor" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="author:@me"
+                                         ToolTip="{l:T '自分が作成したもの'}">
+                                <TextBlock x:Name="MineAuthorText" Text="{l:T '自分が作成'}" FontSize="11.5"/>
+                            </RadioButton>
+                            <RadioButton x:Name="MineReview" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="review-requested:@me"
+                                         ToolTip="{l:T '自分にレビューが依頼されているプルリクエスト'}">
+                                <TextBlock x:Name="MineReviewText" Text="{l:T 'レビュー依頼'}" FontSize="11.5"/>
+                            </RadioButton>
+                            <RadioButton x:Name="MineAssignee" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="assignee:@me"
+                                         ToolTip="{l:T '自分が担当者になっているもの'}">
+                                <TextBlock x:Name="MineAssigneeText" Text="{l:T '担当'}" FontSize="11.5"/>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
                     <Border CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}" Padding="1"
                             VerticalAlignment="Center" Margin="0,0,10,0">
                         <StackPanel Orientation="Horizontal">
@@ -174,33 +199,8 @@
                             </RadioButton>
                         </StackPanel>
                     </Border>
-                    <ComboBox x:Name="SortBox" HorizontalAlignment="Left" Width="150" VerticalAlignment="Center" Margin="0,0,10,0"
-                              SelectedValuePath="Id" SelectionChanged="OnSortChanged"
-                              ToolTip="{l:T '並び順 (作成日時・更新日時・番号)。選んだ順番は保存されます'}"/>
-                </DockPanel>
-                <!-- 自分が作成 / レビュー依頼 / 担当 で絞り込む (G5)。プルリクエストと Issue で別々に覚える -->
-                <StackPanel Orientation="Horizontal" Margin="2,6,0,0">
-                    <Border CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}" Padding="1">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="MineAll" Style="{StaticResource SegItem}" IsChecked="True" Checked="OnMineChanged" Tag="">
-                                <TextBlock Text="{l:T 'すべて'}" FontSize="11.5"/>
-                            </RadioButton>
-                            <RadioButton x:Name="MineAuthor" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="author:@me"
-                                         ToolTip="{l:T '自分が作成したもの'}">
-                                <TextBlock x:Name="MineAuthorText" Text="{l:T '自分が作成'}" FontSize="11.5"/>
-                            </RadioButton>
-                            <RadioButton x:Name="MineReview" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="review-requested:@me"
-                                         ToolTip="{l:T '自分にレビューが依頼されているプルリクエスト'}">
-                                <TextBlock x:Name="MineReviewText" Text="{l:T 'レビュー依頼'}" FontSize="11.5"/>
-                            </RadioButton>
-                            <RadioButton x:Name="MineAssignee" Style="{StaticResource SegItem}" Checked="OnMineChanged" Tag="assignee:@me"
-                                         ToolTip="{l:T '自分が担当者になっているもの'}">
-                                <TextBlock x:Name="MineAssigneeText" Text="{l:T '担当'}" FontSize="11.5"/>
-                            </RadioButton>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </StackPanel>
+                </WrapPanel>
+            </DockPanel>
         </Border>
 
         <Grid Grid.Row="1">

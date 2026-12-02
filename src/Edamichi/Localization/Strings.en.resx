@@ -3068,9 +3068,6 @@ If others use this branch, let them know first.</value>
   <data name="レイアウト" xml:space="preserve">
     <value>Layout</value>
   </data>
-  <data name="レイアウトは「すべてのコミット」画面で切り替えられます" xml:space="preserve">
-    <value>You can switch the layout in the "All commits" view</value>
-  </data>
   <data name="レイアウトを切り替え (上下 / 3カラム)" xml:space="preserve">
     <value>Switch layout (stacked / 3 columns)</value>
   </data>

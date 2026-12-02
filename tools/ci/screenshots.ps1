@@ -40,6 +40,8 @@ $scenes = @(
     @{ Name = 'files';                   Repo = 'repo'; Args = @('--view', 'files', '--browse-file', 'src/Views/LoginForm.cs') }
     @{ Name = 'pulls';                   Repo = 'repo'; Args = @('--github-view', 'pulls:12') }
     @{ Name = 'pulls-comment';           Repo = 'repo'; Args = @('--github-view', 'pulls:12:comment') }
+    @{ Name = 'narrow';                  Repo = 'repo'; Args = @('--window-width', '900') }
+    @{ Name = 'nav-back';                Repo = 'repo'; Args = @('--github-view', 'pulls:12:navback') }
     @{ Name = 'pulls-conflict';          Repo = 'repo'; Args = @('--github-view', 'pulls:12:conflict') }
     @{ Name = 'issues';                  Repo = 'repo'; Args = @('--github-view', 'issues:10') }
     @{ Name = 'issues-mine-empty';       Repo = 'repo'; Args = @('--github-view', 'issues::closed', '--github-mine', 'author') }

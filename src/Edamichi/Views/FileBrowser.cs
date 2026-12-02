@@ -367,10 +367,17 @@ public sealed class FileBrowser : UserControl
         }
     }
 
+    public string? SelectedPath => _selectedPath;
+
+    /// <summary>ファイルを表示した (戻る / 進むの履歴に使う)。</summary>
+    public event Action<string>? FileShown;
+
     private async Task ShowFileAsync(string path)
     {
         if (_repo == null) return;
+        bool changed = _selectedPath != path;
         _selectedPath = path;
+        if (changed) FileShown?.Invoke(path);
         int version = ++_loadVersion;
         _path.Text = path;
         _path.ToolTip = path;

@@ -61,6 +61,14 @@ public partial class RepoView : UserControl
         StatusBar.ContextMenuOpening += OnStatusBarMenu;
         FilesPanel.GitIgnoreDoubleClick = TryOpenGitIgnoreOnDoubleClick;
         FilesPanel.GitIgnoreOpen = p => _ = OpenGitIgnoreEditorAsync(p, null);
+        FilesPanel.FileShown += p => NavVisit("files", p, replace: true);
+
+        // 戻る / 進む (マウスの戻る・進むボタン、Alt+← / Alt+→、キーボードの戻る・進むキー)。ダイアログは別ウィンドウなので対象外
+        AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(OnNavMouseUp));
+        AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnNavKeyDown));
+        _nav.Visit("history", null);   // 最初は「すべてのコミット」
+        // 狭いウィンドウでは、右側の外部ツールのボタンを文字なし (アイコンとツールチップだけ) にして、左の操作のボタンを押し出さない
+        SizeChanged += (_, e) => SetExternalToolsCompact(e.NewSize.Width < 1020);
 
         ChangesDiff.HunkRequested += OnHunkRequested;
         ChangesDiff.LinesRequested += OnLinesRequested;
@@ -1117,6 +1125,7 @@ public partial class RepoView : UserControl
 
     public void JumpTo(string sha)
     {
+        _navJump = true;
         NavHistory.IsChecked = true;
         if (_shaIndex.TryGetValue(sha, out var idx)) SelectCommitIndex(idx);
         else _ = LoadDetailAsync(sha);
@@ -1144,6 +1153,8 @@ public partial class RepoView : UserControl
         if (req != _detailReq) return;
         if (d == null) { ClearDetail(); return; }
         _detail = d;
+        if (IsHistoryView) NavVisit("history", d.Sha, replace: !_navJump);
+        _navJump = false;
 
         var lines = d.Message.Split('\n');
         DetailSubject.Text = lines[0].Trim();
@@ -1472,11 +1483,14 @@ public partial class RepoView : UserControl
         ChangesPanel.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;
         GitHubPanel.Visibility = pulls || issues ? Visibility.Visible : Visibility.Collapsed;
         if (FilesPanel != null) FilesPanel.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
-        // レイアウトの切替は「すべての Commit」画面だけ (ほかの画面ではグレーアウト)
-        bool history = HistoryPanel.Visibility == Visibility.Visible;
-        LayoutSwitch.IsEnabled = history;
-        LayoutSwitch.Opacity = history ? 1 : 0.45;
-        LayoutSwitch.ToolTip = history ? null : Terms.T(L("レイアウトは「すべてのコミット」画面で切り替えられます"));
+        var view = CurrentNavView();
+        NavVisit(view, view switch
+        {
+            "history" => _detail?.Sha,
+            "files" => FilesPanel.SelectedPath,
+            "pulls" or "issues" => GitHubPanel.CurrentItem is { } gi && gi.IsPull == pulls ? gi.Number.ToString() : null,
+            _ => null,
+        });
         if (pulls || issues)
         {
             _ = GitHubPanel.ShowKindAsync(pulls);
@@ -1499,6 +1513,97 @@ public partial class RepoView : UserControl
     }
 
     public bool IsHistoryView => HistoryPanel.Visibility == Visibility.Visible;
+
+    // ================================================================== 戻る / 進む
+
+    /// <summary>この画面 (リポジトリのタブ) で見た場所の履歴。画面の切り替え・コミット・ファイル・プルリクエスト / Issue を記録する。</summary>
+    private readonly ViewNavHistory _nav = new();
+    private bool _navApplying, _navJump;
+
+    private string CurrentNavView() =>
+        NavChanges.IsChecked == true ? "changes" : NavPulls.IsChecked == true ? "pulls" : NavIssues.IsChecked == true ? "issues"
+        : NavFiles.IsChecked == true ? "files" : "history";
+
+    private void NavVisit(string view, string? key, bool replace = false)
+    {
+        if (!_navApplying) _nav.Visit(view, key, replace);
+    }
+
+    /// <summary>プルリクエスト / Issue を開いた (GitHubView から)。別の項目なら履歴に足す。</summary>
+    public void NavVisitGitHub(int number, bool isPull) => NavVisit(isPull ? "pulls" : "issues", number.ToString());
+
+    /// <summary>履歴で戻る (delta = -1) / 進む (+1)。</summary>
+    public async Task GoNavAsync(int delta)
+    {
+        if (_navApplying || _nav.Move(delta) is not { } e) return;
+        _navApplying = true;
+        try
+        {
+            switch (e.View)
+            {
+                case "changes": NavChanges.IsChecked = true; break;
+                case "files":
+                    NavFiles.IsChecked = true;
+                    if (e.Key != null) { await RefreshFilesAsync(); FilesPanel.Select(e.Key); }
+                    break;
+                case "pulls" or "issues" when _github != null:
+                    bool pull = e.View == "pulls";
+                    if (int.TryParse(e.Key, out var n)) await OpenGitHubItemAsync(n, pull);
+                    else if (pull) NavPulls.IsChecked = true;
+                    else NavIssues.IsChecked = true;
+                    break;
+                default:
+                    NavHistory.IsChecked = true;
+                    if (e.Key != null)
+                    {
+                        if (_shaIndex.TryGetValue(e.Key, out var idx)) SelectCommitIndex(idx);
+                        else await LoadDetailAsync(e.Key);
+                    }
+                    break;
+            }
+        }
+        finally { _navApplying = false; }
+    }
+
+    private void OnNavMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton is not (MouseButton.XButton1 or MouseButton.XButton2)) return;
+        e.Handled = true;
+        _ = GoNavAsync(e.ChangedButton == MouseButton.XButton1 ? -1 : 1);
+    }
+
+    private void OnNavKeyDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        int delta = key switch
+        {
+            Key.BrowserBack => -1,
+            Key.BrowserForward => 1,
+            Key.Left when Keyboard.Modifiers == ModifierKeys.Alt => -1,
+            Key.Right when Keyboard.Modifiers == ModifierKeys.Alt => 1,
+            _ => 0,
+        };
+        if (delta == 0) return;
+        e.Handled = true;
+        _ = GoNavAsync(delta);
+    }
+
+    private bool? _toolsCompact;
+
+    private void SetExternalToolsCompact(bool compact)
+    {
+        if (_toolsCompact == compact) return;
+        _toolsCompact = compact;
+        foreach (var b in ExternalTools.Children.OfType<Button>())
+            if (b.Content is StackPanel { Children.Count: > 1 } sp && sp.Children[^1] is TextBlock label)
+            {
+                label.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+                if (compact) b.MinWidth = 30; else b.ClearValue(MinWidthProperty);
+            }
+    }
+
+    /// <summary>テスト用: 履歴の今の位置 ("view:key")。</summary>
+    public string NavStateForTest => _nav.Current is { } c ? $"{c.View}:{c.Key}" : "";
     public void ShowChanges() => NavChanges.IsChecked = true;
     public void ShowHistory() => NavHistory.IsChecked = true;
     public void ShowFiles() => NavFiles.IsChecked = true;
@@ -2656,6 +2761,15 @@ public partial class RepoView : UserControl
         if (number is { } n) await GitHubPanel.LoadDetailAsync(n, pulls);
         App.Trace("github: detail loaded");
         if (tab == "comment") GitHubPanel.ExpandCommentForTest();   // コメント欄を開いた状態
+        if (tab == "navback")
+        {
+            // 戻る → 進む → 戻る: 最初の「すべてのコミット」に戻っていることを撮る
+            await GoNavAsync(-1); await Task.Delay(400);
+            await GoNavAsync(1); await Task.Delay(800);
+            await GoNavAsync(-1); await Task.Delay(400);
+            App.Trace("nav: " + NavStateForTest);
+            return;
+        }
         if (tab == "switch")
         {
             // 開いた状態で反対の種類 (PR ⇔ Issue) に切り替える (前の詳細が残らないことの確認)
