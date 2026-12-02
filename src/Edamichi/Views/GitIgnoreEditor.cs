@@ -827,7 +827,18 @@ public sealed class GitIgnoreEditor : Window
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_closingConfirmed || !IsDirty) return;
+        if (_closingConfirmed || !IsDirty)
+        {
+            // タスクバーに出さない子ウィンドウを閉じると、Windows はメインウィンドウではなく
+            // ほかのアプリを前に出すことがある (メインウィンドウが後ろに隠れて、最小化したように見える)。
+            // 閉じる前にメインウィンドウを前に出しておく
+            if (!e.Cancel && Owner is { IsVisible: true } owner)
+            {
+                if (owner.WindowState == WindowState.Minimized) owner.WindowState = WindowState.Normal;
+                owner.Activate();
+            }
+            return;
+        }
         e.Cancel = true;
         switch (AskUnsaved(L("閉じる"), L("適用して閉じる"), L("適用せずに閉じる")))
         {
