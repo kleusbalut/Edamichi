@@ -103,7 +103,7 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 - 外部の人のプルリクエストでは、GitHub Actions を動かす前に毎回承認が必要
 - ワークフローの actions は、コミットのハッシュで固定したものしか使えない (`uses: owner/action@<ハッシュ> # v1.2.3` と書く。更新は Dependabot がプルリクエストで出す。`.github/dependabot.yml`)
 - 秘密の情報 (トークンなど) の検出と、それを含むプッシュの拒否
-- 依存の脆弱性の通知と修正のプルリクエスト (Dependabot)、脆弱性の非公開の報告 (`SECURITY.md`)
+- 依存の脆弱性の通知と修正のプルリクエスト (Dependabot)、脆弱性の非公開の報告 (`SECURITY.md`)。脆弱性の修正はすぐに 1 つずつ、それ以外の更新は月に 1 回届く (パッチ・マイナーはまとめて 1 つ、メジャーは 1 つずつ)
 
 ルールは `.github/rulesets/` にあります。変えたらもう一度実行すると上書きされます。
 
