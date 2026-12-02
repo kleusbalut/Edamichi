@@ -1376,6 +1376,92 @@ Console.WriteLine("\n切り替え・プルの前の退避");
     }
 }
 
+// ---- プッシュが容量の上限で拒否されたとき
+Console.WriteLine("\nプッシュが容量の上限で拒否されたとき");
+{
+    var rejected = "remote: error: Trace: 117e6f\nremote: error: See https://gh.io/lfs for more information.        \n" +
+                   "remote: error: File AllishAshbinArmor/etc/Blender/AllishAshbinArmor.blend is 134.81 MB; this exceeds GitHub's file size limit of 100.00 MB        \n" +
+                   "remote: error: File a b/c.bin is 101.5 MB; this exceeds GitHub's file size limit of 100.00 MB\n" +
+                   "remote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \n" +
+                   "To https://github.com/u/r.git\n ! [remote rejected] HEAD -> master (pre-receive hook declined)\nerror: failed to push some refs\n";
+    var big = LargeFilePush.Parse(rejected);
+    Check(LargeFilePush.IsRejected(rejected) && !LargeFilePush.IsRejected("! [rejected] main -> main (fetch first)"), "容量の上限での拒否を見分ける");
+    Check(big.Count == 2 && big[0].Path == "AllishAshbinArmor/etc/Blender/AllishAshbinArmor.blend" && Math.Abs(big[0].SizeMb - 134.81) < 0.001 && big[0].LimitMb == 100
+          && big[1].Path == "a b/c.bin", "上限を超えたファイルと大きさを読む (空白を含むパスも)");
+    Check(LargeFilePush.RejectedSource(rejected) == "HEAD" && LargeFilePush.RejectedSource(" ! [remote rejected] refs/heads/dev -> dev (x)") == "dev",
+        "拒否されたプッシュの手元のブランチを読む");
+    Check(LargeFilePush.LfsPattern("a b/c[1].bin") == @"a[[:space:]]b/c\[1\].bin" && LargeFilePush.LfsPattern("x,y.bin") == "x[,]y.bin",
+        "LFS のパターンは 1 つのファイルだけに一致させる (空白・記号・, を打ち消す)");
+    Check(LargeFilePush.ShQuote("it's") == @"'it'\''s'", "filter-branch のコマンドに埋めるパスをクォートする");
+
+    var ldir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-large-" + Guid.NewGuid().ToString("N")[..8]);
+    var bare = Path.Combine(ldir, "remote.git");
+    var work = Path.Combine(ldir, "work");
+    Directory.CreateDirectory(work);
+    try
+    {
+        async Task G(params string[] a) { var r = await GitRunner.RunAsync(work, a); if (!r.Ok) throw new Exception(string.Join(" ", a) + ": " + r.Stderr); }
+        async Task<string> Out(params string[] a) => (await GitRunner.RunAsync(work, a)).Stdout.Trim();
+        await GitRunner.RunAsync(ldir, new[] { "init", "-q", "--bare", "-b", "main", bare });
+        await G("init", "-q", "-b", "main");
+        await G("config", "user.name", "T"); await G("config", "user.email", "t@example.com"); await G("config", "core.autocrlf", "false");
+        File.WriteAllText(Path.Combine(work, "a.txt"), "a");
+        await G("add", "-A"); await G("commit", "-qm", "init");
+        await G("remote", "add", "origin", bare);
+        await G("push", "-q", "-u", "origin", "main");
+        var pushed = await Out("rev-parse", "HEAD");
+
+        // まだプッシュしていないコミットに「大きなファイル」(テストでは小さい) を入れ、そのあとにもコミット
+        Directory.CreateDirectory(Path.Combine(work, "x y"));
+        var bigPath = "x y/big file.blend";
+        var content = new byte[3000]; new Random(1).NextBytes(content);
+        File.WriteAllBytes(Path.Combine(work, "x y", "big file.blend"), content);
+        await G("add", "-A"); await G("commit", "-qm", "big");
+        File.WriteAllText(Path.Combine(work, "a.txt"), "a2");
+        await G("commit", "-qam", "after");
+        var repo = (await GitRepo.OpenAsync(work))!;
+        Check((await repo.UnpushedCommitsTouchingAsync("main", bigPath)).SingleOrDefault()?.EndsWith(" big") == true,
+            "そのファイルが入っている、まだプッシュしていないコミットを挙げる");
+
+        // 未追跡のファイルは書き換えのあとも残る (コミットしていない変更は呼び出し側で退避する)
+        File.WriteAllText(Path.Combine(work, "untracked.txt"), "u");
+        var hasLfs = await repo.HasLfsAsync();
+        if (hasLfs)
+        {
+            await G("branch", "before-lfs");
+            await repo.MigrateToLfsAsync("main", new[] { bigPath });
+            var lfsFiles = await Out("lfs", "ls-files", "--name-only");
+            Check(lfsFiles.Split('\n').Select(x => x.Trim()).Contains(bigPath), "Git LFS に移す: ファイルが LFS の管理になる");
+            Check(await Out("rev-parse", "HEAD~2") == pushed, "Git LFS に移す: プッシュ済みのコミットは書き換えない");
+            Check(File.ReadAllBytes(Path.Combine(work, "x y", "big file.blend")).SequenceEqual(content) && File.Exists(Path.Combine(work, "untracked.txt")),
+                "Git LFS に移す: 手元のファイルと未追跡のファイルはそのまま");
+            Check((await Out("status", "--porcelain")) == "?? untracked.txt", "Git LFS に移す: 書き換えのあとに変更が残らない");
+            await G("reset", "-q", "--hard", "before-lfs");
+        }
+        else Console.WriteLine("  SKIP Git LFS がないので、LFS に移すテストは飛ばす");
+
+        await repo.RemoveFromUnpushedAsync("main", new[] { bigPath });
+        Check((await Out("log", "--format=%h", "main", "--not", "--remotes", "--", bigPath)).Length == 0 &&
+              (await Out("ls-tree", "-r", "--name-only", "HEAD")).Split('\n').All(x => x.Trim() != bigPath),
+            "コミットから外す: まだプッシュしていないコミットからファイルがなくなる");
+        Check(await Out("rev-parse", "HEAD~2") == pushed && await Out("log", "-1", "--format=%s") == "after",
+            "コミットから外す: プッシュ済みのコミットは書き換えず、ほかの変更は残る");
+        Check(File.Exists(Path.Combine(work, "x y", "big file.blend")) && File.ReadAllBytes(Path.Combine(work, "x y", "big file.blend")).SequenceEqual(content),
+            "コミットから外す: 手元のファイルは残す");
+        Check(!(await GitRunner.RunAsync(work, new[] { "rev-parse", "-q", "--verify", "refs/original/refs/heads/main" })).Ok,
+            "コミットから外す: 書き換え前の記録 (refs/original) を残さない");
+    }
+    finally
+    {
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(ldir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+            Directory.Delete(ldir, true);
+        }
+        catch { }
+    }
+}
+
 // ---- サブモジュールと入れ子のリポジトリ
 Console.WriteLine("\nサブモジュールと入れ子のリポジトリ");
 {

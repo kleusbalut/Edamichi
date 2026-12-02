@@ -74,6 +74,8 @@ $scenes = @(
     @{ Name = 'tabgroups';               Repo = 'repo'; Args = @('--new-tab', '--tab-group', 'VRC:blue:0', '--tab-group', 'NP1:cyan:1') }
     # フェッチでタグが拒否されたとき (手元の v1.1.0 と GitHub 側のタグが別のコミット)
     @{ Name = 'dlg-tagclobber';          Repo = 'repo'; Args = @('--dialog', 'tagclobber') }
+    # プッシュが容量の上限で拒否されたとき (Armor.blend 134.81 MB)
+    @{ Name = 'dlg-largepush';           Repo = 'repo'; Args = @('--dialog', 'largepush') }
     @{ Name = 'dlg-prmerge';             Repo = 'repo'; Args = @('--dialog', 'prmerge:12') }
     @{ Name = 'dlg-prconflict';          Repo = 'repo'; Args = @('--dialog', 'prconflict:12') }
     @{ Name = 'changes-lfs';             Repo = 'lfs';  Args = @('--view', 'changes', '--path-mode', 'tree') }

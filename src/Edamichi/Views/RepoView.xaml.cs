@@ -3373,6 +3373,7 @@ public partial class RepoView : UserControl
         SetTool(tool, ToolPhase.Busy, Terms.T(L($"{label}しています…")));
         string? fail = null;
         string? clobbered = null;   // フェッチでタグが拒否された (would clobber existing tag) ときの出力
+        string? tooLarge = null;    // プッシュが容量の上限で拒否された (GH001: Large files detected) ときの出力
         try
         {
             await op();
@@ -3384,6 +3385,7 @@ public partial class RepoView : UserControl
             fail = Explain(output) ?? FirstLine(ex.Message);
             ShowError(label, fail, output, SuggestFixes(output).ToList(), ex.Command);
             if (TagClobber.IsClobber(output)) clobbered = output;
+            if (LargeFilePush.IsRejected(output)) tooLarge = output;
         }
         catch (Exception ex)
         {
@@ -3400,6 +3402,8 @@ public partial class RepoView : UserControl
         if (!ok && _unstaged.Any(f => f.IsConflict)) OpenFirstConflict();
         // タグの食い違い: 考えられる原因を説明して、リモートのタグで置き換えるかをその場で聞く
         if (clobbered != null) await ResolveTagClobberAsync(clobbered);
+        // 容量の上限を超えるファイル: どのファイルかを示して、Git LFS に移す / コミットから外すかをその場で聞く
+        if (tooLarge != null) await ResolveLargeFilesAsync(tooLarge);
         return ok;
     }
 
@@ -3483,6 +3487,13 @@ public partial class RepoView : UserControl
         bool Has(string s) => output.Contains(s, StringComparison.OrdinalIgnoreCase);
         if (TagClobber.IsClobber(output))
             return L($"手元のタグとリモートの同じ名前のタグが、別のコミットを指しています ({string.Join(", ", TagClobber.Parse(output).Select(t => t.Name))})");
+        if (LargeFilePush.IsRejected(output))
+        {
+            var bigNames = string.Join(", ", LargeFilePush.Parse(output).Select(f => System.IO.Path.GetFileName(f.Path)));
+            return bigNames.Length > 0
+                ? L($"容量の上限を超えるファイルがあるため、プッシュが拒否されました ({bigNames})")
+                : L("容量の上限を超えるファイルがあるため、プッシュが拒否されました");
+        }
         if (Has("rejected") && (Has("fetch first") || Has("non-fast-forward") || Has("Updates were rejected")))
             return L("リモートに手元にないコミットがあるため拒否されました。先にプルしてください");
         if (Has("Not possible to fast-forward") || Has("Diverging branches") || Has("divergent branches"))

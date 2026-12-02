@@ -5932,4 +5932,71 @@ Close the app using the files, then check the stash contents and restore them.</
   <data name="使用中のファイルを消せませんでした。そのファイルを使っているアプリ (実行中の .exe など) を閉じてからやり直してください" xml:space="preserve">
     <value>Could not remove files that are in use. Close the app using them (such as a running .exe) and try again</value>
   </data>
+  <data name="容量の上限を超えるファイル" xml:space="preserve">
+    <value>Files over the size limit</value>
+  </data>
+  <data name="Git LFS で管理する" xml:space="preserve">
+    <value>Manage with Git LFS</value>
+  </data>
+  <data name="まだプッシュしていないコミットを書き換えて、ファイルの中身を LFS に移します (リポジトリには小さな目印だけを記録します)。ファイルは手元にそのまま残ります。GitHub の LFS の無料枠は 1 GB までです (おすすめ)" xml:space="preserve">
+    <value>Rewrites the commits that haven't been pushed yet and moves the file contents to LFS (the repository records only a small pointer). Your local files stay as they are. GitHub's free LFS quota is 1 GB (recommended)</value>
+  </data>
+  <data name="コミットから外して .gitignore に追加" xml:space="preserve">
+    <value>Remove from commits and add to .gitignore</value>
+  </data>
+  <data name="まだプッシュしていないコミットからファイルを取り除きます。ファイルは手元に残りますが、Git では管理しなくなります" xml:space="preserve">
+    <value>Removes the files from the commits that haven't been pushed yet. The files stay on your PC, but Git no longer tracks them</value>
+  </data>
+  <data name="何もしない" xml:space="preserve">
+    <value>Do nothing</value>
+  </data>
+  <data name="プッシュは止まったままです。あとで自分で対処します" xml:space="preserve">
+    <value>The push stays stopped. You'll handle it yourself later</value>
+  </data>
+  <data name="終わったら、もう一度プッシュする" xml:space="preserve">
+    <value>Push again when done</value>
+  </data>
+  <data name="Git LFS への移行" xml:space="preserve">
+    <value>Move to Git LFS</value>
+  </data>
+  <data name="コミットから外す" xml:space="preserve">
+    <value>Remove from commits</value>
+  </data>
+  <data name="容量の上限を超えるファイルの処理の前" xml:space="preserve">
+    <value>before handling files over the size limit</value>
+  </data>
+  <data name=" — プッシュしました" xml:space="preserve">
+    <value> — pushed</value>
+  </data>
+  <data name="入っているコミット: " xml:space="preserve">
+    <value>In commits: </value>
+  </data>
+  <data name="容量の上限を超えるファイルがあるため、プッシュが拒否されました。&#10;&#10;{0}&#10;&#10;ファイルを Git LFS に移すかコミットから外すには、プッシュしたブランチに切り替えてから、もう一度プッシュしてください。" xml:space="preserve">
+    <value>The push was rejected because some files are over the size limit.
+
+{0}
+
+To move the files to Git LFS or remove them from the commits, switch to the branch you pushed and push again.</value>
+  </data>
+  <data name="GitHub では 1 ファイル {0:0.##} MB までです。次のファイルが上限を超えているため、プッシュが拒否されました (何もプッシュされていません)。" xml:space="preserve">
+    <value>GitHub allows up to {0:0.##} MB per file. The push was rejected because these files are over the limit (nothing was pushed).</value>
+  </data>
+  <data name="書き換える前の '{0}' は、スタッシュに「退避」として残します。コミットしていない変更は、いったん退避してから戻します。" xml:space="preserve">
+    <value>'{0}' before the rewrite is kept as a backup in the stashes. Uncommitted changes are set aside and then restored.</value>
+  </data>
+  <data name="Edamichi: {0} の容量の上限を超えるファイルの処理の前の変更" xml:space="preserve">
+    <value>Edamichi: changes on {0} before handling files over the size limit</value>
+  </data>
+  <data name="✓ {0} 個のファイルを Git LFS に移しました" xml:space="preserve">
+    <value>✓ Moved {0} files to Git LFS</value>
+  </data>
+  <data name="✓ {0} 個のファイルをコミットから外し、.gitignore に追加しました (.gitignore の変更はあとでコミットしてください)" xml:space="preserve">
+    <value>✓ Removed {0} files from the commits and added them to .gitignore (commit the .gitignore change later)</value>
+  </data>
+  <data name="容量の上限を超えるファイルがあるため、プッシュが拒否されました" xml:space="preserve">
+    <value>The push was rejected because some files are over the size limit</value>
+  </data>
+  <data name="容量の上限を超えるファイルがあるため、プッシュが拒否されました ({0})" xml:space="preserve">
+    <value>The push was rejected because some files are over the size limit ({0})</value>
+  </data>
 </root>
