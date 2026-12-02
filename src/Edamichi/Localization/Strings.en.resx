@@ -5999,4 +5999,28 @@ To move the files to Git LFS or remove them from the commits, switch to the bran
   <data name="容量の上限を超えるファイルがあるため、プッシュが拒否されました ({0})" xml:space="preserve">
     <value>The push was rejected because some files are over the size limit ({0})</value>
   </data>
+  <data name="このブランチはメインのワークツリーでチェックアウト中のため、削除できずに残ります。" xml:space="preserve">
+    <value>This branch is checked out in the main worktree, so it can't be deleted and will be kept.</value>
+  </data>
+  <data name="マージ後に手元のブランチ {0} とワークツリー {1} も削除する" xml:space="preserve">
+    <value>After merging, also delete the local branch {0} and the worktree {1}</value>
+  </data>
+  <data name="このブランチはワークツリー {0} でチェックアウト中なので、ワークツリーのフォルダも削除します (タブで開いていれば閉じます)。ワークツリーにコミットしていない変更や未追跡のファイルがあるときは、ワークツリーもブランチも残します。" xml:space="preserve">
+    <value>This branch is checked out in the worktree {0}, so the worktree folder is deleted too (its tab is closed if open). If the worktree has uncommitted changes or untracked files, both the worktree and the branch are kept.</value>
+  </data>
+  <data name="手元の {0} とワークツリー {1} を削除" xml:space="preserve">
+    <value>Delete local {0} and worktree {1}</value>
+  </data>
+  <data name="手元の {0} はメインのワークツリーでチェックアウト中のため残しました" xml:space="preserve">
+    <value>Kept local {0} because it is checked out in the main worktree</value>
+  </data>
+  <data name="ワークツリー {0} はロックされているため、{1} とワークツリーを残しました" xml:space="preserve">
+    <value>Kept {1} and the worktree because the worktree {0} is locked</value>
+  </data>
+  <data name="ワークツリー {0} にコミットしていない変更 (未追跡のファイルを含む) があるため、{1} とワークツリーを残しました" xml:space="preserve">
+    <value>Kept {1} and the worktree because the worktree {0} has uncommitted changes (including untracked files)</value>
+  </data>
+  <data name="手元の {0} とワークツリー {1} を削除しました" xml:space="preserve">
+    <value>Deleted local {0} and worktree {1}</value>
+  </data>
 </root>

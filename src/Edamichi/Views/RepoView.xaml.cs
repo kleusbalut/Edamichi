@@ -2549,23 +2549,57 @@ public partial class RepoView : UserControl
         if (sameRepo && head != null && @base != null && _refs.CurrentBranch == head)
             actions.Add((L($"{@base} に切り替えて最新にする"), () => SwitchToMergedBaseAsync(pr, remote)));
         else if (sameRepo && head != null && CanDeleteMergedLocal(pr))
-            actions.Add((L($"手元の {head} を削除"), () => RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(head, force: true))));
+            actions.Add((DeleteMergedLocalLabel(head), () => DeleteMergedLocalWithNoticeAsync(pr)));
         ShowNotice(L($"✓ {pr.NumberText} を {@base} にマージしました ({methodLabel})") + (deleteNote != null ? L(" ・ ") + deleteNote : ""), actions);
     }
 
-    /// <summary>PR のマージのダイアログ用: 手元にそのブランチがあるか、今そのブランチにいるか。</summary>
-    public (bool Exists, bool IsCurrent) LocalBranchState(string name) =>
-        (_refs.Locals.Any(l => l.Name == name), _refs.CurrentBranch == name);
+    /// <summary>
+    /// PR のマージのダイアログ用: 手元にそのブランチがあるか、今そのブランチにいるか、
+    /// ほかのワークツリーでチェックアウト中ならそのワークツリー (名前とメインかどうか)。
+    /// </summary>
+    public (bool Exists, bool IsCurrent, string? Worktree, bool WorktreeIsMain) LocalBranchState(string name) =>
+        (_refs.Locals.Any(l => l.Name == name), _refs.CurrentBranch == name, WorktreeOf(name)?.Name, WorktreeOf(name)?.IsMain == true);
+
+    /// <summary>通知の「手元の … を削除」(ワークツリーでチェックアウト中なら、ワークツリーも一緒に)。</summary>
+    private string DeleteMergedLocalLabel(string head) =>
+        WorktreeOf(head) is { IsMain: false } wt ? L($"手元の {head} とワークツリー {wt.Name} を削除") : L($"手元の {head} を削除");
+
+    private async Task DeleteMergedLocalWithNoticeAsync(GhItem pr)
+    {
+        if (await DeleteMergedLocalAsync(pr) is { } note) ShowNotice(note, new());
+    }
 
     /// <summary>
     /// マージした PR の手元のブランチを削除する (スカッシュでは -d が通らないので -D)。
-    /// 手元にだけあるコミット (PR の最後のコミットに含まれないもの) があれば、失わないように残す。結果の一言を返す。
+    /// ほかのワークツリーでチェックアウト中なら、そのワークツリーも削除する (ブランチはチェックアウト中だと消せないため)。
+    /// 手元にだけあるコミット (PR の最後のコミットに含まれないもの) や、ワークツリーにコミットしていない変更・未追跡のファイルがあれば、
+    /// 失わないように残す。結果の一言を返す。
     /// </summary>
     private async Task<string?> DeleteMergedLocalAsync(GhItem pr)
     {
         if (pr.Head?.Ref is not { } h || _refs.Locals.FirstOrDefault(l => l.Name == h) is not { } local) return null;
         if (_refs.CurrentBranch == h) return L($"手元の {h} は今いるブランチのため残しました");
         if (!await IsContainedInAsync(Repo.Root, local.Sha, pr.Head.Sha)) return L($"手元の {h} にはプルリクエストにないコミットがあるため残しました");
+        if (WorktreeOf(h) is { } wt)
+        {
+            if (wt.IsMain) return L($"手元の {h} はメインのワークツリーでチェックアウト中のため残しました");
+            if (wt.IsLocked) return L($"ワークツリー {wt.Name} はロックされているため、{h} とワークツリーを残しました");
+            if (!wt.IsPrunable && Directory.Exists(wt.Path))
+            {
+                var st = await GitRunner.RunAsync(wt.Path, new[] { "status", "--porcelain" });
+                if (!st.Ok || st.Stdout.Trim().Length > 0)
+                    return L($"ワークツリー {wt.Name} にコミットしていない変更 (未追跡のファイルを含む) があるため、{h} とワークツリーを残しました");
+            }
+            // タブで開いていれば先に閉じる (開いたままだとフォルダを消せないことがある)
+            WorktreeRemoved?.Invoke(wt.Path);
+            bool removed = await RunOp(L("ワークツリーを削除"), async () =>
+            {
+                if (wt.IsPrunable || !Directory.Exists(wt.Path)) await Repo.PruneWorktreesAsync();
+                else await Repo.RemoveWorktreeAsync(wt.Path, false);
+                await Repo.DeleteBranchAsync(h, force: true);
+            });
+            return removed ? L($"手元の {h} とワークツリー {wt.Name} を削除しました") : null;
+        }
         return await RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(h, force: true)) ? L($"手元の {h} を削除しました") : null;
     }
 
@@ -2593,7 +2627,7 @@ public partial class RepoView : UserControl
         }
         var actions = new List<(string Label, Func<Task> Action)>();
         if (pr.Head?.Ref is { } h && CanDeleteMergedLocal(pr))
-            actions.Add((L($"手元の {h} を削除"), () => RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(h, force: true))));
+            actions.Add((DeleteMergedLocalLabel(h), () => DeleteMergedLocalWithNoticeAsync(pr)));
         ShowNotice(L($"✓ {@base} に切り替えて最新にしました"), actions);
     }
     public void OpenTerminal() => OnTerminal(this, new RoutedEventArgs());
