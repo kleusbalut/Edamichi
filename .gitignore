@@ -457,3 +457,6 @@ $RECYCLE.BIN/
 # ==================== Sprig ====================
 # build.ps1 の出力 (dist, dist-*)
 /dist*/
+
+# Claude Code (ローカルの設定・作業用のワークツリー)
+/.claude/
