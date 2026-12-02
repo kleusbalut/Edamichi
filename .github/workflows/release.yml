@@ -17,8 +17,8 @@
 #
 # 画面の変更: 前のタグからこのタグまでにマージした PR のうち、本文に screenshots ブランチの画像 (pr-<番号>/) を載せたものは、
 # その画像を Release に添付し (pr-<番号>-<名前>.png)、本文に「## 画面の変更」の節を作って並べる (紹介文の後ろ)。
-# 画像を載せていない PR は、本文に `場面の名前` (例 `dlg-largepush`) と書いた場面のうち、pr-<番号>/ja-<名前>.png があるものを使う
-# (紹介文ですでに使っている場面は除く)。
+# 画像を載せていない PR は、本文に `場面の名前` (例 `dlg-largepush`) と書いた場面を使う (紹介文ですでに使っている場面は除く)。
+# 日本語 (pr-<番号>/ja-<場面>.png) は本文に、英語 (en-<場面>.png) は英語の折りたたみの中に載せる。
 # Release Please (release-please.yml) がタグと Release を先に作ったときは、その Release に配布物を添付し、
 # 本文の先頭に紹介文・画面の変更を足す (Release Please の変更履歴はその下に残す)。規約は docs/RELEASING.md
 name: Release
@@ -174,43 +174,53 @@ jobs:
           if ($notesFile -and (Test-Path $notesFile)) {
             $usedShots = @([regex]::Matches((Get-Content $notesFile -Raw), '\(shot:(?:ja|en)-([A-Za-z0-9_.\-]+?)(?:=(?:\d+|full))?\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
           }
-          $picked = @()   # @{ Pr; Path; Asset }
+          $picked = @()   # @{ Pr; Path; Asset; Lang }
           foreach ($pr in $prs) {
             $n = $pr.number
             # 本文で使っている pr-<番号>/<名前>.png (blob/…?raw=true・raw/…・raw.githubusercontent.com のどの書き方でも)。本文の順に、重複なし
-            $names = @([regex]::Matches("$($pr.body)", "screenshots/pr-$n/([A-Za-z0-9_.\-]+\.png)") | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
-            if (-not $names) {
-              # 画像を載せていない PR: 本文に `場面の名前` と書いた場面 (日本語・ダークの画像 ja-<名前>.png があるもの)。紹介文で使っている場面は除く
-              $names = @([regex]::Matches("$($pr.body)", '`(?:ja-|en-)?([a-z0-9]+(?:-[a-z0-9]+)*)`') | ForEach-Object { "ja-$($_.Groups[1].Value).png" } |
-                Select-Object -Unique | Where-Object { $files -contains "pr-$n/$_" -and $usedShots -notcontains [IO.Path]::GetFileNameWithoutExtension($_).Substring(3) })
-              if ($names) { Write-Host "#${n}: 本文に書いた場面の画像を使います ($($names -join ', '))" }
+            $imgs = @([regex]::Matches("$($pr.body)", "screenshots/pr-$n/([A-Za-z0-9_.\-]+)\.png") | ForEach-Object { $_.Groups[1].Value })
+            # 場面の名前 (言語を除いた名前)。画像を載せていなければ、本文に `場面の名前` と書いた場面
+            $scenes = @($imgs | ForEach-Object { $_ -replace '^(ja|en)-', '' })
+            if (-not $scenes) {
+              $scenes = @([regex]::Matches("$($pr.body)", '`(?:ja-|en-)?([a-z0-9]+(?:-[a-z0-9]+)*)`') | ForEach-Object { $_.Groups[1].Value })
             }
-            foreach ($name in $names) {
-              if ($files -notcontains "pr-$n/$name") { Write-Warning "#$n の本文の画像が screenshots ブランチにありません: pr-$n/$name"; continue }
-              $picked += [pscustomobject]@{ Pr = $pr; Path = "pr-$n/$name"; Asset = "pr-$n-$name" }
+            # 紹介文で使っている場面は除く。日本語 (ja-) と英語 (en-) の画像があるものを使う (英語は Release の英語の折りたたみに載せる)
+            $scenes = @($scenes | Select-Object -Unique | Where-Object { $usedShots -notcontains $_ })
+            foreach ($scene in $scenes) {
+              foreach ($lang in 'ja', 'en') {
+                $path = "pr-$n/$lang-$scene.png"
+                if ($files -notcontains $path) { continue }
+                $picked += [pscustomobject]@{ Pr = $pr; Path = $path; Asset = "pr-$n-$lang-$scene.png"; Lang = $lang }
+              }
             }
+            if ($scenes -and -not ($picked | Where-Object { $_.Pr.number -eq $n })) { Write-Warning "#$n の本文の場面の画像が screenshots ブランチにありません: $($scenes -join ', ')" }
           }
-          if (-not $picked) { Write-Host '本文に screenshots ブランチの画像を載せた PR はありません'; exit 0 }
-          # 画像を取り出し、添付する名前 (pr-<番号>-<名前>.png。紹介文の screenshot-*.png・配布物とは重ならない) にする
+          if (-not $picked) { Write-Host '本文で画面 (場面の名前・画像) を示した PR はありません'; exit 0 }
+          # 画像を取り出し、添付する名前 (pr-<番号>-<言語>-<場面>.png。紹介文の screenshot-*.png・配布物とは重ならない) にする
           $tmp = Join-Path $env:RUNNER_TEMP 'pr-screenshots'
           git archive --format=zip -o "$tmp.zip" FETCH_HEAD @($picked.Path)
           if ($LASTEXITCODE) { throw 'screenshots ブランチから画像を取り出せませんでした' }
           Expand-Archive "$tmp.zip" -DestinationPath $tmp -Force
           foreach ($p in $picked) { Copy-Item (Join-Path $tmp $p.Path) (Join-Path $out $p.Asset) }
-          # 本文の節: PR ごとに見出し (PR へのリンク) と画像 (Release に添付した画像のサムネイル)
-          $lines = @('## 画面の変更', '')
-          foreach ($g in $picked | Group-Object { $_.Pr.number }) {
-            $pr = $g.Group[0].Pr
-            $title = $pr.title -replace '([\[\]])', '\$1'
-            $lines += "### [$title (#$($pr.number))]($($pr.url))", ''
-            $lines += ($g.Group | ForEach-Object {
-              $url = "https://github.com/$repo/releases/download/$tag/$($_.Asset)"
-              $alt = [Net.WebUtility]::HtmlEncode([IO.Path]::GetFileNameWithoutExtension($_.Path))
-              "<a href=""$url""><img src=""$url"" alt=""$alt"" width=""$ThumbWidth""></a>"
-            }) -join ' '
-            $lines += ''
+          # 本文の節: PR ごとに見出し (PR へのリンク) と画像 (Release に添付した画像のサムネイル)。日本語 (section.md) と英語 (section.en.md)
+          foreach ($lang in 'ja', 'en') {
+            $mine = @($picked | Where-Object Lang -eq $lang)
+            if (-not $mine) { continue }
+            $lines = @($(if ($lang -eq 'ja') { '## 画面の変更' } else { '## Screen changes' }), '')
+            foreach ($g in $mine | Group-Object { $_.Pr.number }) {
+              $pr = $g.Group[0].Pr
+              $title = $pr.title -replace '([\[\]])', '\$1'
+              $lines += "### [$title (#$($pr.number))]($($pr.url))", ''
+              $lines += ($g.Group | ForEach-Object {
+                $url = "https://github.com/$repo/releases/download/$tag/$($_.Asset)"
+                $alt = [Net.WebUtility]::HtmlEncode([IO.Path]::GetFileNameWithoutExtension($_.Path))
+                "<a href=""$url""><img src=""$url"" alt=""$alt"" width=""$ThumbWidth""></a>"
+              }) -join ' '
+              $lines += ''
+            }
+            $name = if ($lang -eq 'ja') { 'section.md' } else { 'section.en.md' }
+            [IO.File]::WriteAllText((Join-Path $out $name), ($lines -join "`n").Trim() + "`n", [Text.UTF8Encoding]::new($false))
           }
-          [IO.File]::WriteAllText((Join-Path $out 'section.md'), ($lines -join "`n").Trim() + "`n", [Text.UTF8Encoding]::new($false))
           "- 画面の変更: $($picked.Count) 枚 ($(($picked | ForEach-Object Asset) -join ', '))" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Create release
@@ -232,12 +242,18 @@ jobs:
             $assets += Get-ChildItem artifacts/release -Filter 'screenshot-*.png' | ForEach-Object { $_.FullName }
             $body = [IO.File]::ReadAllText((Resolve-Path artifacts/release/body.md).Path)
           }
-          # 画面の変更 (マージした PR の本文の画像) は紹介文の後ろに
+          # 画面の変更 (マージした PR の本文で示した画面) は紹介文の後ろに。英語の画像は、英語の折りたたみ (一番上) の中の最後に
+          if (Test-Path artifacts/pr-screenshots/section.en.md) {
+            $sectionEn = [IO.File]::ReadAllText((Resolve-Path artifacts/pr-screenshots/section.en.md).Path).Trim()
+            $en = [regex]::Match($body, '(?s)^\s*<details>\s*<summary>\s*English\s*</summary>.*?(?=</details>)')
+            if ($en.Success) { $body = $body.Insert($en.Index + $en.Length, "$sectionEn`n`n") }
+            else { $body = (@("<details><summary>English</summary>`n`n$sectionEn`n`n</details>", $body.Trim()) | Where-Object { $_ }) -join "`n`n" }
+          }
           if (Test-Path artifacts/pr-screenshots/section.md) {
-            $assets += Get-ChildItem artifacts/pr-screenshots -Filter 'pr-*.png' | ForEach-Object { $_.FullName }
             $section = [IO.File]::ReadAllText((Resolve-Path artifacts/pr-screenshots/section.md).Path)
             $body = (@($body.Trim(), $section.Trim()) | Where-Object { $_ }) -join "`n`n"
           }
+          $assets += Get-ChildItem artifacts/pr-screenshots -Filter 'pr-*.png' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
           if ($body) {
             New-Item -ItemType Directory -Force artifacts/release-body | Out-Null
             [IO.File]::WriteAllText("$PWD/artifacts/release-body/head.md", $body.Trim() + "`n", [Text.UTF8Encoding]::new($false))

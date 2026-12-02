@@ -4,7 +4,7 @@
 #   - screenshots: 決めた場面を撮る (画像は成果物に。エラー・訳の抜けで失敗)。手動の実行で all を選ぶと全場面を撮る (4 つのジョブに分ける)
 #   - release-notes-preview: まだリリースしていない紹介文 (docs/release-notes) を撮った画像で組み立てて確認 (成果物 release-notes-preview)
 #   - ui-tests: 実際に起動してマウス・キーボードで操作する UI テスト (FlaUI)。失敗したときの画面は成果物に
-#   - publish-screenshots: 撮った日本語・ダークの画像を専用ブランチ screenshots の pr-<PR 番号>/ に発行し (使わなくなった画像は消す)、
+#   - publish-screenshots: 撮った画像 (日本語・英語、ライトテーマが基準) を専用ブランチ screenshots の pr-<PR 番号>/ に発行し (使わなくなった画像は消す)、
 #     PR にコメントで案内 (docs/RELEASING.md)
 # PR の本文を書き換えたとき (edited) は、撮る場面が変わったときだけ撮り直して発行し直す (UI テストはしない)。
 # 紹介文を変えたときは、コミットの push (synchronize) で撮り直す。
@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       all:
-        description: 'すべての場面を撮る (日本語 / 英語・ダーク / ライト)'
+        description: 'すべての場面を撮る (日本語 / 英語)'
         type: boolean
         default: false
 
@@ -77,8 +77,8 @@ jobs:
           $bodyFile = Join-Path $env:RUNNER_TEMP 'pr-body.md'
           [IO.File]::WriteAllText($bodyFile, "$env:PR_BODY")
           $names = @(./tools/ci/screenshot-plan.ps1 -Body $bodyFile -Since $latest -Version "$($pending.FullName)")
-          # screenshots ブランチに発行するのは日本語・ダークの画像
-          $pub = @($names | Where-Object { $_ -like 'ja-*' -and $_ -notlike '*-light' } | ForEach-Object { "$_.png" } | Sort-Object)
+          # screenshots ブランチに発行する画像 (撮ったものすべて。本文で示した場面は日本語と英語)
+          $pub = @($names | ForEach-Object { "$_.png" } | Sort-Object)
           $publish = if (-not $env:PR) { 'none' } elseif ($pub) { 'replace' } else { 'remove' }
           $shoot = [bool]$names
           if ($env:ACTION -eq 'edited' -and $env:PR) {
@@ -224,7 +224,7 @@ jobs:
           path: artifacts/ui-tests/failures
           retention-days: 14
 
-  # 撮った画像のうち日本語・ダークの組 (ja-*.png で -light でないもの) を、専用ブランチ screenshots の pr-<PR 番号>/ に発行し、
+  # 撮った画像 (日本語・英語) を、専用ブランチ screenshots の pr-<PR 番号>/ に発行し、
   # PR にコメントで案内する (コメントは 1 つを更新し続ける)。pr-<PR 番号>/ はいま撮った画像で置き換えるので、使わなくなった場面の画像は消える。
   # 本文・紹介文で使っている場面がなくなったら、pr-<PR 番号>/ を消す (publish = remove)。リリースの「画面の変更」でも使う (docs/RELEASING.md)。
   # 同じリポジトリからの PR だけ (fork の PR のトークンではブランチに書き込めない)。撮影がすべて成功したときだけ (欠けた組で置き換えない)。
@@ -262,9 +262,9 @@ jobs:
         id: publish
         shell: pwsh
         run: |
-          $shots = @(Get-ChildItem artifacts/screenshots -Filter 'ja-*.png' -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -notmatch '-light' } | Sort-Object Name)
+          $shots = @(Get-ChildItem artifacts/screenshots -Filter '*.png' -File -ErrorAction SilentlyContinue | Sort-Object Name)
           $remove = '${{ needs.plan.outputs.publish }}' -eq 'remove'
-          if (-not $shots -and -not $remove) { Write-Warning '日本語・ダークのスクリーンショットがありません'; exit 0 }
+          if (-not $shots -and -not $remove) { Write-Warning 'スクリーンショットがありません'; exit 0 }
           Set-Location branch
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -288,7 +288,7 @@ jobs:
               @(
                 '# screenshots ブランチ (生成物置き場)'
                 ''
-                'PR の CI (`.github/workflows/ui.yml` の publish-screenshots) が撮ったスクリーンショットのうち、日本語・ダークの組を `pr-<PR 番号>/` に置くブランチです。PR の本文と紹介文で使っている場面だけを撮ります。'
+                'PR の CI (`.github/workflows/ui.yml` の publish-screenshots) が撮ったスクリーンショット (日本語・英語、ライトテーマが基準) を `pr-<PR 番号>/` に置くブランチです。PR の本文と紹介文で使っている場面だけを撮ります。'
                 ''
                 '- PR の本文には、変更した画面の画像をこのブランチのアドレス (`https://github.com/<owner>/<repo>/blob/screenshots/pr-<番号>/<名前>.png?raw=true`) で載せます。'
                 '- リリースでは、対象の PR の本文で使っている画像を Release に添付し、本文の「画面の変更」に載せます (`.github/workflows/release.yml`)。'
@@ -339,7 +339,7 @@ jobs:
           $base = "https://github.com/$env:REPO/blob/screenshots/pr-$env:PR"
           $lines = @(
             $marker
-            "### スクリーンショット (日本語・ダーク)"
+            "### スクリーンショット (日本語・英語)"
             ""
             "この PR の本文と紹介文で使っている場面を撮って、[``screenshots`` ブランチの ``pr-$env:PR/``](https://github.com/$env:REPO/tree/screenshots/pr-$env:PR) に発行しました ($($names.Count) 枚、$("${{ github.event.pull_request.head.sha }}".Substring(0, 7)) で撮影)。"
             "撮る場面は、本文に ``dlg-largepush`` のようにバッククォートで書いた場面の名前で決まります (書き換えると撮り直します)。本文に載せた画像・書いた場面は、リリースのときに Release の「画面の変更」にも使われます ([docs/RELEASING.md](https://github.com/$env:REPO/blob/main/docs/RELEASING.md))。"

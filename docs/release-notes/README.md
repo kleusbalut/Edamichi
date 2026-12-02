@@ -30,7 +30,7 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。
 ```
 
 - 名前は `<言語>-<場面>` です。言語は `ja` / `en`、場面は `screenshots.ps1` の `$scenes` の `Name` です。
-  例: `ja-changes`、`en-dlg-largefiles`、`ja-history-light` (ライトテーマ)
+  例: `ja-changes`、`en-dlg-largefiles`、`ja-history-dark` (ダークテーマ。ほかはライトテーマで撮ります)
 - 紹介したい画面がまだなければ、`screenshots.ps1` の `$scenes` に 1 行足します。特別な状態 (ダイアログやメニューを開いたところ) は `--dialog <名前>` で撮れます (`MainWindow.TakeScreenshotAndExitAsync`)。
 - 画像は毎回リリースのビルドで撮り直すので、画面を変えても紹介文を直す必要はありません。リリースでは、紹介文で使っている画像だけを撮ります。
 
@@ -80,5 +80,6 @@ Edit ignored files as a list. Drop files and folders from Local changes to add t
 紹介文とは別に、PR の CI が撮ったスクリーンショット (screenshots ブランチの `pr-<番号>/`) も Release に載せます (「画面の変更」の節)。
 
 - PR の本文に screenshots ブランチの画像を載せていれば、その画像を使います。
-- 載せていなければ、本文に `` `dlg-largepush` `` のようにバッククォートで書いた場面の名前のうち、`pr-<番号>/ja-<名前>.png` があるものを使います。
+- 載せていなければ、本文に `` `dlg-largepush` `` のようにバッククォートで書いた場面を使います。
+- 日本語の画像 (`ja-<場面>.png`) は本文に、英語の画像 (`en-<場面>.png`) は英語の折りたたみの中 (「Screen changes」) に載せます。PR の CI が両方を撮ります。
 - 紹介文の `shot:` で使っている場面は、重ねて載せません。

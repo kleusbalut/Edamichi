@@ -1,4 +1,4 @@
-# デグレードの確認: 主な画面とダイアログを日本語 / 英語・ダーク / ライトで撮影する (CI と手元の両方で使う)。
+# 主な画面とダイアログを日本語 / 英語で撮影する (CI と手元の両方で使う)。テーマはライトが基準 (-dark の付く場面だけダーク)。
 # 失敗の条件: 撮影の時間切れ・画像ができない・error.log に新しいエラー・英語の訳がない文言
 #
 # 使い方 (リポジトリのルートで):
@@ -32,7 +32,7 @@ $started = Get-Date
 # Repo: どのサンプルのリポジトリで撮るか (repo = sample-app / div = main が分岐したコピー / lfs = LFS・大きなファイル用のコピー / sub = サブモジュールと入れ子のリポジトリ)
 $scenes = @(
     @{ Name = 'history';                 Repo = 'repo'; Args = @() }
-    @{ Name = 'history-light';           Repo = 'repo'; Args = @('--theme', 'light') }
+    @{ Name = 'history-dark';            Repo = 'repo'; Args = @('--theme', 'dark') }
     @{ Name = 'history-3col';            Repo = 'repo'; Args = @('--layout', 'b') }
     @{ Name = 'changes';                 Repo = 'repo'; Args = @('--view', 'changes', '--path-mode', 'tree') }
     @{ Name = 'changes-submodule';       Repo = 'sub';  Args = @('--view', 'changes', '--path-mode', 'tree') }
@@ -106,7 +106,13 @@ $Out = [IO.Path]::GetFullPath($Out)
 if ($Phase -ne 'shoot' -and (Test-Path $Work)) { Remove-Item $Work -Recurse -Force }
 New-Item -ItemType Directory -Force $Work, $Out | Out-Null
 
-$shots = foreach ($lang in 'ja', 'en') { foreach ($s in $scenes) { [pscustomobject]@{ Name = "$lang-$($s.Name)"; Lang = $lang; Repo = $s.Repo; Args = $s.Args } } }
+# テーマはライトが基準 (場面で --theme を指定したときだけ、そのテーマ)
+$shots = foreach ($lang in 'ja', 'en') {
+    foreach ($s in $scenes) {
+        $sceneArgs = if ($s.Args -contains '--theme') { $s.Args } else { @('--theme', 'light') + $s.Args }
+        [pscustomobject]@{ Name = "$lang-$($s.Name)"; Lang = $lang; Repo = $s.Repo; Args = $sceneArgs }
+    }
+}
 if ($Only) {
     $want = $Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ }
     $unknown = $want | Where-Object { $_ -notin $shots.Name }

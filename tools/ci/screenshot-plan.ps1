@@ -1,9 +1,9 @@
 # PR で撮るスクリーンショットを決める (撮るのは、PR の本文と紹介文で使っている場面だけ)。
 # 撮る名前 (<言語>-<場面>。例 ja-dlg-gitignore) を 1 行ずつ出す。ないときは何も出さない。
 #
-#   PR の本文:
-#     `dlg-largepush` のようにバッククォートで書いた場面の名前 → ja-<場面> (`en-dlg-largepush` と書けば英語)
-#     screenshots ブランチの画像 (pr-<番号>/ja-<場面>.png) と shot:<言語>-<場面> → その名前
+#   PR の本文 (日本語と英語の両方を撮る。英語は Release の英語の折りたたみに載せる):
+#     `dlg-largepush` のようにバッククォートで書いた場面の名前 → ja-<場面> と en-<場面>
+#     screenshots ブランチの画像 (pr-<番号>/ja-<場面>.png) と shot:<言語>-<場面> → その場面の ja- と en-
 #   紹介文:
 #     まだリリースしていない紹介文 (tools/release-notes-collect.ps1 で -Since のあとに足したものを集めたもの) の shot:<言語>-<場面>
 #
@@ -24,12 +24,13 @@ $names = [Collections.Generic.List[string]]::new()
 
 if ($Body -and (Test-Path $Body)) {
     $text = [IO.File]::ReadAllText((Resolve-Path $Body).Path)
-    foreach ($m in [regex]::Matches($text, 'pr-\d+/((?:ja|en)-[A-Za-z0-9_.\-]+?)\.png')) { $names.Add($m.Groups[1].Value) }
-    foreach ($m in [regex]::Matches($text, 'shot:((?:ja|en)-[A-Za-z0-9_.\-]+?)(?:=(?:\d+|full))?\)')) { $names.Add($m.Groups[1].Value) }
-    foreach ($m in [regex]::Matches($text, '`(?:(ja|en)-)?([a-z0-9]+(?:-[a-z0-9]+)*)`')) {
-        $lang = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { 'ja' }
-        if ($scenes -contains $m.Groups[2].Value) { $names.Add("$lang-$($m.Groups[2].Value)") }
+    $found = [Collections.Generic.List[string]]::new()   # 場面の名前 (言語を除く)
+    foreach ($m in [regex]::Matches($text, 'pr-\d+/(?:ja|en)-([A-Za-z0-9_.\-]+?)\.png')) { $found.Add($m.Groups[1].Value) }
+    foreach ($m in [regex]::Matches($text, 'shot:(?:ja|en)-([A-Za-z0-9_.\-]+?)(?:=(?:\d+|full))?\)')) { $found.Add($m.Groups[1].Value) }
+    foreach ($m in [regex]::Matches($text, '`(?:ja-|en-)?([a-z0-9]+(?:-[a-z0-9]+)*)`')) {
+        if ($scenes -contains $m.Groups[1].Value) { $found.Add($m.Groups[1].Value) }
     }
+    foreach ($s in $found | Select-Object -Unique) { $names.Add("ja-$s"); $names.Add("en-$s") }
 }
 
 if ($Since) {

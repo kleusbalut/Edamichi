@@ -66,11 +66,12 @@ END_COMMIT_OVERRIDE
 ## スクリーンショット
 
 - 画面に関わるファイルを変えた PR では、UI checks ([ui.yml](../.github/workflows/ui.yml)) が **PR の本文と、まだリリースしていない紹介文で使っている場面だけ** を撮ります (撮る場面は [tools/ci/screenshot-plan.ps1](../tools/ci/screenshot-plan.ps1) が決める)。
-  - 本文: `` `dlg-largepush` `` のようにバッククォートで書いた場面の名前 (日本語・ダーク。`` `en-dlg-largepush` `` なら英語)、`screenshots` ブランチの画像、`shot:<名前>`
+  - 本文: `` `dlg-largepush` `` のようにバッククォートで書いた場面の名前 (日本語と英語の両方を撮る)、`screenshots` ブランチの画像、`shot:<名前>`
   - 紹介文 (`docs/release-notes/next/*.md` など): `shot:<名前>`
   - 場面の名前は [tools/ci/screenshots.ps1](../tools/ci/screenshots.ps1) の `$scenes` にあります。どこにも書いていなければ撮りません。
   - 全場面を撮るときは、Actions から UI checks を手で実行し、`all` を選びます。
-- 撮った画像のうち **日本語・ダークの組** (`ja-<場面>.png`。`-light` の付かないもの) が、専用ブランチ `screenshots` の `pr-<PR 番号>/` に発行されます (publish-screenshots ジョブ)。PR の案内のコメント (1 つを更新し続ける) に、画像の一覧と本文に載せる書き方が出ます。同じリポジトリのブランチからの PR だけで、fork からの PR では発行しません。
+- テーマは **ライトが基準** です (ダークは `history-dark` のように `-dark` の付く場面だけ)。
+- 撮った画像 (`ja-<場面>.png` と `en-<場面>.png`) が、専用ブランチ `screenshots` の `pr-<PR 番号>/` に発行されます (publish-screenshots ジョブ)。PR の案内のコメント (1 つを更新し続ける) に、画像の一覧と本文に載せる書き方が出ます。同じリポジトリのブランチからの PR だけで、fork からの PR では発行しません。
   - コミットを push するたびに撮り直して `pr-<PR 番号>/` を置き換えます。使わなくなった場面の画像は消えます。
   - **本文を書き換えたとき** は、撮る場面が変わったときだけ撮り直します (UI テストはしません)。紹介文を変えたときは、そのコミットの push で撮り直します。
   - 使っている場面がなくなったら、`pr-<PR 番号>/` を消します。
