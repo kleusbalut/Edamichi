@@ -77,6 +77,9 @@ $scenes = @(
     # プッシュが容量の上限で拒否されたとき (Armor.blend 134.81 MB)
     @{ Name = 'dlg-largepush';           Repo = 'repo'; Args = @('--dialog', 'largepush') }
     @{ Name = 'dlg-prmerge';             Repo = 'repo'; Args = @('--dialog', 'prmerge:12') }
+    # PR #12 のブランチがワークツリーでチェックアウト中のときのマージ (ブランチとワークツリーを一緒に削除)
+    @{ Name = 'dlg-prmerge-worktree';    Repo = 'wt';   Args = @('--dialog', 'prmerge:12') }
+    @{ Name = 'prmerge-worktree-done';   Repo = 'wt';   Args = @('--dialog', 'prmerge:12', '--run-dialog') }
     @{ Name = 'dlg-prconflict';          Repo = 'repo'; Args = @('--dialog', 'prconflict:12') }
     @{ Name = 'changes-lfs';             Repo = 'lfs';  Args = @('--view', 'changes', '--path-mode', 'tree') }
     # 大きなファイルの確認 (すべてステージしたとき。50 MB 以上: assets/intro.mp4 120 MB・assets/bgm.wav 64 MB)
@@ -122,6 +125,7 @@ $needDiv = $shots.Repo -contains 'div'
 $needLfs = $shots.Repo -contains 'lfs'
 $needPullBlock = $shots.Repo -contains 'pullblock'
 $needSub = $shots.Repo -contains 'sub'
+$needWt = $shots.Repo -contains 'wt'
 $base = Join-Path $Work 'base'
 if ($Phase -ne 'shoot') {
 foreach ($lang in $langs) {
@@ -153,6 +157,16 @@ foreach ($lang in $langs) {
         $incoming = @(git -C $pb diff --name-only --diff-filter=M HEAD origin/main)
         if (-not $incoming) { throw "pullblock: 取り込むコミットが変えるファイルがありません ($pb)" }
         Add-Content (Join-Path $pb $incoming[0]) 'local edit (not committed)'
+    }
+    if ($needWt) {
+        # ワークツリー用: main にいて、PR #12 のブランチ (feature/login-validation) を別のワークツリーでチェックアウト中
+        $wtMain = Join-Path $base "$lang\worktree-main"
+        git clone -q $path $wtMain 2>$null
+        git -C $wtMain remote set-url origin "$path.origin.git"
+        git -C $wtMain fetch -q origin
+        git -C $wtMain checkout -q -B main origin/main
+        git -C $wtMain branch -q -f feature/login-validation origin/feature/login-validation
+        git -C $wtMain worktree add -q (Join-Path $base "$lang\login-validation") feature/login-validation 2>$null
     }
     if ($needSub) {
         # サブモジュール用: libs/ui-kit (登録済み。中で 1 つコミットして親の記録と違う + 中の変更) と tools/scripts (登録していない入れ子のリポジトリ)
@@ -263,7 +277,7 @@ try {
             if (-not $running.ContainsKey($l) -and $queue.Count -gt 0) {
                 $s = $queue.Dequeue()
                 $dir = Get-LaneDir $l
-                $repoPath = switch ($s.Repo) { 'div' { "$base\$($s.Lang)\diverged" } 'lfs' { "$base\$($s.Lang)\lfs" } 'pullblock' { "$base\$($s.Lang)\pullblock" } 'sub' { "$base\$($s.Lang)\submodules" } default { "$base\$($s.Lang)\sample-app" } }
+                $repoPath = switch ($s.Repo) { 'div' { "$base\$($s.Lang)\diverged" } 'lfs' { "$base\$($s.Lang)\lfs" } 'pullblock' { "$base\$($s.Lang)\pullblock" } 'sub' { "$base\$($s.Lang)\submodules" } 'wt' { "$base\$($s.Lang)\worktree-main" } default { "$base\$($s.Lang)\sample-app" } }
                 $file = Join-Path $Out "$($s.Name).png"
                 $a = @('--screenshot', $file, '--lang', $s.Lang, '--github-api', "http://localhost:$($ports[$s.Lang])", '--github-repo', 'sample-org/sample-app') + $s.Args + @($repoPath)
                 # 設定と error.log は列ごとのフォルダに (本物の設定は使わない)。訳のない文言は場面ごとのファイルに

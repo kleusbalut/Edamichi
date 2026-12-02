@@ -179,7 +179,7 @@ public partial class GitHubView
         TextBlock? addMessage = null;
         CheckBox? delete = null, deleteLocal = null;
         CheckBox? checkoutBase = null;
-        var local = sameRepo && head.Length > 0 ? _host.LocalBranchState(head) : (Exists: false, IsCurrent: false);
+        var local = sameRepo && head.Length > 0 ? _host.LocalBranchState(head) : (Exists: false, IsCurrent: false, Worktree: null, WorktreeIsMain: false);
         bool autoDelete = sameRepo && head.Length > 0 && repo.DeleteBranchOnMerge == true;
         int selected = initial;
         var hint = new TextBlock { FontSize = 11.5, Foreground = (Brush)FindResource("TextDim"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 14) };
@@ -268,9 +268,16 @@ public partial class GitHubView
         if (local.Exists)
         {
             // スカッシュ / リベースでは手元のブランチが「マージ済み」と見なされず残り続けるので、ここで一緒に片付ける
-            deleteLocal = d.AddCheckBox(L($"マージ後に手元のブランチ {head} も削除する"), settings.GitHubDeleteLocalBranchAfterMerge,
+            // ほかのワークツリーでチェックアウト中のブランチは消せないので、そのワークツリーも一緒に削除する
+            bool withWorktree = local.Worktree != null && !local.WorktreeIsMain;
+            deleteLocal = d.AddCheckBox(withWorktree
+                    ? L($"マージ後に手元のブランチ {head} とワークツリー {local.Worktree} も削除する")
+                    : L($"マージ後に手元のブランチ {head} も削除する"),
+                settings.GitHubDeleteLocalBranchAfterMerge,
                 L("手元にだけあるコミット (プルリクエストに含まれていないもの) があるときは、失わないように削除せずに残します。") +
-                (local.IsCurrent ? L($"今いるブランチなので、{@base} に切り替えてから削除します。") : ""));
+                (local.IsCurrent ? L($"今いるブランチなので、{@base} に切り替えてから削除します。") : "") +
+                (withWorktree ? L($"このブランチはワークツリー {local.Worktree} でチェックアウト中なので、ワークツリーのフォルダも削除します (タブで開いていれば閉じます)。ワークツリーにコミットしていない変更や未追跡のファイルがあるときは、ワークツリーもブランチも残します。") : "") +
+                (local.Worktree != null && local.WorktreeIsMain ? L("このブランチはメインのワークツリーでチェックアウト中のため、削除できずに残ります。") : ""));
             deleteLocal.Margin = new Thickness(0, 2, 0, 4);
         }
         if (@base.Length > 0)
