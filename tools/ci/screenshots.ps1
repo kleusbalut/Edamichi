@@ -10,9 +10,10 @@
 #   -Shard 1 -Shards 2   撮る場面を分けて、別々のジョブで撮る (CI の matrix 用)
 #   -Only ja-dlg-gitignore,en-changes   この名前だけ撮る (リリースの紹介文で使う画像だけ)
 #   -Phase prepare → (ビルド) → -Phase shoot   サンプルのリポジトリをビルドと同時に作る (同じ -Shard / -Shards / -Only / -Work を渡す)
+#   -ListScenes          撮れる場面の名前 (言語を付けない名前) を並べるだけ (撮らない。PR で撮る場面を決めるのに使う)
 param(
-    [Parameter(Mandatory)] [string]$Bin,       # Edamichi.exe のあるフォルダ
-    [Parameter(Mandatory)] [string]$TestBin,   # Edamichi.SelfTest.exe のあるフォルダ (偽の GitHub API に使う)
+    [string]$Bin,       # Edamichi.exe のあるフォルダ (撮るときは必須)
+    [string]$TestBin,   # Edamichi.SelfTest.exe のあるフォルダ (偽の GitHub API に使う。撮るときは必須)
     [string]$Out = 'artifacts\screenshots',
     [string]$Work = (Join-Path ([IO.Path]::GetTempPath()) 'Edamichi-screenshots'),
     [int]$Lanes = 4,
@@ -20,13 +21,11 @@ param(
     [int]$Shards = 1,
     [string[]]$Only,
     # prepare: サンプルのリポジトリだけ作る (ビルドと同時に進めるため) / shoot: 作ってあるものを使って撮るだけ / all: 両方
-    [ValidateSet('all', 'prepare', 'shoot')] [string]$Phase = 'all'
+    [ValidateSet('all', 'prepare', 'shoot')] [string]$Phase = 'all',
+    [switch]$ListScenes
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$Out = [IO.Path]::GetFullPath($Out)
-if ($Phase -ne 'shoot' -and (Test-Path $Work)) { Remove-Item $Work -Recurse -Force }
-New-Item -ItemType Directory -Force $Work, $Out | Out-Null
 $started = Get-Date
 
 # ================================================================== 撮る場面
@@ -101,6 +100,12 @@ $scenes = @(
     @{ Name = 'updatebanner';            Repo = 'repo'; Args = @('--dialog', 'updatebanner', '--update-available', '0.5.0') }
     @{ Name = 'dlg-settings-update';     Repo = 'repo'; Args = @('--dialog', 'settings', '--settings-page', '7', '--update-available', '0.5.0') }
 )
+if ($ListScenes) { $scenes | ForEach-Object { $_.Name }; return }
+if (-not $Bin -or -not $TestBin) { throw '-Bin と -TestBin を指定してください' }
+$Out = [IO.Path]::GetFullPath($Out)
+if ($Phase -ne 'shoot' -and (Test-Path $Work)) { Remove-Item $Work -Recurse -Force }
+New-Item -ItemType Directory -Force $Work, $Out | Out-Null
+
 $shots = foreach ($lang in 'ja', 'en') { foreach ($s in $scenes) { [pscustomobject]@{ Name = "$lang-$($s.Name)"; Lang = $lang; Repo = $s.Repo; Args = $s.Args } } }
 if ($Only) {
     $want = $Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ }
