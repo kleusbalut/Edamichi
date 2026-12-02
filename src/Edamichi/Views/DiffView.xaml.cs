@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Edamichi.Git;
@@ -104,6 +104,7 @@ public partial class DiffView : UserControl
         CopyMenu.AttachText(Placeholder);   // 「差分を表示できません」などのメッセージをコピーできるように
         // 行のコメントは表示幅に収めて折り返す (差分は横スクロールできるので、幅を明示しないと折り返さない)
         Lines.SizeChanged += (_, _) => UpdateNoteWidth();
+        InitTextSelection();
     }
 
     private void UpdateNoteWidth() => NoteMaxWidth = Math.Clamp(Lines.ActualWidth - (_sideBySide ? 90 : 150), 240, 820);
@@ -253,6 +254,7 @@ public partial class DiffView : UserControl
         _diff = null;
         _lines = new();
         Lines.ItemsSource = null;
+        ResetTextSelection();
         FileNameText.Text = "";
         DirText.Text = "";
         StatsText.Text = "";
@@ -285,6 +287,7 @@ public partial class DiffView : UserControl
         {
             _lines = new();
             Lines.ItemsSource = null;
+            ResetTextSelection();
             StatsText.Text = "";
             Placeholder.Text = diffBytes.Length == 0 ? L("差分はありません") : L("差分を解析できませんでした");
             Placeholder.Visibility = Visibility.Visible;
@@ -341,6 +344,7 @@ public partial class DiffView : UserControl
             MarkHunkEdges(_lines, l => l.HunkIndex, (l, e) => l.Edge = e);
             Lines.ItemsSource = _lines;
         }
+        ResetTextSelection();
         if (Lines.Items.Count > 0) Lines.ScrollIntoView(Lines.Items[0]);
         LineActions.Visibility = Visibility.Collapsed;
     }
@@ -400,7 +404,8 @@ public partial class DiffView : UserControl
     {
         if (e.Key == Key.C && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
-            CopySelection();
+            // ドラッグで選んだ文字列があればそれを、なければ選んだ行をコピーする
+            if (!_textSel.Copy()) CopySelection();
             e.Handled = true;
         }
     }
@@ -411,15 +416,25 @@ public partial class DiffView : UserControl
     {
         var menu = Lines.ContextMenu!;
         menu.Items.Clear();
+        // ドラッグで選んだ文字列
+        if (SelectedText is { } selText)
+        {
+            AddCopy(menu, L("選択した文字列をコピー"), () => new[] { selText });
+            menu.Items.Add(new Separator());
+        }
         var item = (e.OriginalSource as DependencyObject) is { } d ? ItemsControl.ContainerFromElement(Lines, d) as ListBoxItem : null;
-        if (item == null || _diff == null) { e.Handled = true; return; }
-        var line = item.DataContext switch
+        var line = item?.DataContext switch
         {
             DiffLine dl => dl,
-            SideRow r => PickSide(r, item),
+            SideRow r => PickSide(r, item!),
             _ => null,
         };
-        if (line == null) { e.Handled = true; return; }
+        if (item == null || _diff == null || line == null)
+        {
+            if (menu.Items.Count > 0) menu.Items.RemoveAt(menu.Items.Count - 1);   // 末尾の区切り線
+            if (menu.Items.Count == 0) e.Handled = true;
+            return;
+        }
 
         // 呼び出し側の追加メニュー (PR の行コメントなど)
         if (ExtraLineMenu?.Invoke(line, SelectedDiffLines()) is { } extra)

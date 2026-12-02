@@ -51,6 +51,8 @@ public sealed class GitIgnoreEditor : Window
     private readonly Dictionary<string, (List<string> Untracked, List<string> Tracked)> _matchCache = new();
     private CancellationTokenSource? _countCts;
     private readonly Dictionary<GitIgnoreLine, TextBlock> _countCells = new();
+    /// <summary>複数行の見出し: 一覧の行 (先頭の行) → まとまりの全部の行。</summary>
+    private readonly Dictionary<GitIgnoreLine, List<GitIgnoreLine>> _blocks = new();
 
     private sealed record FileChoice(string Label, string FullPath, string BaseDir);
 
@@ -295,11 +297,14 @@ public sealed class GitIgnoreEditor : Window
         var keep = (select ?? Selected()).ToHashSet();
         _countCells.Clear();
         _list.Items.Clear();
-        foreach (var line in _doc.Lines.Where(l => l.Type != GitIgnoreLineType.Blank))
+        _blocks.Clear();
+        foreach (var unit in Units())
         {
+            var line = unit[0];
+            if (unit.Count > 1) _blocks[line] = unit;
             var item = new ListBoxItem { Content = RowFor(line), Tag = line, Padding = new Thickness(0) };
             _list.Items.Add(item);
-            if (keep.Contains(line)) item.IsSelected = true;
+            if (unit.Any(keep.Contains)) item.IsSelected = true;
         }
         if (_list.Items.Count == 0)
             _list.Items.Add(new ListBoxItem { Content = EmptyHint(), IsEnabled = false, Focusable = false });
@@ -315,15 +320,44 @@ public sealed class GitIgnoreEditor : Window
         Margin = new Thickness(12),
     };
 
+    /// <summary>一覧の 1 行ずつの単位 (空行は飛ばす)。続けて書いた見出し・説明 (# の行) は 1 つにまとめる。</summary>
+    private List<List<GitIgnoreLine>> Units() => UnitsOf(_doc.Lines);
+
+    public static List<List<GitIgnoreLine>> UnitsOf(IEnumerable<GitIgnoreLine> lines)
+    {
+        var units = new List<List<GitIgnoreLine>>();
+        GitIgnoreLine? prev = null;
+        foreach (var line in lines)
+        {
+            if (line.Type == GitIgnoreLineType.Blank) { prev = line; continue; }
+            if (line.Type == GitIgnoreLineType.Comment && prev?.Type == GitIgnoreLineType.Comment) units[^1].Add(line);
+            else units.Add(new List<GitIgnoreLine> { line });
+            prev = line;
+        }
+        return units;
+    }
+
+    /// <summary>行を含む一覧の単位 (複数行の見出しならその全部)。</summary>
+    private List<GitIgnoreLine> BlockOf(GitIgnoreLine line) =>
+        _blocks.TryGetValue(line, out var b) ? b : _blocks.Values.FirstOrDefault(v => v.Contains(line)) ?? new List<GitIgnoreLine> { line };
+
     private FrameworkElement RowFor(GitIgnoreLine line)
     {
         if (line.Type == GitIgnoreLineType.Comment)
         {
+            var block = BlockOf(line);
             return new Border
             {
                 Background = Res("Bg2"),
                 Padding = new Thickness(10, 3, 10, 3),
-                Child = new TextBlock { Text = line.Text, Foreground = Res("TextDim"), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = "# " + line.Text },
+                Child = new TextBlock
+                {
+                    Text = string.Join("\n", block.Select(l => l.Text)),
+                    Foreground = Res("TextDim"),
+                    FontSize = 11.5,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    ToolTip = string.Join("\n", block.Select(l => "# " + l.Text)),
+                },
             };
         }
         var g = new Grid { Margin = new Thickness(6, 2, 8, 2) };
@@ -387,8 +421,9 @@ public sealed class GitIgnoreEditor : Window
         _ => L("ファイル"),
     };
 
+    /// <summary>選んだ行 (複数行の見出しはその全部の行)。</summary>
     private List<GitIgnoreLine> Selected() =>
-        _list.SelectedItems.OfType<ListBoxItem>().Select(i => i.Tag).OfType<GitIgnoreLine>().ToList();
+        _list.SelectedItems.OfType<ListBoxItem>().Select(i => i.Tag).OfType<GitIgnoreLine>().SelectMany(BlockOf).ToList();
 
     private void SelectPatterns(IEnumerable<string> patterns)
     {
@@ -472,17 +507,60 @@ public sealed class GitIgnoreEditor : Window
         if (line == null || _rawMode) return;
         if (line.Type == GitIgnoreLineType.Comment)
         {
-            var d = new PromptDialog(this, L("見出しを編集"), "OK");
-            var tb = d.AddTextBox(L("見出し・説明 (# の行)"), line.Text);
-            if (d.ShowDialog() != true) return;
-            line.Text = tb.Text.Trim();
-            Changed(new[] { line });
+            EditHeading(BlockOf(line));
             return;
         }
         var p = await PatternDialog.AskAsync(this, _repo, _baseDir, L("パターンを編集"), line.Text);
         if (p == null || p == line.Text) return;
         line.Text = p;
         Changed(new[] { line });
+    }
+
+    /// <summary>見出し・説明 (続けて書いた # の行のまとまり) を、複数行のまま編集する。1 行ずつが # の行になる。</summary>
+    private void EditHeading(List<GitIgnoreLine> block)
+    {
+        var d = new PromptDialog(this, L("見出しを編集"), "OK");
+        var tb = d.AddTextBox(L("見出し・説明 (1 行ずつ # の行になります)"), string.Join(Environment.NewLine, block.Select(l => l.Text)), multiline: true);
+        HeadingBoxStyle(tb);
+        if (DialogTestHook is { } hook) { hook(d); return; }
+        if (d.ShowDialog() != true) return;
+        var lines = HeadingLines(tb.Text);
+        int at = _doc.Lines.IndexOf(block[0]);
+        foreach (var l in block) _doc.Lines.Remove(l);
+        if (lines.Count == 0)
+        {
+            // すべて消したら見出しを削除する
+            Changed(_doc.Lines.Skip(at).FirstOrDefault(l => l.Type != GitIgnoreLineType.Blank) is { } next ? new[] { next } : null);
+            return;
+        }
+        var result = new List<GitIgnoreLine>();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            // 変えていない行は元の行 (## の数など) を残す
+            var line = i < block.Count && block[i].Text == lines[i] ? block[i] : new GitIgnoreLine { Type = GitIgnoreLineType.Comment, Text = lines[i] };
+            _doc.Lines.Insert(at + i, line);
+            result.Add(line);
+        }
+        Changed(result);
+    }
+
+    /// <summary>複数行の入力を # の行の文に分ける (前後の空行は除く。先頭に書いた # は取る)。</summary>
+    public static List<string> HeadingLines(string text)
+    {
+        var lines = text.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim().TrimStart('#').Trim()).ToList();
+        while (lines.Count > 0 && lines[0].Length == 0) lines.RemoveAt(0);
+        while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+        return lines;
+    }
+
+    private static void HeadingBoxStyle(TextBox tb)
+    {
+        tb.TextWrapping = TextWrapping.NoWrap;
+        tb.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+        tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        tb.Height = 130;
+        tb.MinWidth = 420;
+        tb.FontFamily = (FontFamily)Application.Current.FindResource("MonoFont");
     }
 
     private void DeleteSelected()
@@ -496,22 +574,28 @@ public sealed class GitIgnoreEditor : Window
         Changed(next != null ? new[] { next } : null);
     }
 
-    /// <summary>選んだ行を、表示している隣の行 (空行は飛ばす) と入れ替える。</summary>
+    /// <summary>選んだ行を、表示している隣の行 (空行は飛ばす。複数行の見出しは 1 つ) と入れ替える。</summary>
     private void MoveSelected(int dir)
     {
-        var sel = Selected().OrderBy(l => _doc.Lines.IndexOf(l) * dir).Reverse().ToList();
-        if (sel.Count == 0 || _rawMode) return;
-        var visible = _doc.Lines.Where(l => l.Type != GitIgnoreLineType.Blank).ToList();
-        foreach (var l in sel)
+        var selLines = Selected();
+        if (selLines.Count == 0 || _rawMode) return;
+        var units = Units();
+        var sel = units.Where(u => u.Any(selLines.Contains)).ToList();
+        // 動かす方向の端から順に
+        foreach (var u in dir < 0 ? sel : Enumerable.Reverse(sel))
         {
-            int vi = visible.IndexOf(l);
-            int vj = vi + dir;
-            if (vj < 0 || vj >= visible.Count || sel.Contains(visible[vj])) return;
-            int a = _doc.Lines.IndexOf(l), b = _doc.Lines.IndexOf(visible[vj]);
-            (_doc.Lines[a], _doc.Lines[b]) = (_doc.Lines[b], _doc.Lines[a]);
-            (visible[vi], visible[vj]) = (visible[vj], visible[vi]);
+            int ui = units.IndexOf(u), uj = ui + dir;
+            if (uj < 0 || uj >= units.Count || sel.Contains(units[uj])) break;
+            var (first, second) = dir < 0 ? (units[uj], u) : (u, units[uj]);
+            // first と second を入れ替える (間の空行はそのまま)
+            int start = _doc.Lines.IndexOf(first[0]);
+            int gapStart = _doc.Lines.IndexOf(first[^1]) + 1, gapEnd = _doc.Lines.IndexOf(second[0]);
+            var gap = _doc.Lines.GetRange(gapStart, gapEnd - gapStart);
+            _doc.Lines.RemoveRange(start, _doc.Lines.IndexOf(second[^1]) + 1 - start);
+            _doc.Lines.InsertRange(start, second.Concat(gap).Concat(first));
+            (units[ui], units[uj]) = (units[uj], units[ui]);
         }
-        Changed(sel);
+        Changed(selLines);
     }
 
     private void ToggleEnabled(IEnumerable<GitIgnoreLine> lines)
@@ -527,15 +611,16 @@ public sealed class GitIgnoreEditor : Window
     {
         if (_rawMode) return;
         var d = new PromptDialog(this, L("見出しを追加"), L("追加"));
-        var tb = d.AddTextBox(L("見出し・説明 (# の行として書きます)"), "", L("例: ビルドの出力"), v => v.Trim().Length == 0 ? L("見出しを入力してください。") : null);
+        var tb = d.AddTextBox(L("見出し・説明 (1 行ずつ # の行として書きます)"), "", L("例: ビルドの出力"), v => HeadingLines(v).Count == 0 ? L("見出しを入力してください。") : null, multiline: true);
+        HeadingBoxStyle(tb);
         if (d.ShowDialog() != true) return;
         int at = InsertIndex();
         // 見出しの前は 1 行空ける (先頭以外)
         if (at > 0 && _doc.Lines[at - 1].Type != GitIgnoreLineType.Blank)
             _doc.Lines.Insert(at++, new GitIgnoreLine { Type = GitIgnoreLineType.Blank });
-        var line = new GitIgnoreLine { Type = GitIgnoreLineType.Comment, Text = tb.Text.Trim() };
-        _doc.Lines.Insert(at, line);
-        Changed(new[] { line });
+        var lines = HeadingLines(tb.Text).Select(t => new GitIgnoreLine { Type = GitIgnoreLineType.Comment, Text = t }).ToList();
+        _doc.Lines.InsertRange(at, lines);
+        Changed(lines);
     }
 
     private void SetRawMode(bool raw)
@@ -951,6 +1036,15 @@ public sealed class GitIgnoreEditor : Window
 
     // ---- テスト (スクリーンショット) 用
     public void SelectPatternsForTest(params string[] patterns) => SelectPatterns(patterns);
+
+    /// <summary>テスト用: 先頭に複数行の見出しを足して選ぶ。edit なら見出しの編集ダイアログを開く (DialogTestHook に渡す)。</summary>
+    public void AddHeadingForTest(bool edit, params string[] lines)
+    {
+        var added = lines.Select(t => new GitIgnoreLine { Type = GitIgnoreLineType.Comment, Text = t }).ToList();
+        _doc.Lines.InsertRange(0, added);
+        Changed(added);
+        if (edit) EditHeading(BlockOf(added[0]));
+    }
 }
 
 internal static class CtsExtensions

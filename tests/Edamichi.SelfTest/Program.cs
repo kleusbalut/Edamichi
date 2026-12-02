@@ -1851,6 +1851,12 @@ Console.WriteLine("\n.gitignore のエディタ");
     doc.Lines.Add(new GitIgnoreLine { Type = GitIgnoreLineType.Rule, Text = "/build/" });
     Check(doc.Render() == "# Build output\r\n#/bin/\r\n/obj/\r\n\r\n## 日本語の説明 です\r\n*.log   \r\n!keep.log\r\n/build/\r\n", "有効・無効の切り替えと追加");
     Check(GitIgnoreDocument.Parse("a").Render() == "a" && GitIgnoreDocument.Parse("").Render() == "", "最後の改行がないファイル・空のファイル");
+    var units = Edamichi.Views.GitIgnoreEditor.UnitsOf(GitIgnoreDocument.Parse("# A\n# B\n#\n# C\n/bin/\n# D\n\n# E\n#tmp/\n# F\n").Lines);
+    var unitText = string.Join(" | ", units.Select(u => string.Join(",", u.Select(l => l.Type == GitIgnoreLineType.Comment ? l.Text : "[" + l.Text + "]"))));
+    Check(unitText == "A,B,,C | [/bin/] | D | E | [tmp/] | F", $"続けて書いた # の行は 1 つの見出しにまとめる (空行・パターンで区切る) ({unitText})");
+    var hl = Edamichi.Views.GitIgnoreEditor.HeadingLines("\r\n  ビルドの出力 \r\n## 説明\r\n\r\n続き\r\n\r\n");
+    Check(string.Join("/", hl) == "ビルドの出力/説明//続き", $"複数行の見出しの入力を # の行に分ける ({string.Join("/", hl)})");
+    Check(new GitIgnoreLine { Type = GitIgnoreLineType.Comment, Text = "" }.Render() == "#", "空の説明の行は # だけ");
     Check(GitIgnore.KindOf("/bin/") == GitIgnoreKind.Folder && GitIgnore.KindOf("*.log") == GitIgnoreKind.Extension
           && GitIgnore.KindOf("**/tmp*") == GitIgnoreKind.Wildcard && GitIgnore.KindOf("!a") == GitIgnoreKind.Negate
           && GitIgnore.KindOf("/a\\*b") == GitIgnoreKind.File, "パターンの種類");

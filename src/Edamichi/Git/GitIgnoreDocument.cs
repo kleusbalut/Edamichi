@@ -24,7 +24,7 @@ public sealed class GitIgnoreLine
         {
             GitIgnoreLineType.Rule => Text,
             GitIgnoreLineType.Disabled => "#" + Text,
-            GitIgnoreLineType.Comment => "# " + Text,
+            GitIgnoreLineType.Comment => Text.Length == 0 ? "#" : "# " + Text,
             _ => "",
         };
         // 読み込んだときと同じ意味なら元の行 (空白・# の数など) を残す

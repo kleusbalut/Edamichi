@@ -41,7 +41,10 @@ $scenes = @(
     @{ Name = 'changes-submodule-commit'; Repo = 'sub'; Args = @('--view', 'changes', '--select-change', 'libs/ui-kit') }
     @{ Name = 'changes-nested-repo';     Repo = 'sub';  Args = @('--view', 'changes', '--select-change', 'tools/scripts/') }
     @{ Name = 'changes-split';           Repo = 'repo'; Args = @('--view', 'changes', '--diff-side', '--select-lines', '2') }
+    @{ Name = 'changes-select-text';     Repo = 'repo'; Args = @('--view', 'changes', '--select-text', '2:6:4:12') }
+    @{ Name = 'changes-split-select-text'; Repo = 'repo'; Args = @('--view', 'changes', '--diff-side', '--select-text', '2:4:3:10:1') }
     @{ Name = 'files';                   Repo = 'repo'; Args = @('--view', 'files', '--browse-file', 'src/Views/LoginForm.cs') }
+    @{ Name = 'files-select-text';       Repo = 'repo'; Args = @('--view', 'files', '--browse-file', 'src/Views/LoginForm.cs', '--select-text', '4:11:6:20') }
     @{ Name = 'pulls';                   Repo = 'repo'; Args = @('--github-view', 'pulls:12') }
     @{ Name = 'pulls-comment';           Repo = 'repo'; Args = @('--github-view', 'pulls:12:comment') }
     @{ Name = 'narrow';                  Repo = 'repo'; Args = @('--window-width', '900') }
@@ -90,6 +93,9 @@ $scenes = @(
     # .gitignore のエディタ (build/out をドロップしたところ) と、適用せずに閉じるときの確認
     @{ Name = 'dlg-gitignore';           Repo = 'lfs';  Args = @('--dialog', 'gitignore') }
     @{ Name = 'dlg-gitignore-unsaved';   Repo = 'lfs';  Args = @('--dialog', 'gitignore-unsaved') }
+    # .gitignore のエディタ: 複数行の見出し (一覧で 1 つにまとめる) と、その編集ダイアログ
+    @{ Name = 'dlg-gitignore-heading';   Repo = 'lfs';  Args = @('--dialog', 'gitignore-heading') }
+    @{ Name = 'dlg-gitignore-heading-edit'; Repo = 'lfs'; Args = @('--dialog', 'gitignore-heading-edit') }
     # アプリの更新: 「更新があります」のポップアップと、見つかったときのタイトルバー・下のお知らせ (偽の新しい版 0.5.0)
     @{ Name = 'dlg-update';              Repo = 'repo'; Args = @('--dialog', 'update', '--update-available', '0.5.0') }
     @{ Name = 'updatebanner';            Repo = 'repo'; Args = @('--dialog', 'updatebanner', '--update-available', '0.5.0') }
