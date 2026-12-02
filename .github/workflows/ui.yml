@@ -66,7 +66,8 @@ jobs:
           path: artifacts/screenshots
           retention-days: 14
 
-  # まだリリースしていない紹介文 (docs/release-notes/v*.md でタグがないもの) を、撮った画像で組み立てて確かめる。
+  # まだリリースしていない紹介文 (最新のタグのあとに足した docs/release-notes/next/*.md と、タグのない docs/release-notes/v*.md) を、
+  # リリースと同じく 1 つにまとめ (tools/release-notes-collect.ps1)、撮った画像で組み立てて確かめる。
   # 使っている画像の名前のスクリーンショットがなければ失敗
   release-notes-preview:
     needs: screenshots
@@ -74,6 +75,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # 最新のタグのあとに足した紹介文を履歴から探す
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -84,12 +87,18 @@ jobs:
       - name: Release notes preview
         shell: pwsh
         run: |
-          $tags = git ls-remote --tags origin | ForEach-Object { ($_ -split 'refs/tags/')[1] -replace '\^\{\}$', '' }
-          $pending = Get-ChildItem docs/release-notes -Filter 'v*.md' -ErrorAction SilentlyContinue | Where-Object { $tags -notcontains $_.BaseName }
-          foreach ($f in $pending) {
-            ./tools/release-notes.ps1 -Notes $f.FullName -Shots artifacts/screenshots -Out "artifacts/release-notes-preview/$($f.BaseName)" -Preview
-          }
-          if (-not $pending) { Write-Host 'まだリリースしていない紹介文はありません' }
+          $semver = '^v(\d+)\.(\d+)\.(\d+)$'
+          $tags = @(git tag --list 'v*' | Where-Object { $_ -match $semver })
+          $latest = $tags | Sort-Object { [version]$_.TrimStart('v') } | Select-Object -Last 1
+          if (-not $latest) { $latest = git rev-list --max-parents=0 HEAD | Select-Object -First 1 }
+          # タグのない版の紹介文 (あれば一番大きい版のもの)
+          $pending = Get-ChildItem docs/release-notes -Filter 'v*.md' -ErrorAction SilentlyContinue |
+            Where-Object { $_.BaseName -match $semver -and $tags -notcontains $_.BaseName } | Sort-Object { [version]$_.BaseName.TrimStart('v') } | Select-Object -Last 1
+          $notes = 'artifacts/notes/next.md'
+          ./tools/release-notes-collect.ps1 -Since $latest -Until HEAD -Version "$($pending.FullName)" -Out $notes
+          if (Test-Path $notes) {
+            ./tools/release-notes.ps1 -Notes $notes -Shots artifacts/screenshots -Out artifacts/release-notes-preview/next -Preview
+          } else { Write-Host 'まだリリースしていない紹介文はありません' }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

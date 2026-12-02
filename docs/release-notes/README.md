@@ -1,16 +1,25 @@
 # リリースの紹介文
 
-GitHub の Release ページの本文の先頭に入れる紹介文です。`v0.3.0` をリリースするなら `docs/release-notes/v0.3.0.md` に書きます。
-新しい機能や画面の変更を入れた PR で、一緒に書き足してください。
+GitHub の Release ページの本文の先頭に入れる紹介文です。
 
-タグ (`v*`) をプッシュすると、[release.yml](../../.github/workflows/release.yml) が次のことをします。
+## どこに書くか
+
+- **PR ごとの紹介文** (ふつうはこちら): 新しい機能や画面の変更を入れた PR で、`docs/release-notes/next/<名前>.md` を足します (名前は自由。例 `diff-text-select.md`)。
+  - 版の番号は Release Please がリリースのときに決めるので、PR では版を書きません。
+  - リリースのとき、前の版のあとに足した紹介文を集めて 1 つにします。ファイルは消さなくてかまいません (同じものが次の版に入ることはありません)。
+  - 先頭に `<!-- 種類: feat -->` (`feat` / `improve` / `fix`) と書くと、「新しい機能 / 改善 / 修正」の節に分けます。書かなければ `feat` です。
+  - 本文は `###` の見出しから書きます (`##` の節は自動で付けます)。
+- **版の紹介文** (任意): 版の全体の説明 (「0.5.0 から更新できます」など) は `docs/release-notes/v<版>.md` に書きます。PR ごとの紹介文より前に入ります。リリース PR をマージする前に main に入れておきます。
+
+タグ (`v*`) をプッシュすると (Release Please がリリース PR のマージで作るタグも)、[release.yml](../../.github/workflows/release.yml) が次のことをします。
 
 1. 配布物 (インストーラー・ポータブル版・更新用のパッケージ) を作る (`tools/pack.ps1`)
-2. 紹介文があれば、そのビルドでスクリーンショットを撮る ([tools/ci/screenshots.ps1](../../tools/ci/screenshots.ps1))
-3. 紹介文で使っている画像だけを Release に添付し、本文の画像をその添付に置き換える
-4. 紹介文の下に、自動のリリースノート (マージした PR の一覧) を付けて Release を作る
+2. 紹介文を集めて 1 つにする ([tools/release-notes-collect.ps1](../../tools/release-notes-collect.ps1))
+3. 紹介文があれば、そのビルドでスクリーンショットを撮る ([tools/ci/screenshots.ps1](../../tools/ci/screenshots.ps1))
+4. 紹介文で使っている画像だけを Release に添付し、本文の画像をその添付に置き換える
+5. 紹介文と「画面の変更」(PR のスクリーンショット) を、Release の本文の先頭に足す (その下に Release Please の変更履歴)
 
-紹介文がなければ、これまでどおり自動のリリースノートだけになります。
+紹介文がなければ、これまでどおり変更履歴 (と画面の変更) だけになります。
 
 ## 画像の書き方
 
@@ -31,7 +40,7 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。`v0.
 
 ## 確認のしかた
 
-- **PR**: UI checks の release-notes-preview ジョブが、まだリリースしていない紹介文 (タグのない `docs/release-notes/v*.md`) を撮った画像で組み立てます。
+- **PR**: UI checks の release-notes-preview ジョブが、まだリリースしていない紹介文 (最新のタグのあとに足した `docs/release-notes/next/*.md` と、タグのない `docs/release-notes/v*.md`) を、リリースと同じく 1 つにまとめて撮った画像で組み立てます。
   - 画像の名前が間違っている (そのスクリーンショットがない) と失敗します。
   - 組み立てた本文と画像は、成果物 `release-notes-preview` にあります。
 - **手元**: スクリーンショットを撮ってから組み立てます。`body.md` を VS Code などのプレビューで開くと、画像付きで見られます。
@@ -39,14 +48,16 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。`v0.
   ```powershell
   dotnet build tests\Edamichi.SelfTest -c Release
   .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots -Only ja-dlg-gitignore,en-dlg-gitignore
-  .\tools\release-notes.ps1 -Notes docs\release-notes\v0.3.0.md -Shots artifacts\screenshots -Out artifacts\release-preview -Preview
+  .\tools\release-notes-collect.ps1 -Since v0.10.0 -Out artifacts\notes.md
+  .\tools\release-notes.ps1 -Notes artifacts\notes.md -Shots artifacts\screenshots -Out artifacts\release-preview -Preview
   ```
 
 ## 書き方の例
 
-```markdown
-## 新しい機能
+`docs/release-notes/next/gitignore-editor.md`:
 
+```markdown
+<!-- 種類: feat -->
 ### .gitignore のエディタ
 無視するファイルを一覧で編集できるようになりました。ローカル変更からファイルやフォルダをドロップして追加できます。
 
@@ -62,4 +73,12 @@ Edit ignored files as a list. Drop files and folders from Local changes to add t
 </details>
 ```
 
-英語は `<details><summary>English</summary> … </details>` で畳んで書きます。紹介文のどこに書いても、Release の本文では**一番上に移します** (畳んだまま)。
+英語は `<details><summary>English</summary> … </details>` で畳んで書きます。紹介文ごとの英語を 1 つにまとめ (節も英語の名前で付けます)、Release の本文の**一番上に置きます** (畳んだまま)。英語がない紹介文は、日本語だけが載ります。
+
+## 画面の変更
+
+紹介文とは別に、PR の CI が撮ったスクリーンショット (screenshots ブランチの `pr-<番号>/`) も Release に載せます (「画面の変更」の節)。
+
+- PR の本文に screenshots ブランチの画像を載せていれば、その画像を使います。
+- 載せていなければ、本文に `` `dlg-largepush` `` のようにバッククォートで書いた場面の名前のうち、`pr-<番号>/ja-<名前>.png` があるものを使います。
+- 紹介文の `shot:` で使っている場面は、重ねて載せません。

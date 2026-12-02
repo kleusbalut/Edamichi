@@ -12,7 +12,7 @@ Edamichi の版の付け方・リリースの流れ・PR のタイトルとス�
 
 1. 変更は PR で main に入れます (タイトルは下の規約で)。
 2. main に入るたびに [Release Please](https://github.com/googleapis/release-please) ([release-please.yml](../.github/workflows/release-please.yml)) が、次の版と変更履歴を計算して **リリース PR** (タイトルは `chore(main): release …`) を作り、その後も更新し続けます。リリース PR では `CHANGELOG.md`・`version.txt`・`Directory.Build.props` の版・`.release-please-manifest.json` が書き換わります。
-3. 変更がたまってリリースしたくなったら、リリース PR をマージします (必要なら、その前に紹介文 `docs/release-notes/vX.Y.Z.md` を PR で入れておく)。
+3. 変更がたまってリリースしたくなったら、リリース PR をマージします (紹介文は、それぞれの PR で `docs/release-notes/next/` に入れておく)。
 4. Release Please がタグ `vX.Y.Z` と GitHub Release (下書きでない公開。本文は変更履歴) を作ります。
 5. タグの push で release.yml が動き、配布物と画像を Release に添付して、本文の先頭に紹介文と「画面の変更」を足します (Release Please の変更履歴はその下に残ります)。
 
@@ -72,12 +72,12 @@ END_COMMIT_OVERRIDE
   ![ja-history](https://github.com/kleusbalut/Edamichi/blob/screenshots/pr-31/ja-history.png?raw=true)
   ```
 
-- リリースのとき、release.yml は前のタグからそのタグまでにマージした PR の **本文に載っている** `screenshots/pr-<番号>/<名前>.png` の画像を Release に `pr-<番号>-<名前>.png` として添付し、Release の本文の「画面の変更」の節に PR へのリンクと一緒に並べます (紹介文があればその後ろ)。`pr-<番号>/` には全場面の画像 (約 50 枚) があるので、本文に載せていない画像は使いません。画面を変えていない PR では何も載せなくてかまいません。
+- リリースのとき、release.yml は前のタグからそのタグまでにマージした PR の **本文に載っている** `screenshots/pr-<番号>/<名前>.png` の画像を Release に `pr-<番号>-<名前>.png` として添付し、Release の本文の「画面の変更」の節に PR へのリンクと一緒に並べます (紹介文があればその後ろ)。`pr-<番号>/` には全場面の画像 (約 50 枚) があるので、本文に載せていない画像は使いません。画像を載せていない PR は、本文に `` `場面の名前` `` (例 `` `dlg-largepush` ``) と書いた場面の画像を使います。画面を変えていない PR では何も載せなくてかまいません。
 - `screenshots` ブランチは CI の生成物置き場です。手で編集しないでください。履歴は残さず、発行のたびにいまの中身を 1 つのコミットにして上書きします (`git clone` は既定ですべてのブランチを取るので、画像の履歴を積み増すとクローンが重くなるため)。古い PR のフォルダは残しておいてかまいません (消すときは、リリース済みの PR のものから。まだリリースしていない PR のフォルダを消すと、リリースの「画面の変更」に出なくなります)。
 
 ## 紹介文
 
-これまでどおり任意です。`docs/release-notes/<タグ>.md` (例: `docs/release-notes/v0.6.0.md`) があれば、Release の本文の先頭に入ります (書き方は [docs/release-notes/README.md](release-notes/README.md))。リリース PR をマージする前に、紹介文を PR で main に入れておきます。
+任意です。新しい機能や画面の変更を入れた PR で、`docs/release-notes/next/<名前>.md` に紹介文を足しておくと、リリースのときに前の版のあとに足したものを集めて、Release の本文の先頭に入れます。版の全体の説明は `docs/release-notes/<タグ>.md` (例: `docs/release-notes/v0.6.0.md`) に書けます (書き方は [docs/release-notes/README.md](release-notes/README.md))。
 
 ## セットアップ (最初に一度)
 

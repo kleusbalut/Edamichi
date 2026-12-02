@@ -10,12 +10,15 @@
 # (署名ポリシー release-signing、Artifact configuration release = .signpath/artifact-configuration.xml)。
 # 変数がなければ署名せずに添付する。
 #
-# 紹介文 docs/release-notes/<タグ>.md があれば、Release の本文の先頭に入れる (その下に自動のリリースノート)。
+# 紹介文: PR ごとの紹介文 docs/release-notes/next/*.md のうち前のタグからこのタグまでに足したものと、
+# 版の紹介文 docs/release-notes/<タグ>.md (あれば) を tools/release-notes-collect.ps1 で 1 つにまとめ、Release の本文の先頭に入れる。
 # 紹介文の ![…](shot:<名前>) は、このビルドで撮ったスクリーンショットを添付して、その画像に置き換える
 # (書き方は docs/release-notes/README.md)。紹介文がなければ、これまでどおり自動のリリースノートだけ。
 #
 # 画面の変更: 前のタグからこのタグまでにマージした PR のうち、本文に screenshots ブランチの画像 (pr-<番号>/) を載せたものは、
 # その画像を Release に添付し (pr-<番号>-<名前>.png)、本文に「## 画面の変更」の節を作って並べる (紹介文の後ろ)。
+# 画像を載せていない PR は、本文に `場面の名前` (例 `dlg-largepush`) と書いた場面のうち、pr-<番号>/ja-<名前>.png があるものを使う
+# (紹介文ですでに使っている場面は除く)。
 # Release Please (release-please.yml) がタグと Release を先に作ったときは、その Release に配布物を添付し、
 # 本文の先頭に紹介文・画面の変更を足す (Release Please の変更履歴はその下に残す)。規約は docs/RELEASING.md
 name: Release
@@ -34,6 +37,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # 紹介文を集める: 前のタグからこのタグまでに足した docs/release-notes/next/*.md を履歴から探す
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -92,12 +97,24 @@ jobs:
           "- 署名: $($sig.Status) ($($sig.SignerCertificate.Subject))" >> $env:GITHUB_STEP_SUMMARY
           if ($sig.Status -ne 'Valid') { throw "インストーラの署名を確認できません: $($sig.Status)" }
 
+      # 紹介文を集める (PR ごとの紹介文と版の紹介文)。なければ file は空
       - name: Find release notes
         id: notes
         shell: pwsh
         run: |
-          $f = 'docs/release-notes/${{ github.ref_name }}.md'
-          "file=$(if (Test-Path $f) { $f } else { '' })" >> $env:GITHUB_OUTPUT
+          $tag = '${{ github.ref_name }}'
+          $semver = '^v(\d+)\.(\d+)\.(\d+)$'
+          $out = 'artifacts/notes/notes.md'
+          # 前のタグ: vX.Y.Z の形のタグのうち、このタグより版が小さいもので一番新しいもの (なければ最初から)
+          $prev = $null
+          if ($tag -match $semver) {
+            $cur = [version]$tag.TrimStart('v')
+            $prev = git tag --list 'v*' | Where-Object { $_ -match $semver -and [version]$_.TrimStart('v') -lt $cur } |
+              Sort-Object { [version]$_.TrimStart('v') } | Select-Object -Last 1
+          }
+          if (-not $prev) { $prev = git rev-list --max-parents=0 HEAD | Select-Object -First 1 }
+          ./tools/release-notes-collect.ps1 -Since $prev -Until HEAD -Version "docs/release-notes/$tag.md" -Out $out
+          "file=$(if (Test-Path $out) { $out } else { '' })" >> $env:GITHUB_OUTPUT
 
       # 紹介文があるときだけ: このビルドでスクリーンショットを撮り、本文と添付する画像を作る
       - name: Screenshots for release notes
@@ -151,11 +168,23 @@ jobs:
           git fetch --depth 1 origin screenshots 2>$null
           if ($LASTEXITCODE) { Write-Host 'screenshots ブランチがありません'; $global:LASTEXITCODE = 0; exit 0 }
           $files = @(git ls-tree -r --name-only FETCH_HEAD)
+          # 紹介文で使っている場面 (shot:ja-<名前> / shot:en-<名前> の <名前>)。画面の変更では重ねて出さない
+          $usedShots = @()
+          $notesFile = '${{ steps.notes.outputs.file }}'
+          if ($notesFile -and (Test-Path $notesFile)) {
+            $usedShots = @([regex]::Matches((Get-Content $notesFile -Raw), '\(shot:(?:ja|en)-([A-Za-z0-9_.\-]+?)(?:=(?:\d+|full))?\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+          }
           $picked = @()   # @{ Pr; Path; Asset }
           foreach ($pr in $prs) {
             $n = $pr.number
             # 本文で使っている pr-<番号>/<名前>.png (blob/…?raw=true・raw/…・raw.githubusercontent.com のどの書き方でも)。本文の順に、重複なし
             $names = @([regex]::Matches("$($pr.body)", "screenshots/pr-$n/([A-Za-z0-9_.\-]+\.png)") | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+            if (-not $names) {
+              # 画像を載せていない PR: 本文に `場面の名前` と書いた場面 (日本語・ダークの画像 ja-<名前>.png があるもの)。紹介文で使っている場面は除く
+              $names = @([regex]::Matches("$($pr.body)", '`(?:ja-|en-)?([a-z0-9]+(?:-[a-z0-9]+)*)`') | ForEach-Object { "ja-$($_.Groups[1].Value).png" } |
+                Select-Object -Unique | Where-Object { $files -contains "pr-$n/$_" -and $usedShots -notcontains [IO.Path]::GetFileNameWithoutExtension($_).Substring(3) })
+              if ($names) { Write-Host "#${n}: 本文に書いた場面の画像を使います ($($names -join ', '))" }
+            }
             foreach ($name in $names) {
               if ($files -notcontains "pr-$n/$name") { Write-Warning "#$n の本文の画像が screenshots ブランチにありません: pr-$n/$name"; continue }
               $picked += [pscustomobject]@{ Pr = $pr; Path = "pr-$n/$name"; Asset = "pr-$n-$name" }
