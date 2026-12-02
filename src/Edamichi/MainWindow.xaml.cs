@@ -1615,6 +1615,13 @@ public partial class MainWindow : Window
                     if (!App.TestRunDialog) return;
                     await Task.Delay(1500);   // --run-dialog: 設定後の画面を撮る
                 }
+                if (spec == "largepush" && v != null)
+                {
+                    // プッシュが容量の上限 (100 MB) で拒否されたとき
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.ShowLargePushForTestAsync();
+                    return;
+                }
                 if (spec == "tagclobber" && v != null)
                 {
                     // フェッチでタグが拒否されたとき (v1.1.0 が GitHub 側では v1.0.0 のコミットを指していることにする)

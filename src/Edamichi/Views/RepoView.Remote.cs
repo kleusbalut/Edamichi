@@ -201,7 +201,11 @@ public partial class RepoView
                     var r = await GhCli.RunAsync(Repo.Root, args, ghEnv);
                     if (!r.Ok) throw new GitException(GhCli.Display(args), r);
                 }))
+            {
+                // リポジトリの作成とリモートの登録はできて、プッシュだけ拒否された (容量の上限など) ときも、GitHub のリポジトリとして扱う
+                if (_refs.RemoteNames.Contains(name)) await DetectGitHubAsync();
                 return;
+            }
             await DetectGitHubAsync();
             var web = $"https://github.com/{full}";
             ShowNotice(L($"✓ GitHub に {full} を作成して {name} に設定しました") + (args.Contains("--push") ? L(" (プッシュ済み)") : ""),
