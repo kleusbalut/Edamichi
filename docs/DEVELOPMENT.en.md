@@ -99,9 +99,13 @@ After making the repository public, run this once (GitHub's free plan cannot app
 
 - No direct pushes, force pushes or deletion of `main`. Merging needs a pull request, approval from a code owner (`.github/CODEOWNERS`) and a passing CI (`build`).
 - Admins can merge their own pull requests without approval (GitHub does not let you approve your own pull request).
+- Only admins can create, move or delete release tags (`v*`), since pushing a tag signs and publishes a release. (Release Please creates tags with an admin's token, `RELEASE_PLEASE_TOKEN`.)
 - Pull requests from outside contributors need approval before GitHub Actions runs.
+- Workflows can only use actions pinned to a commit hash (write `uses: owner/action@<hash> # v1.2.3`; Dependabot opens pull requests to update them, see `.github/dependabot.yml`).
+- Secret scanning, with pushes that contain a secret rejected.
+- Dependabot vulnerability alerts and fix pull requests, and private vulnerability reporting (`SECURITY.md`).
 
-The rules live in `.github/rulesets/main.json`; run the script again after changing them.
+The rules live in `.github/rulesets/`; run the script again after changing them.
 
 ## Tests
 
