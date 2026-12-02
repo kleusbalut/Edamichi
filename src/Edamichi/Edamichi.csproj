@@ -31,7 +31,7 @@
     <!-- Issue / PR の本文を GitHub と同じ見た目で表示するため (Windows 11 標準の Edge WebView2 を利用) -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <!-- ファイルのプレビュー (Markdown を GitHub に近い見た目の HTML に変換) -->
-    <PackageReference Include="Markdig" Version="0.45.0" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup>
