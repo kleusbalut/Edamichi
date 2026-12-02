@@ -5,7 +5,7 @@ using Edamichi.Git;
 
 namespace Edamichi.Views;
 
-public enum NodeKind { Section, Folder, Remote, LocalBranch, RemoteBranch, Tag, Stash, Worktree }
+public enum NodeKind { Section, Folder, Remote, LocalBranch, RemoteBranch, Tag, Stash, Worktree, Submodule }
 
 public sealed class SidebarNode : INotifyPropertyChanged
 {
@@ -34,6 +34,7 @@ public sealed class SidebarNode : INotifyPropertyChanged
     public string PrTip => PrNumber is { } n ? L($"プルリクエスト #{n} {PrTitle}\nクリックで開く") : "";
     public StashInfo? Stash { get; init; }
     public WorktreeInfo? Worktree { get; init; }
+    public SubmoduleInfo? Submodule { get; init; }
     /// <summary>ピン留めしたブランチ (セクションの一番上に表示)。</summary>
     public bool IsPinned { get; init; }
     public Visibility PinVisibility => IsPinned ? Visibility.Visible : Visibility.Collapsed;
@@ -49,6 +50,7 @@ public sealed class SidebarNode : INotifyPropertyChanged
 
     public string Glyph => Kind switch
     {
+        NodeKind.Submodule => "",
         NodeKind.Folder => "",
         NodeKind.Remote => "",
         NodeKind.Tag => "",
@@ -64,6 +66,7 @@ public sealed class SidebarNode : INotifyPropertyChanged
         {
             if (Kind == NodeKind.Section) return Count > 0 ? Count.ToString() : "";
             if (Worktree != null) return "";   // ワークツリーのブランチは名前のすぐ後ろ (WorktreeDetail。長ければ省略)
+            if (Submodule is { } sm) return SubmoduleStateText(sm);
             if (Branch == null) return "";
             var s = CheckedOutIn != null ? "⧉ " : "";
             if (Branch.Ahead > 0) s += $"↑{Branch.Ahead} ";
@@ -76,6 +79,17 @@ public sealed class SidebarNode : INotifyPropertyChanged
     public string WorktreeDetail => Worktree is { } w
         ? w.IsPrunable ? L("フォルダなし") : w.Branch ?? (w.IsBare ? "bare" : w.Head is { Length: >= 7 } h ? h[..7] : "")
         : "";
+
+    /// <summary>サブモジュールの行の右に出す状態。</summary>
+    public static string SubmoduleStateText(SubmoduleInfo s) => s.State switch
+    {
+        SubmoduleState.Nested => L("未登録"),
+        SubmoduleState.Unregistered => L("登録が不完全"),
+        SubmoduleState.NotCheckedOut => L("未取得"),
+        SubmoduleState.Moved => L("記録と違うコミット"),
+        SubmoduleState.Dirty => L($"変更 {s.InnerChanges}"),
+        _ => "",
+    };
 
     /// <summary>セクション見出しの説明 (Git 用語の補足)。</summary>
     public string? TipText { get; init; }
@@ -92,10 +106,24 @@ public sealed class SidebarNode : INotifyPropertyChanged
             + (Worktree.IsCurrent ? L("\nいま開いているワークツリー") : L("\nダブルクリックでタブで開きます"))
             + (Worktree.IsLocked ? L("\nロック中 (git worktree lock)") : "")
             + (Worktree.IsPrunable ? L("\nフォルダが見つかりません。右クリック →「記録を整理」で消せます") : ""),
+        NodeKind.Submodule => SubmoduleTip(Submodule!),
         NodeKind.Stash when Stash!.IsBackup => Stash.Message + L("\n(分岐の解決などの前に記録したブランチの状態です。右クリックで、この状態に戻せます)"),
         NodeKind.Stash => Stash!.Name + ": " + Stash.Message,
         _ => Name,
     };
+
+    private static string SubmoduleTip(SubmoduleInfo s) =>
+        s.Path + (s.Url != null ? "\n" + s.Url : "")
+        + "\n" + (s.State switch
+        {
+            SubmoduleState.Nested => L("親に登録していない、別の Git リポジトリです。右クリックでサブモジュールとして登録できます"),
+            SubmoduleState.Unregistered => L("親にコミットの記録はありますが、.gitmodules に登録がありません (ほかの人は中身を取得できません)。右クリックで登録できます"),
+            SubmoduleState.NotCheckedOut => L("中身をまだ取得していません。右クリックで取得できます"),
+            SubmoduleState.Moved => L($"中のコミット ({SubmoduleInfo.Short(s.InnerHead)}) が、親の記録 ({SubmoduleInfo.Short(s.IndexSha)}) と違います"),
+            SubmoduleState.Dirty => L($"中に未コミットの変更が {s.InnerChanges} 件あります"),
+            _ => L("親の記録と同じコミットで、変更はありません"),
+        })
+        + (s.HasRepo ? (s.InnerBranch != null ? L($"\nブランチ: {s.InnerBranch}") : L("\nブランチなし (コミットを直接チェックアウト中。サブモジュールではふつうです)")) + L("\nダブルクリックでタブで開きます") : "");
 
     public bool IsExpanded
     {

@@ -47,16 +47,7 @@ public partial class RepoView : UserControl
         RepoNameText.Text = repo.Name;
         RepoNameText.ToolTip = repo.Root;
 
-        // UI スレッドならその場で反映 (後から出すエラー表示を上書きしないよう、順序を保つ)
-        void OnUi(Action a) { if (Dispatcher.CheckAccess()) a(); else Dispatcher.BeginInvoke(a); }
-        repo.CommandStarted += cmd => OnUi(() => { SetStatus(cmd + " …", busy: true); _statusCmd = cmd; _statusDetail = null; });
-        repo.CommandFinished += (cmd, r) => OnUi(() =>
-        {
-            SetStatus(r.Ok ? "✓ " + cmd : "✗ " + cmd + " — " + FirstLine(r.Message), busy: false, error: !r.Ok);
-            if (StatusActions.Children.Count > 0) return;   // エラー表示中は上書きしない
-            _statusCmd = cmd;
-            _statusDetail = r.Message.Trim().Length > 0 ? r.Message.Trim() : null;
-        });
+        WireRepoEvents(repo);
         StatusBar.ContextMenu = new ContextMenu();
         StatusBar.ContextMenuOpening += OnStatusBarMenu;
         FilesPanel.GitIgnoreDoubleClick = TryOpenGitIgnoreOnDoubleClick;
@@ -374,12 +365,14 @@ public partial class RepoView : UserControl
         var status = await Repo.GetStatusAsync();
         var unstaged = status.Where(e => e.HasUnstaged).Select(e => FileItem.FromStatus(e, staged: false)).ToList();
         var staged = status.Where(e => e.HasStaged).Select(e => FileItem.FromStatus(e, staged: true)).ToList();
+        // サブモジュールの中の変更と、親の記録との違い・入れ子のリポジトリの行
+        (unstaged, staged) = await ApplySubmodulesAsync(status, unstaged, staged);
         unstaged = FileTree.Sort(unstaged);
         staged = FileTree.Sort(staged);
 
         bool changed = !SameFiles(unstaged, _unstaged) || !SameFiles(staged, _staged);
         // Git LFS で管理しているファイル (.gitattributes の変更でも変わるので毎回確かめる)
-        var lfs = await Repo.GetLfsPathsAsync(unstaged.Concat(staged).Select(f => f.Path).Distinct());
+        var lfs = await Repo.GetLfsPathsAsync(unstaged.Concat(staged).Where(f => f.Module == null && f.Special == null).Select(f => f.Path).Distinct());
         if (!lfs.SetEquals(_lfsPaths)) changed = true;
         _lfsPaths = lfs;
         foreach (var f in unstaged.Concat(staged)) f.IsLfs = lfs.Contains(f.Path);
@@ -407,11 +400,26 @@ public partial class RepoView : UserControl
         HeaderChanged?.Invoke();
     }
 
+    /// <summary>git のコマンドの開始・終了をステータスバーに出す (サブモジュールのリポジトリも同じ欄に出す)。</summary>
+    private void WireRepoEvents(GitRepo repo)
+    {
+        // UI スレッドならその場で反映 (後から出すエラー表示を上書きしないよう、順序を保つ)
+        void OnUi(Action a) { if (Dispatcher.CheckAccess()) a(); else Dispatcher.BeginInvoke(a); }
+        repo.CommandStarted += cmd => OnUi(() => { SetStatus(cmd + " …", busy: true); _statusCmd = cmd; _statusDetail = null; });
+        repo.CommandFinished += (cmd, r) => OnUi(() =>
+        {
+            SetStatus(r.Ok ? "✓ " + cmd : "✗ " + cmd + " — " + FirstLine(r.Message), busy: false, error: !r.Ok);
+            if (StatusActions.Children.Count > 0) return;   // エラー表示中は上書きしない
+            _statusCmd = cmd;
+            _statusDetail = r.Message.Trim().Length > 0 ? r.Message.Trim() : null;
+        });
+    }
+
     private static bool SameFiles(List<FileItem> a, List<FileItem> b)
     {
         if (a.Count != b.Count) return false;
         for (int i = 0; i < a.Count; i++)
-            if (a[i].Path != b[i].Path || a[i].Status != b[i].Status) return false;
+            if (a[i].Path != b[i].Path || a[i].Status != b[i].Status || a[i].Note != b[i].Note) return false;
         return true;
     }
 
@@ -587,6 +595,9 @@ public partial class RepoView : UserControl
         stashes.Count = _refs.Stashes.Count;
         roots.Add(stashes);
 
+        // サブモジュール (と入れ子のリポジトリ。あるときだけ)
+        if (BuildSubmoduleSection(Match) is { } submodules) roots.Add(submodules);
+
         // ワークツリー (ほかのワークツリーがあるときだけ)
         if (BuildWorktreeSection(Match) is { } worktrees) roots.Add(worktrees);
         RailWorktrees.Visibility = _refs.Worktrees.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -692,6 +703,9 @@ public partial class RepoView : UserControl
                 break;
             case NodeKind.Worktree when !n.Worktree!.IsCurrent:
                 OpenWorktree(n.Worktree!);
+                break;
+            case NodeKind.Submodule when n.Submodule!.HasRepo:
+                OpenSubmoduleTab(n.Submodule!.Path);
                 break;
             case NodeKind.RemoteBranch:
                 await CheckoutRemoteAsync(n.Branch!);
@@ -832,6 +846,9 @@ public partial class RepoView : UserControl
             }
             case NodeKind.Worktree:
                 AddWorktreeMenu(menu, n);
+                break;
+            case NodeKind.Submodule:
+                AddSubmoduleNodeMenu(menu, n.Submodule!);
                 break;
             case NodeKind.Remote:
                 Add(menu, L("フェッチ"), () => RunOp(L("フェッチ"), () => Repo.ExecAsync("fetch", "--prune", n.Name)));
@@ -1667,13 +1684,24 @@ public partial class RepoView : UserControl
             return;
         }
         HideConflict();
-        var bytes = await Repo.GetWorkingDiffAsync(f);
+        if (f.IsPointer || f.IsNested)
+        {
+            // サブモジュールの記録・入れ子のリポジトリ: 差分の代わりに説明 (コミットの違い・選べる操作)
+            var text = await SubmoduleRowTextAsync(f);
+            if (req == _changeDiffReq) ChangesDiff.Clear(text);
+            return;
+        }
+        // サブモジュールの中のファイルは、サブモジュールのリポジトリで差分を取る (ハンク・行の操作もそちらへ)
+        var (repo, df) = await RepoForAsync(f);
+        var bytes = await repo.GetWorkingDiffAsync(df);
         if (req != _changeDiffReq) return;
+        _diffRepo = repo;
         // プレビューは作業フォルダのファイル (削除したファイルはなし)
-        ChangesDiff.SetPreviewSource(f.Status == 'D' ? null : f.Path, async p => (await Repo.ReadFileAsync(null, p, 32 * 1024 * 1024))?.Bytes);
+        ChangesDiff.SetPreviewSource(f.Status == 'D' ? null : df.Path, async p => (await repo.ReadFileAsync(null, p, 32 * 1024 * 1024))?.Bytes);
         // 外部のエディタでの差分: ステージ済みは HEAD ↔ インデックス、未ステージはインデックス ↔ 作業フォルダ
         bool isNew = f.Untracked || f.Status == 'A';
-        ChangesDiff.SetExternalDiff(ExternalEditors.Find(AppSettings.DiffEditor)?.Name, f.Staged
+        if (f.Module != null) ChangesDiff.SetExternalDiff(null, null);
+        else ChangesDiff.SetExternalDiff(ExternalEditors.Find(AppSettings.DiffEditor)?.Name, f.Staged
             ? ExternalDiffFor(f.OrigPath ?? f.Path, "HEAD", f.Path, "", !isNew, f.Status != 'D')
             : ExternalDiffFor(f.Path, f.Untracked ? null : "", f.Path, null, !f.Untracked, f.Status != 'D'));
         ChangesDiff.Show(f, bytes, f.Staged ? DiffMode.Staged : DiffMode.Unstaged);
@@ -1763,8 +1791,8 @@ public partial class RepoView : UserControl
             if (remaining > 0 && !PromptDialog.Confirm(Owner, L("解決済みにする"),
                     L($"まだ {remaining} か所にコンフリクトの印 (<<<<<<< など) が残っています。\nこのままステージすると、印がファイルに残ったままコミットされます。続けますか？"), L("このままステージ"), danger: true))
                 return;
-            var p = _conflictFile.Path;
-            await RunOp(L("コンフリクトの解決"), () => Repo.StageAsync(new[] { p }), full: false);
+            var (repo, cf) = await RepoForAsync(_conflictFile);
+            await RunOp(L("コンフリクトの解決"), () => repo.StageAsync(new[] { cf.Path }), full: false);
             AfterConflictResolved();
         };
         ConflictPanel.OpenEditorRequested += () =>
@@ -1812,17 +1840,34 @@ public partial class RepoView : UserControl
     private async Task StageAsync(List<FileItem> files)
     {
         if (files.Count == 0) return;
-        var plan = await PlanStageAsync(files);
+        // 入れ子のリポジトリはそのままステージできない (壊れたサブモジュールになる): 登録の確認を出す
+        if (files.All(f => f.IsNested)) { await RegisterSubmoduleAsync(files[0].Path.TrimEnd('/')); return; }
+        files = files.Where(f => !f.IsNested).ToList();
+        var own = files.Where(f => f.Module == null).ToList();
+        var inner = files.Where(f => f.Module != null).ToList();
+        var plan = own.Count > 0 ? await PlanStageAsync(own) : new StagePlan(new(), false);
         if (plan == null) return;
-        if (plan.Paths.Count > 0) await RunOp(L("ステージ"), () => Repo.StageAsync(plan.Paths), full: false);
-        else await RefreshStatusAsync();
+        if (plan.Paths.Count == 0 && inner.Count == 0) { await RefreshStatusAsync(); return; }
+        await RunOp(L("ステージ"), async () =>
+        {
+            if (plan.Paths.Count > 0) await Repo.StageAsync(plan.Paths);
+            await ForModulesAsync(inner, (r, fs) => r.StageAsync(fs.Select(f => f.Path)));
+        }, full: false);
     }
+
+    private static IEnumerable<string> PathsWithOrig(IEnumerable<FileItem> files) =>
+        files.SelectMany(f => f.OrigPath != null ? new[] { f.Path, f.OrigPath } : new[] { f.Path });
 
     private async Task UnstageAsync(List<FileItem> files)
     {
+        files = files.Where(f => !f.IsNested).ToList();
         if (files.Count == 0) return;
-        var paths = files.SelectMany(f => f.OrigPath != null ? new[] { f.Path, f.OrigPath } : new[] { f.Path });
-        await RunOp(L("ステージ解除"), () => Repo.UnstageAsync(paths), full: false);
+        var own = files.Where(f => f.Module == null).ToList();
+        await RunOp(L("ステージ解除"), async () =>
+        {
+            if (own.Count > 0) await Repo.UnstageAsync(PathsWithOrig(own));
+            await ForModulesAsync(files, (r, fs) => r.UnstageAsync(PathsWithOrig(fs)));
+        }, full: false);
     }
 
     private async void OnUnstagedDoubleClick(object sender, MouseButtonEventArgs e)
@@ -1858,18 +1903,42 @@ public partial class RepoView : UserControl
     }
 
     /// <summary>すべてステージ (大きなファイルを確かめてから)。キャンセル・失敗なら false。</summary>
+    /// <summary>
+    /// すべてステージ (大きなファイルを確かめてから)。キャンセル・失敗なら false。
+    /// 入れ子のリポジトリは含めない。サブモジュールの中の変更は、サブモジュールのリポジトリでステージする。
+    /// </summary>
     private async Task<bool> StageAllCheckedAsync()
     {
-        var plan = await PlanStageAsync(_unstaged);
+        var own = _unstaged.Where(f => f.Module == null && !f.IsNested).ToList();
+        var modules = _unstaged.Where(f => f.Module != null).Select(f => f.Module!).Distinct().ToList();
+        var plan = own.Count > 0 ? await PlanStageAsync(own) : new StagePlan(new(), false);
         if (plan == null) return false;
-        if (!plan.Changed) return await RunOp(L("すべてステージ"), () => Repo.StageAllAsync(), full: false);
-        if (plan.Paths.Count == 0) { await RefreshStatusAsync(); return true; }
-        return await RunOp(L("すべてステージ"), () => Repo.StageAsync(plan.Paths), full: false);
+        async Task StageModulesAsync()
+        {
+            foreach (var m in modules)
+                if (await InnerRepoAsync(m) is { } r) await r.StageAllAsync();
+        }
+        if (!plan.Changed && own.Count > 0)
+            return await RunOp(L("すべてステージ"), async () => { await Repo.StageAllAsync(); await StageModulesAsync(); }, full: false);
+        if (plan.Paths.Count == 0 && modules.Count == 0) { await RefreshStatusAsync(); return true; }
+        return await RunOp(L("すべてステージ"), async () =>
+        {
+            if (plan.Paths.Count > 0) await Repo.StageAsync(plan.Paths);
+            await StageModulesAsync();
+        }, full: false);
     }
 
     private async void OnUnstageAll(object sender, RoutedEventArgs e)
     {
-        if (_staged.Count > 0) await RunOp(L("すべてのステージを解除"), () => Repo.UnstageAllAsync(), full: false);
+        if (_staged.Count == 0) return;
+        bool own = _staged.Any(f => f.Module == null);
+        var modules = _staged.Where(f => f.Module != null).Select(f => f.Module!).Distinct().ToList();
+        await RunOp(L("すべてのステージを解除"), async () =>
+        {
+            if (own) await Repo.UnstageAllAsync();
+            foreach (var m in modules)
+                if (await InnerRepoAsync(m) is { } r) await r.UnstageAllAsync();
+        }, full: false);
     }
 
     private void OnChangeContextMenu(object sender, ContextMenuEventArgs e)
@@ -1879,6 +1948,9 @@ public partial class RepoView : UserControl
         menu.Items.Clear();
         var files = FileTree.Expand(lb.SelectedItems);
         if (files.Count == 0) { e.Handled = true; return; }
+        // 入れ子のリポジトリ: 登録 / .gitignore / タブで開く
+        if (files.Count == 1 && files[0].IsNested) { BuildNestedMenu(menu, files[0].Path.TrimEnd('/')); return; }
+        files = files.Where(f => !f.IsNested).ToList();
         bool staged = lb == StagedList;
         if (staged)
         {
@@ -1887,9 +1959,11 @@ public partial class RepoView : UserControl
         else
         {
             Add(menu, L("ステージ"), () => StageAsync(files));
-            Add(menu, L("変更を破棄…"), () => DiscardAsync(files));
+            Add(menu, L("変更を破棄…"), () => DiscardAsync(files), files.Any(f => !f.IsPointer));
         }
-        AddIgnoreMenu(menu, lb);
+        // .gitignore は親のリポジトリのもの (サブモジュールの中のファイルには使わない)
+        if (!files.Any(f => f.Module != null || f.IsPointer)) AddIgnoreMenu(menu, lb);
+        AddSubmoduleMenuItems(menu, files);
         menu.Items.Add(new Separator());
         var f0 = files[0];
         if (files.Count == 1 && IsGitIgnoreFile(f0.Path))
@@ -1902,13 +1976,20 @@ public partial class RepoView : UserControl
 
     private async Task DiscardAsync(List<FileItem> files)
     {
+        // サブモジュールの記録・入れ子のリポジトリは破棄の対象にしない (中のコミットや中身を消さない)
+        files = files.Where(f => !f.IsPointer && !f.IsNested).ToList();
         if (files.Count == 0) return;
         var names = string.Join("\n", files.Take(8).Select(f => L("・") + f.Path)) + (files.Count > 8 ? L($"\n… ほか {files.Count - 8} 件") : "");
         var hasNew = files.Any(f => f.Untracked);
         var msg = L($"次のファイルの変更を破棄します。この操作は元に戻せません。\n\n{names}")
                   + (hasNew ? L("\n\n※ 未追跡 (新規) ファイルは削除されます。") : "");
         if (!PromptDialog.Confirm(Owner, L("変更を破棄"), msg, L("破棄する"), danger: true)) return;
-        await RunOp(L("変更を破棄"), () => Repo.DiscardAsync(files), full: false);
+        var own = files.Where(f => f.Module == null).ToList();
+        await RunOp(L("変更を破棄"), async () =>
+        {
+            if (own.Count > 0) await Repo.DiscardAsync(own);
+            await ForModulesAsync(files, (r, fs) => r.DiscardAsync(fs));
+        }, full: false);
     }
 
     private async void OnHunkRequested(FileDiff diff, int hunk, HunkAction action)
@@ -1918,7 +1999,8 @@ public partial class RepoView : UserControl
             return;
         var patch = diff.BuildHunkPatch(hunk);
         var label = action switch { HunkAction.Stage => L("ハンクをステージ"), HunkAction.Unstage => L("ハンクのステージを解除"), _ => L("ハンクを破棄") };
-        await RunOp(label, () => Repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage), full: false);
+        var repo = _diffRepo ?? Repo;
+        await RunOp(label, () => repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage), full: false);
     }
 
     /// <summary>選択行だけをステージ / ステージ解除 / 破棄する。</summary>
@@ -1930,7 +2012,8 @@ public partial class RepoView : UserControl
         var patch = diff.BuildLinesPatch(lines, reverse: action != HunkAction.Stage);
         if (patch == null) return;
         var label = action switch { HunkAction.Stage => L("選択行をステージ"), HunkAction.Unstage => L("選択行のステージを解除"), _ => L("選択行を破棄") };
-        await RunOp(label, () => Repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage, recount: true), full: false);
+        var repo = _diffRepo ?? Repo;
+        await RunOp(label, () => repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage, recount: true), full: false);
     }
 
     /// <summary>差分の 統合 / 左右 はアプリ全体で共通 (保存し、もう一方の差分にも反映)。</summary>
@@ -2071,8 +2154,27 @@ public partial class RepoView : UserControl
         }
         var desc = CommitDescription.Text.Trim();
         var message = desc.Length > 0 ? summary + "\n\n" + desc : summary;
-        if (await RunOp(amend ? L("アメンド") : L("コミット"), () => Repo.CommitAsync(message, amend, author)))
+        // サブモジュールの中の変更は、サブモジュールのリポジトリにコミットする (同じメッセージ)。親の記録はそのあと自分でステージしてコミットする
+        var modules = _staged.Where(f => f.Module != null).Select(f => f.Module!).Distinct().ToList();
+        bool parent = _staged.Any(f => f.Module == null) || amend || _state == RepoState.Merging;
+        if (amend && modules.Count > 0)
         {
+            MessageDialog.Show(Owner, L("コミット"), L("サブモジュールの中の変更はアメンドできません。\nサブモジュールの中の変更のステージを解除するか、アメンドをやめてください。"));
+            return;
+        }
+        if (await RunOp(amend ? L("アメンド") : L("コミット"), async () =>
+            {
+                foreach (var m in modules)
+                    if (await InnerRepoAsync(m) is { } r) await r.CommitAsync(message, false, author);
+                if (parent) await Repo.CommitAsync(message, amend, author);
+            }))
+        {
+            if (modules.Count > 0)
+            {
+                var names = string.Join(", ", modules.Select(Path.GetFileName));
+                ShowNotice(L($"サブモジュール {names} にコミットしました。親のリポジトリに記録するには、「サブモジュール」の行 ({names}) をステージしてコミットします"),
+                    new() { (L("記録をステージ"), () => StagePointersAsync(modules)) });
+            }
             CommitSummary.Text = "";
             CommitDescription.Text = "";
             AmendCheck.IsChecked = false;
@@ -2124,6 +2226,7 @@ public partial class RepoView : UserControl
         }
         var b = branchName != null ? _refs.Locals.FirstOrDefault(x => x.Name == branchName) : _refs.Current;
         if (b == null) { MessageDialog.Show(Owner, L("プッシュ"), L("プッシュするブランチがありません (HEAD が切り離されています)。")); return; }
+        if (!await ConfirmSubmodulesPushedAsync()) return;
 
         string remote = DefaultRemote();
         if (b.Upstream != null)
@@ -3520,6 +3623,15 @@ public partial class RepoView : UserControl
 
     // ---- テスト (スクリーンショット) 用
     public void SelectChangeLinesForTest(int count) => ChangesDiff.SelectChangeLinesForTest(count);
+
+    /// <summary>テスト用: 未ステージ (なければステージ済み) の一覧で、パスが path の行を選ぶ。</summary>
+    public void SelectChangeForTest(string path)
+    {
+        var u = _unstaged.FirstOrDefault(f => f.Path == path);
+        if (u != null) { StagedList.UnselectAll(); UnstagedList.SelectedItem = u; return; }
+        var s = _staged.FirstOrDefault(f => f.Path == path);
+        if (s != null) { UnstagedList.UnselectAll(); StagedList.SelectedItem = s; }
+    }
 
     /// <summary>テスト用: n 番目のコンフリクトファイルを選ぶ。</summary>
     public void SelectConflictForTest(int n)

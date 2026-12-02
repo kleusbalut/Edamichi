@@ -1321,6 +1321,95 @@ Console.WriteLine("\nワークツリー");
     finally { try { Directory.Delete(wdir, true); } catch { } }
 }
 
+// ---- サブモジュールと入れ子のリポジトリ
+Console.WriteLine("\nサブモジュールと入れ子のリポジトリ");
+{
+    var mods = GitRepo.ParseGitModules("submodule.FlipImage.path\nFlipImage\0submodule.FlipImage.url\nhttps://github.com/u/FlipImage\0submodule.a.b.path\nlibs/a.b\0");
+    Check(mods["FlipImage"] == ("FlipImage", "https://github.com/u/FlipImage") && mods["a.b"].Path == "libs/a.b" && mods["a.b"].Url == null,
+        ".gitmodules を読む (名前に . を含んでもよい)");
+    var links = GitRepo.ParseGitlinks("100644 1111111111111111111111111111111111111111 0\ta.txt\0160000 " + new string('a', 40) + " 0\tFlipImage\0160000 commit " + new string('b', 40) + "\tlibs/x y\0");
+    Check(links.Count == 2 && links["FlipImage"] == new string('a', 40) && links["libs/x y"] == new string('b', 40),
+        "サブモジュールの記録 (モード 160000) を読む (ls-files と ls-tree の両方の形)");
+    var inner = new FileItem { Path = "FlipImage/src/a.cs", OrigPath = "FlipImage/src/old.cs", Status = 'R', Module = "FlipImage" };
+    Check(inner.InnerPath == "src/a.cs" && inner.ForInner().Path == "src/a.cs" && inner.ForInner().OrigPath == "src/old.cs" && inner.ForInner().Module == null,
+        "サブモジュールの中のファイル: サブモジュールからのパスで扱う");
+    Check(new FileItem { Path = "inner/", Status = '?' }.Directory == "" && new FileItem { Path = "a/inner/", Status = '?' }.Directory == "a",
+        "フォルダの行 (末尾が /) のフォルダの部分");
+
+    var sdir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-sub-" + Guid.NewGuid().ToString("N")[..8]);
+    var outer = Path.Combine(sdir, "outer");
+    Directory.CreateDirectory(outer);
+    try
+    {
+        async Task G(string dir, params string[] a) { var r = await GitRunner.RunAsync(dir, a); if (!r.Ok) throw new Exception(string.Join(" ", a) + ": " + r.Stderr); }
+        async Task InitAsync(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            await G(dir, "init", "-q", "-b", "main");
+            await G(dir, "config", "user.name", "T"); await G(dir, "config", "user.email", "t@example.com");
+            await G(dir, "config", "core.autocrlf", "false");
+        }
+        await InitAsync(outer);
+        File.WriteAllText(Path.Combine(outer, "a.txt"), "a");
+        await G(outer, "add", "-A"); await G(outer, "commit", "-qm", "init");
+
+        // コミットのない入れ子のリポジトリ: git add -A だけでは全体が失敗する
+        var emptyInner = Path.Combine(outer, "empty repo");
+        await InitAsync(emptyInner);
+        File.WriteAllText(Path.Combine(emptyInner, "x.txt"), "x");
+        File.WriteAllText(Path.Combine(outer, "c.txt"), "c");
+        var repo = (await GitRepo.OpenAsync(outer))!;
+        var st = await repo.GetStatusAsync();
+        Check(repo.NestedRepoPaths(st).SequenceEqual(new[] { "empty repo" }), "入れ子のリポジトリを見つける (未追跡のフォルダの中に .git)");
+        await repo.StageAllAsync();
+        var st2 = await repo.GetStatusAsync();
+        Check(st2.Any(e => e.Path == "c.txt" && e.HasStaged) && st2.Any(e => e.Path == "empty repo/" && e.IsUntracked),
+            "すべてステージ: 入れ子のリポジトリを除いてステージする (中にコミットがなくても失敗しない)");
+
+        // コミットのある入れ子のリポジトリ → サブモジュールとして登録
+        var lib = Path.Combine(outer, "lib");
+        await InitAsync(lib);
+        File.WriteAllText(Path.Combine(lib, "l.txt"), "1");
+        await G(lib, "add", "-A"); await G(lib, "commit", "-qm", "lib1");
+        var subs = await repo.GetSubmodulesAsync(await repo.GetStatusAsync());
+        var nested = subs.SingleOrDefault(s => s.Path == "lib");
+        Check(nested is { IsNested: true, HasRepo: true, State: SubmoduleState.Nested } && nested.InnerHead != null && nested.InnerBranch == "main",
+            "入れ子のリポジトリの状態 (未登録・中のコミットとブランチ)");
+        await repo.AddSubmoduleAsync("https://example.com/lib.git", "lib");
+        var reg = (await repo.GetSubmodulesAsync(await repo.GetStatusAsync())).SingleOrDefault(s => s.Path == "lib");
+        Check(reg is { IsNested: false, IsRegistered: true, Url: "https://example.com/lib.git", HeadSha: null } && reg.IndexSha == nested!.InnerHead && reg.State == SubmoduleState.Clean,
+            "サブモジュールとして登録 (.gitmodules と記録をステージ、中身はそのまま)");
+        await G(outer, "commit", "-qm", "add lib");
+
+        // 中でコミットすると、親の記録と違う (Moved)。中の変更も数える
+        File.WriteAllText(Path.Combine(lib, "l.txt"), "2");
+        await G(lib, "commit", "-qam", "lib2");
+        File.WriteAllText(Path.Combine(lib, "new.txt"), "n");
+        var moved = (await repo.GetSubmodulesAsync(await repo.GetStatusAsync())).Single(s => s.Path == "lib");
+        Check(moved.State == SubmoduleState.Moved && moved.HeadSha == moved.IndexSha && moved.InnerHead != moved.IndexSha,
+            "中でコミットすると、親の記録と違うコミットになる");
+        var log = await ((await GitRepo.OpenAsync(lib))!).LogRangeAsync(moved.IndexSha!, moved.InnerHead!);
+        Check(log is { Count: 1 } && log[0].EndsWith(" lib2"), "記録から中のコミットまでのコミットの一覧");
+        await repo.StageAsync(new[] { "lib" });
+        var staged = (await repo.GetSubmodulesAsync(await repo.GetStatusAsync())).Single(s => s.Path == "lib");
+        Check(staged.IndexSha == moved.InnerHead && staged.HeadSha != staged.IndexSha, "サブモジュールの記録をステージする (中の未追跡のファイルは親に入らない)");
+
+        // .gitmodules のない記録 (git add で入れてしまった入れ子のリポジトリ) → 登録して直す
+        var raw = Path.Combine(outer, "raw");
+        await InitAsync(raw);
+        File.WriteAllText(Path.Combine(raw, "r.txt"), "r");
+        await G(raw, "add", "-A"); await G(raw, "commit", "-qm", "raw");
+        await G(outer, "add", "raw");
+        var broken = (await repo.GetSubmodulesAsync(await repo.GetStatusAsync())).Single(s => s.Path == "raw");
+        Check(broken.State == SubmoduleState.Unregistered, "登録が不完全なサブモジュール (.gitmodules に登録がない) を見分ける");
+        await repo.RegisterSubmoduleAsync("raw", "https://example.com/raw.git");
+        var fixedSub = (await repo.GetSubmodulesAsync(await repo.GetStatusAsync())).Single(s => s.Path == "raw");
+        Check(fixedSub.IsRegistered && fixedSub.Url == "https://example.com/raw.git", "登録が不完全なサブモジュールを .gitmodules に登録して直す");
+    }
+    catch (Exception ex) { Console.WriteLine("  FAIL 例外: " + ex.Message); failures++; }
+    finally { try { Directory.Delete(sdir, true); } catch { } }
+}
+
 // ---- 変更ファイルの並び順 (フォルダが先) とツリー・リモートの URL
 Console.WriteLine("\n変更ファイルの一覧・リモート");
 {

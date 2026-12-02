@@ -141,14 +141,40 @@ public sealed class FileItem
     /// <summary>Git LFS で管理しているファイル (属性 filter=lfs)。一覧に「LFS」の印を出す。</summary>
     public bool IsLfs { get; set; }
 
+    /// <summary>
+    /// サブモジュールの中のファイルなら、そのサブモジュールのパス ("FlipImage")。Path はルートからのパスのまま ("FlipImage/src/a.cs")。
+    /// ステージ・コミットなどはサブモジュールのリポジトリに対して行う。
+    /// </summary>
+    public string? Module { get; init; }
+    /// <summary>サブモジュールのリポジトリからのパス (サブモジュールの中のファイルでなければ Path)。</summary>
+    public string InnerPath => Module != null && Path.StartsWith(Module + "/", StringComparison.Ordinal) ? Path[(Module.Length + 1)..] : Path;
+    /// <summary>行の種類。null = ファイル / "pointer" = サブモジュールのコミットの記録 / "nested" = 親に登録していない入れ子のリポジトリ。</summary>
+    public string? Special { get; init; }
+    public bool IsPointer => Special == "pointer";
+    public bool IsNested => Special == "nested";
+    /// <summary>名前の右に出す印 (サブモジュールの名前など)。</summary>
+    public string? Chip { get; init; }
+    public string? ChipTip { get; init; }
+    /// <summary>名前の後ろに薄く出す補足 ("ee7f8a0 → 3a8ca03" など)。</summary>
+    public string? Note { get; init; }
+
+    /// <summary>サブモジュールのリポジトリで扱うための行 (パスをサブモジュールからのパスにする)。</summary>
+    public FileItem ForInner() => Module == null ? this : new FileItem
+    {
+        Path = InnerPath,
+        OrigPath = OrigPath != null && OrigPath.StartsWith(Module + "/", StringComparison.Ordinal) ? OrigPath[(Module.Length + 1)..] : OrigPath,
+        Status = Status, Staged = Staged, ConflictCode = ConflictCode, IsLfs = IsLfs,
+    };
+
     public string FileName => System.IO.Path.GetFileName(Path.TrimEnd('/'));
-    /// <summary>フォルダの部分 ("src/Login")。ルート直下なら空。OS によらず "/" で区切る (Linux 版でも同じ結果にするため)。</summary>
+    /// <summary>フォルダの部分 ("src/Login")。ルート直下なら空。OS によらず "/" で区切る (Linux 版でも同じ結果にするため)。末尾の / (フォルダの行) は除いて考える。</summary>
     public string Directory
     {
         get
         {
-            int i = Path.LastIndexOf('/');
-            return i > 0 ? Path[..i] : "";
+            var p = Path.TrimEnd('/');
+            int i = p.LastIndexOf('/');
+            return i > 0 ? p[..i] : "";
         }
     }
     /// <summary>パスを含めて表示するときの前の部分 ("src/Login/")。ルート直下なら空。</summary>

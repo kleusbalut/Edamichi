@@ -113,6 +113,14 @@
                         ToolTip="{l:T 'Git LFS で管理しているファイル (中身は LFS のサーバーに置き、リポジトリには目印だけを記録)'}">
                     <TextBlock Text="LFS" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
                 </Border>
+                <!-- サブモジュールの名前 (中の変更) / 「サブモジュール」(親の記録) / 「Git リポジトリ」(入れ子のリポジトリ) -->
+                <Border x:Name="chip" DockPanel.Dock="Right" CornerRadius="3" Padding="5,0,5,1" Margin="6,0,2,0" VerticalAlignment="Center"
+                        Background="{StaticResource Bg2}" ToolTip="{Binding ChipTip}">
+                    <TextBlock Text="{Binding Chip}" FontSize="10.5" Foreground="{StaticResource TextDim}"/>
+                </Border>
+                <!-- 補足 (サブモジュールのコミットの違い "ee7f8a0 → 3a8ca03" など)。ツリー表示でも出す -->
+                <TextBlock x:Name="note" DockPanel.Dock="Right" Text="{Binding Note}" Foreground="{StaticResource TextDim}" FontSize="11"
+                           Margin="8,0,0,0" VerticalAlignment="Center"/>
                 <!-- ファイル名 + 後ろにフォルダ (既定) -->
                 <StackPanel x:Name="nameFirst" Orientation="Horizontal">
                     <TextBlock Text="{Binding FileName}" VerticalAlignment="Center"/>
@@ -136,6 +144,12 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsLfs}" Value="True">
                     <Setter TargetName="lfs" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Chip}" Value="{x:Null}">
+                    <Setter TargetName="chip" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Note}" Value="{x:Null}">
+                    <Setter TargetName="note" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusLabel}" Value="A">
                     <Setter TargetName="st" Property="Background" Value="{StaticResource St.Added}"/>

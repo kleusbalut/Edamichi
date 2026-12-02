@@ -30,12 +30,16 @@ New-Item -ItemType Directory -Force $Work, $Out | Out-Null
 $started = Get-Date
 
 # ================================================================== 撮る場面
-# Repo: どのサンプルのリポジトリで撮るか (repo = sample-app / div = main が分岐したコピー / lfs = LFS・大きなファイル用のコピー)
+# Repo: どのサンプルのリポジトリで撮るか (repo = sample-app / div = main が分岐したコピー / lfs = LFS・大きなファイル用のコピー / sub = サブモジュールと入れ子のリポジトリ)
 $scenes = @(
     @{ Name = 'history';                 Repo = 'repo'; Args = @() }
     @{ Name = 'history-light';           Repo = 'repo'; Args = @('--theme', 'light') }
     @{ Name = 'history-3col';            Repo = 'repo'; Args = @('--layout', 'b') }
     @{ Name = 'changes';                 Repo = 'repo'; Args = @('--view', 'changes', '--path-mode', 'tree') }
+    @{ Name = 'changes-submodule';       Repo = 'sub';  Args = @('--view', 'changes', '--path-mode', 'tree') }
+    @{ Name = 'changes-submodule-name';  Repo = 'sub';  Args = @('--view', 'changes') }
+    @{ Name = 'changes-submodule-commit'; Repo = 'sub'; Args = @('--view', 'changes', '--select-change', 'libs/ui-kit') }
+    @{ Name = 'changes-nested-repo';     Repo = 'sub';  Args = @('--view', 'changes', '--select-change', 'tools/scripts/') }
     @{ Name = 'changes-split';           Repo = 'repo'; Args = @('--view', 'changes', '--diff-side', '--select-lines', '2') }
     @{ Name = 'files';                   Repo = 'repo'; Args = @('--view', 'files', '--browse-file', 'src/Views/LoginForm.cs') }
     @{ Name = 'pulls';                   Repo = 'repo'; Args = @('--github-view', 'pulls:12') }
@@ -115,6 +119,7 @@ $langs = @($shots.Lang | Select-Object -Unique)
 $needDiv = $shots.Repo -contains 'div'
 $needLfs = $shots.Repo -contains 'lfs'
 $needPullBlock = $shots.Repo -contains 'pullblock'
+$needSub = $shots.Repo -contains 'sub'
 $base = Join-Path $Work 'base'
 if ($Phase -ne 'shoot') {
 foreach ($lang in $langs) {
@@ -146,6 +151,35 @@ foreach ($lang in $langs) {
         $incoming = @(git -C $pb diff --name-only --diff-filter=M HEAD origin/main)
         if (-not $incoming) { throw "pullblock: 取り込むコミットが変えるファイルがありません ($pb)" }
         Add-Content (Join-Path $pb $incoming[0]) 'local edit (not committed)'
+    }
+    if ($needSub) {
+        # サブモジュール用: libs/ui-kit (登録済み。中で 1 つコミットして親の記録と違う + 中の変更) と tools/scripts (登録していない入れ子のリポジトリ)
+        $sub = Join-Path $base "$lang\submodules"
+        git clone -q $path $sub 2>$null
+        git -C $sub remote set-url origin "$path.origin.git"
+        $kit = Join-Path $sub 'libs\ui-kit'
+        $scripts = Join-Path $sub 'tools\scripts'
+        foreach ($inner in @($kit, $scripts)) {
+            New-Item -ItemType Directory -Force $inner | Out-Null
+            git -C $inner init -q -b main
+            git -C $inner config core.autocrlf false
+        }
+        Set-Content (Join-Path $kit 'Button.cs') 'public class Button { }'
+        Set-Content (Join-Path $kit 'Theme.cs') 'public static class Theme { }'
+        git -C $kit add -A
+        git -C $kit -c user.name=Sample -c user.email=sample@example.com commit -q -m 'Add Button and Theme'
+        git -C $sub submodule add -q https://github.com/sample-org/ui-kit libs/ui-kit 2>$null
+        git -C $sub -c user.name=Sample -c user.email=sample@example.com commit -q -m 'Add ui-kit as a submodule'
+        Add-Content (Join-Path $kit 'Button.cs') 'public class IconButton : Button { }'
+        git -C $kit add -A
+        git -C $kit -c user.name=Sample -c user.email=sample@example.com commit -q -m 'Add IconButton'
+        Add-Content (Join-Path $kit 'Theme.cs') '// dark theme colors'
+        Set-Content (Join-Path $kit 'Colors.cs') 'public static class Colors { }'
+        git -C $kit add Colors.cs
+        Set-Content (Join-Path $scripts 'build.ps1') 'dotnet build'
+        git -C $scripts add -A
+        git -C $scripts -c user.name=Sample -c user.email=sample@example.com commit -q -m 'Build script'
+        Add-Content (Join-Path $sub 'README.md') 'See libs/ui-kit for the shared controls.'
     }
     if ($needLfs) {
         # Git LFS の印・大きなファイルの確認・.gitignore のメニュー用: *.psd を LFS で管理するコピー
@@ -227,7 +261,7 @@ try {
             if (-not $running.ContainsKey($l) -and $queue.Count -gt 0) {
                 $s = $queue.Dequeue()
                 $dir = Get-LaneDir $l
-                $repoPath = switch ($s.Repo) { 'div' { "$base\$($s.Lang)\diverged" } 'lfs' { "$base\$($s.Lang)\lfs" } 'pullblock' { "$base\$($s.Lang)\pullblock" } default { "$base\$($s.Lang)\sample-app" } }
+                $repoPath = switch ($s.Repo) { 'div' { "$base\$($s.Lang)\diverged" } 'lfs' { "$base\$($s.Lang)\lfs" } 'pullblock' { "$base\$($s.Lang)\pullblock" } 'sub' { "$base\$($s.Lang)\submodules" } default { "$base\$($s.Lang)\sample-app" } }
                 $file = Join-Path $Out "$($s.Name).png"
                 $a = @('--screenshot', $file, '--lang', $s.Lang, '--github-api', "http://localhost:$($ports[$s.Lang])", '--github-repo', 'sample-org/sample-app') + $s.Args + @($repoPath)
                 # 設定と error.log は列ごとのフォルダに (本物の設定は使わない)。訳のない文言は場面ごとのファイルに
