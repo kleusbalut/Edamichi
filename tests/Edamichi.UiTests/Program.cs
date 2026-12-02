@@ -298,7 +298,23 @@ await Test(".gitignore のエディタ: 補完で追加し、閉じるときの�
     var gi = Path.Combine(dir, ".gitignore");
     await WaitUntil(() => File.Exists(gi) && File.ReadAllText(gi).Contains("/build/"), ".gitignore に書き込まれない");
     await WaitUntil(() => app.GetAllTopLevelWindows(automation).All(w => !SafeName(w).Contains("Edit .gitignore")), "エディタが閉じない");
+    await WaitUntil(() => IsForeground(main), "エディタを閉じたあと、メインウィンドウが前に出ない (ほかのウィンドウの後ろに隠れる)");
 });
+
+await Test(".gitignore のエディタ: 何も変えずに閉じると、メインウィンドウが前に出る", MakeChangesRepo("india"), async (app, main) =>
+{
+    (await WaitElement(main, cf.ByName("Edit .gitignore"))).Click();
+    var ed = await WaitWindow(app, "Edit .gitignore — india");
+    var newButton = await WaitElement(ed, cf.ByAutomationId("NewButton"));
+    await WaitUntil(() => newButton.IsEnabled, "ファイルを読み込んでも New が有効にならない");
+    Click(ed, "CloseButton");
+    await WaitUntil(() => app.GetAllTopLevelWindows(automation).All(w => !SafeName(w).Contains("Edit .gitignore")), "エディタが閉じない");
+    await WaitUntil(() => IsForeground(main), "エディタを閉じたあと、メインウィンドウが前に出ない (ほかのウィンドウの後ろに隠れる)");
+});
+
+// いちばん前のウィンドウ (キーボードの入力を受けるウィンドウ) が、このウィンドウか
+static bool IsForeground(AutomationElement window) => GetForegroundWindow() == window.Properties.NativeWindowHandle.ValueOrDefault;
+[System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 
 Console.WriteLine(failures == 0 ? $"\nすべて成功 ({passed} 件)" : $"\n{failures} 件失敗 / {passed} 件成功 (スクリーンショット: {failuresDir})");
 return failures == 0 ? 0 : 1;
