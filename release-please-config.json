@@ -9,6 +9,7 @@
   "changelog-sections": [
     { "type": "feat", "section": "新機能" },
     { "type": "fix", "section": "不具合修正" },
+    { "type": "improve", "section": "改善" },
     { "type": "perf", "section": "改善" },
     { "type": "refactor", "section": "内部の変更" },
     { "type": "docs", "section": "ドキュメント" },
