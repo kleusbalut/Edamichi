@@ -35,6 +35,8 @@ public sealed class GitIgnoreEditor : Window
     private readonly DockPanel _trackedRow = new();
     private readonly TextBlock _trackedText = new();
     private readonly List<Button> _listButtons = new();
+    /// <summary>フッター以外 (ファイルの選択・一覧・ボタン)。最初のファイルを読み込むまで無効。</summary>
+    private readonly DockPanel _body;
 
     /// <summary>一覧の対象のファイル (フルパス) と、そのファイルのフォルダ (パターンの基準)。</summary>
     private string _path = "";
@@ -94,7 +96,10 @@ public sealed class GitIgnoreEditor : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
 
-        var body = new DockPanel { Margin = new Thickness(14, 12, 14, 10) };
+        // ファイルを読み込むまでは操作できないようにする (読み込み前は対象のファイルとフォルダが決まっていないので、
+        // 補完が効かない・追加したパターンが読み込みで消える)
+        var body = new DockPanel { Margin = new Thickness(14, 12, 14, 10), IsEnabled = false };
+        _body = body;
         root.Children.Add(body);
 
         // ---- 上: どのファイルか
@@ -265,6 +270,7 @@ public sealed class GitIgnoreEditor : Window
         Rebuild();
         UpdateDirty();
         _status.Text = File.Exists(_path) ? "" : L("まだファイルがありません。パターンを追加して「適用」で作ります");
+        _body.IsEnabled = true;
     }
 
     private async Task NewFileAsync()
