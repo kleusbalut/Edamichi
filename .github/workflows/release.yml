@@ -33,9 +33,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 8.0.x
 
@@ -61,7 +61,7 @@ jobs:
           New-Item -ItemType Directory -Force artifacts/unsigned | Out-Null
           Copy-Item artifacts/installer/*-Setup.exe, artifacts/installer/*-portable.zip artifacts/unsigned/
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: unsigned
         if: vars.SIGNPATH_ORGANIZATION_ID != ''
         with:
@@ -70,7 +70,7 @@ jobs:
           retention-days: 7
 
       # SignPath で署名する (SignPath の画面で承認するまで待つ)
-      - uses: signpath/github-action-submit-signing-request@v3
+      - uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
         if: vars.SIGNPATH_ORGANIZATION_ID != ''
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -258,7 +258,7 @@ jobs:
           if ($bad) { "- **画像として配信されていない添付**: $($bad -join ', ')" >> $env:GITHUB_STEP_SUMMARY; Write-Warning ($bad -join ', ') }
           else { "- 紹介文のスクリーンショット: すべて表示できる状態" >> $env:GITHUB_STEP_SUMMARY }
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.notes.outputs.file != ''
         with:
           name: release-notes

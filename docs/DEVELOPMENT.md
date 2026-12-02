@@ -99,9 +99,13 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 
 - `main` へ直接のプッシュ・強制プッシュ・削除を禁止。マージにはプルリクエスト、コードオーナー (`.github/CODEOWNERS`) の承認、CI (`build`) の成功が必要
 - 管理者は、プルリクエストからなら承認なしでマージできる (自分のプルリクエストは自分で承認できないため)
+- リリースのタグ (`v*`) の作成・変更・削除は、管理者だけ (タグのプッシュで署名・公開が動くため。Release Please は管理者のトークン `RELEASE_PLEASE_TOKEN` でタグを作る)
 - 外部の人のプルリクエストでは、GitHub Actions を動かす前に毎回承認が必要
+- ワークフローの actions は、コミットのハッシュで固定したものしか使えない (`uses: owner/action@<ハッシュ> # v1.2.3` と書く。更新は Dependabot がプルリクエストで出す。`.github/dependabot.yml`)
+- 秘密の情報 (トークンなど) の検出と、それを含むプッシュの拒否
+- 依存の脆弱性の通知と修正のプルリクエスト (Dependabot)、脆弱性の非公開の報告 (`SECURITY.md`)
 
-ルールは `.github/rulesets/main.json` にあります。変えたらもう一度実行すると上書きされます。
+ルールは `.github/rulesets/` にあります。変えたらもう一度実行すると上書きされます。
 
 ## テスト
 
