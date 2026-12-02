@@ -78,8 +78,8 @@ public partial class GitHubView : UserControl
         StateClosedText.Text = Terms.State("closed");
         Timeline.CommandRequested += OnTimelineCommand;
         // 戻る/進む: プレビュー (WebView2) の中の操作と、一覧など WPF 側の操作の両方を同じ履歴で扱う
-        Timeline.HistoryRequested += d => _ = GoHistoryAsync(d);
-        AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(OnHistoryMouseUp));
+        // 戻る / 進むはリポジトリの画面全体 (RepoView) で扱う。本文 (WebView2) の中で押されたものもそちらへ
+        Timeline.HistoryRequested += d => _ = _host?.GoNavAsync(d);
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnHistoryKeyDown));
         FileDiff.ExtraLineMenu = BuildLineMenu;
         _autoTimer = new System.Windows.Threading.DispatcherTimer();
@@ -117,7 +117,6 @@ public partial class GitHubView : UserControl
         _host = host;
         _svc = svc;
         _loaded = false;
-        _nav.Clear();
         _settingSort = true;
         SortBox.ItemsSource = GhSort.Options;
         _settingSort = false;
@@ -691,7 +690,7 @@ public partial class GitHubView : UserControl
             var comments = commentsTask.Result;
             var me = meTask.Result;
             _current = item;
-            _nav.Visit(item.Number, item.IsPull);
+            _host?.NavVisitGitHub(item.Number, item.IsPull);
             SyncListSelection();
             _comments = comments;
             _reviews = reviewsTask.Result;
@@ -708,10 +707,7 @@ public partial class GitHubView : UserControl
         }
     }
 
-    // ---- 戻る / 進む (ブラウザと同じ操作で、前に開いていた項目へ)
-
-    /// <summary>開いた項目の履歴。項目を開くと <see cref="LoadDetailAsync"/> で記録する。</summary>
-    private readonly GhNavHistory _nav = new();
+    // ---- 戻る / 進む: 履歴はリポジトリの画面全体 (RepoView.GoNavAsync) で持つ。開いた項目は LoadDetailAsync で知らせる
 
     /// <summary>
     /// 一覧の選択を、表示中の項目に合わせる (一覧にないときは選択を外す)。
@@ -725,24 +721,7 @@ public partial class GitHubView : UserControl
         if (row != null) ItemsList.ScrollIntoView(row);
     }
 
-    /// <summary>履歴で戻る (delta = -1) / 進む (+1)。種類 (プルリクエスト ⇔ Issue) が違えば画面も切り替える。</summary>
-    public async Task GoHistoryAsync(int delta)
-    {
-        if (_svc == null || _nav.Move(delta) is not { } e) return;
-        // 移動先は履歴の今の位置になっているので、開いたときの記録 (Visit) では履歴は変わらない
-        if (e.IsPull != _pulls && _host != null) await _host.OpenGitHubItemAsync(e.Number, e.IsPull);
-        else await LoadDetailAsync(e.Number, e.IsPull);
-    }
-
-    /// <summary>マウスの戻る/進むボタン (XButton1 / XButton2)。</summary>
-    private void OnHistoryMouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton is not (MouseButton.XButton1 or MouseButton.XButton2)) return;
-        e.Handled = true;
-        _ = GoHistoryAsync(e.ChangedButton == MouseButton.XButton1 ? -1 : 1);
-    }
-
-    /// <summary>キーボードの戻る/進む (Alt+← / Alt+→、ブラウザ用の戻る/進むキー)。</summary>
+    /// <summary>C キーでコメント欄を開く。</summary>
     private void OnHistoryKeyDown(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -752,20 +731,11 @@ public partial class GitHubView : UserControl
         {
             e.Handled = true;
             SetCommentExpanded(true, focus: true);
-            return;
         }
-        int delta = key switch
-        {
-            Key.BrowserBack => -1,
-            Key.BrowserForward => 1,
-            Key.Left when Keyboard.Modifiers == ModifierKeys.Alt => -1,
-            Key.Right when Keyboard.Modifiers == ModifierKeys.Alt => 1,
-            _ => 0,
-        };
-        if (delta == 0) return;
-        e.Handled = true;
-        _ = GoHistoryAsync(delta);
     }
+
+    /// <summary>表示中の項目 (戻る / 進むの履歴に使う)。</summary>
+    public (int Number, bool IsPull)? CurrentItem => _current is { } c ? (c.Number, c.IsPull) : null;
 
     private void RenderHeader(GhItem item)
     {

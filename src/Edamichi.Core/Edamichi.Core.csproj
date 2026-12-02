@@ -33,6 +33,7 @@
     <Compile Include="..\Edamichi\Graph\GraphBuilder.cs" Link="Graph\GraphBuilder.cs" />
     <Compile Include="..\Edamichi\Views\IntegrateScenario.cs" Link="Views\IntegrateScenario.cs" />
     <Compile Include="..\Edamichi\Views\RelativeTime.cs" Link="Views\RelativeTime.cs" />
+    <Compile Include="..\Edamichi\Views\ViewNavHistory.cs" Link="Views\ViewNavHistory.cs" />
     <Compile Include="..\Edamichi\Loc.cs" Link="Loc.cs" />
     <Compile Include="..\Edamichi\Terms.cs" Link="Terms.cs" />
     <Compile Include="..\Edamichi\Settings.cs" Link="Settings.cs" />

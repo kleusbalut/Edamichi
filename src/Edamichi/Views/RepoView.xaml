@@ -252,7 +252,6 @@
                 <!-- レイアウト切替 (A: 上下分割 / B: 3カラム)。「すべての Commit」画面でだけ使える -->
                 <StackPanel x:Name="LayoutSwitch" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,4,0"
                             ToolTipService.ShowOnDisabled="True">
-                    <TextBlock Text="{l:T 'レイアウト'}" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <Border CornerRadius="5" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg1}" Padding="2">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="LayoutStackedBtn" Style="{StaticResource SegItem}" Checked="OnLayoutToggle"
@@ -273,6 +272,25 @@
                             </RadioButton>
                         </StackPanel>
                     </Border>
+                </StackPanel>
+
+                <!-- 外のアプリで開くもの (エクスプローラー・ターミナル・ブラウザ・.gitignore のエディタ)。右寄せでレイアウトの切替の左に -->
+                <StackPanel x:Name="ExternalTools" DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource ToolButton}" Click="OnExplorer" ToolTip="{l:T 'エクスプローラーで開く'}">
+                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE838;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'エクスプローラー'}"/></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" Click="OnTerminal" ToolTip="{l:T 'ターミナルを開く'}">
+                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE756;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'ターミナル'}"/></StackPanel>
+                    </Button>
+                    <Button x:Name="WebButton" Style="{StaticResource ToolButton}" Click="OnOpenRemoteWeb"
+                            ToolTip="{l:T 'リポジトリのページ (リモートの URL) をブラウザで開く'}">
+                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE774;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'ブラウザ'}"/></StackPanel>
+                    </Button>
+                    <Button x:Name="GitIgnoreButton" Style="{StaticResource ToolButton}" Click="OnOpenGitIgnoreEditor"
+                            ToolTip="{l:T '.gitignore (無視するファイルの一覧) を別のウィンドウで編集します'}">
+                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xED1A;"/><TextBlock Style="{StaticResource TbLabel}" Text=".gitignore"/></StackPanel>
+                    </Button>
+                    <Border Width="1" Background="{StaticResource BorderBrush}" Margin="8,4,4,4"/>
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal">
@@ -318,17 +336,6 @@
                                   Stretch="Uniform" Margin="0,1,0,1" HorizontalAlignment="Center"/>
                             <TextBlock Style="{StaticResource TbLabel}" Text="{l:T マージ}"/>
                         </StackPanel>
-                    </Button>
-                    <Border Width="1" Background="{StaticResource BorderBrush}" Margin="8,4"/>
-                    <Button Style="{StaticResource ToolButton}" Click="OnExplorer" ToolTip="{l:T 'エクスプローラーで開く'}">
-                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE838;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'エクスプローラー'}"/></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource ToolButton}" Click="OnTerminal" ToolTip="{l:T 'ターミナルを開く'}">
-                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE756;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'ターミナル'}"/></StackPanel>
-                    </Button>
-                    <Button x:Name="WebButton" Style="{StaticResource ToolButton}" Click="OnOpenRemoteWeb"
-                            ToolTip="{l:T 'リポジトリのページ (リモートの URL) をブラウザで開く'}">
-                        <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE774;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'ブラウザ'}"/></StackPanel>
                     </Button>
                     <Button x:Name="RefreshButton" Style="{StaticResource ToolButton}" Click="OnRefresh"
                             ToolTip="{l:T '最新の状態に更新 (F5) — コミット一覧・ローカル変更に加えて、プルリクエスト / Issue を表示中ならその一覧と内容も読み直します'}">
@@ -426,16 +433,6 @@
                             <TextBlock Text="{l:T 'ファイル'}" VerticalAlignment="Center" ToolTip="{l:T 'リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)'}"/>
                         </DockPanel>
                     </RadioButton>
-                    <!-- .gitignore のエディタ (別ウィンドウ) -->
-                    <Button x:Name="NavGitIgnore" Style="{StaticResource NavButton}" Click="OnOpenGitIgnoreEditor"
-                            ToolTip="{l:T '.gitignore (無視するファイルの一覧) を別のウィンドウで編集します'}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="11" Foreground="{StaticResource TextDim}"
-                                       VerticalAlignment="Center" ToolTip="{l:T '別のウィンドウで開きます'}"/>
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xED1A;" FontSize="13" Margin="0,0,8,0"/>
-                            <TextBlock Text="{l:T '.gitignore を編集'}" VerticalAlignment="Center"/>
-                        </DockPanel>
-                    </Button>
                 </StackPanel>
                 <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource BorderBrush}" Margin="8,0,8,4"/>
                 <TreeView x:Name="SideTree" ItemTemplate="{StaticResource NodeTemplate}"
@@ -495,9 +492,6 @@
                                      ToolTip="{l:T 'ファイル — リポジトリのファイルをフォルダのツリーで見る (Ctrl+5)'}">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="14"/>
                         </RadioButton>
-                        <Button Style="{StaticResource RailButton}" Click="OnOpenGitIgnoreEditor" ToolTip="{l:T '.gitignore を編集 (別のウィンドウ)'}">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xED1A;" FontSize="14"/>
-                        </Button>
                     </StackPanel>
                     <Border Height="1" Width="24" Background="{StaticResource BorderBrush}" Margin="0,5"/>
                     <Button Style="{StaticResource RailButton}" Click="OnRailSection" Tag="branches" ToolTip="{l:Tip ブランチ}">

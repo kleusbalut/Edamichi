@@ -1640,28 +1640,31 @@ Console.WriteLine("\n.gitignore のエディタ");
     try { Directory.Delete(cdir, true); } catch { }
 }
 
-Console.WriteLine("\nプルリクエスト / Issue の戻る・進む (履歴)");
+Console.WriteLine("\n戻る・進む (リポジトリの画面の履歴)");
 {
-    var h = new GhNavHistory();
+    var h = new Edamichi.Views.ViewNavHistory();
     Check(h.Move(-1) == null && h.Move(1) == null && h.Current == null, "履歴: 空のときは戻る/進むできない");
-    h.Visit(1, true);
-    h.Visit(1, true);   // 同じ項目の読み直しでは増えない
-    h.Visit(2, true);
-    h.Visit(3, false);
-    Check(h.Items.Count == 3 && h.Current == new GhNavHistory.Entry(3, false) && h.CanGoBack && !h.CanGoForward, "履歴: 開いた順に記録 (読み直しは数えない)");
+    h.Visit("history", null);
+    h.Visit("history", "aaa");                 // 画面を開いたあと最初に選んだものは、同じ位置に書き込む
+    h.Visit("history", "bbb", replace: true);  // 一覧で選び直したときも書き換える (矢印キーで履歴が増えすぎない)
+    h.Visit("pulls", "12");
+    h.Visit("pulls", "12");                    // 同じ項目の読み直しでは増えない
+    h.Visit("pulls", "9");                     // プルリクエストを開き直すと増える
+    h.Visit("files", null);
+    Check(h.Items.Count == 4 && h.Items[0] == new Edamichi.Views.ViewNavHistory.Entry("history", "bbb") && h.Current?.View == "files",
+        "履歴: 画面の切り替えと開いた項目を順に記録 (同じ画面の中の選び直しは書き換え)");
+    h.Visit("files", "src/a.cs", replace: true);
     var back = h.Move(-1);
-    h.Visit(2, true);   // 戻った先を開いたときの記録では履歴は変わらない
-    Check(back == new GhNavHistory.Entry(2, true) && h.Current == back && h.CanGoForward && h.Items.Count == 3, "履歴: 戻ると 1 つ前の項目 (進む側は残る)");
-    var fwd = h.Move(1);
-    Check(fwd == new GhNavHistory.Entry(3, false) && !h.CanGoForward && h.Move(1) == null, "履歴: 進むと戻る前の項目。末尾より先へは進まない");
-    h.Move(-1);
-    h.Move(-1);
-    Check(h.Current == new GhNavHistory.Entry(1, true) && !h.CanGoBack && h.Move(-1) == null, "履歴: 先頭より前へは戻らない");
-    h.Visit(4, true);   // 戻った状態でほかの項目を開くと、進む側は捨てる (ブラウザと同じ)
-    Check(h.Items.Select(x => x.Number).SequenceEqual(new[] { 1, 4 }) && !h.CanGoForward, "履歴: 戻ってから別の項目を開くと進む側を捨てる");
-    var small = new GhNavHistory { Limit = 2 };
-    small.Visit(1, true); small.Visit(2, true); small.Visit(3, true);
-    Check(small.Items.Select(x => x.Number).SequenceEqual(new[] { 2, 3 }) && small.Move(-1)?.Number == 2, "履歴: 上限を超えたら古いものから捨てる");
+    h.Visit("pulls", "9");                     // 戻った先を開いたときの記録では履歴は変わらない
+    Check(back == new Edamichi.Views.ViewNavHistory.Entry("pulls", "9") && h.CanGoForward && h.Items.Count == 4, "履歴: 戻ると 1 つ前 (進む側は残る)");
+    Check(h.Move(1) == new Edamichi.Views.ViewNavHistory.Entry("files", "src/a.cs") && !h.CanGoForward && h.Move(1) == null, "履歴: 進むと戻る前の場所。末尾より先へは進まない");
+    h.Move(-1); h.Move(-1); h.Move(-1);
+    Check(h.Current?.Key == "bbb" && !h.CanGoBack && h.Move(-1) == null, "履歴: 先頭より前へは戻らない");
+    h.Visit("changes", null);                  // 戻った状態でほかの場所を開くと、進む側は捨てる (ブラウザと同じ)
+    Check(h.Items.Count == 2 && !h.CanGoForward, "履歴: 戻ってから別の場所を開くと進む側を捨てる");
+    var small = new Edamichi.Views.ViewNavHistory { Limit = 2 };
+    small.Visit("pulls", "1"); small.Visit("pulls", "2"); small.Visit("pulls", "3");
+    Check(small.Items.Select(x => x.Key).SequenceEqual(new[] { "2", "3" }), "履歴: 上限を超えたら古いものから捨てる");
     h.Clear();
     Check(h.Current == null && !h.CanGoBack && !h.CanGoForward, "履歴: 消去");
 }

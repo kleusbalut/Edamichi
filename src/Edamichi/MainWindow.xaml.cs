@@ -127,7 +127,7 @@ public partial class MainWindow : Window
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = -20000;
             Top = -20000;
-            Width = 1400;
+            Width = App.ScreenshotWindowWidth ?? 1400;
             Height = 860;
         }
         else
