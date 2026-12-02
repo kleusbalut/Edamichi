@@ -48,6 +48,7 @@
     <Compile Remove="Views\IntegrateScenario.cs" />
     <Compile Remove="Views\RelativeTime.cs" />
     <Compile Remove="Views\ViewNavHistory.cs" />
+    <Compile Remove="Views\PopupWebHider.cs" />
     <Compile Remove="Loc.cs" />
     <Compile Remove="Terms.cs" />
     <Compile Remove="Settings.cs" />

@@ -103,11 +103,11 @@ public partial class MainWindow
         _updatePopup.Closed -= OnUpdatePopupClosed;
         _updatePopup.Closed += OnUpdatePopupClosed;
         RenderUpdatePanel();
-        _active?.View?.SetWebHidden(true);   // WebView2 はポップアップより手前に描かれるので隠す
+        _webHider.Hide(_active?.View);   // WebView2 はポップアップより手前に描かれるので隠す
         _updatePopup.IsOpen = true;
     }
 
-    private void OnUpdatePopupClosed(object? sender, EventArgs e) => _active?.View?.SetWebHidden(false);
+    private void OnUpdatePopupClosed(object? sender, EventArgs e) => _webHider.RestoreAll();
 
     private void RenderUpdatePanel()
     {

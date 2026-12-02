@@ -78,6 +78,9 @@ public partial class MainWindow : Window
     private readonly Settings _settings;
     private readonly ObservableCollection<RepoTab> _tabs = new();
     private RepoTab? _active;
+
+    /// <summary>ポップアップを出している間、画面の WebView2 を隠す (閉じたら、隠したタブの画面を戻す)。</summary>
+    private readonly PopupWebHider<RepoView> _webHider = new((v, hidden) => v.SetWebHidden(hidden));
     private bool _recreating;
     /// <summary>必要なツールの確認は起動時に 1 回だけ (テーマ切替でウィンドウを作り直したときは出さない)。</summary>
     private static bool s_setupChecked;
@@ -142,7 +145,7 @@ public partial class MainWindow : Window
         }
 
         Loaded += OnLoaded;
-        Quick.Closed += () => _active?.View?.SetWebHidden(false);
+        Quick.Closed += () => _webHider.RestoreAll();
         Loaded += (_, _) => OnWindowStateChanged(this, EventArgs.Empty);
         // Edamichi に戻ってきたときの更新は、ウィンドウが元に戻ってから少し待って行う。
         // (最小化から戻る途中で git などを起動すると、タスクバーの 1 回目のクリックで前面にはなるが最小化のまま残り、
@@ -715,7 +718,7 @@ public partial class MainWindow : Window
             var path = p;
             items.Add(new QuickItem { Group = L("フォルダのリポジトリ"), Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
         }
-        _active?.View?.SetWebHidden(true);
+        _webHider.Hide(_active?.View);
         Quick.Open(items, query);
     }
 

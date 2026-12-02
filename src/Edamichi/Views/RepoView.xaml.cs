@@ -1487,7 +1487,7 @@ public partial class RepoView : UserControl
         NavVisit(view, view switch
         {
             "history" => _detail?.Sha,
-            "files" => FilesPanel.SelectedPath,
+            "files" => FilesPanel?.SelectedPath,
             "pulls" or "issues" => GitHubPanel.CurrentItem is { } gi && gi.IsPull == pulls ? gi.Number.ToString() : null,
             _ => null,
         });
