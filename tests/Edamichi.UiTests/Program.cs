@@ -272,7 +272,10 @@ await Test(".gitignore のエディタ: 補完で追加し、閉じるときの�
     File.WriteAllText(Path.Combine(dir, "build", "out", "app.bin"), "x");
     (await WaitElement(main, cf.ByName("Edit .gitignore"))).Click();
     var ed = await WaitWindow(app, "Edit .gitignore — hotel");
-    Click(ed, "NewButton");
+    // ファイルを読み込むまではボタンが無効 (読み込み前に開くと、補完の基準のフォルダが決まっていない)
+    var newButton = await WaitElement(ed, cf.ByAutomationId("NewButton"));
+    await WaitUntil(() => newButton.IsEnabled, "ファイルを読み込んでも New が有効にならない");
+    newButton.Click();
     var d = await WaitWindow(app, "Add pattern");
     var box = (await WaitElement(d, cf.ByAutomationId("PatternBox"))).AsTextBox();
     box.Focus();
@@ -281,14 +284,7 @@ await Test(".gitignore のエディタ: 補完で追加し、閉じるときの�
     // 候補はポップアップ (このアプリの別のウィンドウ) に出る。デスクトップ全体ではなく、このアプリのウィンドウの中だけを探す
     bool HasCandidates() => automation.GetDesktop().FindAllChildren(cf.ByProcessId(app.ProcessId))
         .Any(w => w.FindFirstDescendant(cf.ByAutomationId("CompletionList")) is { } l && l.FindAllChildren().Length > 0);
-    try { await WaitUntil(HasCandidates, "補完の候補が出ない", 8000); }
-    catch
-    {
-        // 入力の途中で候補の読み込みが入れ替わったときのため、最後の 1 文字を打ち直してもう一度待つ
-        Keyboard.Press(VirtualKeyShort.BACK);
-        Keyboard.Type("u");
-        await WaitUntil(HasCandidates, $"補完の候補が出ない (入力: \"{box.Text}\")");
-    }
+    await WaitUntil(HasCandidates, $"補完の候補が出ない (入力: \"{box.Text}\")");
     Keyboard.Press(VirtualKeyShort.ENTER);
     await WaitUntil(() => box.Text == "/build/", $"候補の確定で /build/ にならない (\"{box.Text}\")");
     Click(d, "OkButton");
