@@ -249,32 +249,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- レイアウト切替 (A: 上下分割 / B: 3カラム)。「すべての Commit」画面でだけ使える -->
-                <StackPanel x:Name="LayoutSwitch" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,4,0"
-                            ToolTipService.ShowOnDisabled="True">
-                    <Border CornerRadius="5" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg1}" Padding="2">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="LayoutStackedBtn" Style="{StaticResource SegItem}" Checked="OnLayoutToggle"
-                                         ToolTip="{l:T '上下分割 — 一覧の下に詳細と差分 (Ctrl+L で切替)'}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{StaticResource Icon.LayoutStacked}" Stroke="{StaticResource Text}" StrokeThickness="1.2"
-                                          Width="15" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <TextBlock Text="{l:T '上下'}" FontSize="11.5" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="LayoutColumnsBtn" Style="{StaticResource SegItem}" Checked="OnLayoutToggle"
-                                         ToolTip="{l:T '3カラム — 一覧の右に詳細と差分 (Ctrl+L で切替)'}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{StaticResource Icon.LayoutColumns}" Stroke="{StaticResource Text}" StrokeThickness="1.2"
-                                          Width="15" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <TextBlock Text="{l:T '3カラム'}" FontSize="11.5" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </RadioButton>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <!-- 外のアプリで開くもの (エクスプローラー・ターミナル・ブラウザ・.gitignore のエディタ)。右寄せでレイアウトの切替の左に -->
+                <!-- 外のアプリで開くもの (エクスプローラー・ターミナル・ブラウザ・.gitignore のエディタ)。ツールバーの右端 -->
                 <StackPanel x:Name="ExternalTools" DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Style="{StaticResource ToolButton}" Click="OnExplorer" ToolTip="{l:T 'エクスプローラーで開く'}">
                         <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE838;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'エクスプローラー'}"/></StackPanel>
@@ -520,6 +495,29 @@
                 <DockPanel x:Name="ListArea">
                 <Border DockPanel.Dock="Top" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,5">
                     <DockPanel>
+                        <!-- レイアウト切替 (A: 上下分割 / B: 3カラム)。「すべての Commit」画面の検索の行の右端 (ほかの画面には出さない) -->
+                        <StackPanel x:Name="LayoutSwitch" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                            <Border CornerRadius="5" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg1}" Padding="1">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="LayoutStackedBtn" Style="{StaticResource SegItem}" Checked="OnLayoutToggle"
+                                                 ToolTip="{l:T '上下分割 — 一覧の下に詳細と差分 (Ctrl+L で切替)'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource Icon.LayoutStacked}" Stroke="{StaticResource Text}" StrokeThickness="1.2"
+                                                  Width="15" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBlock Text="{l:T '上下'}" FontSize="11.5" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="LayoutColumnsBtn" Style="{StaticResource SegItem}" Checked="OnLayoutToggle"
+                                                 ToolTip="{l:T '3カラム — 一覧の右に詳細と差分 (Ctrl+L で切替)'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource Icon.LayoutColumns}" Stroke="{StaticResource Text}" StrokeThickness="1.2"
+                                                  Width="15" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBlock Text="{l:T '3カラム'}" FontSize="11.5" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                         <TextBlock x:Name="SearchInfo" DockPanel.Dock="Right" Foreground="{StaticResource TextDim}" FontSize="11.5"
                                    VerticalAlignment="Center" Margin="10,0,4,0"/>
                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE721;" FontSize="12"

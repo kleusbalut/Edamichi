@@ -68,7 +68,7 @@ public partial class RepoView : UserControl
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnNavKeyDown));
         _nav.Visit("history", null);   // 最初は「すべてのコミット」
         // 狭いウィンドウでは、右側の外部ツールのボタンを文字なし (アイコンとツールチップだけ) にして、左の操作のボタンを押し出さない
-        SizeChanged += (_, e) => SetExternalToolsCompact(e.NewSize.Width < 1240);
+        SizeChanged += (_, e) => SetExternalToolsCompact(e.NewSize.Width < 1020);
 
         ChangesDiff.HunkRequested += OnHunkRequested;
         ChangesDiff.LinesRequested += OnLinesRequested;
@@ -1483,11 +1483,6 @@ public partial class RepoView : UserControl
         ChangesPanel.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;
         GitHubPanel.Visibility = pulls || issues ? Visibility.Visible : Visibility.Collapsed;
         if (FilesPanel != null) FilesPanel.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
-        // レイアウトの切替は「すべての Commit」画面だけ (ほかの画面ではグレーアウト)
-        bool history = HistoryPanel.Visibility == Visibility.Visible;
-        LayoutSwitch.IsEnabled = history;
-        LayoutSwitch.Opacity = history ? 1 : 0.45;
-        LayoutSwitch.ToolTip = history ? null : Terms.T(L("レイアウトは「すべてのコミット」画面で切り替えられます"));
         var view = CurrentNavView();
         NavVisit(view, view switch
         {
@@ -1604,13 +1599,6 @@ public partial class RepoView : UserControl
             {
                 label.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
                 if (compact) b.MinWidth = 30; else b.ClearValue(MinWidthProperty);
-            }
-        // レイアウトの切替も図だけにする (名前はツールチップに出る)
-        foreach (var rb in new[] { LayoutStackedBtn, LayoutColumnsBtn })
-            if (rb.Content is StackPanel { Children.Count: > 1 } sp && sp.Children[^1] is TextBlock t && sp.Children[0] is FrameworkElement icon)
-            {
-                t.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-                icon.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 5, 0);
             }
     }
 
