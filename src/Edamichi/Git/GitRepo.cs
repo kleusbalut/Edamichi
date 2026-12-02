@@ -975,6 +975,83 @@ public sealed partial class GitRepo
         return ExecAsync(args.ToArray());
     }
 
+    /// <summary>いちばん新しいスタッシュのコミット (なければ null)。</summary>
+    public async Task<string?> StashTopAsync()
+    {
+        var r = await ProbeAsync("rev-parse", "-q", "--verify", "refs/stash");
+        return r.Ok ? r.Stdout.Trim() : null;
+    }
+
+    /// <summary>
+    /// 切り替え・プルの前の退避。追跡中のファイルの変更だけを退避し、未追跡のファイルは untracked に挙げたもの
+    /// (切り替えを止めているもの) だけを退避する。ビルドの出力など大量の未追跡のファイルを巻き込まないため
+    /// (使用中で消せないファイルがあると、git stash -u は途中で止まって半端な状態になる)。
+    /// 戻り値: スタッシュを作ったか (退避するものがなければ false)。失敗したら GitException。
+    /// </summary>
+    public async Task<bool> StashForSwitchAsync(string message, IReadOnlyCollection<string>? untracked = null)
+    {
+        var before = await StashTopAsync();
+        var args = new List<string> { "stash", "push" };
+        byte[]? stdin = null;
+        if (untracked is { Count: > 0 })
+        {
+            var paths = await TrackedChangedPathsAsync();
+            paths.AddRange(untracked);
+            args.Add("-u");
+            args.Add("--pathspec-from-file=-");
+            args.Add("--pathspec-file-nul");
+            stdin = System.Text.Encoding.UTF8.GetBytes(string.Join("\0", paths.Distinct().Select(x => ":(literal)" + x)));
+        }
+        args.Add("-m"); args.Add(message);
+        var r = await RunCoreAsync(args.ToArray(), stdin, quiet: false);
+        if (!r.Ok) throw new GitException(GitRunner.Display(args), r);
+        return await StashTopAsync() != before;
+    }
+
+    /// <summary>
+    /// プルで取り込むファイルと同じ名前の未追跡のファイル (プルを止めるので、プルの前の退避に含める)。
+    /// 取り込むファイルは、最後のフェッチの時点の上流までに変わったもの (git diff HEAD...@{u})。
+    /// </summary>
+    public async Task<List<string>> UntrackedIncomingAsync()
+    {
+        var inc = await QueryAsync("diff", "--name-only", "-z", "--no-renames", "HEAD...@{u}");
+        if (!inc.Ok) return new();
+        var set = new HashSet<string>(inc.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+        if (set.Count == 0) return new();
+        var others = await QueryAsync("ls-files", "--others", "--exclude-standard", "-z");
+        return others.Ok ? others.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(set.Contains).ToList() : new();
+    }
+
+    /// <summary>追跡中のファイルのうち、変更のあるもの (ステージ済み・未ステージの両方。名前の変更は元と先の両方)。</summary>
+    private async Task<List<string>> TrackedChangedPathsAsync()
+    {
+        var list = new List<string>();
+        foreach (var cached in new[] { true, false })
+        {
+            var a = new List<string> { "diff", "--name-only", "-z", "--no-renames" };
+            if (cached) a.Add("--cached");
+            var r = await QueryAsync(a.ToArray());
+            if (r.Ok) list.AddRange(r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries));
+        }
+        return list.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// checkout / merge の「未追跡のファイルが上書きされる」の出力から、そのファイルの一覧
+    /// ("The following untracked working tree files would be overwritten by ..." の下のタブで字下げされた行)。
+    /// </summary>
+    public static List<string> UntrackedBlockingFiles(string output)
+    {
+        var list = new List<string>();
+        bool inUntracked = false;
+        foreach (var line in output.Replace("\r\n", "\n").Split('\n'))
+        {
+            if (line.StartsWith('\t')) { if (inUntracked && line.Trim().Length > 0) list.Add(line.Trim()); continue; }
+            inUntracked = line.Contains("untracked working tree files would be", StringComparison.OrdinalIgnoreCase);
+        }
+        return list.Distinct().ToList();
+    }
+
     public Task StashPopAsync(string name) => ExecAsync("stash", "pop", name);
     public Task StashApplyAsync(string name) => ExecAsync("stash", "apply", name);
     public Task StashDropAsync(string name) => ExecAsync("stash", "drop", name);

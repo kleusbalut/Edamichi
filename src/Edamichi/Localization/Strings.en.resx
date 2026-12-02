@@ -5922,4 +5922,14 @@ No branch (a commit is checked out directly; normal for submodules)</value>
     <value>
 Branch: {0}</value>
   </data>
+  <data name="スタッシュは作成されましたが、途中で止まりました (使用中で消せなかったファイルがあります。実行中のアプリなど)。&#10;切り替え・プルは行っていません。&#10;&#10;退避した内容はサイドバーの「スタッシュ」に残っています。手元のファイルの一部はすでに退避されて、フォルダから消えていることがあります。&#10;ファイルを使っているアプリを閉じてから、スタッシュの中身を確認して戻してください。" xml:space="preserve">
+    <value>The stash was created, but it stopped partway (some files could not be removed because they are in use, for example by a running app).
+The switch / pull was not done.
+
+The stashed contents remain under "Stashes" in the sidebar. Some of your files may already have been stashed and removed from the folder.
+Close the app using the files, then check the stash contents and restore them.</value>
+  </data>
+  <data name="使用中のファイルを消せませんでした。そのファイルを使っているアプリ (実行中の .exe など) を閉じてからやり直してください" xml:space="preserve">
+    <value>Could not remove files that are in use. Close the app using them (such as a running .exe) and try again</value>
+  </data>
 </root>

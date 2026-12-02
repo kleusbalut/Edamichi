@@ -72,8 +72,8 @@ public partial class RepoView
             var co = GitRunner.Display(new[] { "checkout" }.Concat(choice() == 2 ? new[] { "--force" } : Array.Empty<string>()).Concat(args).ToList());
             cmd.Text = choice() switch
             {
-                0 => "$ git stash push -u\n$ " + co,
-                1 => "$ git stash push -u\n$ " + co + "\n$ git stash pop",
+                0 => "$ git stash push\n$ " + co,
+                1 => "$ git stash push\n$ " + co + "\n$ git stash pop",
                 _ => "$ " + co,
             };
         }
@@ -89,11 +89,34 @@ public partial class RepoView
             return await RunOp(L("チェックアウト"), () => Repo.ExecAsync(new[] { "checkout", "--force" }.Concat(args).ToArray()));
         }
         var from = _refs.CurrentBranch ?? "HEAD";
-        if (!await RunOp(L("スタッシュ"), () => Repo.StashAsync(L($"Edamichi: {from} から {target} への切り替え前の変更"), true))) return false;
+        // 退避するのは追跡中のファイルの変更と、切り替えを止めている未追跡のファイルだけ (ビルドの出力などは巻き込まない)
+        var stashed = await StashBeforeAsync(L($"Edamichi: {from} から {target} への切り替え前の変更"), GitRepo.UntrackedBlockingFiles(output));
+        if (stashed == null) return false;
         if (!await RunOp(L("チェックアウト"), () => Repo.ExecAsync(new[] { "checkout" }.Concat(args).ToArray()))) return false;
+        if (stashed == false) return true;
         if (m == 1) return await RunOp(L("スタッシュをポップ"), () => Repo.StashPopAsync("stash@{0}"));
         ShowNotice(L($"✓ 変更をスタッシュして '{target}' に切り替えました。戻すときはサイドバーのスタッシュから「適用」"), new());
         return true;
+    }
+
+    /// <summary>
+    /// 切り替え・プルの前に退避する (追跡中のファイルの変更と、untracked に挙げた未追跡のファイルだけ)。
+    /// 戻り値: 作った = true / 退避するものがなかった = false / 失敗した = null。
+    /// 失敗してもスタッシュができていたら (使用中のファイルを消せずに途中で止まったなど)、その状態と戻し方を知らせる。
+    /// </summary>
+    private async Task<bool?> StashBeforeAsync(string message, IReadOnlyCollection<string>? untracked)
+    {
+        var before = await Repo.StashTopAsync();
+        bool created = false;
+        if (await RunOp(L("スタッシュ"), async () => created = await Repo.StashForSwitchAsync(message, untracked), full: false))
+            return created;
+        var after = await Repo.StashTopAsync();
+        if (after != null && after != before)
+        {
+            await RefreshAllAsync();
+            MessageDialog.Show(Owner, L("スタッシュ"), L("スタッシュは作成されましたが、途中で止まりました (使用中で消せなかったファイルがあります。実行中のアプリなど)。\n切り替え・プルは行っていません。\n\n退避した内容はサイドバーの「スタッシュ」に残っています。手元のファイルの一部はすでに退避されて、フォルダから消えていることがあります。\nファイルを使っているアプリを閉じてから、スタッシュの中身を確認して戻してください。"));
+        }
+        return null;
     }
 
     /// <summary>

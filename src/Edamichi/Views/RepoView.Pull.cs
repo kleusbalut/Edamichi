@@ -84,7 +84,10 @@ public partial class RepoView
             case PullLocalAction.StashAndRestore:
             {
                 var branch = _refs.CurrentBranch ?? "HEAD";
-                if (!await RunOp(L("スタッシュ"), () => Repo.StashAsync(L($"Edamichi: {branch} のプル前の変更"), true), full: false)) return false;
+                // 退避するのは追跡中のファイルの変更と、取り込むファイルと同じ名前の未追跡のファイルだけ (ビルドの出力などは巻き込まない)
+                var stashed = await StashBeforeAsync(L($"Edamichi: {branch} のプル前の変更"), await Repo.UntrackedIncomingAsync());
+                if (stashed == null) return false;
+                if (stashed == false) return await RunOp(L("プル"), () => Repo.PullAsync(rebase, ff));
                 if (!await RunOp(L("プル"), () => Repo.PullAsync(rebase, ff)))
                 {
                     // プルが止まった (コンフリクトなど): 退避した変更はスタッシュに残っている

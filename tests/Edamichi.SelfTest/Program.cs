@@ -1321,6 +1321,61 @@ Console.WriteLine("\nワークツリー");
     finally { try { Directory.Delete(wdir, true); } catch { } }
 }
 
+// ---- 切り替え・プルの前の退避 (追跡中のファイルの変更だけ)
+Console.WriteLine("\n切り替え・プルの前の退避");
+{
+    var blockOut = "error: Your local changes to the following files would be overwritten by checkout:\n\t.gitignore\nPlease commit your changes or stash them before you switch branches.\n" +
+                   "error: The following untracked working tree files would be overwritten by checkout:\n\tnew.txt\n\tsub/b c.txt\nPlease move or remove them before you switch branches.\nAborting\n";
+    Check(GitRepo.UntrackedBlockingFiles(blockOut).SequenceEqual(new[] { "new.txt", "sub/b c.txt" }), "切り替えを止めている未追跡のファイルを、出力から取り出す");
+    Check(GitRepo.UntrackedBlockingFiles("error: Your local changes to the following files would be overwritten by checkout:\n\ta.txt\nAborting\n").Count == 0,
+        "追跡中のファイルだけで止まったときは、未追跡のファイルはなし");
+
+    var tdir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-stash-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(tdir);
+    try
+    {
+        async Task G(params string[] a) { var r = await GitRunner.RunAsync(tdir, a); if (!r.Ok) throw new Exception(string.Join(" ", a) + ": " + r.Stderr); }
+        await G("init", "-q", "-b", "main");
+        await G("config", "user.name", "T"); await G("config", "user.email", "t@example.com"); await G("config", "core.autocrlf", "false");
+        File.WriteAllText(Path.Combine(tdir, "a.txt"), "a");
+        File.WriteAllText(Path.Combine(tdir, "s.txt"), "s");
+        await G("add", "-A"); await G("commit", "-qm", "init");
+        var repo = (await GitRepo.OpenAsync(tdir))!;
+
+        Check(!await repo.StashForSwitchAsync("nothing"), "退避するものがなければスタッシュを作らない");
+
+        // 変更 (未ステージ・ステージ済み) と、ビルドの出力のような未追跡のファイル
+        File.WriteAllText(Path.Combine(tdir, "a.txt"), "a2");
+        File.WriteAllText(Path.Combine(tdir, "s.txt"), "s2");
+        await G("add", "s.txt");
+        Directory.CreateDirectory(Path.Combine(tdir, "build-x"));
+        File.WriteAllText(Path.Combine(tdir, "build-x", "out.bin"), "o");
+        File.WriteAllText(Path.Combine(tdir, "new.txt"), "n");
+        Check(await repo.StashForSwitchAsync("tracked only"), "追跡中のファイルの変更を退避する");
+        Check(File.ReadAllText(Path.Combine(tdir, "a.txt")) == "a" && File.ReadAllText(Path.Combine(tdir, "s.txt")) == "s",
+            "未ステージ・ステージ済みの変更の両方を退避する");
+        Check(File.Exists(Path.Combine(tdir, "build-x", "out.bin")) && File.Exists(Path.Combine(tdir, "new.txt")),
+            "未追跡のファイル (ビルドの出力など) は巻き込まない");
+        await G("stash", "pop", "-q");
+
+        Check(await repo.StashForSwitchAsync("with blocking", new[] { "new.txt" }), "切り替えを止めている未追跡のファイルも一緒に退避する");
+        Check(File.ReadAllText(Path.Combine(tdir, "a.txt")) == "a" && File.ReadAllText(Path.Combine(tdir, "s.txt")) == "s" && !File.Exists(Path.Combine(tdir, "new.txt")),
+            "追跡中のファイルの変更と、挙げた未追跡のファイルを退避する");
+        Check(File.Exists(Path.Combine(tdir, "build-x", "out.bin")), "挙げていない未追跡のファイルは残す");
+        await G("stash", "pop", "-q");
+        Check(File.ReadAllText(Path.Combine(tdir, "a.txt")) == "a2" && File.Exists(Path.Combine(tdir, "new.txt")), "取り出すと元に戻る");
+    }
+    finally
+    {
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(tdir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+            Directory.Delete(tdir, true);
+        }
+        catch { }
+    }
+}
+
 // ---- サブモジュールと入れ子のリポジトリ
 Console.WriteLine("\nサブモジュールと入れ子のリポジトリ");
 {

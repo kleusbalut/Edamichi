@@ -3487,6 +3487,8 @@ public partial class RepoView : UserControl
             return L("リモートに手元にないコミットがあるため拒否されました。先にプルしてください");
         if (Has("Not possible to fast-forward") || Has("Diverging branches") || Has("divergent branches"))
             return L("ブランチが分岐しているため fast-forward できません。「分岐を解決」で原因と対応を確認できます");
+        if (Has("failed to remove") && (Has("Invalid argument") || Has("Permission denied") || Has("Device or resource busy")))
+            return L("使用中のファイルを消せませんでした。そのファイルを使っているアプリ (実行中の .exe など) を閉じてからやり直してください");
         if (Has("would be overwritten"))
             return L("コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください");
         if (Has("cannot pull with rebase") || Has("cannot rebase: You have unstaged changes") || Has("Your index contains uncommitted changes"))
