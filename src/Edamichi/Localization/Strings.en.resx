@@ -5758,4 +5758,168 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="手元でこのプルリクエストのブランチに取り込み先を取り込み、コンフリクトを解決してプッシュします。手順を案内します" xml:space="preserve">
     <value>Merge the base branch into this pull request's branch locally, resolve the conflicts, and push. Edamichi guides you through each step</value>
   </data>
+  <data name="Git リポジトリ" xml:space="preserve">
+    <value>Git repository</value>
+  </data>
+  <data name="中に .git がある、別の Git リポジトリです。親のリポジトリは中のファイルを追跡しません。&#10;右クリックで、サブモジュールとして登録 / .gitignore に追加 / タブで開く を選べます" xml:space="preserve">
+    <value>A separate Git repository (it contains .git). The parent repository does not track the files inside it.
+Right-click to register it as a submodule, add it to .gitignore, or open it in a tab</value>
+  </data>
+  <data name="未登録" xml:space="preserve">
+    <value>Not registered</value>
+  </data>
+  <data name="サブモジュール" xml:space="preserve">
+    <value>Submodule</value>
+  </data>
+  <data name="親のリポジトリに記録する、サブモジュールのコミットです。コミットすると確定します" xml:space="preserve">
+    <value>The submodule commit to record in the parent repository. Committing makes it final</value>
+  </data>
+  <data name="サブモジュールの中のコミットが、親のリポジトリの記録と違います。ステージしてコミットすると、親に新しいコミットを記録します" xml:space="preserve">
+    <value>The submodule's commit differs from the one recorded in the parent repository. Stage and commit to record the new commit in the parent</value>
+  </data>
+  <data name="なし (新しく追加)" xml:space="preserve">
+    <value>none (newly added)</value>
+  </data>
+  <data name="コミットすると、親のリポジトリにこのコミットを記録します。" xml:space="preserve">
+    <value>Committing records this commit in the parent repository.</value>
+  </data>
+  <data name="ステージしてコミットすると、親のリポジトリにこのコミットを記録します。" xml:space="preserve">
+    <value>Stage and commit to record this commit in the parent repository.</value>
+  </data>
+  <data name="サブモジュールとして登録" xml:space="preserve">
+    <value>Register as submodule</value>
+  </data>
+  <data name="登録" xml:space="preserve">
+    <value>Register</value>
+  </data>
+  <data name="このリポジトリにはリモートがありません。ほかの人やほかの PC から中身を取得できるよう、先に GitHub などにプッシュしてから、その URL を入力するのがおすすめです。" xml:space="preserve">
+    <value>This repository has no remote. So that other people and other PCs can fetch its contents, push it to GitHub or similar first and enter that URL.</value>
+  </data>
+  <data name="取得先の URL" xml:space="preserve">
+    <value>URL to fetch from</value>
+  </data>
+  <data name="例: https://github.com/user/repo" xml:space="preserve">
+    <value>e.g. https://github.com/user/repo</value>
+  </data>
+  <data name="URL を入力してください" xml:space="preserve">
+    <value>Enter a URL</value>
+  </data>
+  <data name="サブモジュールとして登録…" xml:space="preserve">
+    <value>Register as submodule…</value>
+  </data>
+  <data name=".gitignore に追加 (親とは別に管理)" xml:space="preserve">
+    <value>Add to .gitignore (manage separately from the parent)</value>
+  </data>
+  <data name="中身を取得 (submodule update --init)" xml:space="preserve">
+    <value>Fetch contents (submodule update --init)</value>
+  </data>
+  <data name="サブモジュールの取得" xml:space="preserve">
+    <value>Fetch submodule</value>
+  </data>
+  <data name="中のコミットを親の記録としてステージ" xml:space="preserve">
+    <value>Stage its commit as the parent's record</value>
+  </data>
+  <data name="URL をコピー" xml:space="preserve">
+    <value>Copy URL</value>
+  </data>
+  <data name="このままプッシュ" xml:space="preserve">
+    <value>Push anyway</value>
+  </data>
+  <data name="サブモジュール {0} の中の変更です。ステージ・コミットは {1} のリポジトリに対して行います" xml:space="preserve">
+    <value>A change inside submodule {0}. Staging and committing happen in the {1} repository</value>
+  </data>
+  <data name="{0} は別の Git リポジトリです (中に .git があります)。&#10;親のリポジトリは、このフォルダの中のファイルを追跡しません。&#10;&#10;右クリックで次から選べます:&#10;・サブモジュールとして登録 — 親には「どのリポジトリの、どのコミットを使うか」だけを記録します&#10;・.gitignore に追加 — 親とは別に管理します&#10;・タブで開く&#10;&#10;「すべてステージ」ではステージしません。" xml:space="preserve">
+    <value>{0} is a separate Git repository (it contains .git).
+The parent repository does not track the files in this folder.
+
+Right-click to choose:
+• Register as submodule — the parent records only which repository and which commit to use
+• Add to .gitignore — manage it separately from the parent
+• Open in a tab
+
+"Stage all" does not stage it.</value>
+  </data>
+  <data name="サブモジュール {0} の記録をステージしています。&#10;親の記録: {1} → {2}" xml:space="preserve">
+    <value>The record for submodule {0} is staged.
+Parent's record: {1} → {2}</value>
+  </data>
+  <data name="サブモジュール {0} の中のコミットが、親の記録と違います。&#10;親の記録: {1} → 中のコミット: {2}" xml:space="preserve">
+    <value>Submodule {0} is on a different commit than the parent records.
+Parent's record: {1} → submodule commit: {2}</value>
+  </data>
+  <data name="増えたコミット ({0}):" xml:space="preserve">
+    <value>New commits ({0}):</value>
+  </data>
+  <data name="記録より前に戻したコミット ({0}):" xml:space="preserve">
+    <value>Commits rolled back from the record ({0}):</value>
+  </data>
+  <data name="{0} にはまだコミットがありません。&#10;タブで開いて最初のコミットをしてから登録してください。" xml:space="preserve">
+    <value>{0} has no commits yet.
+Open it in a tab, make the first commit, then register it.</value>
+  </data>
+  <data name="{0} を、このリポジトリのサブモジュールとして登録します。&#10;親のリポジトリには中のファイルではなく「どのリポジトリの、どのコミットを使うか」だけを記録します。.gitmodules と記録をステージするので、コミットすると確定します。" xml:space="preserve">
+    <value>Register {0} as a submodule of this repository.
+The parent repository records only which repository and which commit to use, not the files inside. .gitmodules and the record are staged; committing makes it final.</value>
+  </data>
+  <data name="{0} をサブモジュールとして登録しました。.gitmodules と記録をステージしたので、コミットすると確定します" xml:space="preserve">
+    <value>Registered {0} as a submodule. .gitmodules and the record are staged; commit to make it final</value>
+  </data>
+  <data name="サブモジュール {0} をタブで開く" xml:space="preserve">
+    <value>Open submodule {0} in a tab</value>
+  </data>
+  <data name="次のサブモジュールで、親に記録したコミットがまだプッシュされていません。&#10;このまま親をプッシュすると、ほかの人やほかの PC ではサブモジュールの中身を取得できません。&#10;先にサブモジュールをタブで開いてプッシュするのがおすすめです。&#10;&#10;{0}" xml:space="preserve">
+    <value>In these submodules, the commit recorded in the parent has not been pushed yet.
+If you push the parent now, other people and other PCs can't fetch the submodule contents.
+We recommend opening the submodule in a tab and pushing it first.
+
+{0}</value>
+  </data>
+  <data name="サブモジュールの中の変更はアメンドできません。&#10;サブモジュールの中の変更のステージを解除するか、アメンドをやめてください。" xml:space="preserve">
+    <value>Changes inside a submodule can't be amended.
+Unstage the submodule changes, or turn off amend.</value>
+  </data>
+  <data name="記録をステージ" xml:space="preserve">
+    <value>Stage the record</value>
+  </data>
+  <data name="サブモジュール {0} にコミットしました。親のリポジトリに記録するには、「サブモジュール」の行 ({1}) をステージしてコミットします" xml:space="preserve">
+    <value>Committed to submodule {0}. To record it in the parent repository, stage the "Submodule" row ({1}) and commit</value>
+  </data>
+  <data name="登録が不完全" xml:space="preserve">
+    <value>Incomplete registration</value>
+  </data>
+  <data name="未取得" xml:space="preserve">
+    <value>Not fetched</value>
+  </data>
+  <data name="記録と違うコミット" xml:space="preserve">
+    <value>Different commit</value>
+  </data>
+  <data name="親に登録していない、別の Git リポジトリです。右クリックでサブモジュールとして登録できます" xml:space="preserve">
+    <value>A separate Git repository not registered in the parent. Right-click to register it as a submodule</value>
+  </data>
+  <data name="親にコミットの記録はありますが、.gitmodules に登録がありません (ほかの人は中身を取得できません)。右クリックで登録できます" xml:space="preserve">
+    <value>The parent records a commit, but it is not in .gitmodules (others can't fetch its contents). Right-click to register it</value>
+  </data>
+  <data name="中身をまだ取得していません。右クリックで取得できます" xml:space="preserve">
+    <value>Contents not fetched yet. Right-click to fetch</value>
+  </data>
+  <data name="親の記録と同じコミットで、変更はありません" xml:space="preserve">
+    <value>Same commit as the parent's record, no changes</value>
+  </data>
+  <data name="&#10;ブランチなし (コミットを直接チェックアウト中。サブモジュールではふつうです)" xml:space="preserve">
+    <value>
+No branch (a commit is checked out directly; normal for submodules)</value>
+  </data>
+  <data name="変更 {0}" xml:space="preserve">
+    <value>{0} changes</value>
+  </data>
+  <data name="中のコミット ({0}) が、親の記録 ({1}) と違います" xml:space="preserve">
+    <value>Its commit ({0}) differs from the parent's record ({1})</value>
+  </data>
+  <data name="中に未コミットの変更が {0} 件あります" xml:space="preserve">
+    <value>{0} uncommitted changes inside</value>
+  </data>
+  <data name="&#10;ブランチ: {0}" xml:space="preserve">
+    <value>
+Branch: {0}</value>
+  </data>
 </root>

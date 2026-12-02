@@ -4,7 +4,7 @@ using System.Text;
 namespace Edamichi.Git;
 
 /// <summary>1つのリポジトリに対する git 操作。すべて git CLI 経由。</summary>
-public sealed class GitRepo
+public sealed partial class GitRepo
 {
     public const string EmptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
     private const char US = '\x1f';
@@ -545,7 +545,16 @@ public sealed class GitRepo
         else await ExecAsync(Concat(new[] { "rm", "--cached", "-r", "-q", "--" }, paths));
     }
 
-    public Task StageAllAsync() => ExecAsync("add", "-A");
+    /// <summary>
+    /// すべてステージ (git add -A)。親に登録していない入れ子のリポジトリ (中に .git があるフォルダ) は除く
+    /// (含めると、中にコミットがなければ add 全体が失敗し、コミットがあれば .gitmodules のない壊れたサブモジュールとして登録されるため)。
+    /// </summary>
+    public async Task StageAllAsync()
+    {
+        var nested = NestedRepoPaths(await GetStatusAsync());
+        if (nested.Count == 0) { await ExecAsync("add", "-A"); return; }
+        await ExecAsync(Concat(new[] { "add", "-A", "--", "." }, nested.Select(p => ":(exclude,literal)" + p)));
+    }
 
     /// <summary>paths のうち、属性 filter=lfs (Git LFS で管理) のファイル。git check-attr を 1 回だけ実行する。</summary>
     public async Task<HashSet<string>> GetLfsPathsAsync(IEnumerable<string> paths)

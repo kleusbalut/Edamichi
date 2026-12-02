@@ -84,6 +84,8 @@ public partial class App : Application
     public static bool TestSideBySide { get; private set; }
     /// <summary>テスト用: ローカル変更の差分で変更行を n 行選択してから撮影する。</summary>
     public static int ScreenshotSelectLines { get; private set; }
+    /// <summary>撮影用: ローカル変更の一覧で選ぶ行のパス (未ステージから探す)。</summary>
+    public static string? ScreenshotSelectChange { get; private set; }
 
     /// <summary>
     /// --ui-test: UI テスト (tests/Edamichi.UiTests) から操作される。テストモード (偽の gh・設定を読まない) のまま、
@@ -161,6 +163,7 @@ public partial class App : Application
             else if (a == "--try-merge" && i + 1 < e.Args.Length) ScreenshotTryMerge = e.Args[++i];
             else if (a == "--conflict-index" && i + 1 < e.Args.Length) ScreenshotConflictIndex = int.Parse(e.Args[++i]);
             else if (a == "--select-lines" && i + 1 < e.Args.Length) ScreenshotSelectLines = int.Parse(e.Args[++i]);
+            else if (a == "--select-change" && i + 1 < e.Args.Length) ScreenshotSelectChange = e.Args[++i];
             else if (a == "--ui-test") UiTest = true;
             else if (a == "--diff-editor" && i + 1 < e.Args.Length) DiffEditorOverride = e.Args[++i];
             else if (a == "--lang" && i + 1 < e.Args.Length) LanguageOverride = e.Args[++i].ToLowerInvariant();

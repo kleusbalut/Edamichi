@@ -1359,6 +1359,7 @@ public partial class MainWindow : Window
                 {
                     v.ShowChanges();
                     v.SelectFirstChangeForTest();
+                    if (App.ScreenshotSelectChange is { } sc) { v.SelectChangeForTest(sc); await Task.Delay(700); }
                     if (App.ScreenshotSelectLines > 0)
                     {
                         await Task.Delay(700);
