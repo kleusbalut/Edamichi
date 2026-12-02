@@ -261,7 +261,7 @@
                             ToolTip="{l:T 'リポジトリのページ (リモートの URL) をブラウザで開く'}">
                         <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xE774;"/><TextBlock Style="{StaticResource TbLabel}" Text="{l:T 'ブラウザ'}"/></StackPanel>
                     </Button>
-                    <Button x:Name="GitIgnoreButton" Style="{StaticResource ToolButton}" Click="OnOpenGitIgnoreEditor"
+                    <Button x:Name="GitIgnoreButton" Style="{StaticResource ToolButton}" Click="OnOpenGitIgnoreEditor" AutomationProperties.Name="{l:T '.gitignore を編集'}"
                             ToolTip="{l:T '.gitignore (無視するファイルの一覧) を別のウィンドウで編集します'}">
                         <StackPanel><TextBlock Style="{StaticResource TbIcon}" Text="&#xED1A;"/><TextBlock Style="{StaticResource TbLabel}" Text=".gitignore"/></StackPanel>
                     </Button>
