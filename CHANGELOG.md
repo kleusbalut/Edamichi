@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0](https://github.com/kleusbalut/Edamichi/compare/v0.8.0...v0.9.0) (2026-12-02)
+
+
+### 新機能
+
+* サブモジュールの中の変更を、そのリポジトリの変更として扱う ([#51](https://github.com/kleusbalut/Edamichi/issues/51)) ([ea2e61a](https://github.com/kleusbalut/Edamichi/commit/ea2e61ada72c2ec066038ac22f2a0128c66851d9))
+
+
+### 不具合修正
+
+* ポップアップからタブを切り替えると、元のタブの Issue / プルリクエストの本文が表示されなくなる ([#50](https://github.com/kleusbalut/Edamichi/issues/50)) ([eda00d7](https://github.com/kleusbalut/Edamichi/commit/eda00d7d00e8189849b22cdbdf0ee51f53b5a7a7))
+
+
+### 改善
+
+* ツールバーと絞り込みの整理、戻る / 進むを画面全体で ([804ce51](https://github.com/kleusbalut/Edamichi/commit/804ce514f13fbb6c4f6b1250796754eae36cac6e))
+
 ## [0.8.0](https://github.com/kleusbalut/Edamichi/compare/v0.7.0...v0.8.0) (2026-12-01)
 
 
