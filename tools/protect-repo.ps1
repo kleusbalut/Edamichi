@@ -43,8 +43,10 @@ Write-Host "外部の人のプルリクエストで Actions を動かす前に�
 Invoke-Gh api -X PUT "repos/$Repo/actions/permissions" -F enabled=true -f allowed_actions=all -F sha_pinning_required=true | Out-Null
 Write-Host "ハッシュで固定していない actions を使えないようにしました"
 
-'{"security_and_analysis":{"secret_scanning":{"status":"enabled"},"secret_scanning_push_protection":{"status":"enabled"}}}' |
-    Invoke-Gh api -X PATCH "repos/$Repo" --input - | Out-Null
+# JSON を標準入力で渡さない (PowerShell のバージョン・設定によって文字コードが変わり、GitHub が 400 を返す)
+Invoke-Gh api -X PATCH "repos/$Repo" `
+    -f "security_and_analysis[secret_scanning][status]=enabled" `
+    -f "security_and_analysis[secret_scanning_push_protection][status]=enabled" | Out-Null
 Write-Host "秘密の情報の検出と、それを含むプッシュの拒否を有効にしました"
 
 Invoke-Gh api -X PUT "repos/$Repo/vulnerability-alerts" | Out-Null
