@@ -104,13 +104,15 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Border x:Name="nos" Grid.ColumnSpan="2" Background="{StaticResource Bg1}"/>
+                <!-- ドラッグで選んだ文字列の背景 (DiffView.TextSelection.cs が描く) -->
+                <Canvas x:Name="selLayer" Grid.ColumnSpan="4" IsHitTestVisible="False"/>
                 <TextBlock Grid.Column="0" Text="{Binding OldNoText}" Foreground="{StaticResource TextDim}" HorizontalAlignment="Right"
                            Margin="0,0,8,0" VerticalAlignment="Center" FontSize="11.5"/>
                 <TextBlock Grid.Column="1" Text="{Binding NewNoText}" Foreground="{StaticResource TextDim}" HorizontalAlignment="Right"
                            Margin="0,0,8,0" VerticalAlignment="Center" FontSize="11.5"/>
                 <TextBlock x:Name="prefix" Grid.Column="2" Text="{Binding Prefix}" Foreground="{StaticResource TextDim}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <TextBlock x:Name="text" Grid.Column="3" Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="None"
+                <TextBlock x:Name="text" Grid.Column="3" Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="None" Cursor="IBeam"
                            Foreground="{StaticResource Text}" Padding="0,0,24,0"/>
                 <ContentControl x:Name="hunkBar" Grid.ColumnSpan="4" Visibility="Collapsed" Focusable="False"
                                 Content="{Binding}" ContentTemplate="{StaticResource HunkBarTemplate}"/>
@@ -181,13 +183,14 @@
                 <Border Grid.Column="2" Background="{StaticResource BorderBrush}"/>
                 <Border x:Name="rNo" Grid.Column="3" Background="{StaticResource Bg1}"/>
                 <Border x:Name="rBg" Grid.Column="4"/>
+                <Canvas x:Name="selLayer" Grid.ColumnSpan="5" IsHitTestVisible="False"/>
                 <TextBlock Grid.Column="0" Text="{Binding LeftNo}" Foreground="{StaticResource TextDim}" HorizontalAlignment="Right"
                            Margin="0,1,6,0" VerticalAlignment="Top" FontSize="11.5"/>
-                <TextBlock x:Name="lText" Grid.Column="1" Text="{Binding LeftText}" TextWrapping="Wrap" TextTrimming="None"
+                <TextBlock x:Name="lText" Grid.Column="1" Text="{Binding LeftText}" TextWrapping="Wrap" TextTrimming="None" Cursor="IBeam"
                            Foreground="{StaticResource Text}" Margin="6,0,6,0" VerticalAlignment="Top"/>
                 <TextBlock Grid.Column="3" Text="{Binding RightNo}" Foreground="{StaticResource TextDim}" HorizontalAlignment="Right"
                            Margin="0,1,6,0" VerticalAlignment="Top" FontSize="11.5"/>
-                <TextBlock x:Name="rText" Grid.Column="4" Text="{Binding RightText}" TextWrapping="Wrap" TextTrimming="None"
+                <TextBlock x:Name="rText" Grid.Column="4" Text="{Binding RightText}" TextWrapping="Wrap" TextTrimming="None" Cursor="IBeam"
                            Foreground="{StaticResource Text}" Margin="6,0,6,0" VerticalAlignment="Top"/>
                 <Border x:Name="full" Grid.ColumnSpan="5" Visibility="Collapsed" Background="{StaticResource Bg0}">
                     <TextBlock Text="{Binding FullText}" Foreground="{StaticResource TextDim}" FontStyle="Italic"

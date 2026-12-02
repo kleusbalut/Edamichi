@@ -65,6 +65,7 @@ public sealed class FileBrowser : UserControl
     private readonly TextBlock _info = new();
     private readonly StackPanel _fileActions = new() { Orientation = Orientation.Horizontal };
     private readonly ListBox _lines = new();
+    private readonly ListTextSelection _textSel;
     /// <summary>Markdown・HTML・SVG・画像の見た目のプレビュー。</summary>
     private readonly FilePreview _preview = new() { Visibility = Visibility.Collapsed };
     /// <summary>プレビューできるファイルで「ソース」を選んでいる (アプリを閉じるまで覚える)。</summary>
@@ -201,14 +202,24 @@ public sealed class FileBrowser : UserControl
         VirtualizingPanel.SetIsVirtualizing(_lines, true);
         VirtualizingPanel.SetVirtualizationMode(_lines, VirtualizationMode.Recycling);
         ScrollViewer.SetHorizontalScrollBarVisibility(_lines, ScrollBarVisibility.Auto);
+        // ドラッグで文字列を選んでコピーできる (クリックは行の選択)
+        _textSel = new ListTextSelection(_lines, (item, _) => (item as FileLine)?.Text, _ => "text");
         _lines.KeyDown += (_, e) =>
         {
-            if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { CopySelectedLines(); e.Handled = true; }
+            if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { if (!_textSel.Copy()) CopySelectedLines(); e.Handled = true; }
         };
         var linesMenu = new ContextMenu();
-        var copyLines = new MenuItem { Header = L("選択した行をコピー"), InputGestureText = "Ctrl+C" };
+        var copyText = new MenuItem { Header = L("選択した文字列をコピー"), InputGestureText = "Ctrl+C" };
+        copyText.Click += (_, _) => _textSel.Copy();
+        var copyLines = new MenuItem { Header = L("選択した行をコピー") };
         copyLines.Click += (_, _) => CopySelectedLines();
+        linesMenu.Items.Add(copyText);
         linesMenu.Items.Add(copyLines);
+        linesMenu.Opened += (_, _) =>
+        {
+            copyText.Visibility = _textSel.HasSelection ? Visibility.Visible : Visibility.Collapsed;
+            copyLines.InputGestureText = _textSel.HasSelection ? "" : "Ctrl+C";
+        };
         _lines.ContextMenu = linesMenu;
         body.Children.Add(_lines);
 
@@ -407,6 +418,7 @@ public sealed class FileBrowser : UserControl
         if (lines.Length > 1 && lines[^1].Length == 0) lines = lines[..^1];
         int width = lines.Length.ToString().Length;
         _lines.ItemsSource = lines.Select((l, i) => new FileLine((i + 1).ToString().PadLeft(width), l.Replace("\t", "    "))).ToList();
+        _textSel.Reset();
         _info.Text = L($"{lines.Length} 行 ・ {encoding} ・ {FormatSize(d.Size)}") + (d.Size > d.Bytes.Length ? L(" (先頭だけ表示)") : "");
         HidePreview();
         _message.Visibility = Visibility.Collapsed;
@@ -531,6 +543,10 @@ public sealed class FileBrowser : UserControl
         foreach (var c in n.Children.Where(c => c.IsDir)) SetExpanded(c, expanded);
     }
 
+    // ---- テスト (スクリーンショット) 用: 行 fromRow の fromOffset から、行 toRow の toOffset までの文字列を選ぶ
+    public string? SelectTextForTest(int fromRow, int fromOffset, int toRow, int toOffset) =>
+        _textSel.SelectForTest(fromRow, fromOffset, toRow, toOffset);
+
     private void CopySelectedLines()
     {
         var sel = _lines.SelectedItems.OfType<FileLine>().OrderBy(l => int.Parse(l.No)).Select(l => l.Text).ToList();
@@ -602,16 +618,23 @@ public sealed class FileBrowser : UserControl
 
     private static DataTemplate BuildLineTemplate()
     {
+        var root = new FrameworkElementFactory(typeof(Grid));
+        // ドラッグで選んだ文字列の背景 (ListTextSelection が描く)
+        var sel = new FrameworkElementFactory(typeof(Canvas)) { Name = "selLayer" };
+        sel.SetValue(IsHitTestVisibleProperty, false);
+        root.AppendChild(sel);
         var row = new FrameworkElementFactory(typeof(StackPanel));
+        root.AppendChild(row);
         row.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
         var no = new FrameworkElementFactory(typeof(TextBlock));
         no.SetBinding(TextBlock.TextProperty, new Binding(nameof(FileLine.No)));
         no.SetValue(MarginProperty, new Thickness(4, 0, 14, 0));
         no.SetResourceReference(TextBlock.ForegroundProperty, "TextDim");
         row.AppendChild(no);
-        var text = new FrameworkElementFactory(typeof(TextBlock));
+        var text = new FrameworkElementFactory(typeof(TextBlock)) { Name = "text" };
         text.SetBinding(TextBlock.TextProperty, new Binding(nameof(FileLine.Text)));
+        text.SetValue(CursorProperty, Cursors.IBeam);
         row.AppendChild(text);
-        return new DataTemplate { VisualTree = row };
+        return new DataTemplate { VisualTree = root };
     }
 }

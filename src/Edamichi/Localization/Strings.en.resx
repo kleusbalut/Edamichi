@@ -6023,4 +6023,13 @@ To move the files to Git LFS or remove them from the commits, switch to the bran
   <data name="手元の {0} とワークツリー {1} を削除しました" xml:space="preserve">
     <value>Deleted local {0} and worktree {1}</value>
   </data>
+  <data name="選択した文字列をコピー" xml:space="preserve">
+    <value>Copy selected text</value>
+  </data>
+  <data name="見出し・説明 (1 行ずつ # の行になります)" xml:space="preserve">
+    <value>Heading / description (each line becomes a # line)</value>
+  </data>
+  <data name="見出し・説明 (1 行ずつ # の行として書きます)" xml:space="preserve">
+    <value>Heading / description (each line is written as a # line)</value>
+  </data>
 </root>

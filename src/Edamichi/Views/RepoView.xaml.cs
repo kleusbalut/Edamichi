@@ -1654,6 +1654,9 @@ public partial class RepoView : UserControl
         if (path != null) FilesPanel.Select(path);
     }
 
+    public string? SelectFileTextForTest(int fromRow, int fromOffset, int toRow, int toOffset) =>
+        FilesPanel.SelectTextForTest(fromRow, fromOffset, toRow, toOffset);
+
     private async void OnChangeSelected(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressSelection) return;
@@ -3670,6 +3673,8 @@ public partial class RepoView : UserControl
 
     // ---- テスト (スクリーンショット) 用
     public void SelectChangeLinesForTest(int count) => ChangesDiff.SelectChangeLinesForTest(count);
+    public string? SelectChangeTextForTest(int fromRow, int fromOffset, int toRow, int toOffset, int side) =>
+        ChangesDiff.SelectTextForTest(fromRow, fromOffset, toRow, toOffset, side);
 
     /// <summary>テスト用: 未ステージ (なければステージ済み) の一覧で、パスが path の行を選ぶ。</summary>
     public void SelectChangeForTest(string path)
