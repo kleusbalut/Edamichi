@@ -26,5 +26,8 @@ updates:
       prefix: build
       include: scope
     groups:
+      # Avalonia のパッケージは同じ版にそろえないと動かないので、メジャーの更新も含めていつも 1 つにまとめる
+      avalonia:
+        patterns: ["Avalonia*"]
       nuget:
         update-types: [minor, patch]
