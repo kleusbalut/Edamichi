@@ -14,7 +14,7 @@ Edamichi の版の付け方・リリースの流れ・PR のタイトルとス�
 2. main に入るたびに [Release Please](https://github.com/googleapis/release-please) ([release-please.yml](../.github/workflows/release-please.yml)) が、次の版と変更履歴を計算して **リリース PR** (タイトルは `chore(main): release …`) を作り、その後も更新し続けます。リリース PR では `CHANGELOG.md`・`version.txt`・`Directory.Build.props` の版・`.release-please-manifest.json` が書き換わります。
 3. 変更がたまってリリースしたくなったら、リリース PR をマージします (紹介文は、それぞれの PR で `docs/release-notes/next/` に入れておく)。
 4. Release Please がタグ `vX.Y.Z` と GitHub Release (下書きでない公開。本文は変更履歴) を作ります。
-5. タグの push で release.yml が動き、配布物と画像を Release に添付して、本文の先頭に紹介文と「画面の変更」を足します (Release Please の変更履歴はその下に残ります)。
+5. タグの push で release.yml が動き、配布物と画像を Release に添付して、本文の先頭にダウンロードの欄 (インストーラとポータブル版へのリンク)・紹介文・「画面の変更」を足します (Release Please の変更履歴はその下に残ります)。
 
 Release は 4 の時点で公開され、配布物は 5 が終わるまで (署名の承認を待つと最大 1 時間ほど) 付きません。
 
