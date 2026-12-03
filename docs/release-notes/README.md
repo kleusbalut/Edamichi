@@ -16,7 +16,7 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。
 1. 配布物 (インストーラー・ポータブル版・更新用のパッケージ) を作る (`tools/pack.ps1`)
 2. 紹介文を集めて 1 つにする ([tools/release-notes-collect.ps1](../../tools/release-notes-collect.ps1))
 3. 紹介文があれば、そのビルドでスクリーンショットを撮る ([tools/ci/screenshots.ps1](../../tools/ci/screenshots.ps1))
-4. 紹介文で使っている画像だけを Release に添付し、本文の画像をその添付に置き換える
+4. 紹介文で使っている画像だけを `screenshots` ブランチの `release-<タグ>/` に置き、本文の画像をそのアドレスに置き換える (Release には添付しない)
 5. ダウンロードの欄 (配布物へのリンク)・紹介文・「画面の変更」(PR のスクリーンショット) を、Release の本文の先頭に足す (その下に Release Please の変更履歴)
 
 紹介文がなければ、これまでどおり変更履歴 (と画面の変更) だけになります。
