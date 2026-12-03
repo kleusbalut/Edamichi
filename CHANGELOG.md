@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/kleusbalut/Edamichi/compare/v0.10.0...v0.10.1) (2026-12-03)
+
+
+### 改善
+
+* 差分・ファイルの表示でドラッグして文字列を選びコピー、.gitignore の複数行の見出しを複数行で編集 ([#72](https://github.com/kleusbalut/Edamichi/issues/72)) ([f8bd966](https://github.com/kleusbalut/Edamichi/commit/f8bd9669386e49029e3665a6bcfb09dcb9b4faf2))
+
 ## [0.10.0](https://github.com/kleusbalut/Edamichi/compare/v0.9.0...v0.10.0) (2026-12-02)
 
 
