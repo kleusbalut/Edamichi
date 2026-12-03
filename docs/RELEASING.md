@@ -71,11 +71,11 @@ END_COMMIT_OVERRIDE
   - 場面の名前は [tools/ci/screenshots.ps1](../tools/ci/screenshots.ps1) の `$scenes` にあります。どこにも書いていなければ撮りません。
   - 全場面を撮るときは、Actions から UI checks を手で実行し、`all` を選びます。
 - テーマは **ライトが基準** です (ダークは `history-dark` のように `-dark` の付く場面だけ)。
-- 撮った画像 (`ja-<場面>.png` と `en-<場面>.png`) が、専用ブランチ `screenshots` の `pr-<PR 番号>/` に発行されます (publish-screenshots ジョブ)。PR の案内のコメント (1 つを更新し続ける) に、画像の一覧と本文に載せる書き方が出ます。同じリポジトリのブランチからの PR だけで、fork からの PR では発行しません。
+- 撮った画像 (`ja-<場面>.png` と `en-<場面>.png`) が、専用ブランチ `screenshots` の `pr-<PR 番号>/` に発行されます (publish-screenshots ジョブ)。UI checks の実行の概要 (Summary。PR の Checks から開く) に、画像の一覧と本文に載せる書き方が出ます (PR へのコメントは、メールの通知が届くので付けません)。同じリポジトリのブランチからの PR だけで、fork からの PR では発行しません。
   - コミットを push するたびに撮り直して `pr-<PR 番号>/` を置き換えます。使わなくなった場面の画像は消えます。
   - **本文を書き換えたとき** は、撮る場面が変わったときだけ撮り直します (UI テストはしません)。紹介文を変えたときは、そのコミットの push で撮り直します。
   - 使っている場面がなくなったら、`pr-<PR 番号>/` を消します。
-- **PR の本文には、変更した画面の場面の名前を書く** か、画像を `screenshots` ブランチのアドレスで載せます。画像の書き方は案内のコメントからコピーできます。
+- **PR の本文には、変更した画面の場面の名前を書く** か、画像を `screenshots` ブランチのアドレスで載せます。画像の書き方は UI checks の実行の概要からコピーできます。
 
   ```markdown
   ![ja-history](https://github.com/kleusbalut/Edamichi/blob/screenshots/pr-31/ja-history.png?raw=true)

@@ -5,7 +5,7 @@
 #   - release-notes-preview: まだリリースしていない紹介文 (docs/release-notes) を撮った画像で組み立てて確認 (成果物 release-notes-preview)
 #   - ui-tests: 実際に起動してマウス・キーボードで操作する UI テスト (FlaUI)。失敗したときの画面は成果物に
 #   - publish-screenshots: 撮った画像 (日本語・英語、ライトテーマが基準) を専用ブランチ screenshots の pr-<PR 番号>/ に発行し (使わなくなった画像は消す)、
-#     PR にコメントで案内 (docs/RELEASING.md)
+#     実行の概要 (Summary) で案内 (docs/RELEASING.md。PR へのコメントはメールの通知が届くので付けない)
 # PR の本文を書き換えたとき (edited) は、撮る場面が変わったときだけ撮り直して発行し直す (UI テストはしない)。
 # 紹介文を変えたときは、コミットの push (synchronize) で撮り直す。
 # main へのマージでは実行しない (PR で確認済みのため)。マージに必須のチェック (CI の build) はここには含めない
@@ -225,7 +225,7 @@ jobs:
           retention-days: 14
 
   # 撮った画像 (日本語・英語) を、専用ブランチ screenshots の pr-<PR 番号>/ に発行し、
-  # PR にコメントで案内する (コメントは 1 つを更新し続ける)。pr-<PR 番号>/ はいま撮った画像で置き換えるので、使わなくなった場面の画像は消える。
+  # 実行の概要 (Summary) で案内する。pr-<PR 番号>/ はいま撮った画像で置き換えるので、使わなくなった場面の画像は消える。
   # 本文・紹介文で使っている場面がなくなったら、pr-<PR 番号>/ を消す (publish = remove)。リリースの「画面の変更」でも使う (docs/RELEASING.md)。
   # 同じリポジトリからの PR だけ (fork の PR のトークンではブランチに書き込めない)。撮影がすべて成功したときだけ (欠けた組で置き換えない)。
   # 発行は確認のための補助なので、失敗しても PR のチェックは落とさない (continue-on-error)
@@ -240,7 +240,7 @@ jobs:
     continue-on-error: true
     permissions:
       contents: write        # screenshots ブランチへの push
-      pull-requests: write   # PR へのコメント
+      pull-requests: write   # 以前の版が付けた案内のコメントを消す
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -319,26 +319,24 @@ jobs:
           }
           throw 'screenshots ブランチに push できませんでした'
 
-      # PR に案内のコメントを付ける。目印 (<!-- edamichi-screenshots -->) の付いたコメントがあれば、それを書き換える
-      - name: Comment on pull request
+      # 案内 (画像の一覧と本文に載せる書き方) は、この実行の概要 (Summary) に出す。
+      # PR へのコメントにはしない (コメントを付けるたびに、PR の作成者へメールの通知が届くため)。
+      # 以前の版が付けた案内のコメント (目印 <!-- edamichi-screenshots -->) があれば消す (消しても通知は届かない)
+      - name: Write summary
         shell: pwsh
         run: |
-          $marker = '<!-- edamichi-screenshots -->'
-          $names = @(Get-ChildItem "branch/pr-$env:PR" -Filter '*.png' -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object Name)
           $jq = '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- edamichi-screenshots -->"))) | .id'
-          $comments = @(gh api "repos/$env:REPO/issues/$env:PR/comments" --paginate --jq $jq)
-          if ($comments -and '${{ steps.publish.outputs.changed }}' -ne 'true') { Write-Host '画像に変更がないので、コメントはそのまま'; exit 0 }
-          $file = Join-Path $env:RUNNER_TEMP 'screenshots-comment.md'
+          foreach ($id in @(gh api "repos/$env:REPO/issues/$env:PR/comments" --paginate --jq $jq)) {
+            gh api -X DELETE "repos/$env:REPO/issues/comments/$id" --silent
+          }
+          $global:LASTEXITCODE = 0
+          $names = @(Get-ChildItem "branch/pr-$env:PR" -Filter '*.png' -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object Name)
           if (-not $names) {
-            # 使っている場面がなくなった: 前に案内したコメントだけ書き換える
-            if (-not $comments) { Write-Host '発行した画像がありません'; exit 0 }
-            @($marker, '### スクリーンショット', '', '本文と紹介文で使っている場面がないので、撮っていません。撮るときは、本文に `dlg-largepush` のように場面の名前を書いてください。') -join "`n" | Set-Content $file -Encoding utf8NoBOM
-            gh api -X PATCH "repos/$env:REPO/issues/comments/$($comments[0])" -F "body=@$file" --silent
-            exit $LASTEXITCODE
+            @('### スクリーンショット', '', '本文と紹介文で使っている場面がないので、撮っていません。撮るときは、本文に `dlg-largepush` のように場面の名前を書いてください。') -join "`n" >> $env:GITHUB_STEP_SUMMARY
+            exit 0
           }
           $base = "https://github.com/$env:REPO/blob/screenshots/pr-$env:PR"
           $lines = @(
-            $marker
             "### スクリーンショット (日本語・英語)"
             ""
             "この PR の本文と紹介文で使っている場面を撮って、[``screenshots`` ブランチの ``pr-$env:PR/``](https://github.com/$env:REPO/tree/screenshots/pr-$env:PR) に発行しました ($($names.Count) 枚、$("${{ github.event.pull_request.head.sha }}".Substring(0, 7)) で撮影)。"
@@ -351,10 +349,4 @@ jobs:
           $lines += @("", "</details>", "", "<details><summary>本文に載せる書き方 (コピー用)</summary>", "", '```markdown')
           $lines += $names | ForEach-Object { "![$([IO.Path]::GetFileNameWithoutExtension($_))]($base/$($_)?raw=true)" }
           $lines += @('```', "", "</details>")
-          $lines -join "`n" | Set-Content $file -Encoding utf8NoBOM
-          if ($comments) {
-            gh api -X PATCH "repos/$env:REPO/issues/comments/$($comments[0])" -F "body=@$file" --silent
-          } else {
-            gh api -X POST "repos/$env:REPO/issues/$env:PR/comments" -F "body=@$file" --silent
-          }
-          if ($LASTEXITCODE) { throw 'PR にコメントできませんでした' }
+          $lines -join "`n" >> $env:GITHUB_STEP_SUMMARY
