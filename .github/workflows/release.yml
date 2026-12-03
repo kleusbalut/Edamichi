@@ -3,6 +3,7 @@
 #   Edamichi-<版>-win-x64-portable.zip    … ポータブル版 (展開して使う)
 #   Edamichi-<版>-full.nupkg / -delta.nupkg・releases.win.json など
 #                                         … アプリ内の更新 (Velopack) が読む。ファイル名を変えないこと
+# Release の本文の一番上に、インストーラとポータブル版へのリンク (ダウンロードの欄) を置く (Assets はファイル名の順に並び、並べ替えられないため)
 #
 # コード署名 (SignPath Foundation): リポジトリの変数 SIGNPATH_ORGANIZATION_ID を設定すると、インストーラとポータブル版を
 # SignPath で署名してから添付する (リリースのたびに SignPath で承認が要る。承認を待つのは最大 1 時間)。
@@ -237,7 +238,7 @@ jobs:
           $assets += $feed | Where-Object Extension -eq '.nupkg' | ForEach-Object { $_.FullName }
           $index = @($feed | Where-Object Extension -ne '.nupkg' | ForEach-Object { $_.FullName })
           $notes = @()
-          $body = ''   # Release の本文の先頭に入れるもの (紹介文・画面の変更)
+          $body = ''   # Release の本文の先頭に入れるもの (ダウンロードの欄・紹介文・画面の変更)
           if (Test-Path artifacts/release/body.md) {
             $assets += Get-ChildItem artifacts/release -Filter 'screenshot-*.png' | ForEach-Object { $_.FullName }
             $body = [IO.File]::ReadAllText((Resolve-Path artifacts/release/body.md).Path)
@@ -254,6 +255,29 @@ jobs:
             $body = (@($body.Trim(), $section.Trim()) | Where-Object { $_ }) -join "`n`n"
           }
           $assets += Get-ChildItem artifacts/pr-screenshots -Filter 'pr-*.png' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          # ダウンロードの欄を一番上に (GitHub は Assets をファイル名の順に並べ、並びを変えられない。
+          # 更新の一覧 assets.win.json などが配布物より上に来るので、配布物へのリンクを本文の先頭に置く)。英語は英語の折りたたみの先頭に
+          $dlBase = 'https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}'
+          $setup = "Edamichi-$v-Setup.exe"
+          $portable = "Edamichi-$v-win-x64-portable.zip"
+          $dlJa = @(
+            '## ダウンロード', '',
+            '| 種類 | ファイル |', '|---|---|',
+            "| インストーラ (おすすめ) | [$setup]($dlBase/$setup) |",
+            "| ポータブル版 (展開してそのまま使う) | [$portable]($dlBase/$portable) |", '',
+            'Assets のほかのファイル (`*.nupkg`・`RELEASES` など) は、アプリの自動更新で使うものです。ダウンロードする必要はありません。'
+          ) -join "`n"
+          $dlEn = @(
+            '## Download', '',
+            '| Type | File |', '|---|---|',
+            "| Installer (recommended) | [$setup]($dlBase/$setup) |",
+            "| Portable (extract and run) | [$portable]($dlBase/$portable) |", '',
+            'The other files under Assets (`*.nupkg`, `RELEASES`, etc.) are used by the in-app updater. You do not need to download them.'
+          ) -join "`n"
+          $en = [regex]::Match($body, '(?s)^\s*<details>\s*<summary>\s*English\s*</summary>\s*')
+          if ($en.Success) { $body = $body.Insert($en.Index + $en.Length, "$dlEn`n`n") }
+          else { $body = (@("<details><summary>English</summary>`n`n$dlEn`n`n</details>", $body.Trim()) | Where-Object { $_ }) -join "`n`n" }
+          $body = "$dlJa`n`n" + $body.Trim()
           if ($body) {
             New-Item -ItemType Directory -Force artifacts/release-body | Out-Null
             [IO.File]::WriteAllText("$PWD/artifacts/release-body/head.md", $body.Trim() + "`n", [Text.UTF8Encoding]::new($false))
