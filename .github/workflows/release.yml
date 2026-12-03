@@ -13,11 +13,12 @@
 #
 # 紹介文: PR ごとの紹介文 docs/release-notes/next/*.md のうち前のタグからこのタグまでに足したものと、
 # 版の紹介文 docs/release-notes/<タグ>.md (あれば) を tools/release-notes-collect.ps1 で 1 つにまとめ、Release の本文の先頭に入れる。
-# 紹介文の ![…](shot:<名前>) は、このビルドで撮ったスクリーンショットを添付して、その画像に置き換える
+# 紹介文の ![…](shot:<名前>) は、このビルドで撮ったスクリーンショットに置き換える
 # (書き方は docs/release-notes/README.md)。紹介文がなければ、これまでどおり自動のリリースノートだけ。
 #
 # 画面の変更: 前のタグからこのタグまでにマージした PR のうち、本文に screenshots ブランチの画像 (pr-<番号>/) を載せたものは、
-# その画像を Release に添付し (pr-<番号>-<名前>.png)、本文に「## 画面の変更」の節を作って並べる (紹介文の後ろ)。
+# その画像 (pr-<番号>-<名前>.png) を本文の「## 画面の変更」の節に並べる (紹介文の後ろ)。
+# 本文の画像は Release に添付せず、screenshots ブランチの release-<タグ>/ に置いて参照する (Assets を配布物だけにするため)。
 # 画像を載せていない PR は、本文に `場面の名前` (例 `dlg-largepush`) と書いた場面を使う (紹介文ですでに使っている場面は除く)。
 # 日本語 (pr-<番号>/ja-<場面>.png) は本文に、英語 (en-<場面>.png) は英語の折りたたみの中に載せる。
 # Release Please (release-please.yml) がタグと Release を先に作ったときは、その Release に配布物を添付し、
@@ -117,7 +118,7 @@ jobs:
           ./tools/release-notes-collect.ps1 -Since $prev -Until HEAD -Version "docs/release-notes/$tag.md" -Out $out
           "file=$(if (Test-Path $out) { $out } else { '' })" >> $env:GITHUB_OUTPUT
 
-      # 紹介文があるときだけ: このビルドでスクリーンショットを撮り、本文と添付する画像を作る
+      # 紹介文があるときだけ: このビルドでスクリーンショットを撮り、本文と本文の画像を作る
       - name: Screenshots for release notes
         if: steps.notes.outputs.file != ''
         shell: pwsh
@@ -135,7 +136,7 @@ jobs:
           ./tools/release-notes.ps1 -Notes '${{ steps.notes.outputs.file }}' -Shots artifacts/screenshots -Out artifacts/release -Repo '${{ github.repository }}' -Tag '${{ github.ref_name }}'
 
       # 画面の変更: 前のタグからこのタグまでにマージした PR の本文で使っている screenshots ブランチの画像 (pr-<番号>/<名前>.png) を集め、
-      # artifacts/pr-screenshots に pr-<番号>-<名前>.png (添付する画像) と section.md (本文の「画面の変更」の節) を作る。
+      # artifacts/pr-screenshots に pr-<番号>-<名前>.png (release-<タグ>/ に置く画像) と section.md (本文の「画面の変更」の節) を作る。
       # PR のフォルダの画像は全場面 (約 50 枚) なので、PR の本文に載せた画像 (= 変えた画面) だけを使う。見つからなければ節は作らない
       # 画面の変更は添えるだけなので、ここで失敗してもリリースは続ける (節を作らずに Release を作る)
       - name: Screenshots of merged pull requests
@@ -197,13 +198,14 @@ jobs:
             if ($scenes -and -not ($picked | Where-Object { $_.Pr.number -eq $n })) { Write-Warning "#$n の本文の場面の画像が screenshots ブランチにありません: $($scenes -join ', ')" }
           }
           if (-not $picked) { Write-Host '本文で画面 (場面の名前・画像) を示した PR はありません'; exit 0 }
-          # 画像を取り出し、添付する名前 (pr-<番号>-<言語>-<場面>.png。紹介文の screenshot-*.png・配布物とは重ならない) にする
+          # 画像を取り出し、release-<タグ>/ に置く名前 (pr-<番号>-<言語>-<場面>.png。紹介文の screenshot-*.png とは重ならない) にする
+          # (PR のフォルダは PR の CI が置き換えるので、リリースの本文は自分のフォルダの画像を参照する)
           $tmp = Join-Path $env:RUNNER_TEMP 'pr-screenshots'
           git archive --format=zip -o "$tmp.zip" FETCH_HEAD @($picked.Path)
           if ($LASTEXITCODE) { throw 'screenshots ブランチから画像を取り出せませんでした' }
           Expand-Archive "$tmp.zip" -DestinationPath $tmp -Force
           foreach ($p in $picked) { Copy-Item (Join-Path $tmp $p.Path) (Join-Path $out $p.Asset) }
-          # 本文の節: PR ごとに見出し (PR へのリンク) と画像 (Release に添付した画像のサムネイル)。日本語 (section.md) と英語 (section.en.md)
+          # 本文の節: PR ごとに見出し (PR へのリンク) と画像 (release-<タグ>/ に置く画像のサムネイル)。日本語 (section.md) と英語 (section.en.md)
           foreach ($lang in 'ja', 'en') {
             $mine = @($picked | Where-Object Lang -eq $lang)
             if (-not $mine) { continue }
@@ -213,7 +215,7 @@ jobs:
               $title = $pr.title -replace '([\[\]])', '\$1'
               $lines += "### [$title (#$($pr.number))]($($pr.url))", ''
               $lines += ($g.Group | ForEach-Object {
-                $url = "https://github.com/$repo/releases/download/$tag/$($_.Asset)"
+                $url = "https://github.com/$repo/blob/screenshots/release-$tag/$($_.Asset)" + '?raw=true'
                 $alt = [Net.WebUtility]::HtmlEncode([IO.Path]::GetFileNameWithoutExtension($_.Path))
                 "<a href=""$url""><img src=""$url"" alt=""$alt"" width=""$ThumbWidth""></a>"
               }) -join ' '
@@ -223,6 +225,39 @@ jobs:
             [IO.File]::WriteAllText((Join-Path $out $name), ($lines -join "`n").Trim() + "`n", [Text.UTF8Encoding]::new($false))
           }
           "- 画面の変更: $($picked.Count) 枚 ($(($picked | ForEach-Object Asset) -join ', '))" >> $env:GITHUB_STEP_SUMMARY
+
+      # 本文の画像 (紹介文の screenshot-*.png・画面の変更の pr-*.png) は Release に添付せず、screenshots ブランチの release-<タグ>/ に置いて
+      # 本文からそのアドレスで参照する (Release の Assets を配布物だけにするため)。本文より先に置く (本文を公開した時点で画像が見えるように)
+      # ブランチに履歴は残さない (ui.yml の publish-screenshots と同じ): いまの中身 + このリリースの画像を親のない 1 つのコミットにして上書きする
+      - name: Publish release screenshots
+        shell: pwsh
+        run: |
+          $shots = @(Get-ChildItem artifacts/release -Filter 'screenshot-*.png' -File -ErrorAction SilentlyContinue) +
+                   @(Get-ChildItem artifacts/pr-screenshots -Filter 'pr-*.png' -File -ErrorAction SilentlyContinue)
+          if (-not $shots) { Write-Host '本文の画像はありません'; exit 0 }
+          $dir = 'release-${{ github.ref_name }}'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # 作業中のチェックアウトを汚さないように、別のインデックスでツリーを組み立てる
+          $env:GIT_INDEX_FILE = Join-Path $env:RUNNER_TEMP 'screenshots-index'
+          for ($try = 1; $try -le 3; $try++) {
+            Remove-Item $env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
+            $base = ''   # 取ってきたときのブランチのコミット (空ならブランチがまだない)
+            git fetch -q --depth 1 origin screenshots 2>$null
+            if ($LASTEXITCODE -eq 0) { $base = (git rev-parse FETCH_HEAD).Trim(); git read-tree FETCH_HEAD } else { $global:LASTEXITCODE = 0 }
+            git rm -r -q --cached --ignore-unmatch $dir | Out-Null   # やり直したときは置き換える
+            foreach ($f in $shots) {
+              $blob = (git hash-object -w $f.FullName).Trim()
+              git update-index --add --cacheinfo "100644,$blob,$dir/$($f.Name)"
+            }
+            $tree = (git write-tree).Trim()
+            if ($base -and $tree -eq (git rev-parse "$base^{tree}").Trim()) { Write-Host '画像に変更はありません'; exit 0 }
+            $commit = (git commit-tree $tree -m "${{ github.ref_name }} の Release の画像").Trim()
+            git push -q "--force-with-lease=refs/heads/screenshots:$base" origin "${commit}:refs/heads/screenshots"
+            if ($LASTEXITCODE -eq 0) { "- screenshots ブランチの $dir/ に $($shots.Count) 枚を置きました" >> $env:GITHUB_STEP_SUMMARY; exit 0 }
+            Write-Warning "push できませんでした (${try} 回目)。最新のブランチで置き直します"
+          }
+          throw 'screenshots ブランチに画像を置けませんでした (Release の本文の画像が表示されません)'
 
       - name: Create release
         shell: pwsh
@@ -240,7 +275,6 @@ jobs:
           $notes = @()
           $body = ''   # Release の本文の先頭に入れるもの (ダウンロードの欄・紹介文・画面の変更)
           if (Test-Path artifacts/release/body.md) {
-            $assets += Get-ChildItem artifacts/release -Filter 'screenshot-*.png' | ForEach-Object { $_.FullName }
             $body = [IO.File]::ReadAllText((Resolve-Path artifacts/release/body.md).Path)
           }
           # 画面の変更 (マージした PR の本文で示した画面) は紹介文の後ろに。英語の画像は、英語の折りたたみ (一番上) の中の最後に
@@ -254,7 +288,6 @@ jobs:
             $section = [IO.File]::ReadAllText((Resolve-Path artifacts/pr-screenshots/section.md).Path)
             $body = (@($body.Trim(), $section.Trim()) | Where-Object { $_ }) -join "`n`n"
           }
-          $assets += Get-ChildItem artifacts/pr-screenshots -Filter 'pr-*.png' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
           # ダウンロードの欄を一番上に (GitHub は Assets をファイル名の順に並べ、並びを変えられない。
           # 更新の一覧 assets.win.json などが配布物より上に来るので、配布物へのリンクを本文の先頭に置く)。英語は英語の折りたたみの先頭に
           $dlBase = 'https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}'
@@ -313,19 +346,21 @@ jobs:
             gh release edit '${{ github.ref_name }}' @edit
           }
 
-      # 添付した画像が本文で表示できるか (画像として配信されているか) を確かめる
+      # 本文の画像 (screenshots ブランチの release-<タグ>/) が表示できるか (画像として配信されているか) を確かめる
       - name: Check screenshots in release
-        if: steps.notes.outputs.file != ''
         shell: pwsh
         run: |
           $bad = @()
-          foreach ($f in Get-ChildItem artifacts/release -Filter 'screenshot-*.png') {
-            $url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$($f.Name)"
+          $shots = @(Get-ChildItem artifacts/release -Filter 'screenshot-*.png' -ErrorAction SilentlyContinue) +
+                   @(Get-ChildItem artifacts/pr-screenshots -Filter 'pr-*.png' -ErrorAction SilentlyContinue)
+          if (-not $shots) { exit 0 }
+          foreach ($f in $shots) {
+            $url = "https://github.com/${{ github.repository }}/blob/screenshots/release-${{ github.ref_name }}/$($f.Name)?raw=true"
             try { $r = Invoke-WebRequest $url -Method Head -MaximumRedirection 5 } catch { $bad += "$($f.Name) (取得できない)"; continue }
             if ("$($r.Headers['Content-Type'])" -notmatch '^image/') { $bad += "$($f.Name) ($($r.Headers['Content-Type']))" }
           }
-          if ($bad) { "- **画像として配信されていない添付**: $($bad -join ', ')" >> $env:GITHUB_STEP_SUMMARY; Write-Warning ($bad -join ', ') }
-          else { "- 紹介文のスクリーンショット: すべて表示できる状態" >> $env:GITHUB_STEP_SUMMARY }
+          if ($bad) { "- **画像として配信されていない本文の画像**: $($bad -join ', ')" >> $env:GITHUB_STEP_SUMMARY; Write-Warning ($bad -join ', ') }
+          else { "- 本文の画像: すべて表示できる状態" >> $env:GITHUB_STEP_SUMMARY }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.notes.outputs.file != ''

@@ -87,7 +87,7 @@ To try an update locally, start the installed Edamichi with the environment vari
 
 The version comes from `Version` in `Directory.Build.props` at the repository root (shared by all projects; bump it before a release) or from the tag.
 
-If `docs/release-notes/<tag>.md` exists, it goes at the top of the release notes. Write images in it by screenshot name (`![…](shot:en-dlg-gitignore)`), and the release attaches and shows screenshots taken from the release build. See [docs/release-notes/README.md](release-notes/README.md) (Japanese) for how to write and preview them.
+If `docs/release-notes/<tag>.md` exists, it goes at the top of the release notes. Write images in it by screenshot name (`![…](shot:en-dlg-gitignore)`), and the release shows screenshots taken from the release build (stored under `release-<tag>/` on the `screenshots` branch, not attached to the release). See [docs/release-notes/README.md](release-notes/README.md) (Japanese) for how to write and preview them.
 
 ## Repository protection
 

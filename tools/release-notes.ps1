@@ -2,7 +2,8 @@
 #
 # 紹介文の中の画像は、スクリーンショット (tools/ci/screenshots.ps1 が撮るもの) の名前で書く:
 #   ![.gitignore のエディタ](shot:ja-dlg-gitignore)
-# リリースでは、使っている画像だけを Release に添付し (screenshot-<名前>.png)、shot:<名前> をその URL に置き換える。
+# リリースでは、使っている画像だけを screenshot-<名前>.png として書き出し (release.yml が screenshots ブランチの release-<タグ>/ に置く)、
+# shot:<名前> をそのアドレスに置き換える (Release には添付しない。Assets を配布物だけにするため)。
 # 画像はリリースしたビルドで撮ったものになる (古い画面が残らない)。
 # 英語の折りたたみ (<details><summary>English</summary>) は本文の一番上に移す。
 # 本文ではサムネイル (幅 400。クリックで元の大きさ) にする。shot:<名前>=<幅> / shot:<名前>=full で変えられる。
@@ -12,7 +13,7 @@
 #   確認 (PR・手元):         .\tools\release-notes.ps1 -Notes docs\release-notes\v0.3.0.md -Shots artifacts\screenshots -Out artifacts\release-preview -Preview
 #     -Preview では画像を本文の横に置いて相対パスで参照する (VS Code などのプレビューでそのまま見られる)
 #
-# 出力 (-Out): body.md (本文) と screenshot-<名前>.png (添付する画像)。
+# 出力 (-Out): body.md (本文) と screenshot-<名前>.png (screenshots ブランチに置く画像)。
 # 失敗の条件: 紹介文で使っている画像の名前のスクリーンショットがない (撮っていない・名前の間違い)。
 param(
     [Parameter(Mandatory)] [string]$Notes,
@@ -50,7 +51,7 @@ $body = [regex]::Replace($text, '!\[([^\]]*)\]\(shot:([A-Za-z0-9_.\-]+?)(?:=(\d+
         $used.Add($name)
         Copy-Item $src (Join-Path $Out $asset)
     }
-    $url = if ($Preview) { $asset } else { "https://github.com/$Repo/releases/download/$Tag/$asset" }
+    $url = if ($Preview) { $asset } else { "https://github.com/$Repo/blob/screenshots/release-$Tag/$asset" + '?raw=true' }
     if ($size -eq 'full') { return "![$alt]($url)" }
     $width = if ($size) { [int]$size } else { $ThumbWidth }
     $altHtml = [Net.WebUtility]::HtmlEncode($alt)
