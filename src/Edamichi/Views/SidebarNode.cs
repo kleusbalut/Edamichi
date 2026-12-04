@@ -47,6 +47,8 @@ public sealed class SidebarNode : INotifyPropertyChanged
     public bool IsCurrent => Branch?.IsCurrent == true || Worktree?.IsCurrent == true;
     public FontWeight Weight => Kind == NodeKind.Section ? FontWeights.SemiBold : IsCurrent ? FontWeights.Bold : FontWeights.Normal;
     public bool IsSection => Kind == NodeKind.Section;
+    /// <summary>いまのローカルブランチに、プッシュ / プルするコミットがある (右の ↑↓ の数を目立たせる)。</summary>
+    public bool EmphasizeSync => Kind == NodeKind.LocalBranch && Branch is { IsCurrent: true } b && (b.Ahead > 0 || b.Behind > 0);
 
     public string Glyph => Kind switch
     {

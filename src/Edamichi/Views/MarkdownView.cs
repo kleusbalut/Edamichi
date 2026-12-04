@@ -35,6 +35,12 @@ public sealed class MarkdownView : UserControl
     public event Action<int>? HistoryRequested;
 
     /// <summary>
+    /// ページ内の edamichi:xxx リンク (アカウント名・ラベルなど) に対応する GitHub のページのアドレスを返す (xxx を受け取る。なければ null)。
+    /// 右クリックの「リンクのアドレスをコピー」「ブラウザで開く」に使う (edamichi:xxx のままコピーされないように)。
+    /// </summary>
+    public Func<string, string?>? LinkUrlResolver { get; set; }
+
+    /// <summary>
     /// ページ内で戻る/進むの操作を受け取り、edamichi:nav:back / edamichi:nav:forward として知らせるスクリプト
     /// (WebView2 の中の操作は WPF には届かないため)。WebView2 の既定の動作は止める。
     /// </summary>
@@ -75,6 +81,7 @@ public sealed class MarkdownView : UserControl
         core.NavigationStarting += OnNavigationStarting;
         core.NewWindowRequested += (_, e) => { e.Handled = true; OpenExternal(e.Uri); };
         core.NavigationCompleted += (_, _) => _navDone?.TrySetResult(true);
+        core.ContextMenuRequested += OnContextMenuRequested;
         await core.AddScriptToExecuteOnDocumentCreatedAsync(HistoryScript);
     }
 
@@ -90,6 +97,41 @@ public sealed class MarkdownView : UserControl
         else if (uri == "edamichi:nav:forward") HistoryRequested?.Invoke(1);
         else if (uri.StartsWith("edamichi:")) CommandRequested?.Invoke(uri["edamichi:".Length..]);
         else OpenExternal(uri);
+    }
+
+    /// <summary>リンクのアドレス (edamichi:xxx は GitHub のページのアドレスにする)。GitHub のページがないリンクは null。</summary>
+    public string? WebUrlOf(string uri) =>
+        uri.StartsWith("https://") || uri.StartsWith("http://") ? uri
+        : uri.StartsWith("edamichi:") ? LinkUrlResolver?.Invoke(uri["edamichi:".Length..])
+        : null;
+
+    /// <summary>
+    /// リンクの右クリックのメニュー: WebView2 の既定のリンクの項目 (新しいウィンドウで開く・アドレスのコピーなど) を、
+    /// 「ブラウザで開く」「リンクのアドレスをコピー」(GitHub のページのアドレス) に置き換える。
+    /// </summary>
+    private void OnContextMenuRequested(object? sender, CoreWebView2ContextMenuRequestedEventArgs e)
+    {
+        var target = e.ContextMenuTarget;
+        if (!target.HasLinkUri) return;
+        var items = e.MenuItems;
+        var linkItems = new[] { "openLinkInNewWindow", "copyLinkLocation", "saveLinkAs", "copyLinkToHighlight" };
+        for (int i = items.Count - 1; i >= 0; i--)
+            if (linkItems.Contains(items[i].Name)) items.RemoveAt(i);
+        // 区切り線が先頭・連続にならないようにする
+        for (int i = items.Count - 1; i >= 0; i--)
+            if (items[i].Kind == CoreWebView2ContextMenuItemKind.Separator &&
+                (i == 0 || i == items.Count - 1 || items[i - 1].Kind == CoreWebView2ContextMenuItemKind.Separator))
+                items.RemoveAt(i);
+        if (WebUrlOf(target.LinkUri) is not { } url) return;
+        var env = _web.CoreWebView2.Environment;
+        var open = env.CreateContextMenuItem(L("ブラウザで開く"), null, CoreWebView2ContextMenuItemKind.Command);
+        open.CustomItemSelected += (_, _) => Dispatcher.BeginInvoke(() => OpenExternal(url));
+        var copy = env.CreateContextMenuItem(L("リンクのアドレスをコピー"), null, CoreWebView2ContextMenuItemKind.Command);
+        copy.CustomItemSelected += (_, _) => Dispatcher.BeginInvoke(() => CopyMenu.Copy(url));
+        int at = 0;
+        items.Insert(at++, open);
+        items.Insert(at++, copy);
+        if (items.Count > at) items.Insert(at, env.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
     }
 
     private static void OpenExternal(string uri)

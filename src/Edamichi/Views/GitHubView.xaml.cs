@@ -77,6 +77,9 @@ public partial class GitHubView : UserControl
         StateOpenText.Text = Terms.State("open");
         StateClosedText.Text = Terms.State("closed");
         Timeline.CommandRequested += OnTimelineCommand;
+        // 右クリックの「リンクのアドレスをコピー」「ブラウザで開く」: アカウント名・ラベルなどは GitHub のページのアドレスにする
+        Timeline.LinkUrlResolver = TimelineLinkUrl;
+        CopyMenu.AttachLink(DetailTitleLink, () => _current?.HtmlUrl);
         // 戻る/進む: プレビュー (WebView2) の中の操作と、一覧など WPF 側の操作の両方を同じ履歴で扱う
         // 戻る / 進むはリポジトリの画面全体 (RepoView) で扱う。本文 (WebView2) の中で押されたものもそちらへ
         Timeline.HistoryRequested += d => _ = _host?.GoNavAsync(d);
@@ -489,6 +492,7 @@ public partial class GitHubView : UserControl
         link.MouseEnter += (_, _) => link.TextDecorations = TextDecorations.Underline;
         link.MouseLeave += (_, _) => link.TextDecorations = null;
         link.Click += async (_, _) => await SearchByAuthorAsync(login);
+        CopyMenu.AttachLink(link, () => UserUrl(login));
         return link;
     }
 
@@ -771,21 +775,32 @@ public partial class GitHubView : UserControl
             var text = Terms.T(L($"{item.Head.Ref}  →  {item.Base.Ref} にマージ") + (item.ChangedFiles is { } cf ? L($"   (+{item.Additions} −{item.Deletions}, {cf} ファイル)") : ""));
             // マージ元・マージ先のブランチ名はリンク: クリックで履歴のそのブランチへ
             bool sameRepo = string.Equals(item.Head.Repo?.FullName, _svc?.Repo.FullName, StringComparison.OrdinalIgnoreCase);
-            var links = new List<(string Name, string? Sha)> { (item.Head.Ref, sameRepo ? item.Head.Sha : null), (item.Base.Ref, null) };
+            var links = new List<(string Name, string? Sha, string? Repo)>
+            {
+                (item.Head.Ref, sameRepo ? item.Head.Sha : null, sameRepo ? null : item.Head.Repo?.FullName),
+                (item.Base.Ref, null, null),
+            };
             int at = 0;
-            foreach (var (name, sha) in links)
+            foreach (var (name, sha, repo) in links)
             {
                 int i = text.IndexOf(name, at, StringComparison.Ordinal);
                 if (i < 0) continue;
                 if (i > at) DetailBranch.Inlines.Add(new System.Windows.Documents.Run(text[at..i]));
-                DetailBranch.Inlines.Add(BranchLink(name, sha));
+                var bl = BranchLink(name, sha);
+                if (sameRepo || repo != null || name == item.Base.Ref) CopyMenu.AttachLink(bl, () => BranchUrl(name, repo));
+                DetailBranch.Inlines.Add(bl);
                 at = i + name.Length;
             }
             if (at < text.Length) DetailBranch.Inlines.Add(new System.Windows.Documents.Run(text[at..]));
         }
         DetailBranch.Visibility = item.IsPull ? Visibility.Visible : Visibility.Collapsed;
         DetailLabels.Children.Clear();
-        foreach (var label in item.Labels) DetailLabels.Children.Add(GhLabelColors.Pill(label, l => _ = FilterByLabelAsync(l.Name), 12));
+        foreach (var label in item.Labels)
+        {
+            var pill = GhLabelColors.Pill(label, l => _ = FilterByLabelAsync(l.Name), 12);
+            CopyMenu.AttachLink(pill, () => LabelUrl(label.Name));
+            DetailLabels.Children.Add(pill);
+        }
         DetailLabels.Visibility = item.Labels.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // GitHub と同じく、コメント欄の横に「クローズ」(マージ済みなら出さない)
@@ -880,6 +895,33 @@ public partial class GitHubView : UserControl
         };
         entries.AddRange(others.OrderBy(e => e.At));
         await Timeline.ShowAsync(MarkdownHtml.Timeline(entries, App.IsDark, L("コメントはまだありません")), keepScroll);
+    }
+
+    // ---- GitHub のページのアドレス (右クリックの「リンクのアドレスをコピー」「ブラウザで開く」)
+
+    /// <summary>アカウントのページ (https://github.com/名前)。</summary>
+    private string? UserUrl(string login) => _svc == null || login.Length == 0 ? null : $"https://{_svc.Repo.Host}/{Uri.EscapeDataString(login)}";
+
+    /// <summary>ラベルのページ (そのラベルの付いた Issue の一覧)。</summary>
+    private string? LabelUrl(string name) => _svc == null || name.Length == 0 ? null : $"{_svc.Repo.WebUrl}/labels/{Uri.EscapeDataString(name)}";
+
+    /// <summary>ブランチのページ。repoFullName はブランチのあるリポジトリ (fork からのプルリクエストのマージ元など。null ならこのリポジトリ)。</summary>
+    private string? BranchUrl(string name, string? repoFullName) =>
+        _svc == null ? null : $"https://{_svc.Repo.Host}/{repoFullName ?? _svc.Repo.FullName}/tree/{string.Join("/", name.Split('/').Select(Uri.EscapeDataString))}";
+
+    /// <summary>会話タブ (WebView2) の edamichi:xxx リンクに対応する GitHub のページ。</summary>
+    private string? TimelineLinkUrl(string cmd)
+    {
+        static long? Id(string s) => long.TryParse(s, out var v) ? v : null;
+        if (cmd.StartsWith("author:")) return UserUrl(Uri.UnescapeDataString(cmd["author:".Length..]));
+        if (cmd.StartsWith("label:")) return LabelUrl(Uri.UnescapeDataString(cmd["label:".Length..]));
+        if (cmd == "edit:body") return _current?.HtmlUrl;
+        if (cmd.StartsWith("edit:comment:") && Id(cmd["edit:comment:".Length..]) is { } cid)
+            return _comments.FirstOrDefault(c => c.Id == cid)?.HtmlUrl;
+        foreach (var p in new[] { "reply:", "goto:" })
+            if (cmd.StartsWith(p) && Id(cmd[p.Length..]) is { } rid)
+                return _reviewComments.FirstOrDefault(c => c.Id == rid)?.HtmlUrl;
+        return null;
     }
 
     /// <summary>ページ内の「編集」リンク。</summary>
