@@ -6032,4 +6032,7 @@ To move the files to Git LFS or remove them from the commits, switch to the bran
   <data name="見出し・説明 (1 行ずつ # の行として書きます)" xml:space="preserve">
     <value>Heading / description (each line is written as a # line)</value>
   </data>
+  <data name="リンクのアドレスをコピー" xml:space="preserve">
+    <value>Copy link address</value>
+  </data>
 </root>

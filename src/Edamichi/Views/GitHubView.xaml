@@ -146,12 +146,9 @@
 
         <!-- ツールバー -->
         <Border Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
-            <!-- 1 行: 自分が作成 / レビュー依頼 / 担当 (G5) と、Open / Closed / すべて。右端に並び順と作成のボタン -->
+            <!-- 1 行: 自分が作成 / レビュー依頼 / 担当 (G5) と、Open / Closed / すべて、並び順。右端に作成のボタン -->
             <DockPanel>
                 <Button x:Name="NewButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Height="26" Padding="12,0" Click="OnNew"/>
-                <ComboBox x:Name="SortBox" DockPanel.Dock="Right" Width="150" VerticalAlignment="Center" Margin="10,0,10,0"
-                          SelectedValuePath="Id" SelectionChanged="OnSortChanged"
-                          ToolTip="{l:T '並び順 (作成日時・更新日時・番号)。選んだ順番は保存されます'}"/>
                 <WrapPanel VerticalAlignment="Center">
                     <!-- 自分が作成 / レビュー依頼 / 担当 で絞り込む。プルリクエストと Issue で別々に覚える -->
                     <Border CornerRadius="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource Bg0}" Padding="1"
@@ -199,6 +196,10 @@
                             </RadioButton>
                         </StackPanel>
                     </Border>
+                    <!-- 並び順 (絞り込みのすぐ後ろ) -->
+                    <ComboBox x:Name="SortBox" Width="150" VerticalAlignment="Center" Margin="0,0,10,0"
+                              SelectedValuePath="Id" SelectionChanged="OnSortChanged"
+                              ToolTip="{l:T '並び順 (作成日時・更新日時・番号)。選んだ順番は保存されます'}"/>
                 </WrapPanel>
             </DockPanel>
         </Border>

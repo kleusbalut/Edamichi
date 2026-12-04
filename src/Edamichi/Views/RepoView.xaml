@@ -191,7 +191,7 @@
         <!-- サイドバーのツリー -->
         <HierarchicalDataTemplate x:Key="NodeTemplate" DataType="{x:Type v:SidebarNode}" ItemsSource="{Binding Children}">
             <DockPanel ToolTip="{Binding ToolTipText}" Background="Transparent">
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Extra}" Foreground="{StaticResource TextDim}" FontSize="11"
+                <TextBlock x:Name="extra" DockPanel.Dock="Right" Text="{Binding Extra}" Foreground="{StaticResource TextDim}" FontSize="11"
                            Margin="6,0,2,0" VerticalAlignment="Center"/>
                 <!-- ピン留め -->
                 <TextBlock DockPanel.Dock="Right" Text="&#xE718;" Style="{StaticResource Icon}" FontSize="10" Foreground="{StaticResource Accent}"
@@ -226,6 +226,12 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                     <Setter TargetName="branchIcon" Property="Stroke" Value="{StaticResource St.Added}"/>
+                </DataTrigger>
+                <!-- いまのブランチにプッシュ / プルするコミットがあれば、その数 (↑↓) を目立たせる -->
+                <DataTrigger Binding="{Binding EmphasizeSync}" Value="True">
+                    <Setter TargetName="extra" Property="Foreground" Value="{StaticResource Accent}"/>
+                    <Setter TargetName="extra" Property="FontWeight" Value="Bold"/>
+                    <Setter TargetName="extra" Property="FontSize" Value="12"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsSection}" Value="True">
                     <Setter TargetName="iconBox" Property="Visibility" Value="Collapsed"/>
