@@ -590,7 +590,7 @@ public sealed class GitHubClient
             };
             foreach (var a in args) psi.ArgumentList.Add(a);
             psi.Environment["GH_PROMPT_DISABLED"] = "1";
-            using var p = Process.Start(psi)!;
+            using var p = await Task.Run(() => Process.Start(psi)!).ConfigureAwait(false);   // 起動は UI のスレッドでしない
             var output = await p.StandardOutput.ReadToEndAsync();
             await p.WaitForExitAsync();
             return p.ExitCode == 0 ? output.Trim() : null;
