@@ -185,6 +185,7 @@ dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18765     # 偽 Git
 | `--github-view history` | 履歴 (PR のバッジ) |
 | `--github-view pulls:12` / `pulls:12:checks` / `pulls:12:files` / `pulls:12:scroll330` | PR の詳細・チェック・変更ファイル・本文を 330px スクロール |
 | `--github-view pulls:12:switch` / `pulls:12:refresh` / `pulls:12:pending` | PR を開いたまま Issue へ / 変更ファイルで F5 / 未送信の行コメントを 1 件追加 |
+| `--github-view issues:10:refresh-new` | 表示中にほかからコメントが付いた状態で、上部の「更新」を押す (一覧と会話に出ることの確認) |
 | `--github-view issues:10` / `issues::listend` / `issues::search=ロケール` / `issues:10:author=hanako` | Issue の詳細・一覧の最後まで・検索・作成者で検索 |
 | `--github-view history::tools` | ツールバーの状態表示 |
 | `--github-mine review\|author\|assignee` | 「自分の作業」の絞り込み |

@@ -46,6 +46,7 @@ $scenes = @(
     @{ Name = 'files-select-text';       Repo = 'repo'; Args = @('--view', 'files', '--browse-file', 'src/Views/LoginForm.cs', '--select-text', '4:11:6:20') }
     @{ Name = 'pulls';                   Repo = 'repo'; Args = @('--github-view', 'pulls:12') }
     @{ Name = 'pulls-comment';           Repo = 'repo'; Args = @('--github-view', 'pulls:12:comment') }
+    @{ Name = 'issues-refresh';          Repo = 'repo'; Args = @('--github-view', 'issues:10:refresh-new') }
     @{ Name = 'narrow';                  Repo = 'repo'; Args = @('--window-width', '900') }
     @{ Name = 'nav-back';                Repo = 'repo'; Args = @('--github-view', 'pulls:12:navback') }
     @{ Name = 'pulls-conflict';          Repo = 'repo'; Args = @('--github-view', 'pulls:12:conflict') }

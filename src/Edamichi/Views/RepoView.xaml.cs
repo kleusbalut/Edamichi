@@ -174,14 +174,17 @@ public partial class RepoView : UserControl
     }
 
     /// <summary>チェックアウト中のブランチの追跡先だけを、資格情報の入力なしでフェッチする。</summary>
-    /// <summary>最後に自動フェッチした時刻 (表示中のタブだけを対象にするとき、戻ってきたタブが古ければすぐにフェッチする)。</summary>
+    /// <summary>最後にフェッチした時刻 (自動・手動。タブを切り替えたとき、これが自動フェッチの間隔より古ければすぐにフェッチする)。</summary>
     private DateTime _lastAutoFetch = DateTime.MinValue;
 
     /// <summary>表示中のタブだけを自動フェッチする設定で、このタブが裏にあるか。</summary>
     private bool AutoFetchSuspended => !AppSettings.AutoFetchAllTabs && !IsVisible;
 
-    private async Task AutoFetchAsync()
+    /// <summary>waitForRefresh = 手元の読み直しの途中なら、終わるまで待ってからフェッチする (タブを切り替えたとき)。</summary>
+    private async Task AutoFetchAsync(bool waitForRefresh = false)
     {
+        if (waitForRefresh)
+            for (int i = 0; i < 100 && (_refreshing || _busy) && !_autoFetching; i++) await Task.Delay(100);
         if (_busy || _refreshing || _autoFetching) return;
         if (AutoFetchSuspended) return;   // 表示されたとき (OnActivatedAsync) に、間隔を過ぎていればフェッチする
         _lastAutoFetch = DateTime.Now;
@@ -336,14 +339,15 @@ public partial class RepoView : UserControl
         // まだ読み込んでいないタブは、ここで初回の読み込み
         if (_initTask == null) { await EnsureInitializedAsync(); return; }
         if (!_initTask.IsCompleted || _refreshing || _busy) return;
-        // 表示中のタブだけを自動フェッチする設定: 裏にいる間に間隔を過ぎていたら、いまフェッチする
-        if (!AppSettings.AutoFetchAllTabs && AppSettings.AutoFetchMinutes > 0 && (!App.TestMode || App.TestAutoFetch)
-            && DateTime.Now - _lastAutoFetch > TimeSpan.FromMinutes(AppSettings.AutoFetchMinutes))
-            _ = Dispatcher.BeginInvoke(async () => await AutoFetchAsync(), System.Windows.Threading.DispatcherPriority.Background);
+        // しばらく見ていなかったタブ (前回のフェッチから自動フェッチの間隔を過ぎた): 手元の読み直しのあとにフェッチする
+        // (以前は読み直しと同時に予約していたため、読み直しの途中に順番が来ると何もせずに終わっていた)
+        bool fetch = AppSettings.AutoFetchMinutes > 0 && (!App.TestMode || App.TestAutoFetch)
+            && DateTime.Now - _lastAutoFetch > TimeSpan.FromMinutes(AppSettings.AutoFetchMinutes);
         if (GitHubPanel.Visibility == Visibility.Visible) _ = GitHubPanel.OnActivatedAsync();
         var refs = await Repo.GetRefsAsync();
         if (Signature(refs) != _refsSignature || Repo.GetState() != _state) await RefreshAllAsync();
         else await RefreshStatusAsync();
+        if (fetch && IsVisible) await AutoFetchAsync(waitForRefresh: true);
     }
 
     private static void SetBadge(Border badge, TextBlock text, int count)
@@ -2217,7 +2221,11 @@ public partial class RepoView : UserControl
         finally { SetTool("refresh", ToolPhase.Idle); }
     }
 
-    public Task FetchAsync() => RunOp(L("フェッチ"), () => Repo.FetchAsync());
+    public async Task FetchAsync()
+    {
+        await RunOp(L("フェッチ"), () => Repo.FetchAsync());
+        _lastAutoFetch = DateTime.Now;   // 手でフェッチした直後は、タブを切り替えても自動でフェッチし直さない
+    }
 
     public async Task PushAsync(string? branchName)
     {
@@ -2923,6 +2931,17 @@ public partial class RepoView : UserControl
             await GitHubPanel.SelectTabForTest("pending");
             await RefreshEverythingAsync();
             await Task.Delay(800);
+            return;
+        }
+        if (tab == "refresh-new")
+        {
+            // 表示中に GitHub 側でコメントが付いた → 上部の「更新」で、一覧 (コメント数) と表示中の会話に出ることの確認
+            await GitHubPanel.AddCommentElsewhereForTestAsync(L("ほかの画面から付けたコメント"));
+            await Task.Delay(300);
+            await RefreshEverythingAsync();
+            await Task.Delay(500);
+            await GitHubPanel.ScrollTimelineToEndForTestAsync();
+            await Task.Delay(500);
             return;
         }
         if (tab != null) await GitHubPanel.SelectTabForTest(tab);
