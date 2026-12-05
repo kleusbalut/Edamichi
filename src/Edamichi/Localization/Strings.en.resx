@@ -6035,4 +6035,7 @@ To move the files to Git LFS or remove them from the commits, switch to the bran
   <data name="リンクのアドレスをコピー" xml:space="preserve">
     <value>Copy link address</value>
   </data>
+  <data name="ほかの画面から付けたコメント" xml:space="preserve">
+    <value>A comment added elsewhere</value>
+  </data>
 </root>

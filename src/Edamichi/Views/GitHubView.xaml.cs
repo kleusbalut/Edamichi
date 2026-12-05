@@ -176,6 +176,8 @@ public partial class GitHubView : UserControl
     private DateTime _lastLoad = DateTime.MinValue;
     private bool _checksRunning;
     private bool _refreshingAll;
+    /// <summary>読み直しの途中に、手で更新が押された (終わってから読み直す)。</summary>
+    private bool _refreshAgain;
     private bool _autoEnabled;
 
     /// <summary>自動更新の間隔 (分)。0 = オフ。自動フェッチと同じ設定を使う。</summary>
@@ -194,7 +196,18 @@ public partial class GitHubView : UserControl
     /// </summary>
     public async Task RefreshAsync(bool quiet = false)
     {
-        if (_svc == null || !_loaded || _refreshingAll) return;
+        if (_svc == null || !_loaded) return;
+        if (_refreshingAll)
+        {
+            // 読み直しの途中 (自動更新・ウィンドウに戻ったときの更新など)。
+            // 自動更新は重ねない。手で押した更新は、いまのものが終わってから必ず読み直す
+            // (自動更新は「変わっていなければ詳細を読み直さない」ので、押した更新が消えないように)
+            if (quiet) return;
+            _refreshAgain = true;
+            while (_refreshingAll) await Task.Delay(100);
+            if (!_refreshAgain) return;   // ほかの押した更新が済ませた
+        }
+        _refreshAgain = false;
         _refreshingAll = true;
         try
         {
@@ -1376,6 +1389,19 @@ public partial class GitHubView : UserControl
     private void OnCommentCollapse(object sender, RoutedEventArgs e) => SetCommentExpanded(false);
 
     private void OnCloseLinkClick(object sender, MouseButtonEventArgs e) => OnCloseReopen(sender, e);
+
+    /// <summary>テスト用: 表示を変えずに、GitHub 側で表示中の項目にコメントを付ける (ブラウザなど、ほかから付けたことにする)。</summary>
+    public async Task AddCommentElsewhereForTestAsync(string body)
+    {
+        if (_svc == null || _current == null) return;
+        await (await _svc.GetClientAsync()).AddCommentAsync(_current.Number, body);
+    }
+
+    /// <summary>テスト用: 会話タブを一番下までスクロールする。</summary>
+    public async Task ScrollTimelineToEndForTestAsync()
+    {
+        try { await Timeline.Web.ExecuteScriptAsync("window.scrollTo(0, document.body.scrollHeight)"); } catch { }
+    }
 
     /// <summary>テスト用: コメント欄を開いた状態にする (スクリーンショット)。</summary>
     public void ExpandCommentForTest() => SetCommentExpanded(true);
