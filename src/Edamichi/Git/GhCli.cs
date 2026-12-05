@@ -49,7 +49,7 @@ public static class GhCli
         if (env != null)
             foreach (var kv in env.Where(kv => kv.Key != "EDAMICHI_GH_USER")) psi.Environment[kv.Key] = kv.Value;
         using var p = new Process { StartInfo = psi };
-        try { p.Start(); }
+        try { await Task.Run(() => p.Start()).ConfigureAwait(false); }   // 起動は UI のスレッドでしない (GitRunner と同じ)
         catch (Exception ex) { return new GitResult(-1, Array.Empty<byte>(), L("GitHub CLI (gh) を起動できませんでした: ") + ex.Message); }
         var outTask = p.StandardOutput.ReadToEndAsync();
         var errTask = p.StandardError.ReadToEndAsync();

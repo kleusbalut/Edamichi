@@ -96,7 +96,8 @@ public static class GitRunner
         using var p = new Process { StartInfo = psi };
         try
         {
-            p.Start();
+            // 起動は UI のスレッドでしない (環境によっては 1 回に 0.1〜0.3 秒かかり、続けて起動すると画面が固まる)
+            await Task.Run(() => p.Start()).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
