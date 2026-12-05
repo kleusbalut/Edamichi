@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.4](https://github.com/kleusbalut/Edamichi/compare/v0.10.3...v0.10.4) (2026-12-05)
+
+
+### 不具合修正
+
+* タブを切り替えたときに数秒固まる ([#83](https://github.com/kleusbalut/Edamichi/issues/83)) ([f7176e7](https://github.com/kleusbalut/Edamichi/commit/f7176e76975822ebc2c6ed7662d3649ebd98e933))
+
 ## [0.10.3](https://github.com/kleusbalut/Edamichi/compare/v0.10.2...v0.10.3) (2026-12-05)
 
 
