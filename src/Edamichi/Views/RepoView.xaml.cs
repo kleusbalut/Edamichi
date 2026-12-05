@@ -75,7 +75,14 @@ public partial class RepoView : UserControl
             _fsTimer.Stop();
             bool full = _fsFull, status = _fsStatus;
             _fsFull = _fsStatus = false;
-            if (full) await RefreshAllAsync();
+            if (full)
+            {
+                // 参照が変わっていなければ全体は読み直さない
+                // (フェッチのあとは AutoFetchAsync がすでに読み直しているので、監視で 2 回目の全体の読み直しをしない)
+                var refs = await Repo.GetRefsAsync();
+                if (Signature(refs) != _refsSignature || Repo.GetState() != _state) await RefreshAllAsync();
+                else await RefreshStatusAsync();
+            }
             else if (status) await RefreshStatusAsync();
         };
 
@@ -347,7 +354,21 @@ public partial class RepoView : UserControl
         var refs = await Repo.GetRefsAsync();
         if (Signature(refs) != _refsSignature || Repo.GetState() != _state) await RefreshAllAsync();
         else await RefreshStatusAsync();
-        if (fetch && IsVisible) await AutoFetchAsync(waitForRefresh: true);
+        if (fetch) _ = FetchAfterSwitchAsync();
+    }
+
+    private int _switchFetchReq;
+
+    /// <summary>
+    /// タブを切り替えたときのフェッチ: 少し待って、まだこのタブを見ていればフェッチする
+    /// (切り替えた直後の表示を邪魔しない・タブを次々に切り替えている途中のタブではフェッチしない)。
+    /// </summary>
+    private async Task FetchAfterSwitchAsync()
+    {
+        var req = ++_switchFetchReq;
+        await Task.Delay(App.TestMode ? 300 : 2000);
+        if (req != _switchFetchReq || !IsVisible) return;
+        await AutoFetchAsync(waitForRefresh: true);
     }
 
     private static void SetBadge(Border badge, TextBlock text, int count)
