@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.2](https://github.com/kleusbalut/Edamichi/compare/v0.10.1...v0.10.2) (2026-12-05)
+
+
+### 不具合修正
+
+* 更新で Issue / PR の読み直しが抜ける、タブを切り替えてもフェッチされないことがある ([#80](https://github.com/kleusbalut/Edamichi/issues/80)) ([d95bef0](https://github.com/kleusbalut/Edamichi/commit/d95bef02dc942584adf266b7016533b6da722f91))
+
+
+### 改善
+
+* GitHub のリンクを右クリックでコピー・ブラウザで開く、並び順を絞り込みの横に、プッシュ / プルの数を目立たせる ([#78](https://github.com/kleusbalut/Edamichi/issues/78)) ([4cb5146](https://github.com/kleusbalut/Edamichi/commit/4cb5146479c9267c66eebf01d1ba848edd071b61))
+
 ## [0.10.1](https://github.com/kleusbalut/Edamichi/compare/v0.10.0...v0.10.1) (2026-12-03)
 
 
