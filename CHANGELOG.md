@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.3](https://github.com/kleusbalut/Edamichi/compare/v0.10.2...v0.10.3) (2026-12-05)
+
+
+### 不具合修正
+
+* タブを切り替えたときに重くなることがある ([#81](https://github.com/kleusbalut/Edamichi/issues/81)) ([941598d](https://github.com/kleusbalut/Edamichi/commit/941598d5aeb5d2d0b6550747a8e16023b6fc98af))
+
 ## [0.10.2](https://github.com/kleusbalut/Edamichi/compare/v0.10.1...v0.10.2) (2026-12-05)
 
 
