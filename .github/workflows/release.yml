@@ -289,28 +289,24 @@ jobs:
             $body = (@($body.Trim(), $section.Trim()) | Where-Object { $_ }) -join "`n`n"
           }
           # ダウンロードの欄を一番上に (GitHub は Assets をファイル名の順に並べ、並びを変えられない。
-          # 更新の一覧 assets.win.json などが配布物より上に来るので、配布物へのリンクを本文の先頭に置く)。英語は英語の折りたたみの先頭に
+          # 更新の一覧 assets.win.json などが配布物より上に来るので、配布物へのリンクを本文の先頭に置く)。日本語・英語の併記
           $dlBase = 'https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}'
           $setup = "Edamichi-$v-Setup.exe"
           $portable = "Edamichi-$v-win-x64-portable.zip"
-          $dlJa = @(
-            '## ダウンロード', '',
-            '| 種類 | ファイル |', '|---|---|',
-            "| インストーラ (おすすめ) | [$setup]($dlBase/$setup) |",
-            "| ポータブル版 (展開してそのまま使う) | [$portable]($dlBase/$portable) |", '',
-            'Assets のほかのファイル (`*.nupkg`・`RELEASES` など) は、アプリの自動更新で使うものです。ダウンロードする必要はありません。'
+          # この欄は日本語・英語の併記 (英語の折りたたみには入れない)
+          $setupSize = '{0:N1} MB' -f ((Get-Item "artifacts/installer/$setup").Length / 1MB)
+          $portableSize = '{0:N1} MB' -f ((Get-Item "artifacts/installer/$portable").Length / 1MB)
+          $dl = @(
+            '## ダウンロード / Download', '',
+            '| 種類 / Type | ファイル / File | サイズ / Size |', '|---|---|---|',
+            "| インストーラ (おすすめ) / Installer (recommended) | [$setup]($dlBase/$setup) | $setupSize |",
+            "| ポータブル版 / Portable | [$portable]($dlBase/$portable) | $portableSize |", '',
+            '> [!NOTE]',
+            '> Windows の SmartScreen で「Windows によって PC が保護されました」と表示されることがあります。「詳細情報」→「実行」を選ぶと起動できます。',
+            '>',
+            '> Windows SmartScreen may show "Windows protected your PC". Click "More info" → "Run anyway" to launch it.'
           ) -join "`n"
-          $dlEn = @(
-            '## Download', '',
-            '| Type | File |', '|---|---|',
-            "| Installer (recommended) | [$setup]($dlBase/$setup) |",
-            "| Portable (extract and run) | [$portable]($dlBase/$portable) |", '',
-            'The other files under Assets (`*.nupkg`, `RELEASES`, etc.) are used by the in-app updater. You do not need to download them.'
-          ) -join "`n"
-          $en = [regex]::Match($body, '(?s)^\s*<details>\s*<summary>\s*English\s*</summary>\s*')
-          if ($en.Success) { $body = $body.Insert($en.Index + $en.Length, "$dlEn`n`n") }
-          else { $body = (@("<details><summary>English</summary>`n`n$dlEn`n`n</details>", $body.Trim()) | Where-Object { $_ }) -join "`n`n" }
-          $body = "$dlJa`n`n" + $body.Trim()
+          $body = "$dl`n`n" + $body.Trim()
           if ($body) {
             New-Item -ItemType Directory -Force artifacts/release-body | Out-Null
             [IO.File]::WriteAllText("$PWD/artifacts/release-body/head.md", $body.Trim() + "`n", [Text.UTF8Encoding]::new($false))
