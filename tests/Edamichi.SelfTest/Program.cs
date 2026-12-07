@@ -301,6 +301,32 @@ try
                 "タグ: 拒否の行の読み取り (取得元・refs/tags/ の名前)");
         }
 
+        // ---- プルの取り込み元 (上流 = branch.名前.merge) が複数ある → git pull が止まる → 1 つにするとプルできる
+        {
+            var (ma, mb, _) = await Setup("multi");
+            await GitRunner.RunAsync(ma, new[] { "push", "-q", "origin", "main:develop" });
+            await Commit(ma, "c4.txt", "c4");
+            await GitRunner.RunAsync(ma, new[] { "push", "-q", "origin", "main" });
+            await GitRunner.RunAsync(mb, new[] { "config", "--add", "branch.main.merge", "refs/heads/develop" });
+            var repoM = (await GitRepo.OpenAsync(mb))!;
+            string multiOut = "";
+            try { await repoM.PullAsync(false, PullFastForward.Only); } catch (GitException ex) { multiOut = ex.Result.Message; }
+            var (mRemote, mRefs) = await repoM.GetPullSourcesAsync("main");
+            Check(MultipleUpstream.IsMultiple(multiOut) && mRemote == "origin" && mRefs.SequenceEqual(new[] { "refs/heads/main", "refs/heads/develop" })
+                  && MultipleUpstream.Recommended("main", mRefs) == 0 && MultipleUpstream.Display(mRemote, mRefs[1]) == "origin/develop",
+                $"取り込み元が複数: プルが止まり、設定を読み取る");
+            await repoM.SetSinglePullSourceAsync("main", mRefs[0]);
+            bool multiPulled = true;
+            try { await repoM.PullAsync(false, PullFastForward.Only); } catch { multiPulled = false; }
+            Check(multiPulled && (await repoM.GetPullSourcesAsync("main")).MergeRefs.Count == 1 && File.Exists(Path.Combine(mb, "c4.txt")),
+                "取り込み元が複数: 1 つにすると、プルできる");
+            Check(MultipleUpstream.Recommended("feature", new[] { "refs/heads/x", "refs/heads/feature" }) == 1
+                  && MultipleUpstream.Recommended("feature", new[] { "refs/heads/x", "refs/heads/y" }) == 0
+                  && MultipleUpstream.Display(".", "refs/heads/main") == "main"
+                  && MultipleUpstream.IsMultiple("fatal: Cannot rebase onto multiple branches.") && !MultipleUpstream.IsMultiple("fatal: Not possible to fast-forward, aborting."),
+                "取り込み元が複数: おすすめ (ブランチと同じ名前 → なければ最初) と表示名");
+        }
+
         foreach (var m in made)
         {
             try { foreach (var f in Directory.EnumerateFiles(m, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(m, true); } catch { }

@@ -52,6 +52,8 @@ public partial class RepoView
             MessageDialog.Show(Owner, L("プル"), L($"'{cur.Name}' には追跡するリモートブランチ (上流) が設定されていません。\n先にプッシュして上流を設定してください。"));
             return;
         }
+        // 取り込み元 (上流) が複数あると、git pull は止まる: 先に 1 つにしてもらう (直したらそのままプルし直す)
+        if ((await Repo.GetPullSourcesAsync(cur.Name)).MergeRefs.Count > 1) { await ResolveMultipleUpstreamAsync(); return; }
         var d = CreatePullDialog(cur, out var load, out var result);
         if (!await ShowDialogAsync(d, () => _ = load())) return;
         var (rebase, ff, local, message) = result();
