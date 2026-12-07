@@ -1,4 +1,6 @@
+using System.Net;
 using Velopack;
+using Velopack.Logging;
 using Velopack.Sources;
 
 namespace Edamichi.Updates;
@@ -25,6 +27,9 @@ public sealed class AvailableUpdate
 /// <summary>
 /// アプリの更新 (Velopack)。インストーラ (またはポータブル版の zip) で入れた Edamichi だけが対象で、
 /// 配布元は GitHub の Release (releases.{チャンネル}.json と .nupkg)。
+/// 一覧とパッケージは、最新の Release の添付ファイルを直接読む (releases/latest/download/…)。GitHub の API は使わない:
+/// サインインしていない API の呼び出しは同じ IP アドレスから 1 時間に 60 回までで、会社の回線や VPN などでは
+/// ほかの人・ほかのツールの分で使い切られ、「403 rate limit exceeded」で確認できなくなるため (<see cref="ReleaseFeedSource"/>)。
 /// 自動では更新しない: 確認して新しい版があれば画面で知らせ、ユーザーが「更新して再起動」を押したときだけダウンロードして適用する。
 /// Windows 版・Linux 版 (AppImage) の両方から使う (画面の部分はそれぞれのアプリ)。
 /// 起動時の VelopackApp.Build().Run() は、それぞれの exe の Main に直接書く (vpk pack が確かめるため)。
@@ -32,6 +37,8 @@ public sealed class AvailableUpdate
 public static class AppUpdater
 {
     public const string RepoUrl = "https://github.com/kleusbalut/Edamichi";
+    /// <summary>最新の Release の添付ファイルの置き場所 (ファイル名を続けると、そのファイルに転送される)。</summary>
+    public const string LatestDownloadUrl = RepoUrl + "/releases/latest/download/";
 
     private static UpdateManager? _manager;
     private static UpdateInfo? _lastInfo;
@@ -52,7 +59,7 @@ public static class AppUpdater
                 var custom = Environment.GetEnvironmentVariable("EDAMICHI_UPDATE_SOURCE");
                 IUpdateSource source = custom is { Length: > 0 }
                     ? Directory.Exists(custom) ? new SimpleFileSource(new DirectoryInfo(custom)) : new SimpleWebSource(custom)
-                    : new GithubSource(RepoUrl, null, false);
+                    : new ReleaseFeedSource(new SimpleWebSource(LatestDownloadUrl), new GithubSource(RepoUrl, null, false));
                 _manager = new UpdateManager(source);
             }
             catch { _manager = null; }
@@ -143,6 +150,44 @@ public static class AppUpdater
     /// <summary>ダウンロードの大きさの表示 (例: 12.3 MB)。</summary>
     public static string FormatSize(long bytes) =>
         bytes <= 0 ? "" : bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
+}
+
+/// <summary>
+/// 更新の配布元: ふだんは最新の Release の添付ファイルを直接読み (direct。回数の制限がない)、
+/// そこに一覧がないとき (404) だけ GitHub の API で探す (api)。
+/// 一覧がないのは、Release を作ってから配布物を添付し終えるまでの間 (署名の承認待ちを含む)。
+/// API は一覧のない Release を読み飛ばして、ひとつ前の Release の一覧を返す。
+/// </summary>
+public sealed class ReleaseFeedSource : IUpdateSource
+{
+    private readonly IUpdateSource _direct, _api;
+    private IUpdateSource _last;   // 一覧を返した配布元 (パッケージも同じところから取る)
+
+    public ReleaseFeedSource(IUpdateSource direct, IUpdateSource api)
+    {
+        _direct = direct;
+        _api = api;
+        _last = direct;
+    }
+
+    public async Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, VelopackAsset? latestLocalRelease = null)
+    {
+        try
+        {
+            var feed = await _direct.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease).ConfigureAwait(false);
+            _last = _direct;
+            return feed;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            var feed = await _api.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease).ConfigureAwait(false);
+            _last = _api;
+            return feed;
+        }
+    }
+
+    public Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken = default) =>
+        _last.DownloadReleaseEntry(logger, releaseEntry, localFile, progress, cancelToken);
 }
 
 /// <summary>テスト用の差し替え (AppUpdater.Fake)。</summary>

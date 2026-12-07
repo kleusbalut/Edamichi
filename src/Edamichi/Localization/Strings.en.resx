@@ -5256,6 +5256,9 @@ While checks are running, results are checked every 15 seconds</value>
   <data name="設定を保存して Edamichi を閉じ、新しい版に入れ替えて起動し直します。開いているタブは起動し直したあとに開き直します。" xml:space="preserve">
     <value>Saves your settings, closes Edamichi, installs the new version, and starts it again. Your open tabs reopen after the restart.</value>
   </data>
+  <data name="GitHub へのアクセスが一時的に制限されています (同じ回線からのアクセスが多いため)。1 時間ほど待ってから、もう一度確認してください。" xml:space="preserve">
+    <value>Access to GitHub is temporarily limited (too many requests from the same network). Wait about an hour, then check again.</value>
+  </data>
   <data name="確認できませんでした: " xml:space="preserve">
     <value>Couldn't check: </value>
   </data>

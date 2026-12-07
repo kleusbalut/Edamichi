@@ -57,7 +57,7 @@ public partial class MainWindow
         {
             AvailableUpdate? found;
             try { found = await AppUpdater.CheckAsync(); }
-            catch (Exception ex) { return (null, ex.Message); }
+            catch (Exception ex) { return (null, UpdateCheckError(ex)); }
             if (found != null && !manual && found.Version == _settings.SkippedUpdateVersion) found = null;
             _update = found;
             UpdateUpdateButton();
@@ -72,6 +72,12 @@ public partial class MainWindow
         }
         finally { _updateChecking = false; }
     }
+
+    /// <summary>確認できなかった理由。GitHub の回数の制限 (403 / 429) は、英語の応答のままではなく、待てば直ることを伝える。</summary>
+    private static string UpdateCheckError(Exception ex) =>
+        ex is System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests }
+            ? L("GitHub へのアクセスが一時的に制限されています (同じ回線からのアクセスが多いため)。1 時間ほど待ってから、もう一度確認してください。")
+            : ex.Message;
 
     private void UpdateUpdateButton()
     {
