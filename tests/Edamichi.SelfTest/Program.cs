@@ -742,6 +742,26 @@ try
                 "更新: 新しい版の確認・ダウンロード・適用 (テスト用の差し替え)");
             Check(Edamichi.Updates.AppUpdater.FormatSize(3_456_789) == "3.3 MB" && Edamichi.Updates.AppUpdater.FormatSize(123_886) == "120 KB" && Edamichi.Updates.AppUpdater.FormatSize(0) == "",
                 "更新: ダウンロードの大きさの表示");
+            // 配布元: ふだんは最新の Release の添付ファイルを直接読み (API の回数の制限を受けない)、一覧がないとき (404) だけ API で探す
+            var feedDirect = new FakeUpdateSource();
+            var feedApi = new FakeUpdateSource();
+            var feedSource = new Edamichi.Updates.ReleaseFeedSource(feedDirect, feedApi);
+            var feedLog = new Velopack.Logging.NullVelopackLogger();
+            await feedSource.GetReleaseFeed(feedLog, "Edamichi", "win");
+            await feedSource.DownloadReleaseEntry(feedLog, new Velopack.VelopackAsset(), "x", _ => { });
+            Check(feedDirect.Feeds == 1 && feedDirect.Downloads == 1 && feedApi.Feeds == 0 && feedApi.Downloads == 0,
+                "更新: 一覧とパッケージは最新の Release の添付ファイルから直接読む (GitHub の API を使わない)");
+            feedDirect.Error = new System.Net.Http.HttpRequestException("404", null, System.Net.HttpStatusCode.NotFound);
+            await feedSource.GetReleaseFeed(feedLog, "Edamichi", "win");
+            await feedSource.DownloadReleaseEntry(feedLog, new Velopack.VelopackAsset(), "x", _ => { });
+            Check(feedApi.Feeds == 1 && feedApi.Downloads == 1 && feedDirect.Downloads == 1,
+                "更新: 最新の Release に一覧がまだないとき (404) は API で探し、パッケージもそこから取る");
+            feedDirect.Error = new System.Net.Http.HttpRequestException("500", null, System.Net.HttpStatusCode.InternalServerError);
+            var feedFailed = false;
+            try { await feedSource.GetReleaseFeed(feedLog, "Edamichi", "win"); } catch (System.Net.Http.HttpRequestException) { feedFailed = true; }
+            Check(feedFailed && feedApi.Feeds == 1, "更新: 404 以外の失敗では API に回さない");
+            Check(Edamichi.Updates.AppUpdater.LatestDownloadUrl == "https://github.com/kleusbalut/Edamichi/releases/latest/download/",
+                "更新: 最新の Release の添付ファイルの置き場所");
             Edamichi.Updates.AppUpdater.Fake = null;
             Check(!Edamichi.Updates.AppUpdater.IsAvailable, "更新: 開発中のビルドでは更新しない (Velopack で入れていない)");
             // 出来事 (Timeline API): 会話に出す 1 行 (コミットはまとめる・コメントなどは出さない・マージした PR の closed は出さない)
@@ -2002,3 +2022,23 @@ Console.WriteLine("\n英語の画面 (訳)");
 }
 Console.WriteLine(failures == 0 ? "\nすべて成功" : $"\n{failures} 件失敗");
 return failures == 0 ? 0 : 1;
+
+/// <summary>テスト用の更新の配布元: 呼ばれた回数を数える。Error があれば一覧の取得で投げる。</summary>
+sealed class FakeUpdateSource : Velopack.Sources.IUpdateSource
+{
+    public int Feeds, Downloads;
+    public Exception? Error;
+
+    public Task<Velopack.VelopackAssetFeed> GetReleaseFeed(Velopack.Logging.IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, Velopack.VelopackAsset? latestLocalRelease = null)
+    {
+        if (Error != null) throw Error;
+        Feeds++;
+        return Task.FromResult(new Velopack.VelopackAssetFeed());
+    }
+
+    public Task DownloadReleaseEntry(Velopack.Logging.IVelopackLogger logger, Velopack.VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken = default)
+    {
+        Downloads++;
+        return Task.CompletedTask;
+    }
+}
