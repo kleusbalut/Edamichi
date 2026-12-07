@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.5](https://github.com/kleusbalut/Edamichi/compare/v0.10.4...v0.10.5) (2026-12-07)
+
+
+### 不具合修正
+
+* 文字列の比較・数値や日付の変換を OS の地域の設定に左右されないようにする ([#89](https://github.com/kleusbalut/Edamichi/issues/89)) ([f70d266](https://github.com/kleusbalut/Edamichi/commit/f70d26635202a2a28926a9ddaef9497119598990))
+* 新しい版の確認が 403 rate limit exceeded で失敗することがある ([#86](https://github.com/kleusbalut/Edamichi/issues/86)) ([8d6c484](https://github.com/kleusbalut/Edamichi/commit/8d6c48436548ef658d92786300aab394f6846540))
+
 ## [0.10.4](https://github.com/kleusbalut/Edamichi/compare/v0.10.3...v0.10.4) (2026-12-05)
 
 
