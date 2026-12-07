@@ -85,7 +85,6 @@ public partial class DiffView : UserControl
     private const int MaxLines = 30000;
     private FileDiff? _diff;
     private List<DiffLine> _lines = new();
-    private DiffMode _mode;
     private bool _sideBySide;
     private bool _lineOps;
     private bool _settingMode;
@@ -267,7 +266,6 @@ public partial class DiffView : UserControl
     {
         var files = DiffParser.Parse(diffBytes);
         _diff = files.FirstOrDefault();
-        _mode = mode;
 
         FileNameText.Text = file.FileName;
         DirText.Text = file.OrigPath != null ? $"{file.OrigPath} → {file.Path}" : file.Directory;

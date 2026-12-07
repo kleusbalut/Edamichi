@@ -469,7 +469,7 @@ string MakeRepo(string name, bool feature)
     return dir;
 }
 
-/// <summary>チェリーピックの途中でコンフリクトしているリポジトリ (main と other で同じ行を変えた)。</summary>
+// チェリーピックの途中でコンフリクトしているリポジトリ (main と other で同じ行を変えた)。
 string MakeConflictRepo(string name)
 {
     var dir = MakeRepo(name, feature: false);
@@ -486,7 +486,7 @@ string MakeConflictRepo(string name)
     return dir;
 }
 
-/// <summary>未追跡のファイルが 2 つあるリポジトリ。</summary>
+// 未追跡のファイルが 2 つあるリポジトリ。
 string MakeChangesRepo(string name)
 {
     var dir = MakeRepo(name, feature: false);
@@ -495,7 +495,7 @@ string MakeChangesRepo(string name)
     return dir;
 }
 
-/// <summary>要素を掴んで、少しずつ動かしてから target の中央で離す (WPF のドラッグの開始には途中の移動が要る)。</summary>
+// 要素を掴んで、少しずつ動かしてから target の中央で離す (WPF のドラッグの開始には途中の移動が要る)。
 static Task DragTo(AutomationElement item, AutomationElement target)
 {
     var a = item.BoundingRectangle;

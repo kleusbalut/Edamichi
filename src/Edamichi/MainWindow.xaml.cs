@@ -1216,7 +1216,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// WebView2 は WPF の描画 (RenderTargetBitmap) に写らないため、各 WebView2 の画面を取得して同じ位置に重ねる (テスト用)。
     /// </summary>
-    private static async Task DrawWebViewsAsync(FrameworkElement root, RenderTargetBitmap bmp, DpiScale dpi)
+    private static async Task DrawWebViewsAsync(FrameworkElement root, RenderTargetBitmap bmp)
     {
         var webs = new List<Microsoft.Web.WebView2.Wpf.WebView2>();
         void Walk(DependencyObject d)
@@ -1722,7 +1722,7 @@ public partial class MainWindow : Window
                 dc.DrawRectangle(Background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
             bmp.Render(bg);
             bmp.Render(root);
-            await DrawWebViewsAsync(root, bmp, dpi);
+            await DrawWebViewsAsync(root, bmp);
             App.Trace("screenshot: web views drawn");
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));

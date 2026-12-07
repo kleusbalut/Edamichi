@@ -62,6 +62,15 @@ Use `tools\build.ps1` for a distributable exe.
 .\tools\build.ps1 -Out dist2         # a running dist\Edamichi.exe can't be overwritten; use another folder
 ```
 
+### Build checks
+
+The build reports the following as warnings. CI (environment variable `CI=true`) treats warnings as errors, so a pull request with any of them can't be merged. Run `$env:CI='true'; dotnet build Edamichi.sln` to get the same check locally.
+
+- Unused `using` directives, private members and parameters, unused assignments and unreachable code (rules in `.editorconfig`; coding style preferences are not enforced).
+- Vulnerable dependencies (NuGet Audit, including transitive ones). Only high and critical vulnerabilities fail the build; low and moderate ones stay warnings.
+
+The settings are in `Directory.Build.props`.
+
 ## Releases
 
 Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.yml`) build the downloads with `tools\pack.ps1` and attach them to a release.

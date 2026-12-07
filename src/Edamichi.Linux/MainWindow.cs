@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -63,8 +62,8 @@ public sealed class MainWindow : Window
     private readonly ListBox _stagedList = new() { SelectionMode = SelectionMode.Single };
     private readonly TextBlock _unstagedHeader = Palette.Label("", 11.5, Palette.TextDim);
     private readonly TextBlock _stagedHeader = Palette.Label("", 11.5, Palette.TextDim);
-    private readonly TextBox _summary = new() { Watermark = Terms.T(L("コミットメッセージ (概要)")) };
-    private readonly TextBox _description = new() { Watermark = L("詳細な説明 (任意)"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 84, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TextBox _summary = new() { PlaceholderText = Terms.T(L("コミットメッセージ (概要)")) };
+    private readonly TextBox _description = new() { PlaceholderText = L("詳細な説明 (任意)"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 84, Margin = new Thickness(0, 8, 0, 0) };
     private readonly Button _commitBtn = new() { Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 150, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
     private readonly DiffPanel _changesDiff = new();
 
@@ -571,7 +570,7 @@ public sealed class MainWindow : Window
             var size = new PixelSize((int)Math.Ceiling(w.ClientSize.Width * scale), (int)Math.Ceiling(w.ClientSize.Height * scale));
             using var bmp = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
             bmp.Render(w);
-            bmp.Save(file);
+            bmp.Save(file, PngBitmapEncoderOptions.Default);
             Console.WriteLine(file);
         }
     }

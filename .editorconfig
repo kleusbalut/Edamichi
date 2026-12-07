@@ -1,0 +1,16 @@
+# コードの書き方のルール (ビルドで確かめる: Directory.Build.props の EnforceCodeStyleInBuild)。
+# CI では警告をエラーとして扱うので、ここで warning にしたルールに引っかかるとマージできない。
+# 書き方の好み (var・{} の省略など) は決めない。使っていないもの (AI のコードで残りやすい) を見つけるルールだけを入れる
+root = true
+
+[*.cs]
+# 使っていない using
+dotnet_diagnostic.IDE0005.severity = warning
+# 使っていない private のメンバー / 書き込むだけで読まない private のメンバー
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+# 使われない値の代入 / 使っていない引数
+dotnet_diagnostic.IDE0059.severity = warning
+dotnet_diagnostic.IDE0060.severity = warning
+# 到達しないコード
+dotnet_diagnostic.IDE0035.severity = warning
