@@ -1,5 +1,3 @@
-using System.IO;
-
 namespace Edamichi.Git;
 
 /// <summary>サブモジュール (と、親に登録していない入れ子のリポジトリ) の状態。</summary>

@@ -60,6 +60,15 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 .\tools\build.ps1 -Out dist2         # 起動中の dist\Edamichi.exe は上書きできないので、そのときは別の出力先に
 ```
 
+### ビルドで確かめること
+
+ビルドのときに、次のものを警告として出します。CI (環境変数 `CI=true`) では警告をエラーとして扱うので、残っているとマージできません。手元でも `$env:CI='true'; dotnet build Edamichi.sln` で同じ確認ができます。
+
+- 使っていない `using`・private のメンバー・引数、使われない代入、到達しないコード (ルールは `.editorconfig`。書き方の好みは決めていない)
+- 依存パッケージの脆弱性 (NuGet Audit。間接的に使うものも)。重大度が高い・緊急のものだけエラーにする (低い・中程度は警告のまま)
+
+設定は `Directory.Build.props` にあります。
+
 ## リリース
 
 版の付け方・リリースの流れ (Release Please)・PR のタイトルとスクリーンショットの決まりは [RELEASING.md](RELEASING.md) にあります。

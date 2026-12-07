@@ -5,6 +5,24 @@
     版はここだけに書く (タグの版がビルドに渡されるので、ずれたらタグが優先)。
     リリースでは Release Please がリリース PR でここを上げる (下の注釈の行の版を書き換える。手で上げなくてよい。docs/RELEASING.md)
   -->
+  <!--
+    ビルドで確かめること (書き方のルールは .editorconfig)。CI (環境変数 CI=true) では警告をエラーとして扱う (手元では警告のまま)
+  -->
+  <PropertyGroup>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- 使っていない using (IDE0005) をビルドで見つけるのに要る。XML のドキュメントの書き漏れの警告は出さない
+         (CS1591: ドキュメントのない公開メンバー、CS1573: 一部の引数にだけ <param> がある。ドキュメントは必要なところだけに書く) -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <!-- 依存パッケージの脆弱性 (間接的に使うものも)。重大度が高い・緊急 (NU1903 / NU1904) は CI でエラー。低い・中程度は警告のまま -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902</WarningsNotAsErrors>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
   <PropertyGroup>
     <Version>0.10.4</Version> <!-- x-release-please-version -->
   </PropertyGroup>

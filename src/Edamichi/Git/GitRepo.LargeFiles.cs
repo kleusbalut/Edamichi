@@ -1,5 +1,3 @@
-using System.IO;
-
 namespace Edamichi.Git;
 
 /// <summary>プッシュで容量の上限を超えたファイルを、まだプッシュしていないコミットから外す / Git LFS に移す。</summary>
