@@ -1,4 +1,5 @@
 using Edamichi.Graph;
+using System.Globalization;
 
 namespace Edamichi.Git;
 
@@ -40,7 +41,7 @@ public sealed class CommitInfo
     public bool IsHead { get; set; }
 
     public string ShortSha => Sha.Length > 8 ? Sha[..8] : Sha;
-    public string DateText => Date.LocalDateTime.ToString("yyyy/MM/dd HH:mm");
+    public string DateText => Date.LocalDateTime.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture);
     public bool IsMerge => Parents.Length > 1;
     public bool HasRefs => Refs.Count > 0;
 }
@@ -57,7 +58,7 @@ public sealed class BranchInfo
     public bool IsCurrent { get; init; }
     public string? Remote { get; init; }               // リモートブランチのみ
     /// <summary>リモート名を除いた名前 (origin/feature/x → feature/x)。</summary>
-    public string ShortName => Remote != null && Name.StartsWith(Remote + "/") ? Name[(Remote.Length + 1)..] : Name;
+    public string ShortName => Remote != null && Name.StartsWith(Remote + "/", StringComparison.Ordinal) ? Name[(Remote.Length + 1)..] : Name;
 }
 
 public sealed class StashInfo

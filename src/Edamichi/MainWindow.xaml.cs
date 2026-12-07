@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -1070,7 +1071,7 @@ public partial class MainWindow : Window
         {
             var n = url.Text.Trim().TrimEnd('/');
             n = n[(n.LastIndexOfAny(new[] { '/', ':' }) + 1)..];
-            if (n.EndsWith(".git")) n = n[..^4];
+            if (n.EndsWith(".git", StringComparison.Ordinal)) n = n[..^4];
             name.Text = n;
         };
         if (!ShowDialogTestable(d)) return;
@@ -1323,7 +1324,7 @@ public partial class MainWindow : Window
             bmp.Render(host);
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));
-            using (var fs = File.Create(string.Format(pattern, i))) enc.Save(fs);
+            using (var fs = File.Create(string.Format(CultureInfo.InvariantCulture, pattern, i))) enc.Save(fs);
             if (preview != null) continue;
             // 描画 (CompositionTarget.Rendering) を進めながら待つ
             var frame = new DispatcherFrame();
@@ -1390,7 +1391,7 @@ public partial class MainWindow : Window
             {
                 // pulls / pulls:12 / pulls:12:files / pulls:12:checks / pulls:12:comment / issues:7 / history  (+ --github-mine review|author|assignee)
                 var parts = ghv.Split(':');
-                await v.OpenGitHubForTestAsync(parts[0], parts.Length > 1 && parts[1].Length > 0 ? int.Parse(parts[1]) : null,
+                await v.OpenGitHubForTestAsync(parts[0], parts.Length > 1 && parts[1].Length > 0 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : null,
                     parts.Length > 2 ? parts[2] : null, App.ScreenshotGitHubMine);
                 await Task.Delay(1500);
             }
@@ -1407,14 +1408,14 @@ public partial class MainWindow : Window
             {
                 await Task.Delay(800);
                 var spec = App.ScreenshotDialog;
-                if ((spec.StartsWith("merge:") || spec.StartsWith("rebase:") || spec.StartsWith("deliver:")) && v != null)
+                if ((spec.StartsWith("merge:", StringComparison.Ordinal) || spec.StartsWith("rebase:", StringComparison.Ordinal) || spec.StartsWith("deliver:", StringComparison.Ordinal)) && v != null)
                 {
                     v.DialogTestHook = d =>
                     {
                         if (App.GifFrames > 0) SaveDialogFrames(d, App.ScreenshotPath!, App.GifFrames, 40);
                         else SaveDialogImage(d, App.ScreenshotPath!);
                     };
-                    await v.OpenMergeDialogForTestAsync(spec[(spec.IndexOf(':') + 1)..], spec.StartsWith("rebase:"), spec.StartsWith("deliver:"));
+                    await v.OpenMergeDialogForTestAsync(spec[(spec.IndexOf(':') + 1)..], spec.StartsWith("rebase:", StringComparison.Ordinal), spec.StartsWith("deliver:", StringComparison.Ordinal));
                     return;
                 }
                 if (spec == "diverge" && v != null)
@@ -1440,7 +1441,7 @@ public partial class MainWindow : Window
                     else await v.CreateIssueAsync();
                     return;
                 }
-                if (spec.StartsWith("checkout:") && v != null)
+                if (spec.StartsWith("checkout:", StringComparison.Ordinal) && v != null)
                 {
                     // ローカルの変更があって切り替えられないときの確認 (--run-dialog: スタッシュして切り替える)
                     v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
@@ -1448,7 +1449,7 @@ public partial class MainWindow : Window
                     if (!App.TestRunDialog) return;
                     await Task.Delay(1200);
                 }
-                if (spec.StartsWith("undo:") && v != null)
+                if (spec.StartsWith("undo:", StringComparison.Ordinal) && v != null)
                 {
                     // undo:<コミットの番号 (0 = 一番上)>[:revert]  このコミットを取り消す
                     var parts = spec.Split(':');
@@ -1457,7 +1458,7 @@ public partial class MainWindow : Window
                         if (App.GifFrames > 0) SaveDialogFrames(d, App.ScreenshotPath!, App.GifFrames, 40);
                         else SaveDialogImage(d, App.ScreenshotPath!);
                     };
-                    await v.OpenUndoForTestAsync(int.Parse(parts[1]), parts.Length > 2 && parts[2] == "revert");
+                    await v.OpenUndoForTestAsync(int.Parse(parts[1], CultureInfo.InvariantCulture), parts.Length > 2 && parts[2] == "revert");
                     return;
                 }
                 if (spec == "pull" && v != null)
@@ -1497,7 +1498,7 @@ public partial class MainWindow : Window
                     SaveElementImage(host, App.ScreenshotPath!);
                     return;
                 }
-                if (spec == "notifications" || spec.StartsWith("notifications:"))
+                if (spec == "notifications" || spec.StartsWith("notifications:", StringComparison.Ordinal))
                 {
                     // 通知センター (ポップアップの中身だけを描画)。notifications:mention などで絞り込み
                     var panel = await BuildNotifPanelForTestAsync(spec.Contains(':') ? spec[(spec.IndexOf(':') + 1)..] : null);
@@ -1512,20 +1513,20 @@ public partial class MainWindow : Window
                     SaveElementImage(v.BuildCommitAuthorMenu(), App.ScreenshotPath!);
                     return;
                 }
-                if (spec.StartsWith("commitas:") && v != null)
+                if (spec.StartsWith("commitas:", StringComparison.Ordinal) && v != null)
                 {
                     // このコミットだけ別のアカウント (コミット欄の作成者の表示を撮る)
                     await RefreshIdentitiesAsync();
                     await v.SetCommitAccountForTestAsync(spec[9..]);
                     await Task.Delay(300);
                 }
-                if (spec.StartsWith("identity:") && v != null)
+                if (spec.StartsWith("identity:", StringComparison.Ordinal) && v != null)
                 {
                     v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
                     await v.EditIdentityAsync(spec[9..]);
                     return;
                 }
-                if (spec.StartsWith("branchmenu:") && v?.BuildBranchMenuForTest(spec[11..]) is { } bm)
+                if (spec.StartsWith("branchmenu:", StringComparison.Ordinal) && v?.BuildBranchMenuForTest(spec[11..]) is { } bm)
                 {
                     Views.MenuIcons.Apply(bm);
                     SaveElementImage(bm, App.ScreenshotPath!);
@@ -1543,7 +1544,7 @@ public partial class MainWindow : Window
                     SaveElementImage(pm, App.ScreenshotPath!);
                     return;
                 }
-                if (spec.StartsWith("ignoremenu:") && v?.BuildIgnoreMenuForTest(spec[11..].Split('|')) is { } im)
+                if (spec.StartsWith("ignoremenu:", StringComparison.Ordinal) && v?.BuildIgnoreMenuForTest(spec[11..].Split('|')) is { } im)
                 {
                     // 変更ファイルの右クリックの「.gitignore に追加 ▸」の中身 (末尾が / ならフォルダの行)
                     SaveElementImage(im, App.ScreenshotPath!);
@@ -1583,10 +1584,10 @@ public partial class MainWindow : Window
                     SaveDialogImage(ed, App.ScreenshotPath!);
                     return;
                 }
-                if (spec.StartsWith("largefiles:") && v != null)
+                if (spec.StartsWith("largefiles:", StringComparison.Ordinal) && v != null)
                 {
                     // ステージする前の大きなファイルの確認 (この大きさ以上を大きなファイルとみなす)
-                    Views.RepoView.LargeFileThreshold = long.Parse(spec[11..]);
+                    Views.RepoView.LargeFileThreshold = long.Parse(spec[11..], CultureInfo.InvariantCulture);
                     v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
                     await v.StageAllForTestAsync();
                     return;
@@ -1664,23 +1665,23 @@ public partial class MainWindow : Window
                     await v.ShowTagClobberForTestAsync("v1.1.0", "v1.0.0");
                     return;
                 }
-                if (spec.StartsWith("prconflict:") && int.TryParse(spec[11..], out var conflictNo) && v != null)
+                if (spec.StartsWith("prconflict:", StringComparison.Ordinal) && int.TryParse(spec[11..], out var conflictNo) && v != null)
                 {
                     v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
                     await v.OpenResolveConflictForTestAsync(conflictNo);
                     return;
                 }
-                if (spec.StartsWith("prmerge:") && int.TryParse(spec[8..], out var mergeNo) && v != null)
+                if (spec.StartsWith("prmerge:", StringComparison.Ordinal) && int.TryParse(spec[8..], out var mergeNo) && v != null)
                 {
                     v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
                     await v.OpenMergeForTestAsync(mergeNo);
                     if (!App.TestRunDialog) return;
                     await Task.Delay(1500);   // --run-dialog: マージ後の画面を撮る
                 }
-                if (spec.StartsWith("review:") && v != null)
+                if (spec.StartsWith("review:", StringComparison.Ordinal) && v != null)
                 {
                     v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
-                    await v.OpenReviewForTestAsync(int.Parse(spec[7..]));
+                    await v.OpenReviewForTestAsync(int.Parse(spec[7..], CultureInfo.InvariantCulture));
                     if (!App.TestRunDialog) return;
                     await Task.Delay(1500);   // --run-dialog: 送信後の画面を撮る
                 }

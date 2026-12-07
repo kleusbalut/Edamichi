@@ -123,7 +123,7 @@ public static class PullBlock
         {
             if (line.Contains("would be overwritten by", StringComparison.OrdinalIgnoreCase)) { inList = true; continue; }
             if (!inList) continue;
-            if (line.StartsWith('\t') || line.StartsWith("  "))
+            if (line.StartsWith('\t') || line.StartsWith("  ", StringComparison.Ordinal))
             {
                 var p = line.Trim();
                 if (p.Length > 0 && !list.Contains(p)) list.Add(p);

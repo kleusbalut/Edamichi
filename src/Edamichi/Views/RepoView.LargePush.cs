@@ -93,10 +93,10 @@ public partial class RepoView
         string remote = DefaultRemote();
         if (b.Upstream != null)
         {
-            var r = _refs.RemoteNames.Where(rn => b.Upstream.StartsWith(rn + "/")).OrderByDescending(rn => rn.Length).FirstOrDefault();
+            var r = _refs.RemoteNames.Where(rn => b.Upstream.StartsWith(rn + "/", StringComparison.Ordinal)).OrderByDescending(rn => rn.Length).FirstOrDefault();
             if (r != null) remote = r;
         }
-        var remoteBranch = b.Upstream != null && b.Upstream.StartsWith(remote + "/") ? b.Upstream[(remote.Length + 1)..] : b.Name;
+        var remoteBranch = b.Upstream != null && b.Upstream.StartsWith(remote + "/", StringComparison.Ordinal) ? b.Upstream[(remote.Length + 1)..] : b.Name;
         return await RunOp(L("プッシュ"), () => Repo.PushAsync(remote, b.Name, remoteBranch, b.Upstream == null, false, false));
     }
 

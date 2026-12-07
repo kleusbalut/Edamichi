@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -143,7 +144,7 @@ public sealed class GitHubClient
         for (int i = 0; i < queries.Length; i++)
         {
             vars[$"q{i}"] = SearchQuery(queries[i].Pulls, queries[i].Qualifier, "open");
-            fields.Append($" c{i}: search(query: $q{i}, type: ISSUE, first: 0) {{ issueCount }}");
+            fields.Append(CultureInfo.InvariantCulture, $" c{i}: search(query: $q{i}, type: ISSUE, first: 0) {{ issueCount }}");
         }
         var decl = string.Join(", ", Enumerable.Range(0, queries.Length).Select(i => $"$q{i}: String!"));
         try
@@ -570,7 +571,7 @@ public sealed class GitHubClient
         var r = await GitRunner.RunAsync(repoRoot, new[] { "credential", "fill" }, input, env: env2);
         if (r.Ok)
         {
-            var pw = r.Stdout.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("password="));
+            var pw = r.Stdout.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("password=", StringComparison.Ordinal));
             if (pw != null && pw.Length > 9) return (pw[9..], "Git Credential Manager");
         }
         return (null, "");

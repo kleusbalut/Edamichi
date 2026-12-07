@@ -67,6 +67,7 @@ Use `tools\build.ps1` for a distributable exe.
 The build reports the following as warnings. CI (environment variable `CI=true`) treats warnings as errors, so a pull request with any of them can't be merged. Run `$env:CI='true'; dotnet build Edamichi.sln` to get the same check locally.
 
 - Unused `using` directives, private members and parameters, unused assignments and unreachable code (rules in `.editorconfig`; coding style preferences are not enforced).
+- String comparisons and number/date conversions whose result depends on the OS regional settings (CA1310, CA1305). Pass `StringComparison.Ordinal` to `StartsWith` / `EndsWith`, and `CultureInfo.InvariantCulture` to `Parse`, `ToString` and interpolated `Append` (even `/` and `:` in a date format can turn into other characters under some regional settings).
 - Vulnerable dependencies (NuGet Audit, including transitive ones). Only high and critical vulnerabilities fail the build; low and moderate ones stay warnings.
 
 The settings are in `Directory.Build.props`.

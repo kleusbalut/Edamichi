@@ -91,18 +91,18 @@ public sealed class MarkdownView : UserControl
         // WebView2 自身の履歴での移動 (戻る/進む) は止める: 前に表示した HTML だけが戻り、
         // 一覧の選択などアプリ側の状態と食い違うため。戻る/進むはスクリプトから HistoryRequested で知らせる
         if (e.NavigationKind == CoreWebView2NavigationKind.BackOrForward) { e.Cancel = true; return; }
-        if (uri.StartsWith("data:") || uri.StartsWith("about:")) return; // 自分で表示したページ
+        if (uri.StartsWith("data:", StringComparison.Ordinal) || uri.StartsWith("about:", StringComparison.Ordinal)) return; // 自分で表示したページ
         e.Cancel = true;
         if (uri == "edamichi:nav:back") HistoryRequested?.Invoke(-1);
         else if (uri == "edamichi:nav:forward") HistoryRequested?.Invoke(1);
-        else if (uri.StartsWith("edamichi:")) CommandRequested?.Invoke(uri["edamichi:".Length..]);
+        else if (uri.StartsWith("edamichi:", StringComparison.Ordinal)) CommandRequested?.Invoke(uri["edamichi:".Length..]);
         else OpenExternal(uri);
     }
 
     /// <summary>リンクのアドレス (edamichi:xxx は GitHub のページのアドレスにする)。GitHub のページがないリンクは null。</summary>
     public string? WebUrlOf(string uri) =>
-        uri.StartsWith("https://") || uri.StartsWith("http://") ? uri
-        : uri.StartsWith("edamichi:") ? LinkUrlResolver?.Invoke(uri["edamichi:".Length..])
+        uri.StartsWith("https://", StringComparison.Ordinal) || uri.StartsWith("http://", StringComparison.Ordinal) ? uri
+        : uri.StartsWith("edamichi:", StringComparison.Ordinal) ? LinkUrlResolver?.Invoke(uri["edamichi:".Length..])
         : null;
 
     /// <summary>
@@ -136,7 +136,7 @@ public sealed class MarkdownView : UserControl
 
     private static void OpenExternal(string uri)
     {
-        if (!uri.StartsWith("https://") && !uri.StartsWith("http://")) return;
+        if (!uri.StartsWith("https://", StringComparison.Ordinal) && !uri.StartsWith("http://", StringComparison.Ordinal)) return;
         try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch { }
     }
 

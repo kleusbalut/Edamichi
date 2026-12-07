@@ -232,7 +232,7 @@ public sealed class FilePreview : UserControl
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         var uri = e.Uri ?? "";
-        if (uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase) || uri.StartsWith("about:") || uri.StartsWith("data:")) return;
+        if (uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase) || uri.StartsWith("about:", StringComparison.Ordinal) || uri.StartsWith("data:", StringComparison.Ordinal)) return;
         // ほかのサイトへのリンクは既定のブラウザで開く
         e.Cancel = true;
         OpenExternal(uri);
@@ -240,7 +240,7 @@ public sealed class FilePreview : UserControl
 
     private static void OpenExternal(string uri)
     {
-        if (!uri.StartsWith("https://") && !uri.StartsWith("http://")) return;
+        if (!uri.StartsWith("https://", StringComparison.Ordinal) && !uri.StartsWith("http://", StringComparison.Ordinal)) return;
         if (uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase)) return;
         try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch { }
     }

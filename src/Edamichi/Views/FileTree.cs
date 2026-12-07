@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using Edamichi.Git;
@@ -19,7 +20,7 @@ public sealed class FolderRow
     public List<FileItem> Files { get; init; } = new();
     public string Key => List + ":" + Path;
     public string Chevron => IsExpanded ? "" : "";
-    public string CountText => Files.Count.ToString();
+    public string CountText => Files.Count.ToString(CultureInfo.InvariantCulture);
     public string ToolTip => L($"{Path}/  ({Files.Count} ファイル)\nクリックで選ぶとフォルダの中のファイルをまとめて操作、▸ で開く / 閉じる");
 }
 

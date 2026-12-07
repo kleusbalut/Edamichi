@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -197,7 +198,7 @@ public partial class RepoView : UserControl
         _lastAutoFetch = DateTime.Now;
         var cur = _refs.Current;
         if (cur?.Upstream == null) return;
-        var remote = _refs.RemoteNames.Where(rn => cur.Upstream.StartsWith(rn + "/")).OrderByDescending(rn => rn.Length).FirstOrDefault();
+        var remote = _refs.RemoteNames.Where(rn => cur.Upstream.StartsWith(rn + "/", StringComparison.Ordinal)).OrderByDescending(rn => rn.Length).FirstOrDefault();
         if (remote == null) return;
         var remoteBranch = cur.Upstream[(remote.Length + 1)..];
 
@@ -210,7 +211,7 @@ public partial class RepoView : UserControl
             SetTool("fetch", ToolPhase.Busy, L($"自動フェッチ: {cur.Upstream} を取得しています…"));
             var r = await Repo.FetchBranchQuietAsync(remote, remoteBranch);
             SetTool("fetch", r.Ok ? ToolPhase.Idle : ToolPhase.Fail, r.Ok ? null : L("自動フェッチに失敗しました — ") + FirstLine(r.Message), autoReset: true);
-            var time = DateTime.Now.ToString("HH:mm");
+            var time = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
             if (!keepStatus)
                 SetStatus(r.Ok ? L($"✓ 自動フェッチ {cur.Upstream} ({time})")
                                : L($"✗ 自動フェッチに失敗しました ({time}) — {FirstLine(r.Message)}"), busy: false, error: !r.Ok);
@@ -374,7 +375,7 @@ public partial class RepoView : UserControl
     private static void SetBadge(Border badge, TextBlock text, int count)
     {
         badge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        text.Text = count > 99 ? "99+" : count.ToString();
+        text.Text = count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
     }
 
     private static string Signature(RefsSnapshot r) =>
@@ -408,9 +409,9 @@ public partial class RepoView : UserControl
         StagedHeader.Text = Terms.T(L($"ステージ済み ({staged.Count})"));
         CommitButton.Content = Terms.T(staged.Count > 0 ? L($"コミット ({staged.Count})") : L("コミット"));
         var total = ChangeCount;
-        ChangesCount.Text = total.ToString();
+        ChangesCount.Text = total.ToString(CultureInfo.InvariantCulture);
         ChangesCountBadge.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RailChangesCount.Text = total > 99 ? "99+" : total.ToString();
+        RailChangesCount.Text = total > 99 ? "99+" : total.ToString(CultureInfo.InvariantCulture);
         RailChangesBadge.Visibility = ChangesCountBadge.Visibility;
         UpdateBanner();
         // 解決中のファイルがもうコンフリクトでない (中止・ほかのツールで解決など): 解決の画面を閉じる
@@ -1255,7 +1256,7 @@ public partial class RepoView : UserControl
     private void UpdateDetailDate()
     {
         if (_detail == null) return;
-        var abs = _detail.AuthorDate.LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss");
+        var abs = _detail.AuthorDate.LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture);
         var rel = RelativeTime.Format(_detail.AuthorDate);
         bool relative = AppSettings.DetailRelativeDate;
         DetailDate.Text = relative ? rel : abs;
@@ -1530,7 +1531,7 @@ public partial class RepoView : UserControl
         {
             "history" => _detail?.Sha,
             "files" => FilesPanel?.SelectedPath,
-            "pulls" or "issues" => GitHubPanel.CurrentItem is { } gi && gi.IsPull == pulls ? gi.Number.ToString() : null,
+            "pulls" or "issues" => GitHubPanel.CurrentItem is { } gi && gi.IsPull == pulls ? gi.Number.ToString(CultureInfo.InvariantCulture) : null,
             _ => null,
         });
         if (pulls || issues)
@@ -1572,7 +1573,7 @@ public partial class RepoView : UserControl
     }
 
     /// <summary>プルリクエスト / Issue を開いた (GitHubView から)。別の項目なら履歴に足す。</summary>
-    public void NavVisitGitHub(int number, bool isPull) => NavVisit(isPull ? "pulls" : "issues", number.ToString());
+    public void NavVisitGitHub(int number, bool isPull) => NavVisit(isPull ? "pulls" : "issues", number.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>履歴で戻る (delta = -1) / 進む (+1)。</summary>
     public async Task GoNavAsync(int delta)
@@ -2263,11 +2264,11 @@ public partial class RepoView : UserControl
         string remote = DefaultRemote();
         if (b.Upstream != null)
         {
-            var r = _refs.RemoteNames.Where(rn => b.Upstream.StartsWith(rn + "/")).OrderByDescending(rn => rn.Length).FirstOrDefault();
+            var r = _refs.RemoteNames.Where(rn => b.Upstream.StartsWith(rn + "/", StringComparison.Ordinal)).OrderByDescending(rn => rn.Length).FirstOrDefault();
             if (r != null) remote = r;
         }
         // 上流があればそのブランチ名、なければ同じ名前でプッシュする
-        var remoteBranchDefault = b.Upstream != null && b.Upstream.StartsWith(remote + "/") ? b.Upstream[(remote.Length + 1)..] : b.Name;
+        var remoteBranchDefault = b.Upstream != null && b.Upstream.StartsWith(remote + "/", StringComparison.Ordinal) ? b.Upstream[(remote.Length + 1)..] : b.Name;
         bool isNew = !_refs.Remotes.Any(r => r.Name == $"{remote}/{remoteBranchDefault}");
 
         var d = new PromptDialog(Owner, L("プッシュ"), L("プッシュ"), width: 540);
@@ -2392,7 +2393,7 @@ public partial class RepoView : UserControl
         s = s.Trim();
         if (s.Length == 0) return L("名前を入力してください。");
         if (s.Any(char.IsWhiteSpace) || s.IndexOfAny(new[] { '~', '^', ':', '?', '*', '[', '\\' }) >= 0 || s.Contains("..")
-            || s.StartsWith('-') || s.StartsWith('/') || s.EndsWith('/') || s.EndsWith(".lock") || s.EndsWith('.'))
+            || s.StartsWith('-') || s.StartsWith('/') || s.EndsWith('/') || s.EndsWith(".lock", StringComparison.Ordinal) || s.EndsWith('.'))
             return L("名前に使用できない文字が含まれています (空白, ~ ^ : ? * [ \\ .. など)。");
         return null;
     }
@@ -2847,7 +2848,7 @@ public partial class RepoView : UserControl
             {
                 Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top,
                 Background = (Brush)FindResource("Bg3"),
-                Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             DockPanel.SetDock(num, Dock.Left);
             row.Children.Add(num);
@@ -3053,8 +3054,8 @@ public partial class RepoView : UserControl
     private static void SetCountBadge(Border badge, TextBlock text, Border rail, TextBlock railText, int? n)
     {
         var vis = n is > 0 ? Visibility.Visible : Visibility.Collapsed;
-        text.Text = n?.ToString() ?? "";
-        railText.Text = n is > 99 ? "99+" : n?.ToString() ?? "";
+        text.Text = n?.ToString(CultureInfo.InvariantCulture) ?? "";
+        railText.Text = n is > 99 ? "99+" : n?.ToString(CultureInfo.InvariantCulture) ?? "";
         badge.Visibility = vis;
         rail.Visibility = vis;
     }
@@ -3076,7 +3077,7 @@ public partial class RepoView : UserControl
                 var r = c.Refs[i];
                 if (r.Kind is not (RefKind.LocalBranch or RefKind.RemoteBranch)) continue;
                 var name = r.Kind == RefKind.RemoteBranch
-                    ? _refs.RemoteNames.Where(rn => r.Name.StartsWith(rn + "/")).Select(rn => r.Name[(rn.Length + 1)..]).FirstOrDefault() ?? r.Name
+                    ? _refs.RemoteNames.Where(rn => r.Name.StartsWith(rn + "/", StringComparison.Ordinal)).Select(rn => r.Name[(rn.Length + 1)..]).FirstOrDefault() ?? r.Name
                     : r.Name;
                 if (!_prByBranch.TryGetValue(name, out var pr) || !added.Add(pr.Number)) continue;
                 c.Refs.Insert(++i, new RefBadge(pr.NumberText, RefKind.PullRequest)
@@ -3129,7 +3130,7 @@ public partial class RepoView : UserControl
     // ================================================================== 分岐の解決
 
     private string RemoteOfUpstream(string upstream) =>
-        _refs.RemoteNames.Where(rn => upstream.StartsWith(rn + "/")).OrderByDescending(rn => rn.Length).FirstOrDefault()
+        _refs.RemoteNames.Where(rn => upstream.StartsWith(rn + "/", StringComparison.Ordinal)).OrderByDescending(rn => rn.Length).FirstOrDefault()
         ?? upstream.Split('/')[0];
 
     /// <summary>
@@ -3684,7 +3685,7 @@ public partial class RepoView : UserControl
     {
         var lines = s.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         // "hint:" 行より error/fatal 行を優先
-        return lines.FirstOrDefault(l => l.StartsWith("error") || l.StartsWith("fatal") || l.StartsWith("CONFLICT"))
+        return lines.FirstOrDefault(l => l.StartsWith("error", StringComparison.Ordinal) || l.StartsWith("fatal", StringComparison.Ordinal) || l.StartsWith("CONFLICT", StringComparison.Ordinal))
                ?? lines.FirstOrDefault() ?? "";
     }
 

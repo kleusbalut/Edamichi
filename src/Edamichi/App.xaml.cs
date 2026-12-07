@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
@@ -149,22 +150,22 @@ public partial class App : Application
             else if (a == "--quick" && i + 1 < e.Args.Length) ScreenshotQuick = e.Args[++i];
             else if (a == "--search" && i + 1 < e.Args.Length) ScreenshotSearch = e.Args[++i];
             else if (a == "--animate") TestAnimate = true;
-            else if (a == "--settings-page" && i + 1 < e.Args.Length) Edamichi.MainWindow.SettingsStartPage = int.Parse(e.Args[++i]);
+            else if (a == "--settings-page" && i + 1 < e.Args.Length) Edamichi.MainWindow.SettingsStartPage = int.Parse(e.Args[++i], CultureInfo.InvariantCulture);
             else if (a == "--tab-group" && i + 1 < e.Args.Length) TestTabGroups.Add(e.Args[++i]);
             else if (a == "--pin" && i + 1 < e.Args.Length) TestPins.Add(e.Args[++i]);
             else if (a == "--repo-folder" && i + 1 < e.Args.Length) TestRepoFolders.Add(Path.GetFullPath(e.Args[++i]));
             else if (a == "--hide-quick-bar") TestHideQuickBar = true;
             else if (a == "--prefer-preview") Views.DiffView.PreferPreview = true;
-            else if (a == "--highlight-item" && i + 1 < e.Args.Length) TestHighlightItem = int.Parse(e.Args[++i]);
+            else if (a == "--highlight-item" && i + 1 < e.Args.Length) TestHighlightItem = int.Parse(e.Args[++i], CultureInfo.InvariantCulture);
             else if (a == "--commit-file" && i + 1 < e.Args.Length) TestCommitFile = e.Args[++i];
             else if (a == "--recent" && i + 1 < e.Args.Length) TestRecent.Add(Path.GetFullPath(e.Args[++i]));
             else if (a == "--browse-file" && i + 1 < e.Args.Length) TestBrowseFile = e.Args[++i];
-            else if (a == "--frames" && i + 1 < e.Args.Length) { GifFrames = int.Parse(e.Args[++i]); TestAnimate = true; }
+            else if (a == "--frames" && i + 1 < e.Args.Length) { GifFrames = int.Parse(e.Args[++i], CultureInfo.InvariantCulture); TestAnimate = true; }
             else if (a == "--sidebar-collapsed") TestSidebarCollapsed = true;
             else if (a == "--try-push") ScreenshotTryPush = true;
             else if (a == "--try-merge" && i + 1 < e.Args.Length) ScreenshotTryMerge = e.Args[++i];
-            else if (a == "--conflict-index" && i + 1 < e.Args.Length) ScreenshotConflictIndex = int.Parse(e.Args[++i]);
-            else if (a == "--select-lines" && i + 1 < e.Args.Length) ScreenshotSelectLines = int.Parse(e.Args[++i]);
+            else if (a == "--conflict-index" && i + 1 < e.Args.Length) ScreenshotConflictIndex = int.Parse(e.Args[++i], CultureInfo.InvariantCulture);
+            else if (a == "--select-lines" && i + 1 < e.Args.Length) ScreenshotSelectLines = int.Parse(e.Args[++i], CultureInfo.InvariantCulture);
             else if (a == "--select-text" && i + 1 < e.Args.Length) ScreenshotSelectText = e.Args[++i];
             else if (a == "--select-change" && i + 1 < e.Args.Length) ScreenshotSelectChange = e.Args[++i];
             else if (a == "--ui-test") UiTest = true;
@@ -181,9 +182,9 @@ public partial class App : Application
             else if (a == "--github-view" && i + 1 < e.Args.Length) ScreenshotGitHubView = e.Args[++i];
             else if (a == "--github-mine" && i + 1 < e.Args.Length) ScreenshotGitHubMine = e.Args[++i];
             else if (a == "--github-sort" && i + 1 < e.Args.Length) ScreenshotGitHubSort = e.Args[++i];
-            else if (a == "--issue-template" && i + 1 < e.Args.Length) TestIssueTemplate = int.Parse(e.Args[++i]);
+            else if (a == "--issue-template" && i + 1 < e.Args.Length) TestIssueTemplate = int.Parse(e.Args[++i], CultureInfo.InvariantCulture);
             else if (a == "--update-available" && i + 1 < e.Args.Length) Updates.AppUpdater.Fake = new Updates.FakeUpdateBackend(e.Args[++i]);
-            else if (!a.StartsWith("--")) StartupRepos.Add(a);
+            else if (!a.StartsWith("--", StringComparison.Ordinal)) StartupRepos.Add(a);
         }
         TestMode = ScreenshotPath != null || UiTest || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";
         var settings = TestMode && !UiTest ? new Settings() : Settings.Load();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -34,7 +35,7 @@ public sealed class GhNotification
 
     /// <summary>PR / Issue の番号 (subject.url の末尾)。</summary>
     [JsonIgnore]
-    public int? Number => Subject.Url is { } u && Regex.Match(u, @"/(?:pulls|issues)/(\d+)/?$") is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
+    public int? Number => Subject.Url is { } u && Regex.Match(u, @"/(?:pulls|issues)/(\d+)/?$") is { Success: true } m ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : null;
 
     [JsonIgnore] public string NumberText => Number is { } n ? $"#{n}" : "";
 
@@ -154,7 +155,7 @@ public sealed class GitHubNotificationClient
     {
         using var req = new HttpRequestMessage(HttpMethod.Put, new Uri(_apiBase, "notifications"))
         {
-            Content = new StringContent(JsonSerializer.Serialize(new { last_read_at = until.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ"), read = true }), Encoding.UTF8, "application/json"),
+            Content = new StringContent(JsonSerializer.Serialize(new { last_read_at = until.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), read = true }), Encoding.UTF8, "application/json"),
         };
         using var res = await SendRawAsync(req);
         if (!res.IsSuccessStatusCode) throw Error(res.StatusCode, await res.Content.ReadAsStringAsync());

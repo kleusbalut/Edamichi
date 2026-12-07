@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 
@@ -51,7 +52,7 @@ public static class MarkdownHtml
                 // 出来事: GitHub と同じく、左の線の上にアイコン、その横に 1 行
                 sb.Append("<div class=\"event event-").Append(e.EventKind).Append("\"><span class=\"ev-icon\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\"><path d=\"")
                   .Append(e.EventIcon).Append("\"/></svg></span><div class=\"ev-text\">").Append(e.EventHtml)
-                  .Append(" <span class=\"time\" title=\"").Append(e.At.LocalDateTime.ToString("yyyy/MM/dd HH:mm")).Append("\">")
+                  .Append(" <span class=\"time\" title=\"").Append(e.At.LocalDateTime.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)).Append("\">")
                   .Append(Esc(RelativeTime.Format(e.At))).Append("</span></div></div>");
                 continue;
             }
@@ -62,7 +63,7 @@ public static class MarkdownHtml
             if (review) sb.Append("<span class=\"review-icon\">").Append(e.ReviewKind switch { "ok" => "✓", "fail" => "±", _ => "💬" }).Append("</span>");
             sb.Append(AuthorLink(e.Author));
             sb.Append("<span>").Append(Esc(e.Action ?? (e.IsBody ? L("が作成") : L("がコメント")))).Append("</span>");
-            sb.Append("<span class=\"time\" title=\"").Append(e.At.LocalDateTime.ToString("yyyy/MM/dd HH:mm")).Append("\">")
+            sb.Append("<span class=\"time\" title=\"").Append(e.At.LocalDateTime.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)).Append("\">")
               .Append(Esc(RelativeTime.Format(e.At))).Append("</span>");
             sb.Append("<span class=\"spacer\"></span>");
             if (e.ReviewLabel != null) sb.Append("<span class=\"state state-").Append(e.ReviewKind).Append("\">").Append(Esc(e.ReviewLabel)).Append("</span>");
@@ -90,7 +91,7 @@ public static class MarkdownHtml
         sb.Append("</div>");
         if (!string.IsNullOrEmpty(t.DiffHunk))
         {
-            var lines = t.DiffHunk.Replace("\r\n", "\n").Split('\n').Where(l => !l.StartsWith("@@")).TakeLast(4);
+            var lines = t.DiffHunk.Replace("\r\n", "\n").Split('\n').Where(l => !l.StartsWith("@@", StringComparison.Ordinal)).TakeLast(4);
             sb.Append("<pre class=\"hunk\">");
             foreach (var l in lines)
             {
@@ -102,7 +103,7 @@ public static class MarkdownHtml
         foreach (var c in t.Comments)
         {
             sb.Append("<div class=\"thread-comment\"><div class=\"thread-head\">").Append(AuthorLink(c.Author))
-              .Append("<span class=\"time\" title=\"").Append(c.At.LocalDateTime.ToString("yyyy/MM/dd HH:mm")).Append("\">")
+              .Append("<span class=\"time\" title=\"").Append(c.At.LocalDateTime.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)).Append("\">")
               .Append(Esc(RelativeTime.Format(c.At))).Append("</span></div>")
               .Append("<div class=\"markdown-body\">").Append(Content(c.Html, c.RawText, "")).Append("</div></div>");
         }

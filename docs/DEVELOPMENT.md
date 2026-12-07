@@ -65,6 +65,7 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 ビルドのときに、次のものを警告として出します。CI (環境変数 `CI=true`) では警告をエラーとして扱うので、残っているとマージできません。手元でも `$env:CI='true'; dotnet build Edamichi.sln` で同じ確認ができます。
 
 - 使っていない `using`・private のメンバー・引数、使われない代入、到達しないコード (ルールは `.editorconfig`。書き方の好みは決めていない)
+- OS の地域の設定で結果が変わる文字列の比較・数値や日付の変換 (CA1310・CA1305)。`StartsWith` / `EndsWith` には `StringComparison.Ordinal`、`Parse` / `ToString` / 補間文字列の `Append` には `CultureInfo.InvariantCulture` を付ける (日付の書式の `/` や `:` も、地域の設定によっては別の文字になるため)
 - 依存パッケージの脆弱性 (NuGet Audit。間接的に使うものも)。重大度が高い・緊急のものだけエラーにする (低い・中程度は警告のまま)
 
 設定は `Directory.Build.props` にあります。

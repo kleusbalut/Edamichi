@@ -42,7 +42,7 @@ public sealed class DivergenceCommit : INotifyPropertyChanged
     public string? MatchSha { get; set; }
 
     public string ShortSha => Sha[..8];
-    public string DateText => AuthorDate.LocalDateTime.ToString("MM/dd HH:mm");
+    public string DateText => AuthorDate.LocalDateTime.ToString("MM/dd HH:mm", CultureInfo.InvariantCulture);
     public string RelationText => Edamichi.Terms.T(Relation switch
     {
         CommitRelation.SamePatch => L($"反対側と同じ変更 ({MatchSha?[..8]})"),
@@ -110,7 +110,7 @@ public static class DivergenceAnalyzer
             LocalBranch = local,
             Upstream = upstream,
             Remote = remote,
-            RemoteBranch = upstream.StartsWith(remote + "/") ? upstream[(remote.Length + 1)..] : upstream,
+            RemoteBranch = upstream.StartsWith(remote + "/", StringComparison.Ordinal) ? upstream[(remote.Length + 1)..] : upstream,
             LocalSha = localSha,
             UpstreamSha = upSha,
             MergeBase = mergeBase,

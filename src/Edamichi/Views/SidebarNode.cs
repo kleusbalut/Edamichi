@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using Edamichi.Git;
 
@@ -66,7 +67,7 @@ public sealed class SidebarNode : INotifyPropertyChanged
     {
         get
         {
-            if (Kind == NodeKind.Section) return Count > 0 ? Count.ToString() : "";
+            if (Kind == NodeKind.Section) return Count > 0 ? Count.ToString(CultureInfo.InvariantCulture) : "";
             if (Worktree != null) return "";   // ワークツリーのブランチは名前のすぐ後ろ (WorktreeDetail。長ければ省略)
             if (Submodule is { } sm) return SubmoduleStateText(sm);
             if (Branch == null) return "";

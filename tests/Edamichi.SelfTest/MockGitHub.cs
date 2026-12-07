@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -205,9 +206,9 @@ public sealed class MockGitHub
     {
         var q = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool? pr = q.Contains("is:pr") ? true : q.Contains("is:issue") ? false : null;
-        var st = q.FirstOrDefault(t => t.StartsWith("state:"))?[6..];
-        var label = q.FirstOrDefault(t => t.StartsWith("label:"))?[6..];
-        var author = q.FirstOrDefault(t => t.StartsWith("author:") && t != "author:@me")?[7..];
+        var st = q.FirstOrDefault(t => t.StartsWith("state:", StringComparison.Ordinal))?[6..];
+        var label = q.FirstOrDefault(t => t.StartsWith("label:", StringComparison.Ordinal))?[6..];
+        var author = q.FirstOrDefault(t => t.StartsWith("author:", StringComparison.Ordinal) && t != "author:@me")?[7..];
         var words = q.Where(t => !t.Contains(':')).ToList();   // タイトル・本文が対象 (GitHub はコメントも)
         bool Has(JsonObject i, string field) => i[field] is JsonArray a && a.Any(u => (string?)u?["login"] == Me);
         var key = sort == "created" ? "created_at" : "updated_at";
@@ -314,17 +315,17 @@ public sealed class MockGitHub
 
     private bool HandleNotifications(HttpListenerContext ctx, string method, string path, System.Collections.Specialized.NameValueCollection query, string auth)
     {
-        var token = auth.Trim().StartsWith("Bearer ") ? auth.Trim()[7..] : auth;
+        var token = auth.Trim().StartsWith("Bearer ", StringComparison.Ordinal) ? auth.Trim()[7..] : auth;
         Match m;
         if ((m = Regex.Match(path, @"^/repos/[^/]+/[^/]+/issues/comments/(\d+)$")).Success && method == "GET"
-            && _notifComments.TryGetValue(long.Parse(m.Groups[1].Value), out var nc))
+            && _notifComments.TryGetValue(long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), out var nc))
         {
             Reply(ctx, 200, nc.DeepClone());
             return true;
         }
-        if (!path.StartsWith("/notifications")) return false;
+        if (!path.StartsWith("/notifications", StringComparison.Ordinal)) return false;
         if (token == "test-expired") { Reply(ctx, 401, new JsonObject { ["message"] = "Bad credentials" }); return true; }
-        var user = token.StartsWith("test-") && _notifs.ContainsKey(token[5..]) ? token[5..] : Me;
+        var user = token.StartsWith("test-", StringComparison.Ordinal) && _notifs.ContainsKey(token[5..]) ? token[5..] : Me;
         lock (_notifs)
         {
             var list = _notifs.TryGetValue(user, out var l) ? l : _notifs[user] = new();
@@ -387,7 +388,7 @@ public sealed class MockGitHub
 
     // ------------------------------------------------------------------ データ
 
-    private static string Ago(double hours) => DateTimeOffset.UtcNow.AddHours(-hours).ToString("yyyy-MM-ddTHH:mm:ssZ");
+    private static string Ago(double hours) => DateTimeOffset.UtcNow.AddHours(-hours).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
     /// <summary>GitHub の既定のラベルと同じ色。</summary>
     private static string LabelColor(string name) => name switch
@@ -588,7 +589,7 @@ public sealed class MockGitHub
         {
             var l = lines[i];
             var h = Regex.Match(l, @"^@@ -(\d+)(?:,\d+)? \+(\d+)");
-            if (h.Success) { oldNo = int.Parse(h.Groups[1].Value); newNo = int.Parse(h.Groups[2].Value); continue; }
+            if (h.Success) { oldNo = int.Parse(h.Groups[1].Value, CultureInfo.InvariantCulture); newNo = int.Parse(h.Groups[2].Value, CultureInfo.InvariantCulture); continue; }
             bool hit = l.StartsWith('-') ? side == "LEFT" && oldNo == line
                      : l.StartsWith('+') ? side == "RIGHT" && newNo == line
                      : side == "LEFT" ? oldNo == line : newNo == line;
@@ -628,7 +629,7 @@ public sealed class MockGitHub
             Reply(ctx, 200, new JsonArray(GitignoreTemplates.Keys.Where(k => !k.Contains('/')).OrderBy(k => k).Select(k => (JsonNode)k).ToArray()));
             return;
         }
-        if (method == "GET" && path.StartsWith("/gitignore/raw/") && path.EndsWith(".gitignore"))
+        if (method == "GET" && path.StartsWith("/gitignore/raw/", StringComparison.Ordinal) && path.EndsWith(".gitignore", StringComparison.Ordinal))
         {
             var name = Uri.UnescapeDataString(path["/gitignore/raw/".Length..^".gitignore".Length]);
             if (!GitignoreTemplates.TryGetValue(name, out var t)) { Reply(ctx, 404, new JsonObject { ["message"] = "Not Found" }); return; }
@@ -654,7 +655,7 @@ public sealed class MockGitHub
         if (method == "GET" && path == "/user")
         {
             // トークン "test-ユーザー名" でアカウントを見分ける (コミットの名前とメールの確認用)。you-dev はメールを公開していない
-            var who = auth.Trim().StartsWith("Bearer test-") ? auth.Trim()[12..] : Me;
+            var who = auth.Trim().StartsWith("Bearer test-", StringComparison.Ordinal) ? auth.Trim()[12..] : Me;
             Reply(ctx, 200, who switch
             {
                 "you-work" => new JsonObject { ["login"] = "you-work", ["id"] = 2002, ["name"] = "Work Account", ["email"] = "you-work@example.co.jp" },
@@ -706,8 +707,8 @@ public sealed class MockGitHub
                     ["name"] = name, ["status"] = status, ["conclusion"] = conclusion,
                     ["html_url"] = $"https://github.com/{Owner}/{Name}/actions/runs/1/job/{name}",
                     ["details_url"] = $"https://github.com/{Owner}/{Name}/actions/runs/1/job/{name}",
-                    ["started_at"] = DateTimeOffset.UtcNow.AddMinutes(-startMin).ToString("yyyy-MM-ddTHH:mm:ssZ"),
-                    ["completed_at"] = status == "completed" ? DateTimeOffset.UtcNow.AddMinutes(-endMin).ToString("yyyy-MM-ddTHH:mm:ssZ") : null,
+                    ["started_at"] = DateTimeOffset.UtcNow.AddMinutes(-startMin).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+                    ["completed_at"] = status == "completed" ? DateTimeOffset.UtcNow.AddMinutes(-endMin).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture) : null,
                     ["app"] = new JsonObject { ["name"] = "GitHub Actions" },
                 };
                 runs.Add(Run("build (windows-latest)", "completed", "success", 30, 27.8));
@@ -731,7 +732,7 @@ public sealed class MockGitHub
             Reply(ctx, 200, new JsonObject { ["state"] = statuses.Count > 0 ? "success" : "pending", ["statuses"] = statuses });
             return;
         }
-        if (method == "GET" && path.StartsWith(repo + "/contents/"))
+        if (method == "GET" && path.StartsWith(repo + "/contents/", StringComparison.Ordinal))
         {
             var p = Uri.UnescapeDataString(path[(repo + "/contents/").Length..]).TrimEnd('/');
             if (RepoFiles.TryGetValue(p, out var text))
@@ -742,7 +743,7 @@ public sealed class MockGitHub
                 Reply(ctx, 200, new JsonObject { ["name"] = p.Split('/').Last(), ["path"] = p, ["type"] = "file", ["encoding"] = "base64", ["content"] = wrapped });
                 return;
             }
-            var children = RepoFiles.Keys.Where(k => k.StartsWith(p + "/") && !k[(p.Length + 1)..].Contains('/')).ToList();
+            var children = RepoFiles.Keys.Where(k => k.StartsWith(p + "/", StringComparison.Ordinal) && !k[(p.Length + 1)..].Contains('/')).ToList();
             if (children.Count > 0)
             {
                 Reply(ctx, 200, new JsonArray(children.Select(k => (JsonNode)new JsonObject { ["name"] = k.Split('/').Last(), ["path"] = k, ["type"] = "file" }).ToArray()));
@@ -764,7 +765,7 @@ public sealed class MockGitHub
         if (method == "GET" && (path == repo + "/pulls" || path == repo + "/issues"))
         {
             var state = query["state"] ?? "open";
-            bool pullsOnly = path.EndsWith("/pulls");
+            bool pullsOnly = path.EndsWith("/pulls", StringComparison.Ordinal);
             var key = (query["sort"] ?? "created") == "updated" ? "updated_at" : "created_at";   // GitHub の既定は created
             var filtered = _items.Where(i => (state == "all" || (string)i["state"]! == state) && (!pullsOnly || i.ContainsKey("head")));
             var (skip, take) = Paging(query);
@@ -776,7 +777,7 @@ public sealed class MockGitHub
         }
         if ((m = Regex.Match(path, $"^{repo}/pulls/(\\d+)/merge$")).Success && method == "PUT" && body != null)
         {
-            var n = int.Parse(m.Groups[1].Value);
+            var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             var it = _items.FirstOrDefault(i => (int)i["number"]! == n && i.ContainsKey("head"));
             if (it == null) { Reply(ctx, 404, new JsonObject { ["message"] = "Not Found" }); return; }
             var how = (string?)body["merge_method"] ?? "merge";
@@ -790,7 +791,7 @@ public sealed class MockGitHub
             Reply(ctx, 200, new JsonObject { ["sha"] = $"merge{n:000}", ["merged"] = true, ["message"] = "Pull Request successfully merged" });
             return;
         }
-        if (method == "DELETE" && path.StartsWith(repo + "/git/refs/heads/"))
+        if (method == "DELETE" && path.StartsWith(repo + "/git/refs/heads/", StringComparison.Ordinal))
         {
             DeletedBranches.Add(Uri.UnescapeDataString(path[(repo + "/git/refs/heads/").Length..]));
             ctx.Response.StatusCode = 204;
@@ -799,7 +800,7 @@ public sealed class MockGitHub
         }
         if ((m = Regex.Match(path, $"^{repo}/(pulls|issues)/(\\d+)$")).Success)
         {
-            var n = int.Parse(m.Groups[2].Value);
+            var n = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
             var it = _items.FirstOrDefault(i => (int)i["number"]! == n);
             if (it == null) { Reply(ctx, 404, new JsonObject { ["message"] = "Not Found" }); return; }
             if (method == "PATCH" && body != null)
@@ -816,14 +817,14 @@ public sealed class MockGitHub
         }
         if ((m = Regex.Match(path, $"^{repo}/issues/(\\d+)/timeline$")).Success && method == "GET")
         {
-            var n = int.Parse(m.Groups[1].Value);
+            var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             var list = _events.TryGetValue(n, out var evs) ? evs : new();
             Reply(ctx, 200, new JsonArray(list.Select(e => (JsonNode)e.DeepClone()).ToArray()));
             return;
         }
         if ((m = Regex.Match(path, $"^{repo}/issues/(\\d+)/comments$")).Success)
         {
-            var n = int.Parse(m.Groups[1].Value);
+            var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             var list = _comments.TryGetValue(n, out var cs) ? cs : _comments[n] = new();
             if (method == "POST" && body != null)
             {
@@ -839,7 +840,7 @@ public sealed class MockGitHub
         }
         if ((m = Regex.Match(path, $"^{repo}/issues/comments/(\\d+)$")).Success && method == "PATCH")
         {
-            var id = long.Parse(m.Groups[1].Value);
+            var id = long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             var c = _comments.Values.SelectMany(x => x).First(x => (long)x["id"]! == id);
             c["body"] = body!["body"]!.DeepClone();
             Reply(ctx, 200, c.DeepClone());
@@ -852,7 +853,7 @@ public sealed class MockGitHub
         }
         if ((m = Regex.Match(path, $"^{repo}/pulls/(\\d+)/reviews$")).Success)
         {
-            var n = int.Parse(m.Groups[1].Value);
+            var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             var list = _reviews.TryGetValue(n, out var rs) ? rs : _reviews[n] = new();
             if (method == "POST" && body != null)
             {
@@ -883,15 +884,15 @@ public sealed class MockGitHub
         }
         if ((m = Regex.Match(path, $"^{repo}/pulls/(\\d+)/comments$")).Success && method == "GET")
         {
-            var n = int.Parse(m.Groups[1].Value);
+            var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             var list = _reviewComments.TryGetValue(n, out var cs) ? cs : new();
             Reply(ctx, 200, new JsonArray(list.Select(c => (JsonNode)c.DeepClone()).ToArray()));
             return;
         }
         if ((m = Regex.Match(path, $"^{repo}/pulls/(\\d+)/comments/(\\d+)/replies$")).Success && method == "POST" && body != null)
         {
-            var n = int.Parse(m.Groups[1].Value);
-            var rootId = long.Parse(m.Groups[2].Value);
+            var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            var rootId = long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
             var root = _reviewComments[n].First(c => (long)c["id"]! == rootId);
             var r = Review(n, Me, "COMMENTED", 0, "");
             var c = ReviewComment(n, (long)r["id"]!, Me, 0, (string)root["path"]!, (int)root["line"]!, (string)root["side"]!, (string)body["body"]!, inReplyTo: rootId);
@@ -900,7 +901,7 @@ public sealed class MockGitHub
         }
         if ((m = Regex.Match(path, $"^{repo}/pulls/comments/(\\d+)$")).Success && method == "PATCH" && body != null)
         {
-            var id = long.Parse(m.Groups[1].Value);
+            var id = long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             var c = _reviewComments.Values.SelectMany(x => x).First(x => (long)x["id"]! == id);
             c["body"] = body["body"]!.DeepClone();
             Reply(ctx, 200, c.DeepClone());
@@ -908,7 +909,7 @@ public sealed class MockGitHub
         }
         if ((m = Regex.Match(path, $"^{repo}/pulls/(\\d+)/files$")).Success)
         {
-            var n = int.Parse(m.Groups[1].Value);
+            var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             Reply(ctx, 200, _files.TryGetValue(n, out var f) ? f.DeepClone() : new JsonArray());
             return;
         }
@@ -958,21 +959,21 @@ public sealed class MockGitHub
         while (i < lines.Length)
         {
             var l = lines[i];
-            if (l.StartsWith("```"))
+            if (l.StartsWith("```", StringComparison.Ordinal))
             {
                 var lang = l[3..].Trim();
                 var code = new List<string>();
-                for (i++; i < lines.Length && !lines[i].StartsWith("```"); i++) code.Add(lines[i]);
+                for (i++; i < lines.Length && !lines[i].StartsWith("```", StringComparison.Ordinal); i++) code.Add(lines[i]);
                 i++;
-                sb.Append($"<div class=\"highlight highlight-source-{lang}\"><pre>{WebUtility.HtmlEncode(string.Join("\n", code))}</pre></div>");
+                sb.Append(CultureInfo.InvariantCulture, $"<div class=\"highlight highlight-source-{lang}\"><pre>{WebUtility.HtmlEncode(string.Join("\n", code))}</pre></div>");
                 continue;
             }
             var h = Regex.Match(l, @"^(#{1,6})\s+(.*)$");
-            if (h.Success) { int lv = h.Groups[1].Length; sb.Append($"<h{lv}>{Inline(h.Groups[2].Value)}</h{lv}>"); i++; continue; }
-            if (l.StartsWith("|"))
+            if (h.Success) { int lv = h.Groups[1].Length; sb.Append(CultureInfo.InvariantCulture, $"<h{lv}>{Inline(h.Groups[2].Value)}</h{lv}>"); i++; continue; }
+            if (l.StartsWith("|", StringComparison.Ordinal))
             {
                 var rows = new List<string[]>();
-                for (; i < lines.Length && lines[i].StartsWith("|"); i++)
+                for (; i < lines.Length && lines[i].StartsWith("|", StringComparison.Ordinal); i++)
                     rows.Add(lines[i].Trim('|').Split('|').Select(c => c.Trim()).ToArray());
                 sb.Append("<table><thead><tr>").Append(string.Concat(rows[0].Select(c => $"<th>{Inline(c)}</th>"))).Append("</tr></thead><tbody>");
                 foreach (var r in rows.Skip(2)) sb.Append("<tr>").Append(string.Concat(r.Select(c => $"<td>{Inline(c)}</td>"))).Append("</tr>");
@@ -989,16 +990,16 @@ public sealed class MockGitHub
                     var item = Regex.Replace(lines[i], @"^([-*]|\d+\.) ", "");
                     var tm = Regex.Match(item, @"^\[([ x])\] (.*)$");
                     if (tm.Success)
-                        sb.Append($"<li class=\"task-list-item\"><input type=\"checkbox\" class=\"task-list-item-checkbox\" disabled{(tm.Groups[1].Value == "x" ? " checked" : "")}> {Inline(tm.Groups[2].Value)}</li>");
-                    else sb.Append($"<li>{Inline(item)}</li>");
+                        sb.Append(CultureInfo.InvariantCulture, $"<li class=\"task-list-item\"><input type=\"checkbox\" class=\"task-list-item-checkbox\" disabled{(tm.Groups[1].Value == "x" ? " checked" : "")}> {Inline(tm.Groups[2].Value)}</li>");
+                    else sb.Append(CultureInfo.InvariantCulture, $"<li>{Inline(item)}</li>");
                 }
                 sb.Append(ordered ? "</ol>" : "</ul>");
                 continue;
             }
-            if (l.StartsWith(">")) { sb.Append($"<blockquote><p>{Inline(l.TrimStart('>', ' '))}</p></blockquote>"); i++; continue; }
+            if (l.StartsWith(">", StringComparison.Ordinal)) { sb.Append(CultureInfo.InvariantCulture, $"<blockquote><p>{Inline(l.TrimStart('>', ' '))}</p></blockquote>"); i++; continue; }
             if (l.Trim().Length == 0) { i++; continue; }
             var para = new List<string>();
-            for (; i < lines.Length && lines[i].Trim().Length > 0 && !lines[i].StartsWith("#") && !lines[i].StartsWith("|") && !lines[i].StartsWith("```")
+            for (; i < lines.Length && lines[i].Trim().Length > 0 && !lines[i].StartsWith("#", StringComparison.Ordinal) && !lines[i].StartsWith("|", StringComparison.Ordinal) && !lines[i].StartsWith("```", StringComparison.Ordinal)
                    && !Regex.IsMatch(lines[i], @"^([-*]|\d+\.) "); i++)
                 para.Add(Inline(lines[i]));
             sb.Append("<p>").Append(string.Join("<br>\n", para)).Append("</p>");

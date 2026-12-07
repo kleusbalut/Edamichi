@@ -62,7 +62,7 @@ public sealed class IntegrateData
     {
         var local = refs.Locals.FirstOrDefault(b => b.Name == other)
                     ?? refs.Locals.FirstOrDefault(b => b.Upstream == other)
-                    ?? refs.Locals.FirstOrDefault(b => other.EndsWith("/" + b.Name) && refs.Remotes.Any(r => r.Name == other));
+                    ?? refs.Locals.FirstOrDefault(b => other.EndsWith("/" + b.Name, StringComparison.Ordinal) && refs.Remotes.Any(r => r.Name == other));
         if (local == null) return (null, L($"{other} のローカルブランチがないため、切り替えて取り込めません"));
         if (local.Name == cur.Name) return (null, L("相手がいまのブランチと同じです"));
         if (refs.Worktrees.FirstOrDefault(w => !w.IsCurrent && w.Branch == local.Name) is { } wt)
@@ -143,8 +143,8 @@ public sealed class IntegrateScenario
         return f;
     }
 
-    private static string CurTip(PFrame f) => f.Nodes.FirstOrDefault(n => n.Id.StartsWith("m"))?.Id ?? "B";
-    private static string OtherTip(PFrame f) => f.Nodes.FirstOrDefault(n => n.Id.StartsWith("i"))?.Id ?? "B";
+    private static string CurTip(PFrame f) => f.Nodes.FirstOrDefault(n => n.Id.StartsWith("m", StringComparison.Ordinal))?.Id ?? "B";
+    private static string OtherTip(PFrame f) => f.Nodes.FirstOrDefault(n => n.Id.StartsWith("i", StringComparison.Ordinal))?.Id ?? "B";
     private static PBadge? Badge(PFrame f, string text) => f.Nodes.SelectMany(n => n.Badges).FirstOrDefault(b => b.Text == text);
 
     private static void EditBadge(PFrame f, string text, Action<PBadge> edit)
@@ -200,7 +200,7 @@ public sealed class IntegrateScenario
         }
         f0.Caption = L($"いまのブランチは **{d.Cur}**。**{d.Other}** に新しいコミットが {d.IncomingCount} 件あります");
         var f1 = f0.Clone();
-        foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("i"))) n.Glow = 1;
+        foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("i", StringComparison.Ordinal))) n.Glow = 1;
         EditBadge(f1, d.Other, b => b.Lock = true);
         f1.Caption = L($"取り込むのは **{d.Other} の {d.IncomingCount} 件**。{d.Other} は変わりません");
         f1.Dur = 600;
@@ -290,7 +290,7 @@ public sealed class IntegrateScenario
         }
 
         var f1 = f0.Clone();
-        foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("m"))) n.Lift = 1;
+        foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("m", StringComparison.Ordinal))) n.Lift = 1;
         EditBadge(f1, d.Other, b => b.Lock = true);
         f1.Caption = L($"**自分のコミット {d.MineCount} 件** を持ち上げます");
         f1.Dur = 600;
@@ -298,8 +298,8 @@ public sealed class IntegrateScenario
 
         // 付け替え: 自分のコミットを相手の先頭の上 (左のレーン) へ。元の場所には点線の抜け殻
         var f2 = f1.Clone();
-        var mine = f2.Nodes.Where(n => n.Id.StartsWith("m")).ToList();
-        var inc = f2.Nodes.Where(n => n.Id.StartsWith("i")).ToList();
+        var mine = f2.Nodes.Where(n => n.Id.StartsWith("m", StringComparison.Ordinal)).ToList();
+        var inc = f2.Nodes.Where(n => n.Id.StartsWith("i", StringComparison.Ordinal)).ToList();
         var otherTip = OtherTip(f2);
         var upstream = d.CurUpstream != null ? Badge(f2, d.CurUpstream) : null;
         var upstreamNode = upstream != null ? f2.Nodes.First(n => n.Badges.Contains(upstream)) : null;
@@ -312,7 +312,7 @@ public sealed class IntegrateScenario
         }
         foreach (var n in inc) { n.R = r++; n.Glow = 0; }
         var ghosts = new List<PNode>();
-        foreach (var src in f1.Nodes.Where(n => n.Id.StartsWith("m")))
+        foreach (var src in f1.Nodes.Where(n => n.Id.StartsWith("m", StringComparison.Ordinal)))
         {
             var gnode = new PNode { Id = "g" + src.Id, R = r++, L = 1, Ghost = true, O = 0.55, Subject = src.Subject, Sha = src.Sha, Color = MineColor, More = src.More };
             if (upstreamNode != null && upstreamNode.Id == src.Id) gnode.Badges.Add(new PBadge { Text = d.CurUpstream!, Remote = true });
@@ -345,7 +345,7 @@ public sealed class IntegrateScenario
         else
         {
             foreach (var gnode in f3.Nodes.Where(n => n.Ghost)) gnode.O = 0;
-            f3.Edges = f3.Edges.Where(e => !e.From.StartsWith("g")).ToList();
+            f3.Edges = f3.Edges.Where(e => !e.From.StartsWith("g", StringComparison.Ordinal)).ToList();
             if (f3.Find("B") is { } b3) b3.R = chainMine.Count + chainInc.Count;
             f3.Caption = L($"完了: 履歴が **1 本の線** になりました ({d.Cur} の {d.MineCount} 件は作り直し)");
         }
@@ -385,7 +385,7 @@ public sealed class IntegrateScenario
         Frames.Add(f1);
 
         var f2 = f1.Clone();
-        foreach (var n in f2.Nodes.Where(n => n.Id.StartsWith("m"))) n.Glow = 1;
+        foreach (var n in f2.Nodes.Where(n => n.Id.StartsWith("m", StringComparison.Ordinal))) n.Glow = 1;
         EditBadge(f2, d.Cur, b => b.Lock = true);
         f2.Caption = L($"取り込むのは **{d.Cur} の {d.MineCount} 件**。{d.Cur} は変わりません");
         f2.Dur = 600;
@@ -448,7 +448,7 @@ public sealed class IntegrateScenario
         EditBadge(f1, d.Cur, b => b.Current = false);
         EditBadge(f1, d.Other, b => b.Current = true);
         f1.Head = OtherTip(f1);
-        foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("i"))) n.Lift = 1;
+        foreach (var n in f1.Nodes.Where(n => n.Id.StartsWith("i", StringComparison.Ordinal))) n.Lift = 1;
         f1.Danger = 1;
         f1.Dur = 700;
         f1.Caption = L($"⛔ 共有の **{d.Other}** のコミットを作り直すことになります。ふつうは使いません。マージにするか、追従でリベースしてから PR でマージしてください");

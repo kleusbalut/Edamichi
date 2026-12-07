@@ -14,3 +14,7 @@ dotnet_diagnostic.IDE0059.severity = warning
 dotnet_diagnostic.IDE0060.severity = warning
 # 到達しないコード
 dotnet_diagnostic.IDE0035.severity = warning
+
+# 文字列の比較・数値や日付の変換で、OS の地域の設定に左右されるもの
+dotnet_diagnostic.CA1310.severity = warning
+dotnet_diagnostic.CA1305.severity = warning
