@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -523,7 +524,7 @@ public partial class GitHubView : UserControl
             ? i.Labels.Any(l => string.Equals(l.Name, q[6..].Trim('"'), StringComparison.OrdinalIgnoreCase))
         : q.StartsWith("author:", StringComparison.OrdinalIgnoreCase) && !q.Contains(' ')
             ? string.Equals(i.User?.Login, q[7..], StringComparison.OrdinalIgnoreCase)
-            : i.NumberText.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Number.ToString() == q.TrimStart('#') ||
+            : i.NumberText.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Number.ToString(CultureInfo.InvariantCulture) == q.TrimStart('#') ||
         i.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
         (i.User?.Login ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) ||
         i.LabelText.Contains(q, StringComparison.OrdinalIgnoreCase) ||
@@ -547,13 +548,13 @@ public partial class GitHubView : UserControl
         var what = _pulls ? L("プルリクエスト") : "Issue";
         ShowListMessage(list.Count == 0 && !(_previewing && q.Length > 0)
             ? (_query.Length > 0 ? L($"「{_query}」に一致する{what}はありません")
-               : _mine.StartsWith("review") ? L("レビューを依頼されているものはありません")
-               : _mine.StartsWith("author") ? L($"自分が作成した{what}はありません")
-               : _mine.StartsWith("assignee") ? L($"自分が担当の{what}はありません")
+               : _mine.StartsWith("review", StringComparison.Ordinal) ? L("レビューを依頼されているものはありません")
+               : _mine.StartsWith("author", StringComparison.Ordinal) ? L($"自分が作成した{what}はありません")
+               : _mine.StartsWith("assignee", StringComparison.Ordinal) ? L($"自分が担当の{what}はありません")
                : _state == "open" ? L($"オープンな{what}はありません") : L("ありません"))
             : null,
             // 「すべて」「自分が作成」が空なら、その下に作成のボタン (検索の結果が空のときは出さない)
-            showCreate: list.Count == 0 && q.Length == 0 && _query.Length == 0 && (_mine.Length == 0 || _mine.StartsWith("author")));
+            showCreate: list.Count == 0 && q.Length == 0 && _query.Length == 0 && (_mine.Length == 0 || _mine.StartsWith("author", StringComparison.Ordinal)));
         DetailPlaceholder.Text = list.Count == 0 ? "" : L("左の一覧から選んでください");
         UpdateFooter();
     }
@@ -598,7 +599,7 @@ public partial class GitHubView : UserControl
         _filterKind = pulls;
         _state = f.State is "open" or "closed" or "all" ? f.State : "open";
         _mine = f.Mine;
-        if (!pulls && _mine.StartsWith("review-requested")) _mine = "";   // レビュー依頼はプルリクエストだけ
+        if (!pulls && _mine.StartsWith("review-requested", StringComparison.Ordinal)) _mine = "";   // レビュー依頼はプルリクエストだけ
         _sort = GhSort.Parse(f.Sort);
         _applyingFilter = true;
         try
@@ -926,13 +927,13 @@ public partial class GitHubView : UserControl
     private string? TimelineLinkUrl(string cmd)
     {
         static long? Id(string s) => long.TryParse(s, out var v) ? v : null;
-        if (cmd.StartsWith("author:")) return UserUrl(Uri.UnescapeDataString(cmd["author:".Length..]));
-        if (cmd.StartsWith("label:")) return LabelUrl(Uri.UnescapeDataString(cmd["label:".Length..]));
+        if (cmd.StartsWith("author:", StringComparison.Ordinal)) return UserUrl(Uri.UnescapeDataString(cmd["author:".Length..]));
+        if (cmd.StartsWith("label:", StringComparison.Ordinal)) return LabelUrl(Uri.UnescapeDataString(cmd["label:".Length..]));
         if (cmd == "edit:body") return _current?.HtmlUrl;
-        if (cmd.StartsWith("edit:comment:") && Id(cmd["edit:comment:".Length..]) is { } cid)
+        if (cmd.StartsWith("edit:comment:", StringComparison.Ordinal) && Id(cmd["edit:comment:".Length..]) is { } cid)
             return _comments.FirstOrDefault(c => c.Id == cid)?.HtmlUrl;
         foreach (var p in new[] { "reply:", "goto:" })
-            if (cmd.StartsWith(p) && Id(cmd[p.Length..]) is { } rid)
+            if (cmd.StartsWith(p, StringComparison.Ordinal) && Id(cmd[p.Length..]) is { } rid)
                 return _reviewComments.FirstOrDefault(c => c.Id == rid)?.HtmlUrl;
         return null;
     }
@@ -941,17 +942,17 @@ public partial class GitHubView : UserControl
     private void OnTimelineCommand(string cmd)
     {
         if (cmd == "edit:body") OnEdit(this, new RoutedEventArgs());
-        else if (cmd.StartsWith("edit:comment:") && long.TryParse(cmd["edit:comment:".Length..], out var id) &&
+        else if (cmd.StartsWith("edit:comment:", StringComparison.Ordinal) && long.TryParse(cmd["edit:comment:".Length..], out var id) &&
                  _comments.FirstOrDefault(c => c.Id == id) is { } c)
             _ = EditCommentAsync(c);
-        else if (cmd.StartsWith("reply:") && long.TryParse(cmd["reply:".Length..], out var rid) &&
+        else if (cmd.StartsWith("reply:", StringComparison.Ordinal) && long.TryParse(cmd["reply:".Length..], out var rid) &&
                  _reviewComments.FirstOrDefault(x => x.Id == rid) is { } root)
             _ = ReplyAsync(root);
-        else if (cmd.StartsWith("author:"))
+        else if (cmd.StartsWith("author:", StringComparison.Ordinal))
             _ = SearchByAuthorAsync(Uri.UnescapeDataString(cmd["author:".Length..]));
-        else if (cmd.StartsWith("label:"))
+        else if (cmd.StartsWith("label:", StringComparison.Ordinal))
             _ = FilterByLabelAsync(Uri.UnescapeDataString(cmd["label:".Length..]));
-        else if (cmd.StartsWith("goto:") && long.TryParse(cmd["goto:".Length..], out var gid) &&
+        else if (cmd.StartsWith("goto:", StringComparison.Ordinal) && long.TryParse(cmd["goto:".Length..], out var gid) &&
                  _reviewComments.FirstOrDefault(x => x.Id == gid) is { } target)
             GoToComment(target);
     }
@@ -1079,8 +1080,8 @@ public partial class GitHubView : UserControl
             return;
         }
         var sb = new StringBuilder();
-        sb.Append($"diff --git a/{f.PreviousFilename ?? f.Filename} b/{f.Filename}\n");
-        sb.Append($"--- a/{f.PreviousFilename ?? f.Filename}\n+++ b/{f.Filename}\n");
+        sb.Append(CultureInfo.InvariantCulture, $"diff --git a/{f.PreviousFilename ?? f.Filename} b/{f.Filename}\n");
+        sb.Append(CultureInfo.InvariantCulture, $"--- a/{f.PreviousFilename ?? f.Filename}\n+++ b/{f.Filename}\n");
         sb.Append(f.Patch.Replace("\r\n", "\n"));
         if (!f.Patch.EndsWith('\n')) sb.Append('\n');
         FileDiff.Show(item, Encoding.UTF8.GetBytes(sb.ToString()), DiffMode.ReadOnly);
@@ -1587,7 +1588,7 @@ public partial class GitHubView : UserControl
 
     public static void OpenUrl(string url)
     {
-        if (!url.StartsWith("https://") && !url.StartsWith("http://")) return;
+        if (!url.StartsWith("https://", StringComparison.Ordinal) && !url.StartsWith("http://", StringComparison.Ordinal)) return;
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
     }
 
@@ -1638,12 +1639,12 @@ public partial class GitHubView : UserControl
                 await Task.Delay(500);
             }
         }
-        else if (tab.StartsWith("author="))
+        else if (tab.StartsWith("author=", StringComparison.Ordinal))
         {
             await SearchByAuthorAsync(tab[7..]);
             await Task.Delay(800);
         }
-        else if (tab.StartsWith("search="))
+        else if (tab.StartsWith("search=", StringComparison.Ordinal))
         {
             SearchBox.Text = tab[7..];
             await Task.Delay(1800);
@@ -1662,7 +1663,7 @@ public partial class GitHubView : UserControl
         else if (tab == "pending") await AddPendingForTestAsync();
         else if (tab == "files") TabFiles.IsChecked = true;
         else if (tab == "checks") TabChecks.IsChecked = true;
-        else if (tab.StartsWith("scroll") && Timeline.Web.CoreWebView2 != null)
+        else if (tab.StartsWith("scroll", StringComparison.Ordinal) && Timeline.Web.CoreWebView2 != null)
         {
             // 会話の途中 (表・コード・タスクリスト) を撮るためにスクロールする
             await Task.Delay(500);

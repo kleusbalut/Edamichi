@@ -33,7 +33,7 @@ public static class GhCliFake
     public static async Task<GitResult> RunAsync(string workDir, IReadOnlyList<string> args)
     {
         // リポジトリごとのアカウントで動かすとき (本物では GH_TOKEN): 最後に --as:ユーザー が付いてくる
-        string? asUser = args.Count > 0 && args[^1].StartsWith("--as:") ? args[^1][5..] : null;
+        string? asUser = args.Count > 0 && args[^1].StartsWith("--as:", StringComparison.Ordinal) ? args[^1][5..] : null;
         if (asUser != null) args = args.Take(args.Count - 1).ToList();
         Log.Add(GhCli.Display(args) + (asUser != null ? $"  (as {asUser})" : ""));
         GitResult Out(string s) => new(0, Encoding.UTF8.GetBytes(s), "");
@@ -81,7 +81,7 @@ public static class GhCliFake
                 """);
         if (args is ["repo", "create", var full, ..])
         {
-            if (full.EndsWith("/sample-app")) return new GitResult(1, Array.Empty<byte>(), "GraphQL: Name already exists on this account (createRepository)");
+            if (full.EndsWith("/sample-app", StringComparison.Ordinal)) return new GitResult(1, Array.Empty<byte>(), "GraphQL: Name already exists on this account (createRepository)");
             int i = args.ToList().IndexOf("--remote");
             var remote = i >= 0 && i + 1 < args.Count ? args[i + 1] : "origin";
             var r = await GitRunner.RunAsync(workDir, new[] { "remote", "add", remote, $"https://github.com/{full}.git" });

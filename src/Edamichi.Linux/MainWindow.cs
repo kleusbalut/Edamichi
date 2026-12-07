@@ -11,6 +11,7 @@ using Edamichi.Git;
 using Edamichi.Graph;
 using Edamichi.Linux.Views;
 using Edamichi.Views;
+using System.Globalization;
 
 namespace Edamichi.Linux;
 
@@ -357,7 +358,7 @@ public sealed class MainWindow : Window
             var badge = new Border
             {
                 Background = Palette.Accent, CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 0), Height = 18, VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = n.Count.ToString(), FontSize = 11, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = n.Count.ToString(CultureInfo.InvariantCulture), FontSize = 11, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center },
             };
             DockPanel.SetDock(badge, Dock.Right);
             row.Children.Add(badge);
@@ -379,7 +380,7 @@ public sealed class MainWindow : Window
         if (s.Kind == SideKind.Section)
         {
             var d = new DockPanel { Height = 26, Margin = new Thickness(8, 6, 8, 0) };
-            var count = Palette.Label(s.Count.ToString(), 11.5, Palette.TextDim);
+            var count = Palette.Label(s.Count.ToString(CultureInfo.InvariantCulture), 11.5, Palette.TextDim);
             DockPanel.SetDock(count, Dock.Right);
             d.Children.Add(count);
             d.Children.Add(Palette.Label(s.Text, 12, Palette.TextDim));
@@ -764,7 +765,7 @@ public sealed class MainWindow : Window
         _detailSha.Text = detail.Sha;
         _detailAuthor.Text = detail.Author;
         ToolTip.SetTip(_detailAuthor, detail.AuthorEmail);
-        _detailDate.Text = detail.AuthorDate.LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss");
+        _detailDate.Text = detail.AuthorDate.LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture);
         _detailParents.Text = string.Join("  ", detail.Parents.Select(p => p.Length > 8 ? p[..8] : p));
         _detailPanel.IsVisible = true;
         _detailFilesHeader.Text = L($"変更されたファイル ({detail.Files.Count})");
@@ -895,7 +896,7 @@ public sealed class MainWindow : Window
         if (_repo == null || _refs.Current is not { } cur) return;
         // 上流があればそこへ、なければ最初のリモートへ同じ名前で (上流に設定する)
         var remote = cur.Upstream != null ? cur.Upstream.Split('/')[0] : _refs.RemoteNames.Contains("origin") ? "origin" : _refs.RemoteNames.First();
-        var remoteBranch = cur.Upstream != null && cur.Upstream.StartsWith(remote + "/") ? cur.Upstream[(remote.Length + 1)..] : cur.Name;
+        var remoteBranch = cur.Upstream != null && cur.Upstream.StartsWith(remote + "/", StringComparison.Ordinal) ? cur.Upstream[(remote.Length + 1)..] : cur.Name;
         var d = new Dialog(Terms.T(L("プッシュ")), Terms.T(L("プッシュ")));
         d.AddText((cur.Upstream != null ? Terms.T(L($"{cur.Ahead} 件のコミットをプッシュします")) + "\n" : "") + $"{cur.Name} → {remote}/{remoteBranch}");
         if (!await d.ShowAsync(this)) return;

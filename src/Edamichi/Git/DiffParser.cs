@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Edamichi.Git;
@@ -17,8 +18,8 @@ public sealed class DiffLine
     public bool IsChange => Kind is DiffLineKind.Add or DiffLineKind.Delete;
 
     public string HunkText => Text;
-    public string OldNoText => OldNo?.ToString() ?? "";
-    public string NewNoText => NewNo?.ToString() ?? "";
+    public string OldNoText => OldNo?.ToString(CultureInfo.InvariantCulture) ?? "";
+    public string NewNoText => NewNo?.ToString(CultureInfo.InvariantCulture) ?? "";
     public bool IsHunk => Kind == DiffLineKind.Hunk;
     public string Prefix => Kind switch { DiffLineKind.Add => "+", DiffLineKind.Delete => "-", _ => " " };
 

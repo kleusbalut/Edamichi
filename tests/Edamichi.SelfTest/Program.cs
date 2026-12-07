@@ -2,6 +2,7 @@
 // 使い方: dotnet run --project tests/Edamichi.SelfTest
 //        dotnet run --project tests/Edamichi.SelfTest -- --serve-mock 8765   (画面確認用の偽 GitHub API を起動したままにする)
 //        dotnet run --project tests/Edamichi.SelfTest -- --serve-mock 8765 --english   (中身を英語で)
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Edamichi.Git;
@@ -13,7 +14,7 @@ Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 if (args.Length >= 2 && args[0] == "--serve-mock")
 {
     MockGitHub.English = args.Contains("--english");   // 中身を英語に (README.en.md のスクリーンショット用)
-    var server = new MockGitHub(int.Parse(args[1]));
+    var server = new MockGitHub(int.Parse(args[1], CultureInfo.InvariantCulture));
     server.Start();
     Console.WriteLine($"偽 GitHub API: http://localhost:{args[1]}  (Ctrl+C で終了)");
     await Task.Delay(Timeout.Infinite);
@@ -84,7 +85,7 @@ try
     var ld = DiffParser.Parse(await repo.GetWorkingDiffAsync(lf)).Single();
     Check(ld.Hunks.Count == 1 && ld.SupportsLineOps, "隣接した変更は 1 ハンク");
     // row 3 の削除と追加だけを選ぶ
-    var pick3 = ld.Lines.Where(l => l.IsChange && l.Text.StartsWith("row 3")).ToList();
+    var pick3 = ld.Lines.Where(l => l.IsChange && l.Text.StartsWith("row 3", StringComparison.Ordinal)).ToList();
     await repo.ApplyPatchAsync(ld.BuildLinesPatch(pick3, reverse: false)!, cached: true, reverse: false, recount: true);
     var cachedL = await Git("diff", "--cached", "--", "lines.txt");
     Check(cachedL.Contains("+row 3 EDIT") && !cachedL.Contains("row 4 EDIT"), "選択行だけステージ (row 3 のみ)");
@@ -96,7 +97,7 @@ try
     Check((await Git("diff", "--cached", "--", "lines.txt")).Length == 0, "選択行のステージ解除");
 
     ld = DiffParser.Parse(await repo.GetWorkingDiffAsync(lf)).Single();
-    var pick4 = ld.Lines.Where(l => l.IsChange && l.Text.StartsWith("row 4")).ToList();
+    var pick4 = ld.Lines.Where(l => l.IsChange && l.Text.StartsWith("row 4", StringComparison.Ordinal)).ToList();
     await repo.ApplyPatchAsync(ld.BuildLinesPatch(pick4, reverse: true)!, cached: false, reverse: true, recount: true);
     var lwork = File.ReadAllText(lfile);
     Check(lwork.Contains("row 3 EDIT") && !lwork.Contains("row 4 EDIT") && lwork.Contains("row 4\n"), "選択行の破棄 (row 4 だけ元に戻る)");
@@ -359,7 +360,7 @@ try
         // PR の見出しのチェックのチップは短く: 「チェック完了・9/9」
         {
             string Chip(string k, int d, int t) => Edamichi.Views.GitHubView.ChecksChipLabel(k, d, t);
-            Check(Chip("ok", 9, 9).EndsWith("9/9") && Chip("fail", 9, 9).EndsWith("9/9") && Chip("running", 4, 9).EndsWith("4/9") && !Chip("ok", 9, 9).Contains(" 9/9")
+            Check(Chip("ok", 9, 9).EndsWith("9/9", StringComparison.Ordinal) && Chip("fail", 9, 9).EndsWith("9/9", StringComparison.Ordinal) && Chip("running", 4, 9).EndsWith("4/9", StringComparison.Ordinal) && !Chip("ok", 9, 9).Contains(" 9/9")
                   && new[] { Chip("ok", 9, 9), Chip("fail", 9, 9), Chip("running", 9, 9) }.Distinct().Count() == 3,
                 "PR: チェックのチップは「状態・完了数/全体」の短い表記");
         }
@@ -673,7 +674,7 @@ try
             var comments = await gh.ListCommentsAsync(12);
             Check(comments.Count == 2 && comments[1].User?.Login == MockGitHub.Me, "GitHub: コメントの取得");
             var files = await gh.ListPullFilesAsync(12);
-            Check(files.Count == 2 && files[0].Patch!.StartsWith("@@"), "GitHub: PR の変更ファイル");
+            Check(files.Count == 2 && files[0].Patch!.StartsWith("@@", StringComparison.Ordinal), "GitHub: PR の変更ファイル");
 
             var issue = await gh.CreateIssueAsync("テストの Issue", "本文です", new[] { "bug" });
             Check(issue.Number == 13 && issue.Labels.Single().Name == "bug", $"GitHub: Issue を作成 (#{issue.Number})");
@@ -810,7 +811,7 @@ try
             var rootRc = rcs.Single(c => c.InReplyToId == null);
             Check(reviews.Any(r => r.State == "CHANGES_REQUESTED" && r.Kind == "fail") && reviews.Any(r => r.State == "APPROVED" && r.StateText == "承認"),
                 "GitHub: レビューの一覧 (変更を要求・承認)");
-            Check(rootRc.Path == "src/Login/LoginForm.cs" && rootRc.Line == 16 && rootRc.Side == "RIGHT" && rootRc.DiffHunk!.EndsWith("$\");")
+            Check(rootRc.Path == "src/Login/LoginForm.cs" && rootRc.Line == 16 && rootRc.Side == "RIGHT" && rootRc.DiffHunk!.EndsWith("$\");", StringComparison.Ordinal)
                   && rcs.Single(c => c.InReplyToId != null).InReplyToId == rootRc.Id, "GitHub: 行コメントとスレッドの返信 (行・差分の抜粋)");
             var pend = new List<PendingReviewComment>
             {
@@ -878,7 +879,7 @@ try
             // Issue テンプレート
             var set = await gh.GetIssueTemplatesAsync();
             Check(set.Templates.Select(t => t.FileName).SequenceEqual(new[] { "bug_report.yml", "feature_request.md" }) && set.BlankIssuesEnabled
-                  && set.ContactLinks.Single().Name.StartsWith("使い方の質問"), $"テンプレート: 一覧と config.yml ({set.Source})");
+                  && set.ContactLinks.Single().Name.StartsWith("使い方の質問", StringComparison.Ordinal), $"テンプレート: 一覧と config.yml ({set.Source})");
             var bug = set.Templates[0];
             var feat = set.Templates[1];
             var form = bug.Form ?? throw new InvalidOperationException("バグ報告のテンプレートがフォームとして読めない");
@@ -887,7 +888,7 @@ try
                   && form[1].Required && form[3].Options.Count == 3 && form[3].Default == 0 && form[4].Render == "shell"
                   && form[5].Checks[0].Required && !form[5].Checks[1].Required, "テンプレート: Issue フォーム (.yml) の解析");
             Check(!feat.IsForm && feat.Title == "[要望] " && feat.Labels.SequenceEqual(new[] { "enhancement" }) && feat.Assignees.Count == 0
-                  && feat.Body.StartsWith("## 困っていること"), "テンプレート: Markdown テンプレートの前付けと本文");
+                  && feat.Body.StartsWith("## 困っていること", StringComparison.Ordinal), "テンプレート: Markdown テンプレートの前付けと本文");
             var values = new Dictionary<int, object> { [1] = "1.4.2", [2] = "1. 開く\n2. 押す\n", [3] = "Windows 11", [4] = "", [5] = (IReadOnlyList<bool>)new[] { true, false } };
             var composed = IssueTemplateParser.ComposeBody(form, values);
             Check(composed == "### バージョン\n\n1.4.2\n\n### 再現手順\n\n1. 開く\n2. 押す\n\n### OS\n\nWindows 11\n\n### ログ\n\n_No response_\n\n" +
@@ -957,9 +958,9 @@ try
             var rebaseErr = Fail(() => gh.MergePullAsync(12, "rebase", pr12.Head!.Sha, null, null));
             var staleErr = Fail(() => gh.MergePullAsync(12, "squash", "oldsha", null, null));
             var draftErr = Fail(() => gh.MergePullAsync(9, "merge", null, null, null));
-            Check(rebaseErr != null && rebaseErr.StartsWith("405:") && rebaseErr.Contains("リベースマージが許可されていません")
-                  && staleErr != null && staleErr.StartsWith("409:") && staleErr.Contains("読み直して")
-                  && draftErr != null && draftErr.StartsWith("405:"), "マージ: 許可されていない方法・古い表示・下書きは日本語で説明");
+            Check(rebaseErr != null && rebaseErr.StartsWith("405:", StringComparison.Ordinal) && rebaseErr.Contains("リベースマージが許可されていません")
+                  && staleErr != null && staleErr.StartsWith("409:", StringComparison.Ordinal) && staleErr.Contains("読み直して")
+                  && draftErr != null && draftErr.StartsWith("405:", StringComparison.Ordinal), "マージ: 許可されていない方法・古い表示・下書きは日本語で説明");
             var merged = await gh.MergePullAsync(12, "squash", pr12.Head!.Sha, "ログイン画面にバリデーションを追加 (#12)", "");
             await gh.DeleteBranchAsync("feature/login-validation");
             var after = await gh.GetPullAsync(12);
@@ -984,7 +985,7 @@ try
             var win = await Edamichi.Git.GitignoreTemplates.FetchAsync("Global/Windows");
             var composed2 = Edamichi.Git.GitignoreTemplates.Compose(new[] { ("VisualStudio", vs), ("Global/Windows", win) });
             Check(names.Contains("VisualStudio") && !names.Contains("Global/Windows") && composed2.Contains("[Bb]in/") && composed2.Contains("Thumbs.db")
-                  && composed2.Contains("# ==================== Global/Windows.gitignore") && composed2.StartsWith("# Edamichi で作成: https://github.com/github/gitignore"),
+                  && composed2.Contains("# ==================== Global/Windows.gitignore") && composed2.StartsWith("# Edamichi で作成: https://github.com/github/gitignore", StringComparison.Ordinal),
                 "gitignore: テンプレートの一覧・取得・組み合わせ");
             bool missing = false;
             try { await Edamichi.Git.GitignoreTemplates.FetchAsync("NoSuchTemplate"); } catch (InvalidOperationException) { missing = true; }
@@ -1020,9 +1021,9 @@ try
     Check(Edamichi.Terms.T("コミットを作成") == "Commit を作成", $"用語: 英語 ({Edamichi.Terms.T("コミットを作成")})");
     Check(Edamichi.Terms.T("マージコミット") == "Merge Commit", $"用語: 英単語の連続は空白区切り ({Edamichi.Terms.T("マージコミット")})");
     Check(Edamichi.Terms.T("未ステージ (2)") == "Unstaged (2)", $"用語: 複合語 ({Edamichi.Terms.T("未ステージ (2)")})");
-    Check(Edamichi.Terms.Tip("プル")?.StartsWith("Pull（プル）") == true, "用語: 説明 (英語表示)");
+    Check(Edamichi.Terms.Tip("プル")?.StartsWith("Pull（プル）", StringComparison.Ordinal) == true, "用語: 説明 (英語表示)");
     Edamichi.Terms.English = false;
-    Check(Edamichi.Terms.T("コミットを作成") == "コミットを作成" && Edamichi.Terms.Tip("プル")?.StartsWith("プル (Pull)") == true, "用語: 日本語表示");
+    Check(Edamichi.Terms.T("コミットを作成") == "コミットを作成" && Edamichi.Terms.Tip("プル")?.StartsWith("プル (Pull)", StringComparison.Ordinal) == true, "用語: 日本語表示");
     Edamichi.Terms.English = true;
     Check(Edamichi.Views.RelativeTime.Format(DateTimeOffset.Now.AddDays(-3)) == "3 日前", "相対日時");
 
@@ -1440,7 +1441,7 @@ Console.WriteLine("\nプッシュが容量の上限で拒否されたとき");
         File.WriteAllText(Path.Combine(work, "a.txt"), "a2");
         await G("commit", "-qam", "after");
         var repo = (await GitRepo.OpenAsync(work))!;
-        Check((await repo.UnpushedCommitsTouchingAsync("main", bigPath)).SingleOrDefault()?.EndsWith(" big") == true,
+        Check((await repo.UnpushedCommitsTouchingAsync("main", bigPath)).SingleOrDefault()?.EndsWith(" big", StringComparison.Ordinal) == true,
             "そのファイルが入っている、まだプッシュしていないコミットを挙げる");
 
         // 未追跡のファイルは書き換えのあとも残る (コミットしていない変更は呼び出し側で退避する)
@@ -1550,7 +1551,7 @@ Console.WriteLine("\nサブモジュールと入れ子のリポジトリ");
         Check(moved.State == SubmoduleState.Moved && moved.HeadSha == moved.IndexSha && moved.InnerHead != moved.IndexSha,
             "中でコミットすると、親の記録と違うコミットになる");
         var log = await ((await GitRepo.OpenAsync(lib))!).LogRangeAsync(moved.IndexSha!, moved.InnerHead!);
-        Check(log is { Count: 1 } && log[0].EndsWith(" lib2"), "記録から中のコミットまでのコミットの一覧");
+        Check(log is { Count: 1 } && log[0].EndsWith(" lib2", StringComparison.Ordinal), "記録から中のコミットまでのコミットの一覧");
         await repo.StageAsync(new[] { "lib" });
         var staged = (await repo.GetSubmodulesAsync(await repo.GetStatusAsync())).Single(s => s.Path == "lib");
         Check(staged.IndexSha == moved.InnerHead && staged.HeadSha != staged.IndexSha, "サブモジュールの記録をステージする (中の未追跡のファイルは親に入らない)");
@@ -1679,7 +1680,7 @@ Console.WriteLine("\nコミットの取り消し");
         }
     Check(ok, "リバート / リセットのすべての場合でフレームを作って補間できる");
     var rv = Edamichi.Views.UndoScenario.Revert(U(2));
-    Check(rv.Frames[^1].Nodes[0].Subject.StartsWith("↩ Revert") && rv.Frames[^1].Nodes[0].Subject.Contains("−12 +3")
+    Check(rv.Frames[^1].Nodes[0].Subject.StartsWith("↩ Revert", StringComparison.Ordinal) && rv.Frames[^1].Nodes[0].Subject.Contains("−12 +3")
           && rv.Frames[^1].Nodes[0].Badges.Any(b => b.Current), "リバート: 一番上に打ち消すコミット (変更の量は逆) ができ、ブランチが移る");
     var rs = Edamichi.Views.UndoScenario.Reset(U(2), true);
     Check(rs.Frames[^1].Nodes.First(n => n.Id == "P").Badges.Any(b => b.Current) && rs.Frames[^1].Nodes.Count(n => n.Ghost) == 3,
@@ -1951,7 +1952,7 @@ Console.WriteLine("\n英語の画面 (訳)");
     var badFormat = new List<string>();
     foreach (var (k, v) in en)
         if (holeRe.IsMatch(k))
-            try { string.Format(v, Enumerable.Range(0, 10).Select(i => (object)i).ToArray()); } catch (FormatException) { badFormat.Add(k); }
+            try { string.Format(CultureInfo.InvariantCulture, v, Enumerable.Range(0, 10).Select(i => (object)i).ToArray()); } catch (FormatException) { badFormat.Add(k); }
     Check(badFormat.Count == 0, "訳に値を埋められる" + (badFormat.Count > 0 ? ": " + badFormat[0] : ""));
 
     // ソースの L("…") / L($"…") (穴が単純なもの) と XAML の {l:T '…'} に訳がある
@@ -2016,7 +2017,7 @@ Console.WriteLine("\n英語の画面 (訳)");
     Check(Edamichi.Loc.L("キャンセル") == "Cancel" && Edamichi.Loc.L("訳のない文言") == "訳のない文言", "英語: 訳があれば置き換え、なければそのまま");
     int mins = 3;
     Check(Edamichi.Loc.L($"{mins} 分前") == "3 min ago", "英語: 補間文字列も訳に値を埋める");
-    Check(Edamichi.Terms.Tip("Push")?.StartsWith("Push: ") == true, "英語: 用語の説明も英語");
+    Check(Edamichi.Terms.Tip("Push")?.StartsWith("Push: ", StringComparison.Ordinal) == true, "英語: 用語の説明も英語");
     Edamichi.Loc.Init("ja");
     Check(Edamichi.Loc.L($"{mins} 分前") == "3 分前", "日本語: そのまま");
 }

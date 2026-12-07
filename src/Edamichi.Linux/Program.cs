@@ -43,7 +43,7 @@ public static class Program
             else if (a == "--run-dialog") RunDialog = true;
             else if (a == "--lang" && i + 1 < args.Length) lang = args[++i];
             else if (a == "--terms" && i + 1 < args.Length) terms = args[++i];
-            else if (!a.StartsWith("--")) StartupRepo = Path.GetFullPath(a);
+            else if (!a.StartsWith("--", StringComparison.Ordinal)) StartupRepo = Path.GetFullPath(a);
         }
 
         AppEnv.TestMode = ScreenshotPath != null || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";

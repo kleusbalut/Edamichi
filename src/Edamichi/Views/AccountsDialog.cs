@@ -61,7 +61,7 @@ public static class AccountsDialog
             hosts = accounts.Select(a => a.Host).Distinct().ToList();
             if (error != null && accounts.Count == 0)
             {
-                bool notInstalled = error.StartsWith(L("GitHub CLI (gh) を起動できませんでした: "));
+                bool notInstalled = error.StartsWith(L("GitHub CLI (gh) を起動できませんでした: "), StringComparison.Ordinal);
                 status.Text = notInstalled ? L("GitHub CLI (gh) が見つかりません。インストールしてから「再読み込み」を押してください。") : error;
                 if (notInstalled) guide.Visibility = Visibility.Visible;
                 return;

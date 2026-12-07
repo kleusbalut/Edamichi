@@ -154,7 +154,7 @@ public sealed class ConflictFile
     {
         if (first.Count > 0 && !first[^1].EndsWith('\n'))
         {
-            var eol = first.Concat(second).FirstOrDefault(l => l.EndsWith("\r\n")) != null ? "\r\n" : "\n";
+            var eol = first.Concat(second).FirstOrDefault(l => l.EndsWith("\r\n", StringComparison.Ordinal)) != null ? "\r\n" : "\n";
             first[^1] += eol;
         }
         return second;

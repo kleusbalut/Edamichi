@@ -279,7 +279,7 @@ public partial class RepoView
             body.Children.Add(UrlLine(push == fetch ? "URL" : L("フェッチ"), fetch));
             if (push != fetch) body.Children.Add(UrlLine(L("プッシュ"), push));
             var branches = _refs.Remotes.Count(b => b.Remote == name);
-            var tracking = _refs.Locals.Count(b => b.Upstream?.StartsWith(name + "/") == true);
+            var tracking = _refs.Locals.Count(b => b.Upstream?.StartsWith(name + "/", StringComparison.Ordinal) == true);
             body.Children.Add(new TextBlock { Text = Terms.T(L($"リモートブランチ {branches} 件 ・ 追跡しているローカルブランチ {tracking} 件")), Foreground = (Brush)FindResource("TextDim"), FontSize = 11, Margin = new Thickness(0, 3, 0, 0) });
             return new Border
             {
@@ -335,7 +335,7 @@ public partial class RepoView
 
     private async Task RemoveRemoteAsync(Window owner, string name)
     {
-        var tracking = _refs.Locals.Count(b => b.Upstream?.StartsWith(name + "/") == true);
+        var tracking = _refs.Locals.Count(b => b.Upstream?.StartsWith(name + "/", StringComparison.Ordinal) == true);
         var msg = L($"リモート {name} の登録を外します。サーバー上のリポジトリは消えません。\n手元のリモートブランチ ({name}/…) の記録も消え、")
                   + (tracking > 0 ? L($"追跡しているローカルブランチ {tracking} 件は追跡先がなくなります。") : "") + L("\n\nあとで同じ URL を追加し直せば元に戻せます。");
         if (!PromptDialog.Confirm(owner, L("リモートを削除"), msg, L("削除"), danger: true)) return;

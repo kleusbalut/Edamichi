@@ -109,7 +109,7 @@ public sealed partial class GitRepo
             var url = line[(tab + 1)..sp];
             if (!map.ContainsKey(name)) { map[name] = ("", ""); order.Add(name); }
             var cur = map[name];
-            map[name] = line.EndsWith("(push)") ? (cur.Fetch, url) : (url, cur.Push);
+            map[name] = line.EndsWith("(push)", StringComparison.Ordinal) ? (cur.Fetch, url) : (url, cur.Push);
         }
         return order.Select(n => (n, map[n].Fetch, map[n].Push.Length > 0 ? map[n].Push : map[n].Fetch)).ToList();
     }
@@ -176,7 +176,7 @@ public sealed partial class GitRepo
             if (f.Length < 6) continue;
             var refname = f[0];
             var sha = string.IsNullOrEmpty(f[2]) ? f[1] : f[2];
-            if (refname.StartsWith("refs/heads/"))
+            if (refname.StartsWith("refs/heads/", StringComparison.Ordinal))
             {
                 ParseTrack(f[4], out var ahead, out var behind);
                 var b = new BranchInfo
@@ -193,15 +193,15 @@ public sealed partial class GitRepo
                 snap.Locals.Add(b);
                 if (b.IsCurrent) snap.CurrentBranch = b.Name;
             }
-            else if (refname.StartsWith("refs/remotes/"))
+            else if (refname.StartsWith("refs/remotes/", StringComparison.Ordinal))
             {
                 var name = refname["refs/remotes/".Length..];
-                if (name.EndsWith("/HEAD")) continue;
-                var remote = snap.RemoteNames.Where(rn => name.StartsWith(rn + "/")).OrderByDescending(rn => rn.Length).FirstOrDefault()
+                if (name.EndsWith("/HEAD", StringComparison.Ordinal)) continue;
+                var remote = snap.RemoteNames.Where(rn => name.StartsWith(rn + "/", StringComparison.Ordinal)).OrderByDescending(rn => rn.Length).FirstOrDefault()
                              ?? name.Split('/')[0];
                 snap.Remotes.Add(new BranchInfo { Name = name, FullRef = refname, Sha = sha, Kind = RefKind.RemoteBranch, Remote = remote });
             }
-            else if (refname.StartsWith("refs/tags/"))
+            else if (refname.StartsWith("refs/tags/", StringComparison.Ordinal))
             {
                 snap.Tags.Add(new BranchInfo { Name = refname["refs/tags/".Length..], FullRef = refname, Sha = sha, Kind = RefKind.Tag });
             }
@@ -230,8 +230,8 @@ public sealed partial class GitRepo
         var t = track.Trim('[', ']');
         foreach (var part in t.Split(',', StringSplitOptions.TrimEntries))
         {
-            if (part.StartsWith("ahead ")) int.TryParse(part[6..], out ahead);
-            else if (part.StartsWith("behind ")) int.TryParse(part[7..], out behind);
+            if (part.StartsWith("ahead ", StringComparison.Ordinal)) int.TryParse(part[6..], out ahead);
+            else if (part.StartsWith("behind ", StringComparison.Ordinal)) int.TryParse(part[7..], out behind);
         }
     }
 
@@ -252,13 +252,13 @@ public sealed partial class GitRepo
             foreach (var raw in block.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
                 var line = raw.TrimEnd();
-                if (line.StartsWith("worktree ")) path = line[9..];
-                else if (line.StartsWith("HEAD ")) head = line[5..];
-                else if (line.StartsWith("branch ")) branch = line[7..].StartsWith("refs/heads/") ? line[(7 + "refs/heads/".Length)..] : line[7..];
+                if (line.StartsWith("worktree ", StringComparison.Ordinal)) path = line[9..];
+                else if (line.StartsWith("HEAD ", StringComparison.Ordinal)) head = line[5..];
+                else if (line.StartsWith("branch ", StringComparison.Ordinal)) branch = line[7..].StartsWith("refs/heads/", StringComparison.Ordinal) ? line[(7 + "refs/heads/".Length)..] : line[7..];
                 else if (line == "bare") bare = true;
                 else if (line == "detached") detached = true;
-                else if (line == "locked" || line.StartsWith("locked ")) locked = true;
-                else if (line == "prunable" || line.StartsWith("prunable ")) prunable = true;
+                else if (line == "locked" || line.StartsWith("locked ", StringComparison.Ordinal)) locked = true;
+                else if (line == "prunable" || line.StartsWith("prunable ", StringComparison.Ordinal)) prunable = true;
             }
             if (path == null) continue;
             string full;
@@ -355,7 +355,7 @@ public sealed partial class GitRepo
         foreach (var raw in d.Split(", "))
         {
             var p = raw.Trim();
-            if (p.StartsWith("HEAD -> "))
+            if (p.StartsWith("HEAD -> ", StringComparison.Ordinal))
             {
                 list.Add(new RefBadge(p[8..], RefKind.LocalBranch, isCurrent: true));
             }
@@ -363,15 +363,15 @@ public sealed partial class GitRepo
             {
                 list.Add(new RefBadge("HEAD", RefKind.Head, isCurrent: true));
             }
-            else if (p.StartsWith("tag: "))
+            else if (p.StartsWith("tag: ", StringComparison.Ordinal))
             {
                 list.Add(new RefBadge(p[5..], RefKind.Tag));
             }
-            else if (p.EndsWith("/HEAD"))
+            else if (p.EndsWith("/HEAD", StringComparison.Ordinal))
             {
                 // origin/HEAD は表示しない
             }
-            else if (refs.RemoteNames.Any(rn => p.StartsWith(rn + "/")) && !refs.Locals.Any(l => l.Name == p))
+            else if (refs.RemoteNames.Any(rn => p.StartsWith(rn + "/", StringComparison.Ordinal)) && !refs.Locals.Any(l => l.Name == p))
             {
                 list.Add(new RefBadge(p, RefKind.RemoteBranch));
             }
@@ -767,7 +767,7 @@ public sealed partial class GitRepo
         int Num(string word)
         {
             var m = System.Text.RegularExpressions.Regex.Match(r.Stdout, @"(\d+) " + word);
-            return m.Success ? int.Parse(m.Groups[1].Value) : 0;
+            return m.Success ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
         }
         return (Num("insertion"), Num("deletion"));
     }

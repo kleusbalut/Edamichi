@@ -93,7 +93,7 @@ public static class IssueTemplateParser
         text = text.Replace("\r\n", "\n");
         object? front = null;
         var body = text;
-        if (text.StartsWith("---\n"))
+        if (text.StartsWith("---\n", StringComparison.Ordinal))
         {
             int end = text.IndexOf("\n---", 4, StringComparison.Ordinal);
             if (end > 0)

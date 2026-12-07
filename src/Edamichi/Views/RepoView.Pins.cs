@@ -35,5 +35,5 @@ public partial class RepoView
         Pinned.Select(n => _refs.Locals.FirstOrDefault(b => b.Name == n)).OfType<BranchInfo>().ToList();
 
     private List<BranchInfo> PinnedRemotes(string remote) =>
-        Pinned.Where(n => n.StartsWith("remote:")).Select(n => _refs.Remotes.FirstOrDefault(b => b.Name == n[7..] && b.Remote == remote)).OfType<BranchInfo>().ToList();
+        Pinned.Where(n => n.StartsWith("remote:", StringComparison.Ordinal)).Select(n => _refs.Remotes.FirstOrDefault(b => b.Name == n[7..] && b.Remote == remote)).OfType<BranchInfo>().ToList();
 }

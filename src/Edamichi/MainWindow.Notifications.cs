@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -116,7 +117,7 @@ public partial class MainWindow
         NotifButton.Visibility = _settings.GitHubNotifications ? Visibility.Visible : Visibility.Collapsed;
         int unread = _notif.UnreadCount;
         NotifBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
-        NotifCount.Text = unread > 99 ? "99+" : unread.ToString();
+        NotifCount.Text = unread > 99 ? "99+" : unread.ToString(CultureInfo.InvariantCulture);
         NotifGlyph.Foreground = (Brush)FindResource(unread > 0 ? "Text" : "TextDim");
         NotifButton.ToolTip = !_notif.HasLoaded ? L("通知 (GitHub)")
             : unread > 0 ? L($"通知: 未読 {unread} 件 (自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼)")

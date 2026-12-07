@@ -86,7 +86,7 @@ public static class MenuIcons
     public static FrameworkElement Create(string icon, MenuItem owner)
     {
         var fg = new Binding(nameof(Control.Foreground)) { Source = owner };
-        if (icon.StartsWith("path:"))
+        if (icon.StartsWith("path:", StringComparison.Ordinal))
         {
             var p = new System.Windows.Shapes.Path
             {

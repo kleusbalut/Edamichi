@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -414,8 +415,8 @@ public sealed class FileBrowser : UserControl
         var (text, encoding) = Decode(d.Bytes);
         var lines = text.Replace("\r\n", "\n").Split('\n');
         if (lines.Length > 1 && lines[^1].Length == 0) lines = lines[..^1];
-        int width = lines.Length.ToString().Length;
-        _lines.ItemsSource = lines.Select((l, i) => new FileLine((i + 1).ToString().PadLeft(width), l.Replace("\t", "    "))).ToList();
+        int width = lines.Length.ToString(CultureInfo.InvariantCulture).Length;
+        _lines.ItemsSource = lines.Select((l, i) => new FileLine((i + 1).ToString(CultureInfo.InvariantCulture).PadLeft(width), l.Replace("\t", "    "))).ToList();
         _textSel.Reset();
         _info.Text = L($"{lines.Length} 行 ・ {encoding} ・ {FormatSize(d.Size)}") + (d.Size > d.Bytes.Length ? L(" (先頭だけ表示)") : "");
         HidePreview();
@@ -547,7 +548,7 @@ public sealed class FileBrowser : UserControl
 
     private void CopySelectedLines()
     {
-        var sel = _lines.SelectedItems.OfType<FileLine>().OrderBy(l => int.Parse(l.No)).Select(l => l.Text).ToList();
+        var sel = _lines.SelectedItems.OfType<FileLine>().OrderBy(l => int.Parse(l.No, CultureInfo.InvariantCulture)).Select(l => l.Text).ToList();
         if (sel.Count > 0) CopyMenu.Copy(string.Join(Environment.NewLine, sel));
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Velopack;
 using Velopack.Logging;
@@ -127,14 +128,14 @@ public static class AppUpdater
         var log = new System.Text.StringBuilder();
         try
         {
-            log.AppendLine($"available={IsAvailable} current={CurrentVersion}");
+            log.AppendLine(CultureInfo.InvariantCulture, $"available={IsAvailable} current={CurrentVersion}");
             var u = await CheckAsync();
-            log.AppendLine($"update={u?.Version ?? "none"} size={u?.Size}");
+            log.AppendLine(CultureInfo.InvariantCulture, $"update={u?.Version ?? "none"} size={u?.Size}");
             if (u != null && apply)
             {
                 var last = -1;
                 await DownloadAsync(u, p => last = p);
-                log.AppendLine($"downloaded progress={last}");
+                log.AppendLine(CultureInfo.InvariantCulture, $"downloaded progress={last}");
                 ApplyAfterExit(u, restart: false);
                 log.AppendLine("apply=scheduled");
             }

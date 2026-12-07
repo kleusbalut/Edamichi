@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -829,7 +830,7 @@ public sealed class GitIgnoreEditor : Window
             if (cts.IsCancelled()) return;
             var (u, t) = await MatchAsync(line.Text);
             if (cts.IsCancelled()) return;
-            cell.Text = u.Count.ToString();
+            cell.Text = u.Count.ToString(CultureInfo.InvariantCulture);
             if (t.Count > 0)
             {
                 cell.Text += " ⚠";
