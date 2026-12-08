@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/kleusbalut/Edamichi/compare/v0.10.5...v0.11.0) (2026-12-08)
+
+
+### 新機能
+
+* プルの取り込み元が複数あるときに、原因を説明して 1 つにするダイアログを出す ([#90](https://github.com/kleusbalut/Edamichi/issues/90)) ([c61aee4](https://github.com/kleusbalut/Edamichi/commit/c61aee449a0e0ce7b2182f7b788696c006b47ca5))
+
 ## [0.10.5](https://github.com/kleusbalut/Edamichi/compare/v0.10.4...v0.10.5) (2026-12-07)
 
 
