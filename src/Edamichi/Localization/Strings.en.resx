@@ -6041,4 +6041,43 @@ To move the files to Git LFS or remove them from the commits, switch to the bran
   <data name="ほかの画面から付けたコメント" xml:space="preserve">
     <value>A comment added elsewhere</value>
   </data>
+  <data name="取り込み元はすでに 1 つになっています。もう一度プルしてください。" xml:space="preserve">
+    <value>The branch already has only one pull source. Try pulling again.</value>
+  </data>
+  <data name="プルの取り込み元" xml:space="preserve">
+    <value>Pull source</value>
+  </data>
+  <data name="上流の設定" xml:space="preserve">
+    <value>Set upstream</value>
+  </data>
+  <data name="プルの取り込み元が複数あります" xml:space="preserve">
+    <value>The branch has more than one pull source</value>
+  </data>
+  <data name="これを取り込み元にする" xml:space="preserve">
+    <value>Use this as the pull source</value>
+  </data>
+  <data name="ブランチ {0} には、プルで取り込むリモートブランチ (上流) が {1} つ設定されているため、どれを取り込めばよいか決まらず、プルできません。" xml:space="preserve">
+    <value>Branch {0} has {1} remote branches (upstreams) set to pull from, so Git cannot tell which one to bring in and the pull stops.</value>
+  </data>
+  <data name="ほかのツールや git config --add で設定を足したときに起こります。取り込むブランチを 1 つ選んでください。" xml:space="preserve">
+    <value>This happens when another tool or git config --add adds a setting. Choose the one branch to pull from.</value>
+  </data>
+  <data name="おすすめ — ブランチと同じ名前です" xml:space="preserve">
+    <value>Recommended — it has the same name as the branch</value>
+  </data>
+  <data name="おすすめ — いま上流として表示しているものです" xml:space="preserve">
+    <value>Recommended — it is the one currently shown as the upstream</value>
+  </data>
+  <data name="設定したあと、もう一度プルする" xml:space="preserve">
+    <value>Pull again after setting it</value>
+  </data>
+  <data name="選んだもの以外の取り込み元の設定を消します (git config --replace-all branch.{0}.merge)。リモートのブランチは消えません。" xml:space="preserve">
+    <value>Removes the other pull sources from the settings (git config --replace-all branch.{0}.merge). No remote branch is deleted.</value>
+  </data>
+  <data name="このブランチには、プルで取り込むリモートブランチ (上流) が複数設定されています。「取り込み元を 1 つにする」で選んでください" xml:space="preserve">
+    <value>This branch has more than one remote branch (upstream) set to pull from. Choose one with "Use one pull source"</value>
+  </data>
+  <data name="取り込み元を 1 つにする…" xml:space="preserve">
+    <value>Use one pull source…</value>
+  </data>
 </root>

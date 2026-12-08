@@ -3452,6 +3452,7 @@ public partial class RepoView : UserControl
         string? fail = null;
         string? clobbered = null;   // フェッチでタグが拒否された (would clobber existing tag) ときの出力
         string? tooLarge = null;    // プッシュが容量の上限で拒否された (GH001: Large files detected) ときの出力
+        bool multiUpstream = false; // プルの取り込み元 (上流) が複数設定されている (Cannot fast-forward to multiple branches など)
         try
         {
             await op();
@@ -3464,6 +3465,7 @@ public partial class RepoView : UserControl
             ShowError(label, fail, output, SuggestFixes(output).ToList(), ex.Command);
             if (TagClobber.IsClobber(output)) clobbered = output;
             if (LargeFilePush.IsRejected(output)) tooLarge = output;
+            if (MultipleUpstream.IsMultiple(output)) multiUpstream = true;
         }
         catch (Exception ex)
         {
@@ -3482,6 +3484,8 @@ public partial class RepoView : UserControl
         if (clobbered != null) await ResolveTagClobberAsync(clobbered);
         // 容量の上限を超えるファイル: どのファイルかを示して、Git LFS に移す / コミットから外すかをその場で聞く
         if (tooLarge != null) await ResolveLargeFilesAsync(tooLarge);
+        // 取り込み元が複数: 原因を説明して、取り込むブランチを 1 つ選んでもらう
+        if (multiUpstream) await ResolveMultipleUpstreamAsync();
         return ok;
     }
 
@@ -3572,6 +3576,8 @@ public partial class RepoView : UserControl
                 ? L($"容量の上限を超えるファイルがあるため、プッシュが拒否されました ({bigNames})")
                 : L("容量の上限を超えるファイルがあるため、プッシュが拒否されました");
         }
+        if (MultipleUpstream.IsMultiple(output))
+            return L("このブランチには、プルで取り込むリモートブランチ (上流) が複数設定されています。「取り込み元を 1 つにする」で選んでください");
         if (Has("rejected") && (Has("fetch first") || Has("non-fast-forward") || Has("Updates were rejected")))
             return L("リモートに手元にないコミットがあるため拒否されました。先にプルしてください");
         if (Has("Not possible to fast-forward") || Has("Diverging branches") || Has("divergent branches"))
@@ -3611,6 +3617,8 @@ public partial class RepoView : UserControl
         bool Has(string s) => output.Contains(s, StringComparison.OrdinalIgnoreCase);
         if (TagClobber.IsClobber(output))
             yield return (L("タグを置き換える…"), () => ResolveTagClobberAsync(output));
+        if (MultipleUpstream.IsMultiple(output))
+            yield return (L("取り込み元を 1 つにする…"), ResolveMultipleUpstreamAsync);
         if (Has("rejected") && (Has("fetch first") || Has("non-fast-forward") || Has("Updates were rejected")))
         {
             yield return (L("プルする"), PullAsync);

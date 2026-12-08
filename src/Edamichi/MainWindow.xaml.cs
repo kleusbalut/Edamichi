@@ -1658,6 +1658,13 @@ public partial class MainWindow : Window
                     await v.ShowLargePushForTestAsync();
                     return;
                 }
+                if (spec == "multiupstream" && v != null)
+                {
+                    // プルの取り込み元 (上流) が複数設定されているとき (Cannot fast-forward to multiple branches)
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.ShowMultipleUpstreamForTestAsync("refs/heads/develop");
+                    return;
+                }
                 if (spec == "tagclobber" && v != null)
                 {
                     // フェッチでタグが拒否されたとき (v1.1.0 が GitHub 側では v1.0.0 のコミットを指していることにする)

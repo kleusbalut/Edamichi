@@ -853,6 +853,19 @@ public sealed partial class GitRepo
 
     public Task FetchAsync() => ExecAsync("fetch", "--all", "--prune", "--tags");
 
+    /// <summary>ブランチのプルの取り込み元: リモート (branch.名前.remote) と、取り込むブランチ (branch.名前.merge。複数あることがある)。</summary>
+    public async Task<(string Remote, List<string> MergeRefs)> GetPullSourcesAsync(string branch)
+    {
+        var m = await GitRunner.RunAsync(Root, new[] { "config", "--get-all", $"branch.{branch}.merge" });
+        var r = await GitRunner.RunAsync(Root, new[] { "config", "--get", $"branch.{branch}.remote" });
+        var refs = m.Ok ? m.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList() : new List<string>();
+        return (r.Ok ? r.Stdout.Trim() : "", refs);
+    }
+
+    /// <summary>プルで取り込むブランチを 1 つにする (複数の値をまとめて置き換える。git branch -u では値が増えるだけなので使わない)。</summary>
+    public Task SetSinglePullSourceAsync(string branch, string mergeRef) =>
+        ExecAsync("config", "--replace-all", $"branch.{branch}.merge", mergeRef);
+
     public Task PullAsync(bool rebase, PullFastForward ff = PullFastForward.Allow)
     {
         if (rebase) return ExecAsync("pull", "--rebase");
