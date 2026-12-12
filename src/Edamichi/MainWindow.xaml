@@ -176,6 +176,11 @@
                             VerticalAlignment="Center" Margin="2,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8A9;" FontSize="12" Margin="4"/>
                     </Button>
+                    <!-- タブが収まらないときだけ出すスクロールのボタン (左。タブの左端に) -->
+                    <Button x:Name="TabScrollLeft" Style="{StaticResource LinkButton}" Click="OnTabScrollLeft"
+                            ToolTip="{l:T 'タブを左へ (ホイールでもスクロールできます)'}" VerticalAlignment="Center" Margin="2,0">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE76B;" FontSize="10" Foreground="{StaticResource TextDim}" Margin="3,4"/>
+                    </Button>
                     <Grid VerticalAlignment="Bottom">
                         <ItemsControl x:Name="TabStrip" ItemTemplate="{StaticResource TabTemplate}" Focusable="False"
                                       PreviewMouseLeftButtonDown="OnTabStripMouseDown" PreviewMouseMove="OnTabStripMouseMove"
@@ -191,12 +196,8 @@
                             </Border.RenderTransform>
                         </Border>
                     </Grid>
-                    <!-- タブが収まらないときだけ出すスクロールのボタン (TabBarPanel が出し入れする) と「+」(右端に出したまま) -->
+                    <!-- タブが収まらないときだけ出すスクロールのボタン (右。TabBarPanel が出し入れする) と「+」(右端に出したまま) -->
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="TabScrollLeft" Style="{StaticResource LinkButton}" Click="OnTabScrollLeft"
-                                ToolTip="{l:T 'タブを左へ (ホイールでもスクロールできます)'}" VerticalAlignment="Center" Margin="4,0,0,0">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE76B;" FontSize="10" Foreground="{StaticResource TextDim}" Margin="3,4"/>
-                        </Button>
                         <Button x:Name="TabScrollRight" Style="{StaticResource LinkButton}" Click="OnTabScrollRight"
                                 ToolTip="{l:T 'タブを右へ (ホイールでもスクロールできます)'}" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="10" Foreground="{StaticResource TextDim}" Margin="3,4"/>

@@ -6,10 +6,10 @@ using System.Windows.Media;
 namespace Edamichi.Views;
 
 /// <summary>
-/// タブバーの左側: [閉じたタブグループ][タブ][‹ ›][＋][空き (ウィンドウのドラッグ)] を並べる。
+/// タブバーの左側: [閉じたタブグループ][‹][タブ][›][＋][空き (ウィンドウのドラッグ)] を並べる。
 /// タブが収まらないときは、タブを (TabStripPanel で) 縮め、それでも収まらなければ横にスクロールする。
 /// ＋は、収まっているときは最後のタブのすぐ右、スクロールするときは右端 (空きの手前) に常に出す。
-/// ‹ › (スクロールのボタン) はスクロールするときだけ出す。出し入れで収まるかどうかが変わらないように、
+/// ‹ › (スクロールのボタン。‹ は左端、› は＋の左) はスクロールするときだけ出す。出し入れで収まるかどうかが変わらないように、
 /// 収まるかどうかは ‹ › の幅を除かずに決め、スクロールするときだけ ‹ › の分を空ける。
 /// </summary>
 public sealed class TabBarPanel : Panel
@@ -32,7 +32,8 @@ public sealed class TabBarPanel : Panel
         AddHandler(RequestBringIntoViewEvent, new RequestBringIntoViewEventHandler(OnBringIntoView));
     }
 
-    // 子: 0 = 閉じたタブグループのボタン、1 = タブ (TabStrip と目印)、2 = ‹ ›、3 = ＋、4 = 空き
+    // 子: 0 = 閉じたタブグループのボタン、1 = ‹、2 = タブ (TabStrip と目印)、3 = ›、4 = ＋、5 = 空き
+    private const int Lead = 0, ScrollLeft = 1, Tabs = 2, ScrollRight = 3, Plus = 4, Filler = 5;
     private UIElement? Child(int i) => i < InternalChildren.Count ? InternalChildren[i] : null;
 
     /// <summary>タブがスクロールしているか (収まりきらない)。</summary>
@@ -41,39 +42,40 @@ public sealed class TabBarPanel : Panel
     protected override Size MeasureOverride(Size available)
     {
         var inf = new Size(double.PositiveInfinity, available.Height);
-        Child(0)?.Measure(inf);
-        Child(2)?.Measure(inf);
-        Child(3)?.Measure(inf);
-        double lead = Child(0)?.DesiredSize.Width ?? 0, plus = Child(3)?.DesiredSize.Width ?? 0;
+        foreach (var i in new[] { Lead, ScrollLeft, ScrollRight, Plus }) Child(i)?.Measure(inf);
+        double lead = Child(Lead)?.DesiredSize.Width ?? 0, plus = Child(Plus)?.DesiredSize.Width ?? 0;
         double room = double.IsInfinity(available.Width) ? double.PositiveInfinity : Math.Max(0, available.Width - lead - plus - MinFiller);
         // タブは幅の制限なしで測る (制限すると望む幅が切り詰められ、スクロールの幅がわからない)。
         // 収めたい幅は FitWidth で TabStripPanel に伝える (それに合わせて名前を縮める)
-        if (Child(1) is { } tabsChild)
+        if (Child(Tabs) is { } tabsChild)
         {
             if (TabStripPanel.GetFitWidth(tabsChild) != room) TabStripPanel.SetFitWidth(tabsChild, room);
             tabsChild.Measure(new Size(double.PositiveInfinity, available.Height));
         }
-        Child(4)?.Measure(new Size(0, available.Height));
-        double tabs = Child(1)?.DesiredSize.Width ?? 0;
-        double h = Math.Max(Child(1)?.DesiredSize.Height ?? 0, Math.Max(Child(0)?.DesiredSize.Height ?? 0, Child(3)?.DesiredSize.Height ?? 0));
+        Child(Filler)?.Measure(new Size(0, available.Height));
+        double tabs = Child(Tabs)?.DesiredSize.Width ?? 0;
+        double h = Math.Max(Child(Tabs)?.DesiredSize.Height ?? 0, Math.Max(Child(Lead)?.DesiredSize.Height ?? 0, Child(Plus)?.DesiredSize.Height ?? 0));
         double w = double.IsInfinity(available.Width) ? lead + tabs + plus + MinFiller : available.Width;
         return new Size(w, h);
     }
 
     protected override Size ArrangeOverride(Size final)
     {
-        double lead = Child(0)?.DesiredSize.Width ?? 0, plus = Child(3)?.DesiredSize.Width ?? 0;
-        double room = Math.Max(0, final.Width - lead - plus - MinFiller);
-        _extent = Child(1)?.DesiredSize.Width ?? 0;
+        double lead0 = Child(Lead)?.DesiredSize.Width ?? 0, plus = Child(Plus)?.DesiredSize.Width ?? 0;
+        double room = Math.Max(0, final.Width - lead0 - plus - MinFiller);
+        _extent = Child(Tabs)?.DesiredSize.Width ?? 0;
         bool overflow = _extent > room + 0.5;
-        double arrows = overflow ? Child(2)?.DesiredSize.Width ?? 0 : 0;
-        _visible = overflow ? Math.Max(0, room - arrows) : _extent;
+        double leftW = overflow ? Child(ScrollLeft)?.DesiredSize.Width ?? 0 : 0;
+        double rightW = overflow ? Child(ScrollRight)?.DesiredSize.Width ?? 0 : 0;
+        _visible = overflow ? Math.Max(0, room - leftW - rightW) : _extent;
+        double lead = lead0 + leftW;   // タブの始まり (‹ の右)
         _offset = Math.Clamp(_offset, 0, Math.Max(0, _extent - _visible));
         // タブの高さの帯 (下寄せ) に、ボタンを縦中央でそろえる (以前の StackPanel の下寄せと同じ見た目)
-        double band = Math.Min(final.Height, Child(1)?.DesiredSize.Height ?? final.Height);
+        double band = Math.Min(final.Height, Child(Tabs)?.DesiredSize.Height ?? final.Height);
         double top = final.Height - band;
-        Child(0)?.Arrange(new Rect(0, top, lead, band));
-        if (Child(1) is { } tabs)
+        Child(Lead)?.Arrange(new Rect(0, top, lead0, band));
+        ArrangeScroll(Child(ScrollLeft), lead0, leftW, overflow, top, band);
+        if (Child(Tabs) is { } tabs)
         {
             tabs.Arrange(new Rect(lead - _offset, top, _extent, band));
             // 見えるようにしたいタブ: 並べた位置を見て、はみ出していればずらして並べ直す
@@ -96,17 +98,20 @@ public sealed class TabBarPanel : Panel
             }
             tabs.Clip = IsOverflowing ? new RectangleGeometry(new Rect(_offset, -2, _visible, band + 4)) : null;
         }
-        if (Child(2) is { } scroll)
-        {
-            // ‹ ›: スクロールしないときは幅 0 で置いて、描かない・押せないようにする (表示を切り替えると、並べ直しが繰り返されるため)
-            scroll.Arrange(new Rect(lead + _visible, top, arrows, band));
-            scroll.Clip = overflow ? null : Geometry.Empty;
-            scroll.IsHitTestVisible = overflow;
-        }
-        Child(3)?.Arrange(new Rect(lead + _visible + arrows, top, plus, band));
-        double rest = lead + _visible + arrows + plus;
-        Child(4)?.Arrange(new Rect(rest, 0, Math.Max(0, final.Width - rest), final.Height));
+        ArrangeScroll(Child(ScrollRight), lead + _visible, rightW, overflow, top, band);
+        Child(Plus)?.Arrange(new Rect(lead + _visible + rightW, top, plus, band));
+        double rest = lead + _visible + rightW + plus;
+        Child(Filler)?.Arrange(new Rect(rest, 0, Math.Max(0, final.Width - rest), final.Height));
         return final;
+    }
+
+    /// <summary>‹ ›: スクロールしないときは幅 0 で置いて、描かない・押せないようにする (表示を切り替えると、並べ直しが繰り返されるため)。</summary>
+    private static void ArrangeScroll(UIElement? button, double x, double width, bool overflow, double top, double band)
+    {
+        if (button == null) return;
+        button.Arrange(new Rect(x, top, width, band));
+        button.Clip = overflow ? null : Geometry.Empty;
+        button.IsHitTestVisible = overflow;
     }
 
     /// <summary>タブを横にずらす (マウスのホイールなど)。</summary>
@@ -120,7 +125,7 @@ public sealed class TabBarPanel : Panel
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {
         base.OnPreviewMouseWheel(e);
-        if (!IsOverflowing || Child(1) is not { } tabs || !tabs.IsMouseOver) return;
+        if (!IsOverflowing || Child(Tabs) is not { } tabs || !tabs.IsMouseOver) return;
         ScrollBy(-e.Delta / 2.0);
         e.Handled = true;
     }
@@ -128,7 +133,7 @@ public sealed class TabBarPanel : Panel
     /// <summary>選んだタブ (BringIntoView) が見えるようにスクロールする。</summary>
     private void OnBringIntoView(object sender, RequestBringIntoViewEventArgs e)
     {
-        if (Child(1) is not FrameworkElement tabs || e.TargetObject is not FrameworkElement target || !tabs.IsAncestorOf(target)) return;
+        if (Child(Tabs) is not FrameworkElement tabs || e.TargetObject is not FrameworkElement target || !tabs.IsAncestorOf(target)) return;
         e.Handled = true;
         _bringTarget = target;   // 並べるときにスクロールする (まだ並べていない・幅が変わる途中でも合うように)
         _bringPending = true;
