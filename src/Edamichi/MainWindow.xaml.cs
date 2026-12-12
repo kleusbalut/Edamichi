@@ -166,6 +166,8 @@ public partial class MainWindow : Window
         if (!App.TestMode && !s_setupChecked) { s_setupChecked = true; Dialogs.SetupGuide.ShowIfNeeded(this, _settings); }
         bool fromArgs = App.StartupRepos.Count > 0;
         var paths = fromArgs ? App.StartupRepos.ToList() : (_settings.OpenTabs ?? _settings.OpenRepos).ToList();
+        // テスト用: 同じリポジトリのタブをたくさん開く (タブが収まらないときの表示)
+        if (App.TestRepeatTab > 1 && paths.Count > 0) paths = Enumerable.Repeat(paths[0], App.TestRepeatTab).ToList();
         if (!App.TestMode) App.StartupRepos.Clear(); // テーマ切替でウィンドウを作り直したときは設定から復元する
         var activeIndex = fromArgs ? paths.Count - 1 : _settings.ActiveIndex;
 
@@ -303,7 +305,12 @@ public partial class MainWindow : Window
         UpdateTitle();
         SaveOpenRepos();
         if (tab.View != null) _ = tab.View.OnActivatedAsync();
+        // タブがスクロールしているときは、選んだタブが見えるようにする (並べ終わってから)
+        Dispatcher.BeginInvoke(() => TabPart(tab, "tab")?.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
+
+    private void OnTabScrollLeft(object sender, RoutedEventArgs e) => TabBar.ScrollBy(-240);
+    private void OnTabScrollRight(object sender, RoutedEventArgs e) => TabBar.ScrollBy(240);
 
     private void CloseTab(RepoTab tab) => RemoveTabs(new[] { tab });
 

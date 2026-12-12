@@ -74,7 +74,8 @@
                 <Border.ContextMenu><ContextMenu/></Border.ContextMenu>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Foreground="{StaticResource TextDim}" Margin="0,0,7,0"/>
-                    <TextBlock x:Name="name" Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="200" Foreground="{StaticResource TextDim}"/>
+                    <TextBlock x:Name="name" Text="{Binding Name}" VerticalAlignment="Center" Foreground="{StaticResource TextDim}" TextTrimming="CharacterEllipsis"
+                               MaxWidth="{Binding (v:TabStripPanel.NameMaxWidth), RelativeSource={RelativeSource Self}}"/>
                     <Border x:Name="dot" Width="6" Height="6" CornerRadius="3" Background="{StaticResource Accent}" Margin="6,0,0,0"
                             VerticalAlignment="Center" Visibility="{Binding DirtyVisibility}"/>
                     <Button Style="{StaticResource LinkButton}" Margin="6,0,0,0" Click="OnTabClose" ToolTip="{l:T '閉じる (Ctrl+W)'}" VerticalAlignment="Center">
@@ -167,19 +168,20 @@
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="13" Foreground="{StaticResource TextDim}" Margin="4"/>
                     </Button>
                 </StackPanel>
-                <!-- タブ + 「+」(最後のタブの隣)。タブはドラッグで並べ替え -->
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <!-- タブ + 「+」(最後のタブの隣)。タブはドラッグで並べ替え。
+                     収まらないときはタブを縮め、それでも収まらなければスクロールして、「+」は右端に出したままにする (TabBarPanel) -->
+                <v:TabBarPanel x:Name="TabBar">
                     <Button x:Name="ClosedGroupsButton" Style="{StaticResource LinkButton}" Click="OnClosedGroupsClick"
                             Visibility="Collapsed" ToolTip="{l:T '閉じたタブグループ'}" AutomationProperties.Name="{l:T '閉じたタブグループ'}"
                             VerticalAlignment="Center" Margin="2,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8A9;" FontSize="12" Margin="4"/>
                     </Button>
-                    <Grid>
+                    <Grid VerticalAlignment="Bottom">
                         <ItemsControl x:Name="TabStrip" ItemTemplate="{StaticResource TabTemplate}" Focusable="False"
                                       PreviewMouseLeftButtonDown="OnTabStripMouseDown" PreviewMouseMove="OnTabStripMouseMove"
                                       PreviewMouseLeftButtonUp="OnTabStripMouseUp" LostMouseCapture="OnTabStripLostCapture">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><v:TabStripPanel/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                         <Border x:Name="TabDropMarker" Visibility="Collapsed" IsHitTestVisible="False"
@@ -189,14 +191,25 @@
                             </Border.RenderTransform>
                         </Border>
                     </Grid>
+                    <!-- タブが収まらないときだけ出すスクロールのボタン (TabBarPanel が出し入れする) と「+」(右端に出したまま) -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="TabScrollLeft" Style="{StaticResource LinkButton}" Click="OnTabScrollLeft"
+                                ToolTip="{l:T 'タブを左へ (ホイールでもスクロールできます)'}" VerticalAlignment="Center" Margin="4,0,0,0">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE76B;" FontSize="10" Foreground="{StaticResource TextDim}" Margin="3,4"/>
+                        </Button>
+                        <Button x:Name="TabScrollRight" Style="{StaticResource LinkButton}" Click="OnTabScrollRight"
+                                ToolTip="{l:T 'タブを右へ (ホイールでもスクロールできます)'}" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="10" Foreground="{StaticResource TextDim}" Margin="3,4"/>
+                        </Button>
+                    </StackPanel>
                     <Button Style="{StaticResource LinkButton}" Click="OnNewTabClick" ToolTip="{l:T '新しいタブ (Ctrl+T)'}" VerticalAlignment="Center" Margin="4,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Foreground="{StaticResource TextDim}" Margin="4"/>
                     </Button>
-                </StackPanel>
-                <!-- 空き領域: ダブルクリックで新しいタブ -->
-                <Border Background="Transparent" MouseLeftButtonDown="OnTabBarEmptyMouseDown" MouseMove="OnTabBarEmptyMouseMove"
-                        MouseLeftButtonUp="OnTabBarEmptyMouseUp" MouseRightButtonUp="OnTabBarEmptyRightUp"
-                        ToolTip="{l:T 'ドラッグでウィンドウを移動 ・ ダブルクリックで最大化 / 元に戻す'}"/>
+                    <!-- 空き領域: ダブルクリックで新しいタブ -->
+                    <Border Background="Transparent" MouseLeftButtonDown="OnTabBarEmptyMouseDown" MouseMove="OnTabBarEmptyMouseMove"
+                            MouseLeftButtonUp="OnTabBarEmptyMouseUp" MouseRightButtonUp="OnTabBarEmptyRightUp"
+                            ToolTip="{l:T 'ドラッグでウィンドウを移動 ・ ダブルクリックで最大化 / 元に戻す'}"/>
+                </v:TabBarPanel>
             </DockPanel>
         </Border>
 
