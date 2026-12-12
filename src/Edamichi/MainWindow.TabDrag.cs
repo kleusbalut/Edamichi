@@ -59,8 +59,64 @@ public partial class MainWindow
                 return;
             }
         }
-        var target = FindTabDrop(pos.X);
+        UpdateDragAutoScroll(e.GetPosition(TabBar).X);
+        var target = FindTabDrop(ClampToVisibleTabs(pos.X));
         ShowTabDropMarker(target.X, target.Group);
+    }
+
+    // ---- ドラッグ中、タブバーの端に寄せると自動でスクロールする (タブが収まらないとき)
+
+    private System.Windows.Threading.DispatcherTimer? _dragScrollTimer;
+    /// <summary>1 回 (約 16ms) にずらす量 (負 = 左へ)。</summary>
+    private double _dragScrollStep;
+    /// <summary>最後のマウスの位置 (TabBar の座標)。</summary>
+    private double _dragScrollX;
+
+    private void UpdateDragAutoScroll(double x)
+    {
+        _dragScrollX = x;
+        const double zone = 48;   // 端からこの幅に入ったらスクロールする (端に近いほど速く)
+        var (left, right) = TabBar.TabsViewport;
+        double step = 0;
+        if (TabBar.IsOverflowing)
+        {
+            if (x < left + zone) step = -(left + zone - x);
+            else if (x > right - zone) step = x - (right - zone);
+        }
+        _dragScrollStep = Math.Clamp(step, -zone, zone) / 3;   // 最大で 1 回 16px
+        if (_dragScrollStep == 0) { _dragScrollTimer?.Stop(); return; }
+        if (_dragScrollTimer == null)
+        {
+            _dragScrollTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+            _dragScrollTimer.Tick += (_, _) =>
+            {
+                if (_dragTabs == null || !TabBar.ScrollBy(_dragScrollStep)) { _dragScrollTimer.Stop(); return; }
+                TabBar.UpdateLayout();
+                var target = FindTabDrop(ClampToVisibleTabs(TabBar.TranslatePoint(new Point(_dragScrollX, 0), TabStrip).X));
+                ShowTabDropMarker(target.X, target.Group);
+            };
+        }
+        if (!_dragScrollTimer.IsEnabled) _dragScrollTimer.Start();
+    }
+
+    /// <summary>テスト用: 最後のタブをドラッグして、タブバーの左端に寄せたままにする (自動でスクロールし、落とす位置の目印が出る)。</summary>
+    private async Task DragToLeftEdgeForTestAsync()
+    {
+        if (_tabs.Count == 0) return;
+        _dragTab = _tabs[^1];
+        _dragTabs = new List<RepoTab> { _dragTab };
+        UpdateDragAutoScroll(TabBar.TabsViewport.Left + 4);
+        await Task.Delay(900);
+        _dragScrollTimer?.Stop();
+    }
+
+    /// <summary>落とす位置は、見えているタブの範囲に収める (‹ › や「+」の上では、見えている端のタブの位置に)。</summary>
+    private double ClampToVisibleTabs(double x)
+    {
+        if (!TabBar.IsOverflowing) return x;
+        var (left, right) = TabBar.TabsViewport;
+        double l = TabBar.TranslatePoint(new Point(left, 0), TabStrip).X, r = TabBar.TranslatePoint(new Point(right, 0), TabStrip).X;
+        return Math.Clamp(x, l + 1, r - 1);
     }
 
     private void ShowTabDropMarker(double x, TabGroup? group)
@@ -89,7 +145,7 @@ public partial class MainWindow
             var pos = e.GetPosition(TabStrip);
             if (dragged.Count == 0 || dragged.Any(t => !_tabs.Contains(t)) ||
                 pos.Y < -TabStrip.ActualHeight || pos.Y > 2 * TabStrip.ActualHeight) return;
-            target = FindTabDrop(pos.X);
+            target = FindTabDrop(ClampToVisibleTabs(pos.X));
         }
         finally
         {
@@ -115,6 +171,7 @@ public partial class MainWindow
         _dragTab = null;
         _dragGroup = null;
         _dragTabs = null;
+        _dragScrollTimer?.Stop();
         TabDropMarker.Visibility = Visibility.Collapsed;
         if (TabStrip.IsMouseCaptured) TabStrip.ReleaseMouseCapture();
     }

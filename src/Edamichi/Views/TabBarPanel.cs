@@ -69,6 +69,7 @@ public sealed class TabBarPanel : Panel
         double rightW = overflow ? Child(ScrollRight)?.DesiredSize.Width ?? 0 : 0;
         _visible = overflow ? Math.Max(0, room - leftW - rightW) : _extent;
         double lead = lead0 + leftW;   // タブの始まり (‹ の右)
+        TabsViewport = (lead, lead + _visible);
         _offset = Math.Clamp(_offset, 0, Math.Max(0, _extent - _visible));
         // タブの高さの帯 (下寄せ) に、ボタンを縦中央でそろえる (以前の StackPanel の下寄せと同じ見た目)
         double band = Math.Min(final.Height, Child(Tabs)?.DesiredSize.Height ?? final.Height);
@@ -114,12 +115,18 @@ public sealed class TabBarPanel : Panel
         button.IsHitTestVisible = overflow;
     }
 
-    /// <summary>タブを横にずらす (マウスのホイールなど)。</summary>
-    public void ScrollBy(double dx)
+    /// <summary>タブが見えている範囲 (このパネルの座標。左端・右端)。</summary>
+    public (double Left, double Right) TabsViewport { get; private set; }
+
+    /// <summary>タブを横にずらす (マウスのホイールなど)。ずれたら true。</summary>
+    public bool ScrollBy(double dx)
     {
-        if (!IsOverflowing) return;
-        _offset = Math.Clamp(_offset + dx, 0, _extent - _visible);
+        if (!IsOverflowing) return false;
+        var o = Math.Clamp(_offset + dx, 0, _extent - _visible);
+        if (o == _offset) return false;
+        _offset = o;
         InvalidateArrange();
+        return true;
     }
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)

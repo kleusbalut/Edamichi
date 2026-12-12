@@ -76,6 +76,7 @@ $scenes = @(
     @{ Name = 'dlg-tabgroup';            Repo = 'repo'; Args = @('--new-tab', '--tab-group', 'VRC:blue:0', '--dialog', 'tabgroup') }
     @{ Name = 'tabgroups';               Repo = 'repo'; Args = @('--new-tab', '--tab-group', 'VRC:blue:0', '--tab-group', 'NP1:cyan:1') }
     @{ Name = 'tabs-overflow';           Repo = 'repo'; Args = @('--repeat-tab', '16', '--tab-group', 'VRC:blue:2,3') }
+    @{ Name = 'tabs-drag-scroll';        Repo = 'repo'; Args = @('--repeat-tab', '16', '--tab-drag-edge') }
     # フェッチでタグが拒否されたとき (手元の v1.1.0 と GitHub 側のタグが別のコミット)
     @{ Name = 'dlg-tagclobber';          Repo = 'repo'; Args = @('--dialog', 'tagclobber') }
     @{ Name = 'dlg-multiupstream';       Repo = 'repo'; Args = @('--dialog', 'multiupstream') }

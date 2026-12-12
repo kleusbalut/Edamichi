@@ -212,6 +212,7 @@ public partial class MainWindow : Window
         await LoadAccountsAsync();   // タイトルバーのアカウントのアイコン
         await StartNotificationsAsync();   // タイトルバーのベル (GitHub の通知)
         StartUpdateChecks();   // 新しい版の確認 (あればタイトルバーに「更新があります」)
+        if (App.TestTabDragScroll) await DragToLeftEdgeForTestAsync();
         if (App.ScreenshotPath != null) await TakeScreenshotAndExitAsync();
     }
 
