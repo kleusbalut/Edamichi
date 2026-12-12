@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/kleusbalut/Edamichi/compare/v0.11.0...v0.11.1) (2026-12-12)
+
+
+### 改善
+
+* タブが多いときは縮めて、収まらなければスクロール (「+」は右端に出したまま) ([#92](https://github.com/kleusbalut/Edamichi/issues/92)) ([7081f88](https://github.com/kleusbalut/Edamichi/commit/7081f88a18fd48077fc3a8ef84d7599ae4680ac0))
+
 ## [0.11.0](https://github.com/kleusbalut/Edamichi/compare/v0.10.5...v0.11.0) (2026-12-08)
 
 
