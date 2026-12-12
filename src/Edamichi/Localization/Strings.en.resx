@@ -6080,4 +6080,10 @@ To move the files to Git LFS or remove them from the commits, switch to the bran
   <data name="取り込み元を 1 つにする…" xml:space="preserve">
     <value>Use one pull source…</value>
   </data>
+  <data name="タブを左へ (ホイールでもスクロールできます)" xml:space="preserve">
+    <value>Scroll tabs left (the mouse wheel works too)</value>
+  </data>
+  <data name="タブを右へ (ホイールでもスクロールできます)" xml:space="preserve">
+    <value>Scroll tabs right (the mouse wheel works too)</value>
+  </data>
 </root>

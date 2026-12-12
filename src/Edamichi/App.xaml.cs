@@ -19,6 +19,10 @@ public partial class App : Application
     public static bool ScreenshotNewTab { get; private set; }
     /// <summary>撮影のウィンドウの幅 (--window-width。狭いウィンドウの表示の確認)。</summary>
     public static double? ScreenshotWindowWidth { get; private set; }
+    /// <summary>テスト用: 開くリポジトリのタブを、この数だけ並べる (--repeat-tab)。</summary>
+    public static int TestRepeatTab { get; private set; }
+    /// <summary>テスト用: タブをドラッグしてタブバーの端に寄せた状態にする (--tab-drag-edge)。</summary>
+    public static bool TestTabDragScroll { get; private set; }
     /// <summary>テスト用: テストモードでも自動フェッチを有効にする (通常テストでは無効)。</summary>
     public static bool TestAutoFetch { get; private set; }
     /// <summary>テスト用: --dialog pull|settings でダイアログの中身だけを撮影する。</summary>
@@ -143,6 +147,8 @@ public partial class App : Application
             else if (a == "--toggle-layout") ScreenshotToggleLayout = true;
             else if (a == "--theme" && i + 1 < e.Args.Length) ThemeOverride = e.Args[++i];
             else if (a == "--new-tab") ScreenshotNewTab = true;
+            else if (a == "--tab-drag-edge") TestTabDragScroll = true;
+            else if (a == "--repeat-tab" && i + 1 < e.Args.Length) TestRepeatTab = int.Parse(e.Args[++i], System.Globalization.CultureInfo.InvariantCulture);
             else if (a == "--window-width" && i + 1 < e.Args.Length) ScreenshotWindowWidth = double.Parse(e.Args[++i], System.Globalization.CultureInfo.InvariantCulture);
             else if (a == "--auto-fetch") TestAutoFetch = true;
             else if (a == "--switch-theme") ScreenshotSwitchTheme = true;
