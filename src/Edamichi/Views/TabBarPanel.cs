@@ -100,6 +100,9 @@ public sealed class TabBarPanel : Panel
             tabs.Clip = IsOverflowing ? new RectangleGeometry(new Rect(_offset, -2, _visible, band + 4)) : null;
         }
         ArrangeScroll(Child(ScrollRight), lead + _visible, rightW, overflow, top, band);
+        // 端までスクロールしているときは、その向きの ‹ › を押せなくする (薄く描く)
+        SetScrollEnabled(Child(ScrollLeft), _offset > 0.5);
+        SetScrollEnabled(Child(ScrollRight), _offset < _extent - _visible - 0.5);
         Child(Plus)?.Arrange(new Rect(lead + _visible + rightW, top, plus, band));
         double rest = lead + _visible + rightW + plus;
         Child(Filler)?.Arrange(new Rect(rest, 0, Math.Max(0, final.Width - rest), final.Height));
@@ -115,7 +118,16 @@ public sealed class TabBarPanel : Panel
         button.IsHitTestVisible = overflow;
     }
 
-    /// <summary>タブが見えている範囲 (このパネルの座標。左端・右端)。</summary>
+    /// <summary>‹ › を押せる / 押せないにする。押せないときは薄く描く (LinkButton には無効の見た目がないため)。</summary>
+    private static void SetScrollEnabled(UIElement? button, bool enabled)
+    {
+        if (button == null) return;
+        if (button.IsEnabled != enabled) button.IsEnabled = enabled;
+        double opacity = enabled ? 1 : 0.35;
+        if (button.Opacity != opacity) button.Opacity = opacity;
+    }
+
+    /// <summary>タブが見えている範囲(このパネルの座標。左端・右端)。</summary>
     public (double Left, double Right) TabsViewport { get; private set; }
 
     /// <summary>タブを横にずらす (マウスのホイールなど)。ずれたら true。</summary>
