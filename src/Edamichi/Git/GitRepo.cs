@@ -436,8 +436,8 @@ public sealed partial class GitRepo
     public async Task<byte[]> GetCommitFileDiffAsync(string sha, string? parent, FileItem file)
     {
         var args = new List<string> { "diff", "--no-color", "--no-ext-diff", "-M", "-U3", parent ?? EmptyTree, sha, "--" };
-        if (file.OrigPath != null) args.Add(file.OrigPath);
-        args.Add(file.Path);
+        if (file.OrigPath != null) args.Add(Lit(file.OrigPath));
+        args.Add(Lit(file.Path));
         var r = await QueryAsync(args.ToArray());
         return r.StdoutBytes;
     }
@@ -525,24 +525,24 @@ public sealed partial class GitRepo
         else if (file.Staged)
         {
             var args = new List<string> { "diff", "--cached", "--no-color", "--no-ext-diff", "-M", "-U3", "--" };
-            if (file.OrigPath != null) args.Add(file.OrigPath);
-            args.Add(file.Path);
+            if (file.OrigPath != null) args.Add(Lit(file.OrigPath));
+            args.Add(Lit(file.Path));
             r = await QueryAsync(args.ToArray());
         }
         else
         {
-            r = await QueryAsync("diff", "--no-color", "--no-ext-diff", "-U3", "--", file.Path);
+            r = await QueryAsync("diff", "--no-color", "--no-ext-diff", "-U3", "--", Lit(file.Path));
         }
         return r.StdoutBytes;
     }
 
-    public Task StageAsync(IEnumerable<string> paths) => ExecAsync(Concat(new[] { "add", "-A", "--" }, paths));
+    public Task StageAsync(IEnumerable<string> paths) => ExecAsync(Concat(new[] { "add", "-A", "--" }, Lit(paths)));
 
     public async Task UnstageAsync(IEnumerable<string> paths)
     {
         var hasHead = (await ProbeAsync("rev-parse", "-q", "--verify", "HEAD")).Ok;
-        if (hasHead) await ExecAsync(Concat(new[] { "reset", "-q", "HEAD", "--" }, paths));
-        else await ExecAsync(Concat(new[] { "rm", "--cached", "-r", "-q", "--" }, paths));
+        if (hasHead) await ExecAsync(Concat(new[] { "reset", "-q", "HEAD", "--" }, Lit(paths)));
+        else await ExecAsync(Concat(new[] { "rm", "--cached", "-r", "-q", "--" }, Lit(paths)));
     }
 
     /// <summary>
@@ -645,7 +645,7 @@ public sealed partial class GitRepo
     }
 
     /// <summary>追跡をやめる (作業ツリーのファイルは残す)。</summary>
-    public Task RemoveCachedAsync(IEnumerable<string> paths) => ExecAsync(Concat(new[] { "rm", "--cached", "-r", "-q", "--" }, paths));
+    public Task RemoveCachedAsync(IEnumerable<string> paths) => ExecAsync(Concat(new[] { "rm", "--cached", "-r", "-q", "--" }, Lit(paths)));
 
     public async Task UnstageAllAsync()
     {
@@ -659,8 +659,8 @@ public sealed partial class GitRepo
         var list = files.ToList();
         var untracked = list.Where(f => f.Untracked).Select(f => f.Path).ToList();
         var tracked = list.Where(f => !f.Untracked).Select(f => f.Path).ToList();
-        if (tracked.Count > 0) await ExecAsync(Concat(new[] { "checkout", "--" }, tracked));
-        if (untracked.Count > 0) await ExecAsync(Concat(new[] { "clean", "-f", "-q", "--" }, untracked));
+        if (tracked.Count > 0) await ExecAsync(Concat(new[] { "checkout", "--" }, Lit(tracked)));
+        if (untracked.Count > 0) await ExecAsync(Concat(new[] { "clean", "-f", "-q", "--" }, Lit(untracked)));
     }
 
     public Task ApplyPatchAsync(byte[] patch, bool cached, bool reverse, bool recount = false)
@@ -682,7 +682,8 @@ public sealed partial class GitRepo
         {
             var args = new List<string>();
             if (author is { IsComplete: true }) args.AddRange(author.ConfigArgs());   // ConfigArgs より後ろなので、こちらが優先される
-            args.AddRange(new[] { "commit", "-F", tmp, "--cleanup=strip" });
+            // strip にしない: # で始まる行 (「#42 を修正」など) がコメントとして消えてしまう
+            args.AddRange(new[] { "commit", "-F", tmp, "--cleanup=whitespace" });
             if (amend) args.Add("--amend");
             if (amend && author is { IsComplete: true }) args.Add("--reset-author");
             await ExecAsync(args.ToArray());
@@ -791,13 +792,13 @@ public sealed partial class GitRepo
     /// <summary>ファイル全体を自分側 (ours) / 相手側 (theirs) の内容にして解決済みにする。</summary>
     public async Task TakeSideAsync(string path, bool ours)
     {
-        await ExecAsync("checkout", ours ? "--ours" : "--theirs", "--", path);
-        await ExecAsync("add", "--", path);
+        await ExecAsync("checkout", ours ? "--ours" : "--theirs", "--", Lit(path));
+        await ExecAsync("add", "--", Lit(path));
     }
 
     /// <summary>変更/削除のコンフリクト: ファイルを残す (add) か削除する (rm)。</summary>
-    public Task KeepFileAsync(string path) => ExecAsync("add", "--", path);
-    public Task RemoveFileAsync(string path) => ExecAsync("rm", "-q", "--", path);
+    public Task KeepFileAsync(string path) => ExecAsync("add", "--", Lit(path));
+    public Task RemoveFileAsync(string path) => ExecAsync("rm", "-q", "--", Lit(path));
 
     /// <summary>マージ中なら取り込むブランチ名、リベース中なら元のブランチ名など、コンフリクト相手の名前。</summary>
     public string? GetIncomingName()
@@ -1077,4 +1078,11 @@ public sealed partial class GitRepo
     }
 
     private static string[] Concat(string[] head, IEnumerable<string> tail) => head.Concat(tail).ToArray();
+
+    /// <summary>
+    /// パスを、書いてあるとおりの名前として git に渡す。そのまま渡すと [ ] * ? がワイルドカードになり、
+    /// 「a[1].txt」の破棄が「a1.txt」まで巻き込む (先頭が : の名前も、特別な指定として読まれる)。
+    /// </summary>
+    private static string Lit(string path) => ":(literal)" + path;
+    private static IEnumerable<string> Lit(IEnumerable<string> paths) => paths.Select(Lit);
 }

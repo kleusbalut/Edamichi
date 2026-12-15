@@ -1551,7 +1551,7 @@ public partial class RepoView : UserControl
                 if (_unstaged.Count > 0) SelectFirstFile(UnstagedList);
                 else if (_staged.Count > 0) SelectFirstFile(StagedList);
             }
-            if (MergeMessageFile() is { } msg && CommitSummary.Text.Length == 0) FillMessage(msg);
+            if (MergeMessageFile() is { } msg && CommitSummary.Text.Length == 0) FillMessage(msg, stripComments: true);
         }
     }
 
@@ -2061,12 +2061,14 @@ public partial class RepoView : UserControl
         FillMessage(await Repo.GetCommitMessageAsync("HEAD"));
     }
 
-    private void FillMessage(string msg)
+    /// <param name="stripComments">git が用意したメッセージ (MERGE_MSG) の「# Conflicts:」などの行を落とす。
+    /// 自分で書いたメッセージ (アメンドの元など) では落とさない (「#42 を修正」のような行が消えるため)</param>
+    private void FillMessage(string msg, bool stripComments = false)
     {
         var parts = msg.Replace("\r\n", "\n").Split('\n');
         CommitSummary.Text = parts[0];
         CommitDescription.Text = string.Join(Environment.NewLine, parts.Skip(1).SkipWhile(string.IsNullOrWhiteSpace)
-            .Where(l => !l.StartsWith('#'))).TrimEnd();
+            .Where(l => !stripComments || !l.StartsWith('#'))).TrimEnd();
     }
 
     private string? MergeMessageFile()
@@ -3193,9 +3195,23 @@ public partial class RepoView : UserControl
             if (makeBackup) backup = await Repo.CreateBackupStashAsync(cur.Name, info.LocalSha, L("分岐の解決の前"));
             foreach (var c in commands)
             {
+                if (c[0] == "stash" && c[1] == "push")
+                {
+                    // 退避するものがないと stash push は何も積まずに成功する (サブモジュールの中だけの変更など)。
+                    // そのまま pop すると、前からあった別のスタッシュや直前の「Edamichi 退避」を取り出して消してしまう
+                    var before = await Repo.StashTopAsync();
+                    await Repo.ExecAsync(c);
+                    stashed = await Repo.StashTopAsync() != before;
+                    continue;
+                }
+                if (c[0] == "stash" && c[1] == "pop")
+                {
+                    if (!stashed) continue;
+                    await Repo.ExecAsync(c);
+                    stashed = false;
+                    continue;
+                }
                 await Repo.ExecAsync(c);
-                if (c[0] == "stash" && c[1] == "push") stashed = true;
-                if (c[0] == "stash" && c[1] == "pop") stashed = false;
                 if (c[0] == "push") pushed = true;
             }
         });

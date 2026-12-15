@@ -112,6 +112,78 @@ try
     await Git("reset", "-q", "--", "lines.txt");
     await Git("checkout", "--", "lines.txt");
 
+    // ---- ワイルドカードに見える名前 / 末尾に改行のないファイルの行単位の操作 / # で始まるメッセージ
+    {
+        var ldir = dir + "-literal";
+        Directory.CreateDirectory(ldir);
+        async Task<string> G(params string[] a)
+        {
+            var r = await GitRunner.RunAsync(ldir, a);
+            if (!r.Ok) throw new Exception("git " + string.Join(' ', a) + ": " + r.Stderr);
+            return r.Stdout;
+        }
+        string P(string name) => Path.Combine(ldir, name);
+        await G("init", "-q", "-b", "main");
+        await G("config", "user.name", "T"); await G("config", "user.email", "t@example.com"); await G("config", "core.autocrlf", "false");
+        File.WriteAllText(P("a[1].txt"), "one\n");
+        File.WriteAllText(P("a1.txt"), "one\n");
+        File.WriteAllText(P("tail.txt"), "first\nold last");
+        await G("add", "-A"); await G("commit", "-qm", "base");
+        var lrepo = (await GitRepo.OpenAsync(ldir))!;
+
+        // 「a[1].txt」は、そのまま渡すと「a1.txt」にも当たる
+        File.WriteAllText(P("a[1].txt"), "two\n");
+        File.WriteAllText(P("a1.txt"), "two\n");
+        File.WriteAllText(P("n[12].txt"), "new\n");
+        File.WriteAllText(P("n1.txt"), "new\n");
+        await lrepo.StageAsync(new[] { "a[1].txt" });
+        Check((await G("diff", "--cached", "--name-only")).Trim() == "a[1].txt", "[ ] のある名前: ステージは選んだファイルだけ");
+        var bracketDiff = DiffParser.Parse(await lrepo.GetWorkingDiffAsync(new FileItem { Path = "a[1].txt", Status = 'M', Staged = true }));
+        Check(bracketDiff.Count == 1, $"[ ] のある名前: 差分はそのファイルだけ ({bracketDiff.Count})");
+        await G("add", "a1.txt");
+        await lrepo.UnstageAsync(new[] { "a[1].txt" });
+        Check((await G("diff", "--cached", "--name-only")).Trim() == "a1.txt", "[ ] のある名前: ステージ解除は選んだファイルだけ");
+        await G("reset", "-q");
+        await lrepo.DiscardAsync(new[] { new FileItem { Path = "a[1].txt", Status = 'M' }, new FileItem { Path = "n[12].txt", Status = '?' } });
+        Check(File.ReadAllText(P("a[1].txt")) == "one\n" && !File.Exists(P("n[12].txt")), "[ ] のある名前: 選んだファイルは破棄される");
+        Check(File.ReadAllText(P("a1.txt")) == "two\n" && File.Exists(P("n1.txt")), "[ ] のある名前: 破棄がほかのファイルを巻き込まない");
+        await G("checkout", "--", "a1.txt");
+        File.Delete(P("n1.txt"));
+
+        // 末尾に改行のない最後の行を書き換えて、追加した行だけをステージ: 「old lastnew last」とつながってはいけない
+        File.WriteAllText(P("tail.txt"), "first\nnew last");
+        var tf = new FileItem { Path = "tail.txt", Status = 'M' };
+        var td = DiffParser.Parse(await lrepo.GetWorkingDiffAsync(tf)).Single();
+        await lrepo.ApplyPatchAsync(td.BuildLinesPatch(td.Lines.Where(l => l.Kind == DiffLineKind.Add), reverse: false)!, cached: true, reverse: false, recount: true);
+        var tidx = (await GitRunner.RunAsync(ldir, new[] { "show", ":tail.txt" })).Stdout;
+        Check(tidx == "first\nold last\nnew last", $"改行なしの最終行: 追加行だけのステージ ({tidx.Replace("\n", "\\n")})");
+        await G("reset", "-q");
+        // 削除した行だけを破棄 (元の行が戻り、新しい行も残る)
+        td = DiffParser.Parse(await lrepo.GetWorkingDiffAsync(tf)).Single();
+        await lrepo.ApplyPatchAsync(td.BuildLinesPatch(td.Lines.Where(l => l.Kind == DiffLineKind.Delete), reverse: true)!, cached: false, reverse: true, recount: true);
+        var twork = File.ReadAllText(P("tail.txt"));
+        Check(twork == "first\nold last\nnew last", $"改行なしの最終行: 削除行だけの破棄 ({twork.Replace("\n", "\\n")})");
+        // 改行なしの行のあとに行を足して、足した行だけをステージ
+        File.WriteAllText(P("tail.txt"), "first\nold last\nadded\n");
+        td = DiffParser.Parse(await lrepo.GetWorkingDiffAsync(tf)).Single();
+        await lrepo.ApplyPatchAsync(td.BuildLinesPatch(td.Lines.Where(l => l.Kind == DiffLineKind.Add && l.Text.StartsWith("added", StringComparison.Ordinal)), reverse: false)!, cached: true, reverse: false, recount: true);
+        tidx = (await GitRunner.RunAsync(ldir, new[] { "show", ":tail.txt" })).Stdout;
+        Check(tidx == "first\nold last\nadded\n", $"改行なしの最終行: あとに足した行だけのステージ ({tidx.Replace("\n", "\\n")})");
+        // 全部選べば、これまでどおり
+        await G("reset", "-q");
+        File.WriteAllText(P("tail.txt"), "first\nnew last");
+        td = DiffParser.Parse(await lrepo.GetWorkingDiffAsync(tf)).Single();
+        await lrepo.ApplyPatchAsync(td.BuildLinesPatch(td.Lines.Where(l => l.IsChange), reverse: false)!, cached: true, reverse: false, recount: true);
+        Check((await GitRunner.RunAsync(ldir, new[] { "show", ":tail.txt" })).Stdout == "first\nnew last", "改行なしの最終行: 全部の行のステージ");
+
+        // # で始まる行はコメントとして消さない
+        await lrepo.StageAllAsync();
+        await lrepo.CommitAsync("#42 を修正\n\n本文\n#43 も関係する\n\n", amend: false);
+        var lmsg = (await G("log", "-1", "--format=%B")).TrimEnd();
+        Check(lmsg == "#42 を修正\n\n本文\n#43 も関係する", $"# で始まる行のあるメッセージ ({lmsg.Replace("\n", "\\n")})");
+        try { foreach (var f in Directory.EnumerateFiles(ldir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(ldir, true); } catch { }
+    }
+
     // ---- コンフリクト: 予測 / ブロック単位の解決 / ファイル全体 / 変更・削除
     {
         var cdir = dir + "-conflict";
