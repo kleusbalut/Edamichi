@@ -87,9 +87,12 @@ public sealed class FileDiff
         foreach (var hunk in Hunks)
         {
             if (!sel.Any(s => s.HunkIndex == hunk.Index)) continue;
-            var body = new List<byte[]>();
+            var kept = new List<byte[]>();
+            var noEol = new List<bool>();   // その行の後ろに「\ No newline at end of file」が付いていた
+            byte[]? marker = null;
             int oldCount = 0, newCount = 0;
             bool lastKept = false;
+            void Keep(byte[] line) { kept.Add(line); noEol.Add(false); lastKept = true; }
             for (int k = 1; k < hunk.Raw.Count; k++)
             {
                 var raw = hunk.Raw[k];
@@ -98,24 +101,48 @@ public sealed class FileDiff
                 bool isSel = sel.Contains((hunk.Index, k));
                 if (c == '+')
                 {
-                    if (isSel) { body.Add(raw); newCount++; lastKept = true; }
-                    else if (reverse) { body.Add(AsContext(raw)); oldCount++; newCount++; lastKept = true; }
+                    if (isSel) { Keep(raw); newCount++; }
+                    else if (reverse) { Keep(WithPrefix(raw, ' ')); oldCount++; newCount++; }
                     else lastKept = false;
                 }
                 else if (c == '-')
                 {
-                    if (isSel) { body.Add(raw); oldCount++; lastKept = true; }
-                    else if (!reverse) { body.Add(AsContext(raw)); oldCount++; newCount++; lastKept = true; }
+                    if (isSel) { Keep(raw); oldCount++; }
+                    else if (!reverse) { Keep(WithPrefix(raw, ' ')); oldCount++; newCount++; }
                     else lastKept = false;
                 }
                 else if (c == '\\')
                 {
-                    if (lastKept) body.Add(raw);
+                    marker ??= raw;
+                    if (lastKept) noEol[^1] = true;
                 }
                 else
                 {
-                    body.Add(raw); oldCount++; newCount++; lastKept = true;
+                    Keep(raw); oldCount++; newCount++;
                 }
+            }
+            // 「末尾に改行なし」の目印は、その側 (変更前 / 変更後) の最後の行にしか付けられない。
+            // 選ばなかった行を文脈行に変えると、改行のない行のあとに行が続く形になりうる。
+            // そのまま渡すと git は成功するが、2 つの行をつなげてしまう (「old」「new」が「oldnew」になる)
+            var body = new List<byte[]>();
+            for (int j = 0; j < kept.Count; j++)
+            {
+                var line = kept[j];
+                if (!noEol[j]) { body.Add(line); continue; }
+                bool laterOld = false, laterNew = false;
+                for (int m = j + 1; m < kept.Count; m++)
+                {
+                    if (kept[m][0] != (byte)'+') laterOld = true;
+                    if (kept[m][0] != (byte)'-') laterNew = true;
+                }
+                char t = (char)line[0];
+                if (t == ' ' && laterNew && !laterOld)
+                {
+                    // 改行のない最後の行のあとに行を足す: 改行なしの行を消して、改行ありで入れ直す
+                    body.Add(WithPrefix(line, '-')); body.Add(marker!); body.Add(WithPrefix(line, '+'));
+                }
+                else if ((t != '+' && laterOld) || (t != '-' && laterNew)) body.Add(line);   // もう最後の行ではない: 目印を外す
+                else { body.Add(line); body.Add(marker!); }
             }
             ParseStarts(Encoding.ASCII.GetString(hunk.Raw[0]), out var oldStart, out var newStart);
             var header = $"@@ -{oldStart},{oldCount} +{newStart},{newCount} @@";
@@ -126,10 +153,10 @@ public sealed class FileDiff
         return any ? ms.ToArray() : null;
     }
 
-    private static byte[] AsContext(byte[] raw)
+    private static byte[] WithPrefix(byte[] raw, char prefix)
     {
         var r = (byte[])raw.Clone();
-        r[0] = (byte)' ';
+        r[0] = (byte)prefix;
         return r;
     }
 
