@@ -67,6 +67,26 @@ public sealed partial class RepoTab : INotifyPropertyChanged
 
     public Visibility DirtyVisibility => _dirty ? Visibility.Visible : Visibility.Collapsed;
 
+    private bool _isPinned;
+
+    /// <summary>ピン留めしたタブ (タブバーの左端に並べ、スクロールしない)。グループのタブは、グループのほかのタブと同じ。</summary>
+    public bool IsPinned
+    {
+        get => _isPinned;
+        set
+        {
+            if (_isPinned == value) return;
+            _isPinned = value;
+            OnChanged();
+            OnChanged(nameof(PinVisibility));
+            OnChanged(nameof(CloseVisibility));
+        }
+    }
+
+    public Visibility PinVisibility => _isPinned ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>ピン留めしたタブには閉じるボタンを出さない (うっかり閉じないように。右クリック・Ctrl+W では閉じられる)。</summary>
+    public Visibility CloseVisibility => _isPinned ? Visibility.Collapsed : Visibility.Visible;
+
     public event PropertyChangedEventHandler? PropertyChanged;
     private void OnChanged([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
     private void Notify(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
@@ -266,6 +286,7 @@ public partial class MainWindow : Window
         if (activate && _active is { IsEmpty: true } empty)
         {
             tab.Group = empty.Group;   // グループの中の「新しいタブ」から開いたら、そのグループに入る
+            tab.IsPinned = empty.IsPinned;
             _tabs[_tabs.IndexOf(empty)] = tab;
         }
         else _tabs.Add(tab);
@@ -378,6 +399,7 @@ public partial class MainWindow : Window
         _settings.OpenTabs = _tabs.Select(t => t.Path).ToList();
         _settings.ActiveIndex = _active == null ? 0 : Math.Max(0, _tabs.IndexOf(_active));
         _settings.TabGroups = GroupSettings();
+        _settings.PinnedTabs = PinnedCount;
         _settings.Save();
     }
 
