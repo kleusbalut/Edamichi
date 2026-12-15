@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.12.0](https://github.com/kleusbalut/Edamichi/compare/v0.11.1...v0.12.0) (2026-12-15)
+
+
+### 新機能
+
+* タブとタブグループのピン留め ([#96](https://github.com/kleusbalut/Edamichi/issues/96)) ([7b1b813](https://github.com/kleusbalut/Edamichi/commit/7b1b81316706371b2f93a0c9a098696ba14cd34e))
+
+
+### 不具合修正
+
+* 変更やスタッシュを失うことがある 4 つの不具合を直す ([#97](https://github.com/kleusbalut/Edamichi/issues/97)) ([8f27556](https://github.com/kleusbalut/Edamichi/commit/8f275565df18493b742d9a4b452218e5e2c1d3a0))
+
+
+### 改善
+
+* タブバーの ‹ › を、端までスクロールしているときは押せないように ([#94](https://github.com/kleusbalut/Edamichi/issues/94)) ([a4070e7](https://github.com/kleusbalut/Edamichi/commit/a4070e708b0a2641cee35ccbd0334a15db9c5f86))
+
 ## [0.11.1](https://github.com/kleusbalut/Edamichi/compare/v0.11.0...v0.11.1) (2026-12-12)
 
 
