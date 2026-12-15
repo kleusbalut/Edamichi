@@ -52,6 +52,8 @@ public sealed partial class RepoTab
     public string ChipText => _group?.Name ?? "";
     public Thickness ChipPadding => ChipText.Length > 0 ? new Thickness(9, 1, 9, 2) : new Thickness(0);
     public double ChipMinWidth => ChipText.Length > 0 ? 0 : 14;
+    /// <summary>ラベルのピンの印の余白 (名前があるときは名前との間を空ける)。</summary>
+    public Thickness ChipPinMargin => ChipText.Length > 0 ? new Thickness(0, 1, 5, 0) : new Thickness(3, 1, 3, 0);
     public string ChipToolTip => _group == null ? "" : L($"{GroupLabel(_group.Name)} ({_groupCount} タブ)\nクリックで{(_group.Collapsed ? L("開く") : L("折りたたむ"))} ・ 右クリックで名前・色の変更");
 
     internal static string GroupLabel(string name) => name.Length > 0 ? name : L("名前のないグループ");
@@ -61,7 +63,7 @@ public sealed partial class RepoTab
         _isGroupStart = isStart;
         _groupCount = count;
         foreach (var n in new[] { nameof(ChipVisibility), nameof(TabVisibility), nameof(GroupLineVisibility),
-                     nameof(GroupBrush), nameof(ChipText), nameof(ChipPadding), nameof(ChipMinWidth), nameof(ChipToolTip) })
+                     nameof(GroupBrush), nameof(ChipText), nameof(ChipPadding), nameof(ChipMinWidth), nameof(ChipPinMargin), nameof(ChipToolTip) })
             Notify(n);
     }
 }
@@ -164,7 +166,7 @@ public partial class MainWindow
     private void NewTabInGroup(TabGroup g)
     {
         g.Collapsed = false;
-        var tab = new RepoTab(null) { Group = g };
+        var tab = new RepoTab(null) { Group = g, IsPinned = IsGroupPinned(g) };
         var last = _tabs.Last(x => x.Group == g);
         _tabs.Insert(_tabs.IndexOf(last) + 1, tab);
         ClearTabSelection();
@@ -250,6 +252,7 @@ public partial class MainWindow
         }
         panel.Children.Add(new Border { Height = 1, Background = (Brush)FindResource("BorderBrush"), Margin = new Thickness(0, 2, 0, 4) });
         ActionButton(L("新しいタブをグループに追加"), () => NewTabInGroup(g));
+        ActionButton(IsGroupPinned(g) ? L("グループのピン留めを外す") : L("グループをピン留め"), () => SetGroupPinned(g, !IsGroupPinned(g)));
         ActionButton(L("グループを解除 (タブは残す)"), () => Ungroup(g));
         ActionButton(L("グループを閉じる"), () => CloseGroup(g));
         ActionButton(L("グループを削除"), () => ConfirmDeleteGroup(g.Name, () => CloseGroup(g, delete: true)), danger: true);
@@ -330,6 +333,14 @@ public partial class MainWindow
             menu.Items.Add(sub);
         }
         if (targets.Any(t => t.Group != null)) Item(Count(L("グループから外す")), () => RemoveTabsFromGroups(targets));
+        menu.Items.Add(new Separator());
+        // グループのタブは、グループごとピン留めする
+        bool unpin = targets.All(t => t.IsPinned);
+        bool grouped = targets.Any(t => t.Group != null);
+        string pinLabel = unpin
+            ? grouped ? L("ピン留めを外す (グループごと)") : L("ピン留めを外す")
+            : grouped ? L("ピン留め (グループごと)") : L("ピン留め");
+        Item(Count(pinLabel), () => SetTabsPinned(targets, !unpin));
         if (!many && !tab.IsEmpty)
         {
             menu.Items.Add(new Separator());
@@ -337,7 +348,9 @@ public partial class MainWindow
         }
         menu.Items.Add(new Separator());
         Item(many ? Count(L("タブを閉じる")) : L("タブを閉じる"), () => CloseTabs(targets));
-        Item(L("ほかのタブを閉じる"), () => CloseTabs(_tabs.Where(t => !targets.Contains(t)).ToList()), _tabs.Count > targets.Count);
+        // ピン留めしたタブは残す
+        var otherTabs = _tabs.Where(t => !targets.Contains(t) && !t.IsPinned).ToList();
+        Item(L("ほかのタブを閉じる"), () => CloseTabs(otherTabs), otherTabs.Count > 0);
     }
 
     private void AddTabsToNewGroup(List<RepoTab> tabs)
@@ -346,7 +359,12 @@ public partial class MainWindow
         var first = tabs[0];
         int index = first.Group is { } old ? _tabs.IndexOf(_tabs.Last(t => t.Group == old)) + 1 : _tabs.IndexOf(first);
         MoveTabs(tabs, index);
-        foreach (var t in tabs) t.Group = g;
+        foreach (var t in tabs)
+        {
+            t.Group = g;
+            t.IsPinned = first.IsPinned;   // 最初のタブがある側 (ピン留めの有無) にまとめる
+        }
+        NormalizePins();
         ClearTabSelection();
         RefreshTabGroups();
         SaveOpenRepos();
@@ -362,7 +380,13 @@ public partial class MainWindow
         int last = _tabs.IndexOf(_tabs.Last(t => t.Group == g));
         MoveTabs(tabs.Where(t => _tabs.IndexOf(t) > last).ToList(), last + 1);
         MoveTabs(tabs.Where(t => _tabs.IndexOf(t) < first).ToList(), first);
-        foreach (var t in tabs) t.Group = g;
+        bool pinned = IsGroupPinned(g);
+        foreach (var t in tabs)
+        {
+            t.Group = g;
+            t.IsPinned = pinned;   // グループと同じ (ピン留めしたグループに入れるとピン留め)
+        }
+        NormalizePins();
         if (_active?.Group == g) g.Collapsed = false;
         ClearTabSelection();
         RefreshTabGroups();
@@ -455,7 +479,12 @@ public partial class MainWindow
             }
         }
         MoveTabs(tabs, _tabs.Count);
-        foreach (var t in tabs) t.Group = g;
+        foreach (var t in tabs)
+        {
+            t.Group = g;
+            t.IsPinned = saved.Pinned;
+        }
+        NormalizePins();   // ピン留めしていたグループは、ピン留めしたタブの最後に
         _settings.ClosedTabGroups.Remove(saved);
         UpdateClosedGroupsButton();
         ClearTabSelection();
@@ -464,7 +493,7 @@ public partial class MainWindow
 
     private static TabGroupSetting GroupSetting(TabGroup g, List<RepoTab> tabs) => new()
     {
-        Name = g.Name, Color = g.Color, Collapsed = g.Collapsed, Paths = tabs.Select(t => t.Path).ToList(),
+        Name = g.Name, Color = g.Color, Collapsed = g.Collapsed, Pinned = tabs.Count > 0 && tabs[0].IsPinned, Paths = tabs.Select(t => t.Path).ToList(),
     };
 
     private List<TabGroupSetting> GroupSettings() =>
@@ -478,6 +507,10 @@ public partial class MainWindow
 
     private void RestoreGroups(RepoTab?[] restored, bool restoreSession)
     {
+        // ピン留め: 保存したタブの並びの先頭から PinnedTabs 個 (開けなかったリポジトリは飛ばす)
+        if (restoreSession)
+            foreach (var t in restored.Take(_settings.PinnedTabs).OfType<RepoTab>()) t.IsPinned = true;
+        foreach (var t in _tabs.Take(App.TestPinTabs)) t.IsPinned = true;
         foreach (var spec in App.TestTabGroups)
         {
             var parts = spec.Split(':');
@@ -498,6 +531,7 @@ public partial class MainWindow
         var seen = new HashSet<TabGroup>();
         SetTabOrder(_tabs.SelectMany(t => t.Group == null ? new[] { t }
             : seen.Add(t.Group) ? _tabs.Where(member => member.Group == t.Group) : Enumerable.Empty<RepoTab>()).ToList());
+        NormalizePins();
         RefreshTabGroups();
     }
 }

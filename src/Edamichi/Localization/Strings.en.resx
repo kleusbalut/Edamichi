@@ -1860,6 +1860,24 @@ If you stage it now, the markers will be committed with the file. Continue?</val
   <data name="グループを解除 (タブは残す)" xml:space="preserve">
     <value>Ungroup (keep tabs)</value>
   </data>
+  <data name="ピン留め" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="ピン留め (グループごと)" xml:space="preserve">
+    <value>Pin (whole group)</value>
+  </data>
+  <data name="ピン留めを外す (グループごと)" xml:space="preserve">
+    <value>Unpin (whole group)</value>
+  </data>
+  <data name="グループをピン留め" xml:space="preserve">
+    <value>Pin group</value>
+  </data>
+  <data name="グループのピン留めを外す" xml:space="preserve">
+    <value>Unpin group</value>
+  </data>
+  <data name="ピン留め中 (右クリックで外せます)" xml:space="preserve">
+    <value>Pinned (right-click to unpin)</value>
+  </data>
   <data name="グループを閉じる" xml:space="preserve">
     <value>Close group</value>
   </data>

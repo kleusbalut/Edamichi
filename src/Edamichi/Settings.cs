@@ -44,6 +44,8 @@ public sealed class Settings
     /// <summary>タブのグループ (名前・色・折りたたみ・入っているリポジトリ)。</summary>
     public List<TabGroupSetting> TabGroups { get; set; } = new();
     public List<TabGroupSetting> ClosedTabGroups { get; set; } = new();
+    /// <summary>ピン留めしたタブの数 (OpenTabs の先頭からこの数がピン留め)。</summary>
+    public int PinnedTabs { get; set; }
     /// <summary>名前を付けたタブ (リポジトリのフォルダ → 表示名)。</summary>
     public Dictionary<string, string> TabNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>ピン留めしたブランチ (キー: リポジトリのフォルダ (小文字)、値: "main" / "remote:origin/main")。</summary>
@@ -215,6 +217,8 @@ public sealed class TabGroupSetting
     public string Name { get; set; } = "";
     public string Color { get; set; } = "blue";
     public bool Collapsed { get; set; }
+    /// <summary>ピン留めしたグループ (閉じたグループを開き直すときに戻す)。</summary>
+    public bool Pinned { get; set; }
     public int? StartIndex { get; set; }
     public List<string> Paths { get; set; } = new();
 }

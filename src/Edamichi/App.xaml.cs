@@ -59,6 +59,8 @@ public partial class App : Application
     public static List<string> TestTabGroups { get; } = new();
     /// <summary>テスト用: ピン留めするブランチ (--pin main --pin remote:origin/main)。</summary>
     public static List<string> TestPins { get; } = new();
+    /// <summary>テスト用: 先頭からこの数のタブをピン留めする (--pin-tabs)。</summary>
+    public static int TestPinTabs { get; private set; }
     /// <summary>テスト用: リポジトリのフォルダ (--repo-folder、複数可)。</summary>
     public static List<string> TestRepoFolders { get; } = new();
     /// <summary>テスト用: 最近使ったリポジトリ (--recent、複数可)。</summary>
@@ -159,6 +161,7 @@ public partial class App : Application
             else if (a == "--settings-page" && i + 1 < e.Args.Length) Edamichi.MainWindow.SettingsStartPage = int.Parse(e.Args[++i], CultureInfo.InvariantCulture);
             else if (a == "--tab-group" && i + 1 < e.Args.Length) TestTabGroups.Add(e.Args[++i]);
             else if (a == "--pin" && i + 1 < e.Args.Length) TestPins.Add(e.Args[++i]);
+            else if (a == "--pin-tabs" && i + 1 < e.Args.Length) TestPinTabs = int.Parse(e.Args[++i], CultureInfo.InvariantCulture);
             else if (a == "--repo-folder" && i + 1 < e.Args.Length) TestRepoFolders.Add(Path.GetFullPath(e.Args[++i]));
             else if (a == "--hide-quick-bar") TestHideQuickBar = true;
             else if (a == "--prefer-preview") Views.DiffView.PreferPreview = true;

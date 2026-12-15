@@ -11,6 +11,8 @@ public partial class MainWindow
     private TabGroup? _dragGroup;
     private Point _dragStart;
     private List<RepoTab>? _dragTabs;
+    /// <summary>ピン留めしたタブを動かしているか (ピン留めしたタブはその中だけ、ほかのタブはピン留めしたタブの右だけで動かせる)。</summary>
+    private bool _dragPinned;
 
     private FrameworkElement? TabPart(RepoTab tab, string name) =>
         TabStrip.ItemContainerGenerator.ContainerFromItem(tab) is ContentPresenter { ContentTemplate: { } template } container
@@ -53,6 +55,8 @@ public partial class MainWindow
             _dragTabs = _dragGroup != null
                 ? _tabs.Where(t => t.Group == _dragGroup).ToList()
                 : TargetTabs(_dragTab!);
+            // つかんだタブの側で動かす (Ctrl / Shift で選んだタブにピン留めの有無が混ざっていたら、つかんだタブの側にそろえる)
+            _dragPinned = _dragGroup != null ? IsGroupPinned(_dragGroup) : _dragTab!.IsPinned;
             if (!TabStrip.CaptureMouse() || _dragTabs == null)
             {
                 EndTabDrag();
@@ -78,7 +82,7 @@ public partial class MainWindow
         const double zone = 48;   // 端からこの幅に入ったらスクロールする (端に近いほど速く)
         var (left, right) = TabBar.TabsViewport;
         double step = 0;
-        if (TabBar.IsOverflowing)
+        if (TabBar.IsOverflowing && !_dragPinned)   // ピン留めしたタブはスクロールしない
         {
             if (x < left + zone) step = -(left + zone - x);
             else if (x > right - zone) step = x - (right - zone);
@@ -105,18 +109,33 @@ public partial class MainWindow
         if (_tabs.Count == 0) return;
         _dragTab = _tabs[^1];
         _dragTabs = new List<RepoTab> { _dragTab };
+        _dragPinned = _dragTab.IsPinned;
         UpdateDragAutoScroll(TabBar.TabsViewport.Left + 4);
         await Task.Delay(900);
         _dragScrollTimer?.Stop();
     }
 
-    /// <summary>落とす位置は、見えているタブの範囲に収める (‹ › や「+」の上では、見えている端のタブの位置に)。</summary>
+    /// <summary>
+    /// 落とす位置は、動かしているタブの側の、見えている範囲に収める。
+    /// ピン留めしたタブ: ピン留めしたタブの中だけ。ほかのタブ: ピン留めしたタブの右の、スクロールして見えている範囲だけ
+    /// (‹ › や「+」、ピン留めしたタブの上では、見えている端のタブの位置に)。
+    /// </summary>
     private double ClampToVisibleTabs(double x)
     {
-        if (!TabBar.IsOverflowing) return x;
-        var (left, right) = TabBar.TabsViewport;
-        double l = TabBar.TranslatePoint(new Point(left, 0), TabStrip).X, r = TabBar.TranslatePoint(new Point(right, 0), TabStrip).X;
-        return Math.Clamp(x, l + 1, r - 1);
+        int pinned = PinnedCount;
+        double pinnedRight = pinned > 0 && TabStrip.ItemContainerGenerator.ContainerFromIndex(pinned - 1) is FrameworkElement last
+            ? last.TranslatePoint(new Point(last.ActualWidth, 0), TabStrip).X : 0;
+        if (_dragPinned) return pinned > 0 ? Math.Clamp(x, 1, Math.Max(1, pinnedRight - 1)) : x;
+        double l = pinned < _tabs.Count && TabStrip.ItemContainerGenerator.ContainerFromIndex(pinned) is FrameworkElement first
+            ? first.TranslatePoint(new Point(0, 0), TabStrip).X : pinnedRight;
+        double r = TabStrip.ActualWidth;
+        if (TabBar.IsOverflowing)
+        {
+            var (left, right) = TabBar.TabsViewport;
+            l = Math.Max(l, TabBar.TranslatePoint(new Point(left, 0), TabStrip).X);
+            r = TabBar.TranslatePoint(new Point(right, 0), TabStrip).X;
+        }
+        return Math.Clamp(x, l + 1, Math.Max(l + 1, r - 1));
     }
 
     private void ShowTabDropMarker(double x, TabGroup? group)
@@ -131,6 +150,7 @@ public partial class MainWindow
         var dragged = _dragTabs;
         var group = _dragGroup;
         var tab = _dragTab;
+        bool pinned = _dragPinned;
         if (dragged == null)
         {
             EndTabDrag();
@@ -152,11 +172,13 @@ public partial class MainWindow
             EndTabDrag();
         }
         MoveTabs(dragged, target.Index);
+        foreach (var t in dragged) t.IsPinned = pinned;
         if (group == null)
         {
             foreach (var t in dragged) t.Group = target.Group;
             if (target.Group is { } joined && _active?.Group == joined) joined.Collapsed = false;
         }
+        NormalizePins();
         RefreshTabGroups();
         SaveOpenRepos();
     }
