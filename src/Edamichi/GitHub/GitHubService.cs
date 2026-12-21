@@ -12,13 +12,16 @@ public sealed class GitHubService
     private GitHubClient? _client;
     private string? _me;
 
-    private GitHubService(GitHubRepoRef repo, string root)
+    private GitHubService(GitHubRepoRef repo, string root, string remoteName)
     {
         Repo = repo;
         _root = root;
+        RemoteName = remoteName;
     }
 
     public GitHubRepoRef Repo { get; }
+    /// <summary>この GitHub のリポジトリを指すリモートの名前 (origin など)。</summary>
+    public string RemoteName { get; }
     public string? TokenSource { get; private set; }
     /// <summary>このリポジトリで使うアカウント (null = gh の使用中のアカウント)。変えたら Reset する。</summary>
     public string? PreferredUser { get; set; }
@@ -30,7 +33,7 @@ public sealed class GitHubService
         if (AppEnv.GitHubRepoOverride is { } ov && ov.Contains('/'))
         {
             var p = ov.Split('/', 2);
-            return new GitHubService(new GitHubRepoRef("github.com", p[0], p[1]), repo.Root);
+            return new GitHubService(new GitHubRepoRef("github.com", p[0], p[1]), repo.Root, "origin");
         }
         var remote = remoteNames.Contains("origin") ? "origin" : remoteNames.FirstOrDefault();
         if (remote == null) return null;
@@ -40,7 +43,7 @@ public sealed class GitHubService
         if (gh == null) return null;
         // github.com 以外は、ホスト名に github を含むもの (GitHub Enterprise) だけ対象にする
         if (!gh.IsGitHubCom && !gh.Host.Contains("github", StringComparison.OrdinalIgnoreCase)) return null;
-        return new GitHubService(gh, repo.Root);
+        return new GitHubService(gh, repo.Root, remote);
     }
 
     /// <summary>クライアントを返す。ログインしていなければ GitHubException。</summary>

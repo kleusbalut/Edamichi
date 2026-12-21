@@ -64,6 +64,28 @@ public sealed class GhRepo
     public string? Visibility { get; set; }
     public bool Private { get; set; }
     public string VisibilityKind => Visibility is { Length: > 0 } v ? v : Private ? "private" : "public";
+    /// <summary>フォークか。フォーク元は Parent (リポジトリ 1 件の取得でだけ返る。PR の head.repo などでは null)。</summary>
+    public bool Fork { get; set; }
+    public GhRepo? Parent { get; set; }
+    public string? CloneUrl { get; set; }
+    /// <summary>フォーク元のリポジトリの所有者 (owner/name の owner)。</summary>
+    public string Owner => FullName.Split('/')[0];
+}
+
+/// <summary>フォークの同期 (merge-upstream) の結果。MergeType: fast-forward / merge / none (すでに同じ)。BaseBranch: 取り込んだフォーク元のブランチ (owner:branch)。</summary>
+public sealed class GhSyncForkResult
+{
+    public string? Message { get; set; }
+    public string? MergeType { get; set; }
+    public string? BaseBranch { get; set; }
+}
+
+/// <summary>2 つのブランチの比較。AheadBy: head にしかないコミット数、BehindBy: base にしかないコミット数。</summary>
+public sealed class GhCompare
+{
+    public string Status { get; set; } = "";
+    public int AheadBy { get; set; }
+    public int BehindBy { get; set; }
 }
 
 /// <summary>一覧の 1 ページ分。HasMore = 続きのページがある。Total = 検索の総件数 (一覧の API では -1)。</summary>

@@ -1065,6 +1065,24 @@ try
             Check(merged.Merged && after.IsMerged && after.State == "closed" && mock.LastMerge == (12, "squash", "ログイン画面にバリデーションを追加 (#12)")
                   && mock.DeletedBranches.SequenceEqual(new[] { "feature/login-validation" }), "マージ: スカッシュでマージしてブランチを削除");
 
+            // フォークの同期 (Sync fork)
+            Check(repoInfo.Fork && repoInfo.Parent?.FullName == $"{MockGitHub.ParentOwner}/{MockGitHub.Name}" && repoInfo.Parent.Owner == MockGitHub.ParentOwner
+                  && repoInfo.Parent.CloneUrl?.EndsWith(".git", StringComparison.Ordinal) == true, "フォーク: フォーク元を読み取る");
+            var cmp = await gh.CompareWithParentAsync(MockGitHub.ParentOwner, "main", "main");
+            Check(cmp.BehindBy == 3 && cmp.AheadBy == 0 && mock.LastCompare == $"{MockGitHub.ParentOwner}:main...{MockGitHub.Owner}:main", "フォーク: フォーク元との比較 (owner:branch...owner:branch)");
+            mock.ForkConflict = true;
+            var conflictErr = Fail(() => gh.SyncForkAsync("main"));
+            mock.ForkConflict = false;
+            var noBranchErr = Fail(() => gh.SyncForkAsync("feature/x"));
+            Check(conflictErr != null && conflictErr.StartsWith("409:", StringComparison.Ordinal) && conflictErr.Contains("コンフリクト")
+                  && noBranchErr != null && noBranchErr.StartsWith("422:", StringComparison.Ordinal) && noBranchErr.Contains("フォーク元と同期できませんでした")
+                  && mock.SyncedBranches.Count == 0, "フォーク: コンフリクト・同期できないときは日本語で説明");
+            var synced = await gh.SyncForkAsync("main");
+            var again = await gh.SyncForkAsync("main");
+            Check(synced.MergeType == "fast-forward" && synced.BaseBranch == $"{MockGitHub.ParentOwner}:main" && again.MergeType == "none"
+                  && mock.SyncedBranches.SequenceEqual(new[] { "main", "main" }), "フォーク: フォーク元の更新を取り込む (2 回目は変更なし)");
+            mock.ForkBehind = 3;
+
             // git init 用の .gitignore テンプレート (フォルダの中身から選ぶ・偽の API から取得)
             var initDir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-init-" + Guid.NewGuid().ToString("N")[..8]);
             Directory.CreateDirectory(Path.Combine(initDir, "src", "App"));

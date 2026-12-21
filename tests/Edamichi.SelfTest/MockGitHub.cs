@@ -195,6 +195,14 @@ public sealed class MockGitHub
     /// <summary>最後のマージ (テスト用): 番号・方法・タイトル。</summary>
     public (int Number, string Method, string? Title)? LastMerge { get; private set; }
     public List<string> DeletedBranches { get; } = new();
+    /// <summary>フォーク元 (sample-app はこの所有者のリポジトリのフォーク)。</summary>
+    public const string ParentOwner = "upstream-org";
+    /// <summary>フォークの同期: フォークにしかないコミット・フォーク元にしかないコミットの数、コンフリクトするか、同期したブランチ。</summary>
+    public int ForkAhead { get; set; }
+    public int ForkBehind { get; set; } = 3;
+    public bool ForkConflict { get; set; }
+    public List<string> SyncedBranches { get; } = new();
+    public string LastCompare { get; private set; } = "";
     /// <summary>最後の検索の q (テスト用)。</summary>
     public string LastSearch { get; private set; } = "";
     /// <summary>REST の検索 (/search/issues) の回数。GitHub では 1 分に 30 回までなので、件数のバッジでは使わない。</summary>
@@ -759,7 +767,36 @@ public sealed class MockGitHub
                 ["full_name"] = $"{Owner}/{Name}", ["default_branch"] = "main", ["html_url"] = $"https://github.com/{Owner}/{Name}",
                 ["allow_merge_commit"] = true, ["allow_squash_merge"] = true, ["allow_rebase_merge"] = false, ["delete_branch_on_merge"] = false,
                 ["private"] = false, ["visibility"] = "public",
+                // フォーク (フォークの同期の確認用)
+                ["fork"] = true, ["clone_url"] = $"https://github.com/{Owner}/{Name}.git",
+                ["parent"] = new JsonObject
+                {
+                    ["full_name"] = $"{ParentOwner}/{Name}", ["default_branch"] = "main", ["html_url"] = $"https://github.com/{ParentOwner}/{Name}",
+                    ["clone_url"] = $"https://github.com/{ParentOwner}/{Name}.git", ["private"] = false, ["fork"] = false,
+                },
             });
+            return;
+        }
+        if (method == "GET" && path.StartsWith(repo + "/compare/", StringComparison.Ordinal))
+        {
+            // フォーク元 (base) とフォーク (head) の比較
+            LastCompare = Uri.UnescapeDataString(path[(repo + "/compare/").Length..]);
+            Reply(ctx, 200, new JsonObject
+            {
+                ["status"] = ForkAhead > 0 && ForkBehind > 0 ? "diverged" : ForkBehind > 0 ? "behind" : ForkAhead > 0 ? "ahead" : "identical",
+                ["ahead_by"] = ForkAhead, ["behind_by"] = ForkBehind, ["total_commits"] = ForkAhead,
+            });
+            return;
+        }
+        if (method == "POST" && path == repo + "/merge-upstream" && body != null)
+        {
+            var branch = (string?)body["branch"] ?? "";
+            if (ForkConflict) { Reply(ctx, 409, new JsonObject { ["message"] = "There are merge conflicts" }); return; }
+            if (branch != "main") { Reply(ctx, 422, new JsonObject { ["message"] = "Branch not found" }); return; }
+            SyncedBranches.Add(branch);
+            var type = ForkBehind == 0 ? "none" : ForkAhead > 0 ? "merge" : "fast-forward";
+            ForkBehind = 0;
+            Reply(ctx, 200, new JsonObject { ["message"] = $"Successfully fetched and {type} from upstream {ParentOwner}:main", ["merge_type"] = type, ["base_branch"] = $"{ParentOwner}:main" });
             return;
         }
         if (method == "GET" && (path == repo + "/pulls" || path == repo + "/issues"))

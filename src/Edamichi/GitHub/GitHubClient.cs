@@ -212,6 +212,40 @@ public sealed class GitHubClient
     public async Task DeleteBranchAsync(string branch) =>
         await SendAsync<object>(HttpMethod.Delete, $"{R}/git/refs/heads/{string.Join("/", branch.Split('/').Select(Uri.EscapeDataString))}");
 
+    // ------------------------------------------------------------------ フォークの同期
+
+    /// <summary>
+    /// フォークのブランチに、フォーク元の更新を GitHub 上で取り込む (GitHub のページの「Sync fork」と同じ)。
+    /// フォークにしかないコミットがなければ fast-forward、あればマージコミットを作る。コンフリクトすると 409。
+    /// </summary>
+    public async Task<GhSyncForkResult> SyncForkAsync(string branch)
+    {
+        try { return await SendAsync<GhSyncForkResult>(HttpMethod.Post, $"{R}/merge-upstream", new { branch }); }
+        catch (GitHubException ex) when (ex.Status == HttpStatusCode.Conflict)
+        {
+            throw new GitHubException(L($"フォーク元の変更と、このフォークの {branch} にしかないコミットがコンフリクトするため、GitHub 上では同期できません。フォーク元をリモートに追加して手元でマージし、コンフリクトを解決してからプッシュしてください"), ex.Status, ex.Details);
+        }
+        catch (GitHubException ex) when (ex.Status == HttpStatusCode.UnprocessableEntity)
+        {
+            var m = ApiMessage(ex.Details);
+            throw new GitHubException(L("フォーク元と同期できませんでした") + (m.Length > 0 ? $": {m}" : L(" (フォーク元に同じ名前のブランチがない可能性があります)")), ex.Status, ex.Details);
+        }
+    }
+
+    /// <summary>フォークのブランチ (head) とフォーク元のブランチ (base) を比べる。</summary>
+    public Task<GhCompare> CompareWithParentAsync(string parentOwner, string parentBranch, string branch) =>
+        SendAsync<GhCompare>(HttpMethod.Get, $"{R}/compare/{Uri.EscapeDataString(parentOwner)}:{EscapePath(parentBranch)}...{Uri.EscapeDataString(Repo.Owner)}:{EscapePath(branch)}");
+
+    private static string ApiMessage(string? body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body ?? "");
+            return doc.RootElement.TryGetProperty("message", out var m) ? m.GetString() ?? "" : "";
+        }
+        catch { return ""; }
+    }
+
     // ------------------------------------------------------------------ CI のチェック
 
     private sealed class CheckRunsResult { public List<GhCheck> CheckRuns { get; set; } = new(); }
