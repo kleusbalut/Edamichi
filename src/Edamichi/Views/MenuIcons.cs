@@ -23,6 +23,7 @@ public static class MenuIcons
         new("", "削除", "Delete"),
         new("", "コピー", "Copy"),
         new("", "名前を変更", "名前の変更", "Rename"),
+        new("\uE895", "フォーク元", "Sync with upstream"),
         new("path:Icon.Merge", "プルリクエスト", "Pull Request"),
         new("", "ブラウザ", "GitHub で開く", "GitHub で見る", "browser", "on GitHub"),
         new("", "エクスプローラー", "フォルダを開く", "ワークツリー", "Worktree", "Explorer", "Open folder"),

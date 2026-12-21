@@ -69,7 +69,9 @@ $scenes = @(
     @{ Name = 'dlg-remotes';             Repo = 'repo'; Args = @('--dialog', 'remotes') }
     @{ Name = 'dlg-pathmenu';            Repo = 'repo'; Args = @('--dialog', 'pathmenu', '--path-mode', 'tree') }
     @{ Name = 'dlg-branchmenu';          Repo = 'repo'; Args = @('--dialog', 'branchmenu:main') }
+    @{ Name = 'dlg-remotebranchmenu';    Repo = 'repo'; Args = @('--dialog', 'branchmenu:origin/main') }
     @{ Name = 'dlg-newpr';               Repo = 'repo'; Args = @('--dialog', 'newpr') }
+    @{ Name = 'dlg-syncfork';            Repo = 'repo'; Args = @('--dialog', 'syncfork') }
     @{ Name = 'dlg-review';              Repo = 'repo'; Args = @('--dialog', 'review:12') }
     @{ Name = 'dlg-accounts';            Repo = 'repo'; Args = @('--dialog', 'accounts') }
     @{ Name = 'dlg-notifications';       Repo = 'repo'; Args = @('--dialog', 'notifications') }

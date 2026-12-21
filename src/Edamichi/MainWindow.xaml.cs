@@ -1464,6 +1464,12 @@ public partial class MainWindow : Window
                         return;
                     }
                 }
+                if (spec == "syncfork" && v != null)
+                {
+                    v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);
+                    await v.SyncForkAsync("main");
+                    return;
+                }
                 if ((spec == "newpr" || spec == "newissue") && v != null)
                 {
                     v.DialogTestHook = d => SaveDialogImage(d, App.ScreenshotPath!);

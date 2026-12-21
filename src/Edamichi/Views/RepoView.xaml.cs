@@ -305,6 +305,7 @@ public partial class RepoView : UserControl
             BranchText.ToolTip = Repo.IsLinkedWorktree
                 ? L($"このフォルダはワークツリーです (メイン: {refs.Worktrees.FirstOrDefault(w => w.IsMain)?.Path})") : null;
             var cur = refs.Current;
+            _ = UpdateForkBarAsync();   // いまのブランチが変わったら、同期ボタンの数を比べ直す
             SetBadge(PullBadge, PullCount, cur?.Behind ?? 0);
             SetBadge(PushBadge, PushCount, cur?.Ahead ?? 0);
             CountText.Text = Terms.T(commits.Count >= MaxCommits ? L($"{commits.Count:N0}+ コミット") : L($"{commits.Count:N0} コミット"));
@@ -819,6 +820,7 @@ public partial class RepoView : UserControl
                 if (_github != null && PrForBranch(b) is { } ownPr)
                     Add(menu, L($"プルリクエスト {ownPr.NumberText} を開く"), () => OpenPullRequestAsync(ownPr.Number));
                 else if (_github != null) Add(menu, L("このブランチでプルリクエストを作成…"), () => CreatePullRequestAsync(b.Name));
+                AddSyncForkItem(menu, ForkBranchOf(b.Upstream));
                 Add(menu, L("ここから新しいブランチ…"), () => NewBranchAsync(b.Sha, b.Name));
                 Add(menu, L("名前を変更…"), () => RenameBranchAsync(b));
                 Add(menu, L("削除…"), () => DeleteBranchAsync(b), !b.IsCurrent);
@@ -838,6 +840,7 @@ public partial class RepoView : UserControl
                 Add(menu, L($"'{cur}' を '{b.Name}' にリベース…"), () => RebaseAsync(b.Name), cur != null);
                 menu.Items.Add(new Separator());
                 Add(menu, L("ここから新しいブランチ…"), () => NewBranchAsync(b.Sha, b.ShortName));
+                AddSyncForkItem(menu, ForkBranchOf(b.Name));
                 Add(menu, L("リモートから削除…"), () => DeleteRemoteBranchAsync(b));
                 menu.Items.Add(new Separator());
                 Add(menu, L("ブランチ名をコピー"), () => Copy(b.Name));
@@ -878,6 +881,7 @@ public partial class RepoView : UserControl
                 break;
             case NodeKind.Remote:
                 Add(menu, L("フェッチ"), () => RunOp(L("フェッチ"), () => Repo.ExecAsync("fetch", "--prune", n.Name)));
+                if (n.Name == _github?.RemoteName) AddSyncForkItem(menu, _ghRepoInfo?.DefaultBranch);
                 Add(menu, L("編集 (URL・名前)…"), async () =>
                 {
                     var r = (await Repo.RemoteUrlsAsync()).FirstOrDefault(x => x.Name == n.Name);
@@ -1070,6 +1074,8 @@ public partial class RepoView : UserControl
             yield return Cmd(L("Issue を作成…"), "issue create github", "\uE946", CreateIssueAsync);
             yield return Cmd(L("プルリクエスト一覧"), "pull requests pr list github", "\uE8AB", () => { ShowPullRequests(); return Task.CompletedTask; }, "Ctrl+3");
             yield return Cmd(L("Issue 一覧"), "issues list github", "\uE946", () => { ShowIssues(); return Task.CompletedTask; }, "Ctrl+4");
+            if (IsGitHubFork)
+                yield return Cmd(L("フォークを同期… (フォーク元の更新を取り込む)"), "sync fork upstream parent github update", "\uE895", () => SyncForkAsync(null));
         }
         yield return Cmd(L("分岐を解決… (fast-forward できないとき)"), "diverge diverged rewrite force fast-forward reset", "\uE8AB", ResolveDivergenceAsync);
         yield return Cmd(L("ローカル変更を表示"), "changes local status", "", () => { ShowChanges(); return Task.CompletedTask; }, "Ctrl+1");
@@ -2412,6 +2418,8 @@ public partial class RepoView : UserControl
 
     private async Task DetectGitHubAsync()
     {
+        _ghRepoInfo = null;
+        _ = UpdateForkBarAsync();
         _github = await GitHubService.DetectAsync(Repo, _refs.RemoteNames);
         if (_github != null) _github.PreferredUser = AccountUser;
         await UpdateGitCredentialArgsAsync();
@@ -3036,7 +3044,7 @@ public partial class RepoView : UserControl
     {
         if (_github == null) return;
         GhRepo info;
-        try { info = await (await _github.GetClientAsync()).GetRepoAsync(); }
+        try { info = _ghRepoInfo = await (await _github.GetClientAsync()).GetRepoAsync(); }
         catch (GitHubException) { return; }   // 未ログインなど: 出さない
         catch (System.Net.Http.HttpRequestException) { return; }
         var (glyph, text) = info.VisibilityKind switch
@@ -3048,6 +3056,7 @@ public partial class RepoView : UserControl
         VisibilityIcon.Text = glyph;
         VisibilityBadge.ToolTip = $"{_github.Repo.FullName}\n{text}";
         VisibilityBadge.Visibility = Visibility.Visible;
+        await UpdateForkBarAsync(force: true);
     }
 
     /// <summary>テスト用: 公開状態のアイコンの文字。</summary>

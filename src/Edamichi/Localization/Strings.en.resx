@@ -6104,4 +6104,83 @@ To move the files to Git LFS or remove them from the commits, switch to the bran
   <data name="タブを右へ (ホイールでもスクロールできます)" xml:space="preserve">
     <value>Scroll tabs right (the mouse wheel works too)</value>
   </data>
+  <data name="フォークの同期" xml:space="preserve">
+    <value>Sync fork</value>
+  </data>
+  <data name="フォークを同期" xml:space="preserve">
+    <value>Sync fork</value>
+  </data>
+  <data name="同期する" xml:space="preserve">
+    <value>Sync</value>
+  </data>
+  <data name="フォーク元をリモートに追加して取り込む…" xml:space="preserve">
+    <value>Add the upstream repository as a remote and fetch it…</value>
+  </data>
+  <data name="{0} はフォークではありません (フォーク元がないので、同期するものがありません)。" xml:space="preserve">
+    <value>{0} is not a fork (there is no upstream repository to sync with).</value>
+  </data>
+  <data name="⚠ このフォークの {0} にしかないコミットが {1} 件あります。フォーク元の {2} 件のコミットとあわせて、GitHub 上でマージコミットを作ります。" xml:space="preserve">
+    <value>⚠ {0} in this fork has {1} commits that the upstream repository does not have. A merge commit that combines them with the {2} upstream commits will be created on GitHub.</value>
+  </data>
+  <data name="✓ {0} の {1} には、フォーク元 {2} の {3} の更新がすべて入っています。" xml:space="preserve">
+    <value>✓ {1} in {0} already has every change from {3} in the upstream repository {2}.</value>
+  </data>
+  <data name="✓ {0} はすでにフォーク元と同じでした" xml:space="preserve">
+    <value>✓ {0} was already up to date with the upstream repository</value>
+  </data>
+  <data name="✓ フォーク元 {0} の更新を {1}/{2} に取り込みました" xml:space="preserve">
+    <value>✓ Brought the changes from upstream {0} into {1}/{2}</value>
+  </data>
+  <data name="✓ フォーク元を {0} としてフェッチしました" xml:space="preserve">
+    <value>✓ Fetched the upstream repository as {0}</value>
+  </data>
+  <data name="✓ フォーク元を {0} としてフェッチしました。{1} を {2} にマージして、コンフリクトを解決してからプッシュしてください" xml:space="preserve">
+    <value>✓ Fetched the upstream repository as {0}. Merge {1} into {2}, resolve the conflicts, and then push</value>
+  </data>
+  <data name="フォーク元 ({0}) と同期…" xml:space="preserve">
+    <value>Sync with upstream ({0})…</value>
+  </data>
+  <data name="フォーク元の {0} 件のコミットを {1} に取り込みます (fast-forward)。" xml:space="preserve">
+    <value>Brings {0} upstream commits into {1} (fast-forward).</value>
+  </data>
+  <data name="フォーク元の {0} の更新を、GitHub 上でこのフォークの {1} に取り込みます。" xml:space="preserve">
+    <value>Brings the changes from upstream {0} into {1} of this fork on GitHub.</value>
+  </data>
+  <data name="手元のブランチは変わりません。同期したあとで {0} をフェッチします。" xml:space="preserve">
+    <value>Your local branches do not change. {0} is fetched after the sync.</value>
+  </data>
+  <data name="フォーク元の変更と、このフォークの {0} にしかないコミットがコンフリクトするため、GitHub 上では同期できません。フォーク元をリモートに追加して手元でマージし、コンフリクトを解決してからプッシュしてください" xml:space="preserve">
+    <value>The upstream changes conflict with commits that only {0} in this fork has, so it cannot be synced on GitHub. Add the upstream repository as a remote, merge it locally, resolve the conflicts, and then push</value>
+  </data>
+  <data name="フォーク元と同期できませんでした" xml:space="preserve">
+    <value>Could not sync with the upstream repository</value>
+  </data>
+  <data name=" (フォーク元に同じ名前のブランチがない可能性があります)" xml:space="preserve">
+    <value> (the upstream repository may not have a branch with the same name)</value>
+  </data>
+  <data name="フォークを同期… (フォーク元の更新を取り込む)" xml:space="preserve">
+    <value>Sync fork… (bring in upstream changes)</value>
+  </data>
+  <data name="フォーク元: {0}&#10;クリックでブラウザで開く" xml:space="preserve">
+    <value>Upstream repository: {0}
+Click to open in the browser</value>
+  </data>
+  <data name="同期 ↓{0}" xml:space="preserve">
+    <value>Sync ↓{0}</value>
+  </data>
+  <data name="同期" xml:space="preserve">
+    <value>Sync</value>
+  </data>
+  <data name="フォーク元 {0} の {1} の更新を、このフォークの {2} に取り込みます (Sync fork)" xml:space="preserve">
+    <value>Brings the changes from {1} in the upstream repository {0} into {2} of this fork (Sync fork)</value>
+  </data>
+  <data name="✓ {0} には、フォーク元 {1} の {2} の更新がすべて入っています" xml:space="preserve">
+    <value>✓ {0} already has every change from {2} in the upstream repository {1}</value>
+  </data>
+  <data name="フォーク元 {0} の {1} に、{2} にないコミットが {3} 件あります。クリックで取り込みます (Sync fork)" xml:space="preserve">
+    <value>{1} in the upstream repository {0} has {3} commits that {2} does not have. Click to bring them in (Sync fork)</value>
+  </data>
+  <data name="フォーク元 {0} の {1} にないコミットが {2} に {3} 件、{4} にないコミットがフォーク元に {5} 件あります。クリックで取り込みます (Sync fork)" xml:space="preserve">
+    <value>{2} has {3} commits that {1} in the upstream repository {0} does not have, and the upstream has {5} commits that {4} does not have. Click to bring them in (Sync fork)</value>
+  </data>
 </root>
