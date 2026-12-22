@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/kleusbalut/Edamichi/compare/v0.12.0...v0.13.0) (2026-12-22)
+
+
+### 新機能
+
+* フォークの同期 (Sync fork) ([#98](https://github.com/kleusbalut/Edamichi/issues/98)) ([94422dd](https://github.com/kleusbalut/Edamichi/commit/94422dd04c5bd4f3e83a3ed2d0c4c77159d434ab))
+
+
+### 依存の更新
+
+* Bump the nuget group with 5 updates ([#104](https://github.com/kleusbalut/Edamichi/issues/104)) ([6eb9ff9](https://github.com/kleusbalut/Edamichi/commit/6eb9ff994dafffa134d80e6fc3cf909de42e8823))
+* Bump YamlDotNet from 18.1.0 to 18.1.2 ([0135d61](https://github.com/kleusbalut/Edamichi/commit/0135d611a02a2f1bed2c192a28112fe5b80718d2))
+
 ## [0.12.0](https://github.com/kleusbalut/Edamichi/compare/v0.11.1...v0.12.0) (2026-12-15)
 
 
