@@ -1,0 +1,49 @@
+# Dependabot の PR のタイトルの種類を、変えたファイルに合わせてそろえる (Release Please はスカッシュのコミット = PR のタイトルを読む)
+#   - src/ か Directory.*.props (配布物に入る依存) … deps (変更履歴の「依存の更新」に載り、パッチを上げる)
+#   - .github/ だけ … ci、それ以外 (テストの依存など) … build (どちらも変更履歴に載らない)
+# dependabot.yml の commit-message だけでは足りない: 脆弱性の修正の PR に種類が付かないことがあり (#100)、
+# nuget では配布物とテストの依存を分けられない。
+# 手で fix などほかの種類や「!」を付けたタイトルは変えない
+name: Dependabot title
+
+# Dependabot の PR では pull_request のトークンが読み取り専用なので pull_request_target を使う。
+# main の権限で動くので、PR のコードはチェックアウトも実行もしないこと
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: write   # タイトルを書き換える
+
+jobs:
+  title:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set commit type
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          title=$(gh api "$PR" --jq .title)
+          files=$(gh api --paginate "$PR/files" --jq '.[].filename')
+
+          if grep -qE '^(src/|Directory\.[^/]*\.props$)' <<< "$files"; then type=deps
+          elif ! grep -qvE '^\.github/' <<< "$files"; then type=ci
+          else type=build
+          fi
+
+          auto='^(build|ci|deps)(\([^)]*\))?: (.*)$'
+          other='^[a-z]+(\([^)]*\))?!?: '
+          if [[ $title =~ $auto ]]; then subject=${BASH_REMATCH[3]}
+          elif [[ $title =~ $other ]]; then echo "変えない: $title"; exit 0
+          else subject=$title
+          fi
+
+          new="$type: $subject"
+          if [[ $new != "$title" ]]; then
+            gh api -X PATCH "$PR" -f title="$new" --silent
+          fi
+          echo "$title -> $new"
