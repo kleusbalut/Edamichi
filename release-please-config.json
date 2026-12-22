@@ -11,6 +11,7 @@
     { "type": "fix", "section": "不具合修正" },
     { "type": "improve", "section": "改善" },
     { "type": "perf", "section": "改善" },
+    { "type": "deps", "section": "依存の更新" },
     { "type": "refactor", "section": "内部の変更" },
     { "type": "docs", "section": "ドキュメント" },
     { "type": "chore", "section": "その他", "hidden": true },

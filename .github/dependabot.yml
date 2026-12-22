@@ -4,7 +4,8 @@
 #  - github-actions: ワークフローの actions はコミットのハッシュで固定してあり (タグの差し替えで中身が変わらないように)、
 #    その固定を新しい版に上げる。行末の「# v1.2.3」も一緒に書き換わる
 #  - nuget: 各プロジェクトの NuGet パッケージ
-# コミットの種類は ci / build (release-please の変更履歴には載らない)
+# コミットの種類: 配布物に入る依存は deps (release-please の変更履歴の「依存の更新」に載り、パッチを上げる)、
+#   actions は ci、テストの依存は build (どちらも載らない)。PR のタイトルは workflows/dependabot-title.yml が変えたファイルに合わせてそろえる
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -23,8 +24,7 @@ updates:
     schedule:
       interval: monthly
     commit-message:
-      prefix: build
-      include: scope
+      prefix: deps
     groups:
       # Avalonia のパッケージは同じ版にそろえないと動かないので、メジャーの更新も含めていつも 1 つにまとめる
       avalonia:
