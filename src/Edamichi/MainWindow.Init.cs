@@ -29,7 +29,7 @@ public partial class MainWindow
     /// <summary>git init を提案する。初期化して開いたら true。</summary>
     private async Task<bool> OfferInitAsync(string path)
     {
-        path = Path.GetFullPath(path).TrimEnd('\\');
+        path = WslPath.ResolveDrive(Path.GetFullPath(path)).TrimEnd('\\');
         var suggestions = await Task.Run(() => GitignoreTemplates.Detect(path));
         var existingIgnore = Path.Combine(path, ".gitignore");
         bool hasIgnore = File.Exists(existingIgnore);

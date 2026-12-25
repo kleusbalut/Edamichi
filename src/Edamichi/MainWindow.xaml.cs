@@ -207,6 +207,7 @@ public partial class MainWindow : Window
             }
             else if (fromArgs && Directory.Exists(paths[i]))
             {
+                if (await ShowWslErrorAsync(paths[i])) continue;
                 if (App.ScreenshotDialog == "init") _dialogHook = d => SaveDialogImage(d, App.ScreenshotPath!);
                 await OfferInitAsync(paths[i]);
                 if (App.ScreenshotDialog == "init" && !App.TestRunDialog) { Close(); return; }
@@ -247,7 +248,7 @@ public partial class MainWindow : Window
         if (repo == null)
         {
             // Git リポジトリではないフォルダ: その場で初期化できるようにする
-            if (showErrors && Directory.Exists(path)) return await OfferInitAsync(path);
+            if (showErrors && Directory.Exists(path)) return !await ShowWslErrorAsync(path) && await OfferInitAsync(path);
             if (showErrors) MessageDialog.Show(this, L("リポジトリを開く"), L($"フォルダが見つかりません:\n{path}"));
             return false;
         }
@@ -256,6 +257,14 @@ public partial class MainWindow : Window
 
         var tab = AddRepoTab(repo, activate);
         await tab.View!.EnsureInitializedAsync();
+        return true;
+    }
+
+    /// <summary>WSL の中のフォルダを、リポジトリではないこと以外の理由で開けなかったら、その理由を表示する (表示したら true)。</summary>
+    private async Task<bool> ShowWslErrorAsync(string path)
+    {
+        if (await GitRepo.WslOpenErrorAsync(path) is not { } error) return false;
+        MessageDialog.Show(this, L("リポジトリを開く"), error);
         return true;
     }
 
@@ -377,7 +386,7 @@ public partial class MainWindow : Window
     private void ShowWelcomeContent()
     {
         Welcome.Visibility = Visibility.Visible;
-        RecentList.ItemsSource = _settings.RecentRepos.Where(Directory.Exists)
+        RecentList.ItemsSource = _settings.RecentRepos.Where(WslPath.ExistsOrWsl)
             .Select(p => new RecentItem(System.IO.Path.GetFileName(p.TrimEnd('\\')), p)).ToList();
         ShowRepoFolders();
     }
@@ -738,7 +747,7 @@ public partial class MainWindow : Window
             var tab = t;
             items.Add(new QuickItem { Group = L("タブ"), Title = tab.Name, Desc = tab.Path, Glyph = "", Run = () => { Activate(tab); return Task.CompletedTask; } });
         }
-        foreach (var p in _settings.RecentRepos.Where(p => Directory.Exists(p) && !_tabs.Any(t => string.Equals(t.Path, p, StringComparison.OrdinalIgnoreCase))))
+        foreach (var p in _settings.RecentRepos.Where(p => WslPath.ExistsOrWsl(p) && !_tabs.Any(t => string.Equals(t.Path, p, StringComparison.OrdinalIgnoreCase))))
         {
             var path = p;
             items.Add(new QuickItem { Group = L("最近使ったリポジトリ"), Title = System.IO.Path.GetFileName(path.TrimEnd('\\')), Desc = path, Glyph = "", Run = () => OpenRepoAsync(path) });
@@ -1074,7 +1083,7 @@ public partial class MainWindow : Window
 
     private async void OnCloneClick(object sender, RoutedEventArgs e)
     {
-        var baseDir = _settings.RepoFolders.FirstOrDefault(Directory.Exists)
+        var baseDir = _settings.RepoFolders.FirstOrDefault(WslPath.ExistsOrWsl)
             ?? _settings.CloneDirectory
             ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos");
         var d = new PromptDialog(this, L("リポジトリをクローン"), L("クローン"), width: 560);
@@ -1106,7 +1115,7 @@ public partial class MainWindow : Window
         };
         if (!ShowDialogTestable(d)) return;
 
-        var dest = System.IO.Path.Combine(parent.Text.Trim(), name.Text.Trim());
+        var dest = System.IO.Path.Combine(WslPath.ResolveDrive(parent.Text.Trim()), name.Text.Trim());
         if (Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any())
         {
             MessageDialog.Show(this, L("クローン"), L($"保存先のフォルダが空ではありません:\n{dest}"));

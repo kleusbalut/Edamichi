@@ -73,12 +73,28 @@ public sealed partial class GitRepo
 
     public static async Task<GitRepo?> OpenAsync(string path)
     {
-        if (!Directory.Exists(path)) return null;
+        path = WslPath.ResolveDrive(path);
+        if (!await Task.Run(() => Directory.Exists(path))) return null;   // WSL が止まっていると起動を待つので、UI のスレッドで調べない
         var r = await GitRunner.RunAsync(path, new[] { "rev-parse", "--show-toplevel", "--absolute-git-dir" });
         if (!r.Ok) return null;
         var lines = r.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (lines.Length < 2) return null;
-        return new GitRepo(System.IO.Path.GetFullPath(lines[0]), System.IO.Path.GetFullPath(lines[1]));
+        return new GitRepo(WslPath.FromGit(lines[0], path), WslPath.FromGit(lines[1], path));
+    }
+
+    /// <summary>
+    /// WSL の中のフォルダを開けなかった理由。リポジトリではないだけ (初期化を提案してよい) なら null。
+    /// WSL の中に git がない・所有者が違うなどのときは、初期化しても直らないので、その説明を返す。
+    /// </summary>
+    public static async Task<string?> WslOpenErrorAsync(string path)
+    {
+        path = WslPath.ResolveDrive(path);
+        if (WslPath.Parse(path) is not { } wsl) return null;
+        var r = await GitRunner.RunAsync(path, new[] { "rev-parse", "--absolute-git-dir" });
+        if (r.Ok || r.Stderr.Contains("not a git repository (or any", StringComparison.Ordinal)) return null;
+        return r.ExitCode == WslGit.NotInstalled
+            ? L($"WSL ({wsl.Distro}) の中に git がありません。WSL の中のリポジトリは WSL の git で扱うので、WSL の中にインストールしてください (Ubuntu なら sudo apt install git)。")
+            : r.Message;
     }
 
     // ------------------------------------------------------------------ 実行
@@ -262,7 +278,7 @@ public sealed partial class GitRepo
             }
             if (path == null) continue;
             string full;
-            try { full = System.IO.Path.GetFullPath(path); } catch { full = path; }
+            try { full = WslPath.FromGit(path, currentRoot); } catch { full = path; }
             list.Add(new WorktreeInfo
             {
                 Path = full,
@@ -614,7 +630,8 @@ public sealed partial class GitRepo
         var r = await QueryAsync("rev-parse", "--git-path", name);
         if (!r.Ok) return null;
         var p = r.Stdout.Trim();
-        return p.Length == 0 ? null : System.IO.Path.GetFullPath(System.IO.Path.Combine(Root, p));
+        if (p.Length == 0) return null;
+        return p.StartsWith('/') ? WslPath.FromGit(p, Root) : System.IO.Path.GetFullPath(System.IO.Path.Combine(Root, p));
     }
 
     /// <summary>
@@ -676,22 +693,14 @@ public sealed partial class GitRepo
     /// <param name="author">このコミットだけ別のアカウントの名前とメールで作る (null = いつもの設定)。アメンドでは作成者もそれに変える</param>
     public async Task CommitAsync(string message, bool amend, CommitIdentity? author = null)
     {
-        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"edamichi-msg-{Guid.NewGuid():N}.txt");
-        await File.WriteAllTextAsync(tmp, message, new UTF8Encoding(false));
-        try
-        {
-            var args = new List<string>();
-            if (author is { IsComplete: true }) args.AddRange(author.ConfigArgs());   // ConfigArgs より後ろなので、こちらが優先される
-            // strip にしない: # で始まる行 (「#42 を修正」など) がコメントとして消えてしまう
-            args.AddRange(new[] { "commit", "-F", tmp, "--cleanup=whitespace" });
-            if (amend) args.Add("--amend");
-            if (amend && author is { IsComplete: true }) args.Add("--reset-author");
-            await ExecAsync(args.ToArray());
-        }
-        finally
-        {
-            try { File.Delete(tmp); } catch { }
-        }
+        var args = new List<string>();
+        if (author is { IsComplete: true }) args.AddRange(author.ConfigArgs());   // ConfigArgs より後ろなので、こちらが優先される
+        // メッセージは標準入力で渡す (WSL の中の git からは、Windows の一時ファイルが見えないことがある)
+        // strip にしない: # で始まる行 (「#42 を修正」など) がコメントとして消えてしまう
+        args.AddRange(new[] { "commit", "-F", "-", "--cleanup=whitespace" });
+        if (amend) args.Add("--amend");
+        if (amend && author is { IsComplete: true }) args.Add("--reset-author");
+        await ExecWithInputAsync(new UTF8Encoding(false).GetBytes(message), args.ToArray());
     }
 
     // ------------------------------------------------------------------ ブランチ等
