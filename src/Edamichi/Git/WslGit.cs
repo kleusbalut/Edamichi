@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Edamichi.Git;
 
-/// <summary>WSL の中のリポジトリで、WSL の中の git を動かす (wsl.exe -d 名前 --cd フォルダ --exec env … git …)。</summary>
+/// <summary>WSL の中のリポジトリで、WSL の中の git を動かす (wsl.exe -d 名前 --cd / --exec env … git -C フォルダ …)。</summary>
 public static class WslGit
 {
     /// <summary>WSL の中に git がないときの終了コード (env が返す)。</summary>
@@ -10,6 +10,7 @@ public static class WslGit
 
     /// <summary>
     /// wsl.exe の引数と環境変数を入れる。--exec はシェルを通さないので、引数は書いたとおりに git に届く。
+    /// 場所は git -C で指定する: wsl.exe の --cd は、フォルダがないと別の場所のまま動かしてしまう (-C なら git が止まる)。
     /// Windows の環境変数は WSL に引き継がれないので、git に渡すものは env で渡す。
     /// </summary>
     public static void Fill(ProcessStartInfo psi, WslLocation at, IEnumerable<string> gitArgs, IEnumerable<KeyValuePair<string, string>> env)
@@ -20,9 +21,9 @@ public static class WslGit
             ["SSH_ASKPASS"] = "/bin/false",
             ["SSH_ASKPASS_REQUIRE"] = "force",
         };
-        foreach (var a in new[] { "-d", at.Distro, "--cd", at.LinuxPath, "--exec", "env" }) psi.ArgumentList.Add(a);
+        foreach (var a in new[] { "-d", at.Distro, "--cd", "/", "--exec", "env" }) psi.ArgumentList.Add(a);
         foreach (var kv in vars) psi.ArgumentList.Add($"{kv.Key}={kv.Value}");
-        psi.ArgumentList.Add("git");
+        foreach (var a in new[] { "git", "-C", at.LinuxPath }) psi.ArgumentList.Add(a);
         string? prev = null;
         foreach (var a in gitArgs)
         {

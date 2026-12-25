@@ -1865,8 +1865,8 @@ Console.WriteLine("\nWSL の中のパス");
     var psi = GitRunner.CreateStartInfo(wslRepo, new[] { "worktree", "add", @"\\wsl.localhost\ubuntu\home\me\wt", "main" }, env: GitRunner.NonInteractiveEnv);
     var a = psi.ArgumentList.ToList();
     int g = a.IndexOf("git");
-    Check(psi.FileName == "wsl.exe" && a.Take(6).SequenceEqual(new[] { "-d", "Ubuntu", "--cd", "/home/me/my app", "--exec", "env" })
-        && a.Skip(g).SequenceEqual(new[] { "git", "-c", "core.quotepath=false", "-c", "color.ui=false", "worktree", "add", "/home/me/wt", "main" }),
+    Check(psi.FileName == "wsl.exe" && a.Take(6).SequenceEqual(new[] { "-d", "Ubuntu", "--cd", "/", "--exec", "env" })
+        && a.Skip(g).SequenceEqual(new[] { "git", "-C", "/home/me/my app", "-c", "core.quotepath=false", "-c", "color.ui=false", "worktree", "add", "/home/me/wt", "main" }),
         "WSL の中のフォルダでは、WSL の中の git を動かす (パスは Linux の形で渡す)");
     Check(a.Take(g).Contains("GIT_TERMINAL_PROMPT=0") && a.Take(g).Contains("GIT_EDITOR=true") && a.Take(g).Contains("LANGUAGE=en") && a.Take(g).Contains("GCM_INTERACTIVE=never")
         && psi.Environment["WSLENV"]!.EndsWith("GCM_INTERACTIVE", StringComparison.Ordinal) && !psi.Environment.ContainsKey("GIT_CONFIG_COUNT"),
@@ -1940,6 +1940,8 @@ Console.WriteLine("\nWSL の中のパス");
             Check(!Directory.Exists(made.Path), "[WSL] ワークツリーを削除できる");
             var clone = await GitRepo.CloneAsync(app, top + @"\clone");
             Check(clone.Ok && await GitRepo.OpenAsync(top + @"\clone") != null, "[WSL] クローンできる");
+            var gone = await GitRunner.RunAsync(top + @"\none", new[] { "--version" });   // --version はどこでも成功するので、別の場所で動けば分かる
+            Check(!gone.Ok && gone.Stderr.Contains("cannot change to"), "[WSL] フォルダがなければ、別の場所で動かさずに止まる");
         }
         finally { await GitRunner.RunAsync($@"\\wsl.localhost\{distro}\", new[] { "-c", "alias.x=!rm -rf '" + WslPath.Parse(top)!.LinuxPath + "'", "x" }); }
     }
