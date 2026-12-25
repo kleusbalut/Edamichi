@@ -44,7 +44,7 @@ public sealed class GitException : Exception
     public GitResult Result { get; }
 }
 
-/// <summary>git.exe をウィンドウなしで起動して結果を受け取る薄いラッパー。</summary>
+/// <summary>git をウィンドウなしで起動して結果を受け取る薄いラッパー。WSL の中のフォルダでは、WSL の中の git を動かす (<see cref="WslGit"/>)。</summary>
 public static class GitRunner
 {
     public static string GitExe { get; set; } = "git";
@@ -64,35 +64,53 @@ public static class GitRunner
     public static string[] CredentialArgs(IEnumerable<KeyValuePair<string, string>> hostUsers) =>
         hostUsers.SelectMany(kv => new[] { "-c", $"credential.https://{kv.Key}.username={kv.Value}" }).ToArray();
 
-    public static async Task<GitResult> RunAsync(string workDir, IReadOnlyList<string> args, byte[]? stdin = null,
-        CancellationToken ct = default, IReadOnlyDictionary<string, string>? env = null)
+    /// <summary>git の起動のしかた。WSL の中のフォルダなら wsl.exe で、WSL の中の git を動かす。</summary>
+    public static ProcessStartInfo CreateStartInfo(string workDir, IReadOnlyList<string> args, bool stdin = false, IReadOnlyDictionary<string, string>? env = null)
     {
-        var psi = new ProcessStartInfo(GitExe)
+        var wsl = WslPath.Parse(workDir);
+        var psi = new ProcessStartInfo(wsl != null ? "wsl.exe" : GitExe)
         {
-            WorkingDirectory = workDir,
+            WorkingDirectory = wsl != null ? Environment.SystemDirectory : workDir,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            RedirectStandardInput = stdin != null,
+            RedirectStandardInput = stdin || wsl != null,   // wsl.exe に、このアプリの標準入力を引き継がせない (使わなければすぐ閉じる)
             UseShellExecute = false,
             CreateNoWindow = true,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        psi.ArgumentList.Add("-c");
-        psi.ArgumentList.Add("core.quotepath=false");
-        psi.ArgumentList.Add("-c");
-        psi.ArgumentList.Add("color.ui=false");
-        foreach (var a in args) psi.ArgumentList.Add(a);
-
-        psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
-        psi.Environment["GIT_OPTIONAL_LOCKS"] = "0";
-        // エディタが起動して固まらないように
-        psi.Environment["GIT_EDITOR"] = "true";
-        psi.Environment["GIT_SEQUENCE_EDITOR"] = "true";
-        // エラー内容から解決策を推測するため、git のメッセージは英語に固定
-        psi.Environment["LANGUAGE"] = "en";
+        var all = new[] { "-c", "core.quotepath=false", "-c", "color.ui=false" }.Concat(args);
+        var vars = new Dictionary<string, string>
+        {
+            ["GIT_TERMINAL_PROMPT"] = "0",
+            ["GIT_OPTIONAL_LOCKS"] = "0",
+            // エディタが起動して固まらないように
+            ["GIT_EDITOR"] = "true",
+            ["GIT_SEQUENCE_EDITOR"] = "true",
+            // エラー内容から解決策を推測するため、git のメッセージは英語に固定
+            ["LANGUAGE"] = "en",
+        };
         if (env != null)
-            foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
+            foreach (var kv in env) vars[kv.Key] = kv.Value;
 
+        if (wsl != null) WslGit.Fill(psi, wsl, all, vars);
+        else
+        {
+            foreach (var a in all) psi.ArgumentList.Add(a);
+            foreach (var kv in vars) psi.Environment[kv.Key] = kv.Value;
+        }
+        return psi;
+    }
+
+    public static async Task<GitResult> RunAsync(string workDir, IReadOnlyList<string> args, byte[]? stdin = null,
+        CancellationToken ct = default, IReadOnlyDictionary<string, string>? env = null)
+    {
+        // WSL の git に資格情報の設定がなければ、Windows の Git Credential Manager を使う
+        // (設定があるときに足すと、GCM の資格情報が WSL の側 (平文の store など) にも保存されてしまう)
+        if (WslPath.IsWsl(workDir) && WslGit.UsesNetwork(args) && await WslGit.FindCredentialManagerAsync().ConfigureAwait(false) is { } gcm
+            && (await RunAsync(workDir, new[] { "config", "--get-regexp", @"^credential\.(.*\.)?helper$" }, ct: ct).ConfigureAwait(false)).ExitCode == 1)
+            args = WslGit.CredentialHelperArgs(gcm).Concat(args).ToArray();
+
+        var psi = CreateStartInfo(workDir, args, stdin != null, env);
         using var p = new Process { StartInfo = psi };
         try
         {
@@ -117,6 +135,7 @@ public static class GitRunner
             catch (IOException) { /* プロセスが先に終了した */ }
             finally { p.StandardInput.Close(); }
         }
+        else if (psi.RedirectStandardInput) p.StandardInput.Close();
 
         try
         {

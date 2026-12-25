@@ -2452,6 +2452,9 @@ Stage all changes ({0} files) and commit?</value>
   <data name="フォルダが空ではありません。別のフォルダを指定してください。" xml:space="preserve">
     <value>The folder is not empty. Choose another folder.</value>
   </data>
+  <data name="WSL ({0}) の中に git がありません。WSL の中のリポジトリは WSL の git で扱うので、WSL の中にインストールしてください (Ubuntu なら sudo apt install git)。" xml:space="preserve">
+    <value>Git is not installed in WSL ({0}). Repositories inside WSL are handled by the git in WSL, so please install it there (on Ubuntu: sudo apt install git).</value>
+  </data>
   <data name="フォルダが見つかりません:&#10;{0}" xml:space="preserve">
     <value>Folder not found:
 {0}</value>

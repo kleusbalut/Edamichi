@@ -30,6 +30,19 @@ public static class GhCli
     public static async Task<GitResult> RunAsync(string workDir, IReadOnlyList<string> args, IReadOnlyDictionary<string, string>? env = null)
     {
         if (Fake != null) return await Fake(workDir, env?.TryGetValue("EDAMICHI_GH_USER", out var fu) == true ? args.Append("--as:" + fu).ToList() : args);
+        var psi = CreateStartInfo(workDir, args, env);
+        using var p = new Process { StartInfo = psi };
+        try { await Task.Run(() => p.Start()).ConfigureAwait(false); }   // 起動は UI のスレッドでしない (GitRunner と同じ)
+        catch (Exception ex) { return new GitResult(-1, Array.Empty<byte>(), L("GitHub CLI (gh) を起動できませんでした: ") + ex.Message); }
+        var outTask = p.StandardOutput.ReadToEndAsync();
+        var errTask = p.StandardError.ReadToEndAsync();
+        await p.WaitForExitAsync();
+        return new GitResult(p.ExitCode, Encoding.UTF8.GetBytes(await outTask), await errTask);
+    }
+
+    /// <summary>gh の起動のしかた。</summary>
+    public static ProcessStartInfo CreateStartInfo(string workDir, IReadOnlyList<string> args, IReadOnlyDictionary<string, string>? env = null)
+    {
         var psi = new ProcessStartInfo(Exe)
         {
             WorkingDirectory = workDir,
@@ -48,13 +61,8 @@ public static class GhCli
         psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
         if (env != null)
             foreach (var kv in env.Where(kv => kv.Key != "EDAMICHI_GH_USER")) psi.Environment[kv.Key] = kv.Value;
-        using var p = new Process { StartInfo = psi };
-        try { await Task.Run(() => p.Start()).ConfigureAwait(false); }   // 起動は UI のスレッドでしない (GitRunner と同じ)
-        catch (Exception ex) { return new GitResult(-1, Array.Empty<byte>(), L("GitHub CLI (gh) を起動できませんでした: ") + ex.Message); }
-        var outTask = p.StandardOutput.ReadToEndAsync();
-        var errTask = p.StandardError.ReadToEndAsync();
-        await p.WaitForExitAsync();
-        return new GitResult(p.ExitCode, Encoding.UTF8.GetBytes(await outTask), await errTask);
+        WslPath.AddGitConfig(psi.Environment, workDir);   // gh は中で git を動かす
+        return psi;
     }
 
     public static string Display(IReadOnlyList<string> args) =>

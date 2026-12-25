@@ -1851,6 +1851,102 @@ Console.WriteLine("\nリポジトリのフォルダ");
     try { Directory.Delete(top, true); } catch { }
 }
 
+Console.WriteLine("\nWSL の中のパス");
+{
+    Check(new[] { @"\\wsl.localhost\Ubuntu\home\me\app", @"\\wsl$\Ubuntu\home\me\app", @"\\WSL.LOCALHOST\Ubuntu-24.04", @"\\wsl$\Ubuntu\",
+            "//wsl.localhost/Ubuntu/home/me/app", @"\\?\UNC\wsl.localhost\Ubuntu\home" }.All(WslPath.IsWsl),
+        "WSL の中のパスを見分ける (wsl.localhost / wsl$・大文字小文字・/ 区切り・\\\\?\\UNC)");
+    Check(!new[] { @"C:\Repos\app", @"C:\wsl.localhost\Ubuntu", @"\\server\share\app", @"\\server\wsl$\Ubuntu", @"\\wsl.localhost.example.com\Ubuntu",
+            @"\\wsl.localhost", @"\\wsl$\", @"\wsl$\Ubuntu", "/home/me/app", "", null }.Any(WslPath.IsWsl),
+        "ドライブ・ほかの共有フォルダ・名前のないものは WSL にしない");
+
+    // WSL の中では WSL の git を動かす (起動のしかたを調べる。WSL がなくても確認できる)
+    const string wslRepo = @"\\wsl.localhost\Ubuntu\home\me\my app";
+    var psi = GitRunner.CreateStartInfo(wslRepo, new[] { "worktree", "add", @"\\wsl.localhost\ubuntu\home\me\wt", "main" }, env: GitRunner.NonInteractiveEnv);
+    var a = psi.ArgumentList.ToList();
+    int g = a.IndexOf("git");
+    Check(psi.FileName == "wsl.exe" && a.Take(6).SequenceEqual(new[] { "-d", "Ubuntu", "--cd", "/", "--exec", "env" })
+        && a.Skip(g).SequenceEqual(new[] { "git", "-C", "/home/me/my app", "-c", "core.quotepath=false", "-c", "color.ui=false", "worktree", "add", "/home/me/wt", "main" }),
+        "WSL の中のフォルダでは、WSL の中の git を動かす (パスは Linux の形で渡す)");
+    Check(a.Take(g).Contains("GIT_TERMINAL_PROMPT=0") && a.Take(g).Contains("GIT_EDITOR=true") && a.Take(g).Contains("LANGUAGE=en") && a.Take(g).Contains("GCM_INTERACTIVE=never")
+        && psi.Environment["WSLENV"]!.EndsWith("GCM_INTERACTIVE", StringComparison.Ordinal) && !psi.Environment.ContainsKey("GIT_CONFIG_COUNT"),
+        "環境変数を WSL の中の git に渡す");
+    psi = GitRunner.CreateStartInfo(Path.GetTempPath(), new[] { "status" });
+    Check(psi.FileName == GitRunner.GitExe && psi.WorkingDirectory == Path.GetTempPath() && psi.ArgumentList.Last() == "status" && psi.Environment["GIT_EDITOR"] == "true",
+        "WSL の外では、これまでどおり Windows の git を動かす");
+    var at = WslPath.Parse(wslRepo)!;
+    Check(WslPath.ToLinuxArg(@"C:\Users\me\a b", at) == "/mnt/c/Users/me/a b" && WslPath.ToLinuxArg(@"\\wsl$\Ubuntu", at) == "/"
+        && new[] { @"\\wsl$\Debian\home", ":(literal)a.txt", "https://github.com/a/b.git", "feature/x", "--exclude=C:/x", "" }.All(s => WslPath.ToLinuxArg(s, at) == s),
+        "フルパスの引数だけを Linux の形に直す");
+    Check(GitRunner.CreateStartInfo(wslRepo, new[] { "stash", "push", "-m", @"C:\x を直す" }).ArgumentList.Last() == @"C:\x を直す", "メッセージはパスに見えても直さない");
+    Check(WslPath.FromGit("/home/me/wt", wslRepo) == @"\\wsl.localhost\Ubuntu\home\me\wt" && WslPath.FromGit("C:/src/app", @"C:\src") == @"C:\src\app",
+        "git が返したパスを Windows の形に直す");
+    var wts = GitRepo.ParseWorktrees("worktree /home/me/my app\nHEAD 1\nbranch refs/heads/main\n\nworktree /home/me/wt\nHEAD 1\nbranch refs/heads/x\n", @"\\wsl$\Ubuntu\home\me\wt");
+    Check(wts[1].IsCurrent && !wts[0].IsCurrent && wts[0].Path == @"\\wsl$\Ubuntu\home\me\my app", "WSL の中のワークツリーの場所と、いま開いているものが分かる");
+    Check(WslGit.UsesNetwork(new[] { "-c", "a=b", "fetch", "origin" }) && !WslGit.UsesNetwork(new[] { "status" }) && !WslGit.UsesNetwork(new[] { "-c", "a=fetch" }),
+        "資格情報が要るかもしれないコマンドを見分ける");
+    Check(WslPath.ExistsOrWsl(@"\\wsl.localhost\Ubuntu\none") && !WslPath.ExistsOrWsl(Path.Combine(dir, "none")) && WslPath.ResolveDrive(dir) == dir,
+        "一覧を出すとき、WSL の中は調べない (止まっていると固まるため)");
+
+    // gh (Windows のもの) が中で動かす git には、所有者の確認を外す設定を渡す
+    var ghEnv = GhCli.CreateStartInfo(wslRepo, new[] { "repo", "view" }).Environment;
+    Check(ghEnv["GIT_CONFIG_COUNT"] is { } gc && ghEnv[$"GIT_CONFIG_KEY_{int.Parse(gc, CultureInfo.InvariantCulture) - 1}"] == "safe.directory", "WSL の中で gh を動かすとき、所有者の確認を外す");
+    var env = new Dictionary<string, string?>();
+    WslPath.AddGitConfig(env, @"C:\Repos\app");
+    WslPath.AddGitConfig(env, @"\\server\share\app");
+    Check(env.Count == 0, "WSL の外では gh に渡す設定を変えない");
+    env = new() { ["GIT_CONFIG_COUNT"] = "1", ["GIT_CONFIG_KEY_0"] = "user.name", ["GIT_CONFIG_VALUE_0"] = "me" };
+    WslPath.AddGitConfig(env, @"\\wsl$\Ubuntu\home\me\app");
+    Check(env["GIT_CONFIG_COUNT"] == "2" && env["GIT_CONFIG_KEY_0"] == "user.name" && env["GIT_CONFIG_KEY_1"] == "safe.directory",
+        "すでにある GIT_CONFIG_COUNT の設定は残して、後ろに足す");
+
+    // 本物の WSL での確認 (EDAMICHI_TEST_WSL=Ubuntu のように名前を指定したときだけ)
+    if (Environment.GetEnvironmentVariable("EDAMICHI_TEST_WSL") is { Length: > 0 } distro)
+    {
+        var top = $@"\\wsl.localhost\{distro}\var\tmp\edamichi-test-" + Guid.NewGuid().ToString("N")[..8];
+        var app = top + @"\my app";
+        Directory.CreateDirectory(app);
+        async Task<GitResult> W(params string[] c) => await GitRunner.RunAsync(app, c);
+        async Task<string> Sh(string script) => (await W("-c", "alias.x=!" + script, "x")).Stdout.Trim();
+        try
+        {
+            Check(await GitRepo.OpenAsync(app) == null && await GitRepo.WslOpenErrorAsync(app) == null, "[WSL] リポジトリではないフォルダは、初期化を提案できる");
+            await W("init", "-q", "-b", "main");
+            await W("config", "user.name", "Test");
+            await W("config", "user.email", "test@example.com");
+            await Sh("printf '#!/bin/sh\\necho v1\\n' > run.sh; chmod +x run.sh; ln -s run.sh link");
+            var r = await GitRepo.OpenAsync(app);
+            Check(r?.Root == app && r.GitDir == app + @"\.git", "[WSL] リポジトリを開ける");
+            var repo = r!;
+            await repo.StageAllAsync();
+            await repo.CommitAsync("#1 日本語 \"引用\" $HOME\n\n本文", amend: false);
+            Check((await W("log", "-1", "--format=%B")).Stdout.Trim() == "#1 日本語 \"引用\" $HOME\n\n本文", "[WSL] コミットのメッセージがそのまま入る");
+            Check((await W("ls-files", "-s")).Stdout is var ls && ls.Contains("100755") && ls.Contains("120000"), "[WSL] 実行権限とシンボリックリンクを登録できる");
+            await repo.CreateBranchAsync("other", "main", checkout: true);
+            await Sh("printf '#!/bin/sh\\necho v2\\n' > run.sh");
+            await repo.StageAllAsync();
+            await repo.CommitAsync("v2", amend: false);
+            await repo.CheckoutAsync("main");
+            Check(await Sh("./run.sh; grep -c \"$(printf '\\r')\" run.sh; stat -c %a run.sh; readlink link") == "v1\n0\n755\nrun.sh", "[WSL] ブランチを切り替えても、改行・実行権限・リンクが変わらない");
+            await Sh("echo x >> run.sh");
+            await repo.DiscardAsync(new[] { new FileItem { Path = "run.sh", Status = 'M' } });
+            Check(await Sh("stat -c %a run.sh") == "755" && (await repo.GetStatusAsync()).Count == 0, "[WSL] 破棄しても実行権限が残り、変更なしに戻る");
+            await repo.AddWorktreeAsync(top + @"\wt", "other", null);
+            var made = (await repo.GetRefsAsync()).Worktrees.Single(x => !x.IsMain);
+            var opened = await GitRepo.OpenAsync(made.Path);
+            Check(made.Path == top + @"\wt" && !made.IsPrunable && opened is { IsLinkedWorktree: true }, "[WSL] ワークツリーを追加して開ける");
+            Check(await opened!.GitPathAsync("info/exclude") == app + @"\.git\info\exclude", "[WSL] ワークツリーから .git の中のファイルの場所が分かる");
+            await repo.RemoveWorktreeAsync(made.Path, false);
+            Check(!Directory.Exists(made.Path), "[WSL] ワークツリーを削除できる");
+            var clone = await GitRepo.CloneAsync(app, top + @"\clone");
+            Check(clone.Ok && await GitRepo.OpenAsync(top + @"\clone") != null, "[WSL] クローンできる");
+            var gone = await GitRunner.RunAsync(top + @"\none", new[] { "--version" });   // --version はどこでも成功するので、別の場所で動けば分かる
+            Check(!gone.Ok && gone.Stderr.Contains("cannot change to"), "[WSL] フォルダがなければ、別の場所で動かさずに止まる");
+        }
+        finally { await GitRunner.RunAsync($@"\\wsl.localhost\{distro}\", new[] { "-c", "alias.x=!rm -rf '" + WslPath.Parse(top)!.LinuxPath + "'", "x" }); }
+    }
+}
+
 Console.WriteLine("\nファイルブラウザ");
 {
     var files = new[] { "README.md", "src/App.cs", "src/Views/Login.cs", "src/Views/Menu.xaml", "docs/a.png", ".gitignore" };
