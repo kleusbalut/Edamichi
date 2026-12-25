@@ -92,6 +92,7 @@ public static class GitRunner
         psi.Environment["LANGUAGE"] = "en";
         if (env != null)
             foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
+        WslPath.AddGitConfig(psi.Environment, workDir);
 
         using var p = new Process { StartInfo = psi };
         try

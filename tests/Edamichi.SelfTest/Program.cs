@@ -1851,6 +1851,41 @@ Console.WriteLine("\nリポジトリのフォルダ");
     try { Directory.Delete(top, true); } catch { }
 }
 
+Console.WriteLine("\nWSL の中のパス");
+{
+    Check(new[] { @"\\wsl.localhost\Ubuntu\home\me\app", @"\\wsl$\Ubuntu\home\me\app", @"\\WSL.LOCALHOST\Ubuntu-24.04", @"\\wsl$\Ubuntu\",
+            "//wsl.localhost/Ubuntu/home/me/app", @"\\?\UNC\wsl.localhost\Ubuntu\home" }.All(WslPath.IsWsl),
+        "WSL の中のパスを見分ける (wsl.localhost / wsl$・大文字小文字・/ 区切り・\\\\?\\UNC)");
+    Check(!new[] { @"C:\Repos\app", @"C:\wsl.localhost\Ubuntu", @"\\server\share\app", @"\\server\wsl$\Ubuntu", @"\\wsl.localhost.example.com\Ubuntu",
+            @"\\wsl.localhost", @"\\wsl$\", @"\wsl$\Ubuntu", "/home/me/app", "", null }.Any(WslPath.IsWsl),
+        "ドライブ・ほかの共有フォルダ・名前のないものは WSL にしない");
+
+    var env = new Dictionary<string, string?>();
+    WslPath.AddGitConfig(env, @"C:\Repos\app");
+    WslPath.AddGitConfig(env, @"\\server\share\app");
+    Check(env.Count == 0, "WSL の外では git に渡す設定を変えない");
+    env = new() { ["GIT_CONFIG_COUNT"] = "1", ["GIT_CONFIG_KEY_0"] = "user.name", ["GIT_CONFIG_VALUE_0"] = "me" };
+    WslPath.AddGitConfig(env, @"\\wsl$\Ubuntu\home\me\app");
+    Check(env["GIT_CONFIG_COUNT"] == "3" && env["GIT_CONFIG_KEY_0"] == "user.name" && env["GIT_CONFIG_KEY_1"] == "safe.directory" && env["GIT_CONFIG_KEY_2"] == "core.fileMode",
+        "すでにある GIT_CONFIG_COUNT の設定は残して、後ろに足す");
+
+    // 所有者が違うフォルダを git のテスト用の環境変数で再現する (手元の設定の safe.directory に左右されないように、設定ファイルは空にする)
+    var wdir = Path.Combine(Path.GetTempPath(), "edamichi-wsl-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(wdir);
+    await GitRunner.RunAsync(wdir, new[] { "init", "-q" });
+    await GitRunner.RunAsync(wdir, new[] { "config", "core.fileMode", "true" });
+    var emptyConfig = Path.Combine(wdir, "empty.gitconfig");
+    File.WriteAllText(emptyConfig, "");
+    var other = new Dictionary<string, string?> { ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1", ["GIT_CONFIG_NOSYSTEM"] = "1", ["GIT_CONFIG_GLOBAL"] = emptyConfig };
+    Task<GitResult> AsOther(params string[] a) => GitRunner.RunAsync(wdir, a, env: other.ToDictionary(kv => kv.Key, kv => kv.Value!));
+    var blocked = await AsOther("rev-parse", "--show-toplevel");
+    Check(!blocked.Ok && blocked.Stderr.Contains("dubious ownership"), "所有者が違うと、そのままでは git が止まる");
+    WslPath.AddGitConfig(other, @"\\wsl.localhost\Ubuntu\home\me\app");
+    Check((await AsOther("rev-parse", "--show-toplevel")).Ok, "WSL の設定を渡すと開ける");
+    Check((await AsOther("config", "--get", "core.fileMode")).Stdout.Trim() == "false", "実行権限の違いは、リポジトリの設定が true でも変更にしない");
+    try { Directory.Delete(wdir, true); } catch { }
+}
+
 Console.WriteLine("\nファイルブラウザ");
 {
     var files = new[] { "README.md", "src/App.cs", "src/Views/Login.cs", "src/Views/Menu.xaml", "docs/a.png", ".gitignore" };
