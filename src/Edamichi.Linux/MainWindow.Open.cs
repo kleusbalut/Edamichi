@@ -216,6 +216,8 @@ public sealed partial class MainWindow
         items.Add(Command(L("新しいタブ"), "new tab", "plus", Do(NewTab), "Ctrl+T"));
         items.Add(Command(L("リポジトリを開く…"), "open repository folder", "open", OpenWithPromptAsync, "Ctrl+O"));
         items.Add(Command(L("リポジトリをクローン…"), "clone", "fetch", CloneAsync));
+        items.Add(Command(L("GitHub のアカウント: 既定の変更・追加・ログアウト…"), "github account gh auth login switch user", "person", () => ManageAccountsAsync(this)));
+        items.Add(Command(L("通知 (GitHub)"), "notifications bell github", "bell", ShowNotificationsAsync));
         items.Add(Command(L("設定…"), "settings theme dark light terms enter submit language", "settings", OpenSettingsAsync, "Ctrl+,"));
         items.Add(Command(L("キーボードショートカット一覧"), "keyboard shortcuts help keys", "", ShowShortcutsAsync, "F1"));
         if (_active != null) items.Add(Command(L("タブを閉じる"), "close tab", "close", Do(() => { if (_active != null) CloseTab(_active); }), "Ctrl+W"));
@@ -253,7 +255,8 @@ public sealed partial class MainWindow
         (Shortcut("Ctrl+T") + " / " + Shortcut("Ctrl+W"), L("新しいタブ / タブを閉じる")),
         ("Ctrl+Tab / Ctrl+Shift+Tab", L("次 / 前のタブ")),
         (Shortcut("Ctrl+O"), L("リポジトリを開く")),
-        (Shortcut("Ctrl+1") + " / " + Shortcut("Ctrl+2") + " / " + Shortcut("Ctrl+3"), L("ローカル変更 / すべてのコミット / ファイル")),
+        (Shortcut("Ctrl+1") + " / " + Shortcut("Ctrl+2"), L("ローカル変更 / すべてのコミット")),
+        (Shortcut("Ctrl+3") + " / " + Shortcut("Ctrl+4") + " / " + Shortcut("Ctrl+5"), L("プルリクエスト / Issue / ファイル")),
         (MacIntegration.IsMac ? "⌘[ / ⌘]" : "Alt+← / Alt+→", L("戻る / 進む (見た場所の履歴)")),
         (Shortcut("Ctrl+F"), L("コミットを検索")),
         ("J / K", L("コミットの一覧で下 / 上へ")),

@@ -48,6 +48,11 @@ public sealed partial class GitRepo
         return id.ConfigArgs();
     }
 
+    /// <summary>手元のコミット localSha が、PR の最後のコミット headSha とその祖先に含まれるか (消しても失うものがないか)。headSha が手元になければ false。</summary>
+    public static async Task<bool> IsContainedInAsync(string root, string localSha, string? headSha) =>
+        localSha == headSha ||
+        (headSha is { Length: > 0 } && (await GitRunner.RunAsync(root, new[] { "merge-base", "--is-ancestor", localSha, headSha })).Ok);
+
     /// <summary>このリポジトリの git の設定 (--local) の値 (なければ null)。</summary>
     public static async Task<string?> LocalConfigAsync(string root, string key)
     {

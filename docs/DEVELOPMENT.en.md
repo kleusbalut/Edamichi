@@ -310,7 +310,7 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- artifacts/ui   # t
 
 ## macOS version (experimental, Apple Silicon)
 
-`src/Edamichi.Linux` also runs on Macs with Apple Silicon (macOS 12 or later), with the same features and limitations as the Linux version. Code used only on macOS is in `MacIntegration.cs`: the menu bar (⌘T, ⌘O, ⌘W, ⌘,, ⌘1, ⌘2, ⌘R, ⇧⌘F / L / P), opening folders dropped on the Dock icon, and adding the Homebrew folders to PATH when started from Finder. Settings are stored in `~/Library/Application Support/Edamichi/settings.json`.
+`src/Edamichi.Linux` also runs on Macs with Apple Silicon (macOS 12 or later), with the same features and limitations as the Linux version. Code used only on macOS is in `MacIntegration.cs`: the menu bar (⌘T, ⌘O, ⌘W, ⌘,, ⌘1 to ⌘5, ⌘R, ⇧⌘F / L / P), opening folders dropped on the Dock icon, and adding the Homebrew folders to PATH when started from Finder. Settings are stored in `~/Library/Application Support/Edamichi/settings.json`.
 
 You need the .NET 8 SDK (arm64) and git (`xcode-select --install` or `brew install git`).
 

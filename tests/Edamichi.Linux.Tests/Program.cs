@@ -3,6 +3,7 @@
 // 使い方: dotnet run --project tests/Edamichi.Linux.Tests -c Release [-- 画像を保存するフォルダ] [--part 1/3]
 //   --part i/n: 全体を n 個に分けた i 番目だけを実行する (同時に走らせて早く終わらせるため)
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -887,7 +888,7 @@ async Task RunAsync()
         g.Write("a.txt", "新しい"); g.Commit("2");
         g.Write("new.txt", "x");
         await Open(w, g);
-        PressKey(w, Key.D3, Primary());
+        PressKey(w, Key.D5, Primary());
         await Until(() => Texts(w).Any(t => t.StartsWith("3 ファイル", StringComparison.Ordinal)), "作業フォルダのファイルが並ぶ");
         Box(w, "ファイル名で絞り込み").Text = "guide";
         await Until(() => Texts(w).Any(t => t.Contains("1 件が一致")), "絞り込む");
@@ -987,7 +988,352 @@ async Task RunAsync()
         finally { GhCli.Fake = GhCliFake.RunAsync; }
     });
 
+    // ---- GitHub (偽の API と偽の gh。架空のリポジトリ sample-org/sample-app)
+
+    await Case("プルリクエストの一覧と会話", () => WithGitHub(async gh =>
+    {
+        w = await Restart(w);
+        var g = GitHubRepoDir("gh-pulls");
+        await Open(w, g);
+        await Until(() => Texts(w).Contains("PR #12"), "ブランチに PR のバッジが出る");
+        PressKey(w, Key.D3, Primary());
+        await Until(() => Texts(w).Any(t => t.Contains("ログイン画面にバリデーションを追加")), "一覧が出る");
+        ClickAt(w, GhRow(w, 12));
+        await Until(() => Texts(w).Any(t => t.Contains("未入力チェックは送信前にも必要だと思います。")), "会話が出る");
+        await Until(() => Texts(w).Any(t => t.StartsWith("チェック (", StringComparison.Ordinal)), "チェックの数が出る");
+        await Task.Delay(200);
+        Shot(w, "gh-pull");
+        Check(Texts(w).Any(t => t.StartsWith("チェック: ", StringComparison.Ordinal)), "マージの欄に、チェックとレビューの状態を出す");
+        // コメント
+        ClickText(w, "コメントを書く…");
+        await Until(() => w.GetVisualDescendants().OfType<TextBox>().Any(b => b.IsEffectivelyVisible && b.PlaceholderText == "コメントを書く (Markdown が使えます)"), "入力欄が開く");
+        Box(w, "コメントを書く (Markdown が使えます)").Text = "確認しました。**よさそう**です";
+        await Task.Delay(50);
+        await Press(w, "コメントする");
+        await Until(() => Texts(w).Any(t => t.Contains("よさそう")) && Requests(gh, "POST", "/issues/12/comments") == 1, "コメントが会話に出る");
+        Check(true, "コメントを送る");
+        // チェック
+        await PressTab(w, "チェック (");
+        await Until(() => Texts(w).Contains("deploy-preview"), "チェックの一覧");
+        Shot(w, "gh-checks");
+        // 絞り込みと検索
+        await PressTab(w, "自分が作成");
+        await Until(() => GhRows(w).SequenceEqual(new[] { 9 }), "自分が作成したものに絞る");
+        await PressTab(w, "すべて");
+        await Until(() => GhRows(w).Contains(12), "絞り込みを戻す");
+        Box(w, "検索 (番号・タイトル・本文・作成者・ラベル)").Text = "レイアウト";
+        await Until(() => GhRows(w).SequenceEqual(new[] { 9 }) && gh.LastSearch.Contains("レイアウト"), "GitHub 全体から検索する");
+        Check(true, "絞り込みと検索");
+        Box(w, "検索 (番号・タイトル・本文・作成者・ラベル)").Text = "";   // 検索は Issue に移っても残る
+        await Until(() => GhRows(w).Contains(12), "検索をやめる");
+        // Issue とクローズ
+        PressKey(w, Key.D4, Primary());
+        await Until(() => GhRows(w).Contains(10), "Issue の一覧が出る");
+        ClickAt(w, GhRow(w, 10));
+        await Until(() => Texts(w).Any(t => t.Contains("URL エンコードの漏れが原因のようです。")), "Issue の会話が出る");
+        await Task.Delay(150);
+        Shot(w, "gh-issue");
+        Check(Buttons(w, "変更ファイル").Count == 0, "Issue には変更ファイルを出さない");
+        ClickText(w, "コメントを書く…");
+        await Press(w, "Issue をクローズ");
+        (await NextDialog(w)).Accept();
+        await Until(() => Texts(w).Contains("再オープン"), "クローズする");
+        Check(gh.RequestLog.Any(r => r.Contains("PATCH")), "Issue をクローズする");
+        // 履歴のバッジから PR へ、戻るで前の画面へ
+        await Open(w, g);
+        await Until(() => Texts(w).Contains("PR #12"), "バッジ");
+        ClickText(w, "PR #12");
+        await Until(() => Texts(w).Any(t => t.Contains("未入力チェックは送信前にも必要だと思います。")), "バッジを押すと PR が開く");
+        Check(true, "PR のバッジ");
+    }));
+
+    await Case("行へのコメントとレビュー", () => WithGitHub(async gh =>
+    {
+        w = await Restart(w);
+        await Open(w, GitHubRepoDir("gh-review"));
+        PressKey(w, Key.D3, Primary());
+        await Until(() => GhRows(w).Contains(12), "一覧が出る");
+        ClickAt(w, GhRow(w, 12));
+        await PressTab(w, "変更ファイル");
+        await Until(() => Texts(w).Any(t => t.Contains("この正規表現だと")), "行にスレッドが出る");
+        Check(Texts(w).Any(t => t.Contains("意図的にゆるくしています")), "返信も出る");
+        var line = await GhLine(w, "    private static bool IsValidEmail(string s) =>");
+        await MenuClick(line, "この行にコメント");
+        var d = await NextDialog(w);
+        Box(d, "コメントを書く (Markdown が使えます。```suggestion で修正案も書けます)").Text = "名前を IsEmail にしませんか";
+        await Task.Delay(50);
+        Shot(d, "gh-line-comment");
+        d.Accept();
+        await Until(() => Texts(w).Any(t => t.StartsWith("未送信の行コメント 1 件", StringComparison.Ordinal)), "未送信として残る");
+        Check(Requests(gh, "POST", "/reviews") == 0, "まだ送らない");
+        await Task.Delay(200);
+        Shot(w, "gh-files");
+        await Press(w, "レビューを送信 (1)");
+        d = await NextDialog(w);
+        Radio(d, "変更を要求");
+        d.Accept();
+        Check(d.IsVisible, "変更を要求するときは、理由を求める");
+        Box(d, "全体へのコメント (承認のときは省略できます)").Text = "1 点だけ直してください";
+        await Task.Delay(50);
+        Shot(d, "gh-review");
+        d.Accept();
+        await Until(() => Texts(w).Any(t => t.Contains("レビューを送信しました")), "送信する");
+        Check(Requests(gh, "POST", "/pulls/12/reviews") == 1 && !Texts(w).Any(t => t.StartsWith("未送信の行コメント", StringComparison.Ordinal)), "行のコメントとまとめて送る");
+        // 返信
+        await Until(() => Texts(w).Any(t => t.Contains("この正規表現だと")), "読み直す");
+        line = await GhLine(w, "        System.Text.RegularExpressions.Regex.IsMatch(s, @\"^[^@\\s]+@[^@\\s]+$\");");
+        await MenuClick(line, "taro さんのコメントに返信");
+        d = await NextDialog(w);
+        d.GetVisualDescendants().OfType<TextBox>().First(b => b.AcceptsReturn).Text = "必須にします";
+        await Task.Delay(50);
+        d.Accept();
+        await Until(() => Texts(w).Any(t => t.Contains("必須にします")), "返信が出る");
+        Check(Requests(gh, "POST", "/replies") == 1, "スレッドに返信する");
+    }));
+
+    await Case("プルリクエストのマージ", () => WithGitHub(async gh =>
+    {
+        w = await Restart(w);
+        var g = GitHubRepoDir("gh-merge");
+        g.Git("checkout", "-q", "-b", "feature/login-validation", "origin/feature/login-validation");
+        await Open(w, g);
+        PressKey(w, Key.D3, Primary());
+        await Until(() => GhRows(w).Contains(12), "一覧が出る");
+        ClickAt(w, GhRow(w, 12));
+        await Press(w, "プルリクエストをマージ…");
+        var d = await NextDialog(w);
+        await Task.Delay(100);
+        Shot(d, "gh-merge");
+        var cards = d.GetVisualDescendants().OfType<Button>().Where(b => b.Content is Border { Child: StackPanel { Children: [Canvas, ..] } }).ToList();
+        Check(cards.Count == 3 && !cards[2].IsEnabled, "許可されていない方法は選べない");
+        Click(cards[1]);
+        CheckBoxOf(d, "マージ後にリモートのブランチ").IsChecked = true;
+        CheckBoxOf(d, "マージ後に手元のブランチ").IsChecked = true;
+        var sw = CheckBoxOf(d, "マージ後に手元を main");
+        Check(sw.IsChecked == true && !sw.IsEnabled, "今いるブランチを消すときは、取り込み先へ必ず切り替える");
+        d.Accept();
+        await Until(() => Texts(w).Any(t => t.Contains("プルリクエストにないコミットがあるため残しました")), "マージして、後片付けまで終わる");
+        await Idle(w);
+        Check(gh.LastMerge is (12, "squash", _) && gh.DeletedBranches.Contains("feature/login-validation"), "スカッシュでマージして、リモートのブランチを消す");
+        Check(g.Git("branch", "--show-current").Trim() == "main", "取り込み先に切り替える");
+        Check(g.Git("branch", "--list", "feature/login-validation").Trim().Length > 0, "PR にないコミットがある手元のブランチは残す");
+    }));
+
+    await Case("プルリクエストと Issue の作成", () => WithGitHub(async gh =>
+    {
+        w = await Restart(w);
+        var g = GitHubRepoDir("gh-create");
+        g.Git("checkout", "-q", "-b", "topic"); g.Write("t.txt", "1"); g.Commit("検索を速くする");
+        await Open(w, g);
+        await MenuClick(SideRow(w, "topic"), "このブランチでプルリクエストを作成…");
+        var d = await NextDialog(w);
+        Check(d.GetVisualDescendants().OfType<TextBox>().Any(b => b.Text == "検索を速くする"), "タイトルをコミットから下書きする");
+        Shot(d, "gh-create-pull");
+        d.Accept();
+        await Until(() => Texts(w).Any(t => t.Contains("を作成しました")), "作成する");
+        await Idle(w);
+        Check(g.Git("ls-remote", "origin", "topic").Trim().Length > 0 && Requests(gh, "POST", "/pulls") == 1, "プッシュしてから作成する");
+        await Until(() => Texts(w).Any(t => t.StartsWith("検索を速くする", StringComparison.Ordinal)), "作成したものが開く");
+        PressKey(w, Key.D4, Primary());
+        await Press(w, "＋ Issue を作成");
+        d = await NextDialog(w);
+        Shot(d, "gh-template");
+        Radio(d, "バグ報告");
+        d.Accept();
+        d = await NextDialog(w, d);
+        await Task.Delay(60);
+        Shot(d, "gh-issue-form");
+        d.GetVisualDescendants().OfType<TextBox>().First(b => b.Text == "[Bug]: ").Text = "[Bug]: 起動しない";
+        await Task.Delay(50);
+        d.Accept();
+        Check(d.IsVisible, "必須の項目を確かめる");
+        Box(d, "例) 1.4.2").Text = "2.0";
+        CheckBoxOf(d, "同じ内容の Issue").IsChecked = true;
+        await Task.Delay(50);
+        d.Accept();
+        await Until(() => Texts(w).Any(t => t.StartsWith("[Bug]: 起動しない", StringComparison.Ordinal)), "Issue が開く");
+        Check(Requests(gh, "POST", "/issues") == 1, "フォームから Issue を作成する");
+    }));
+
+    await Case("PR のブランチの取り出しとフォークの同期", () => WithGitHub(async gh =>
+    {
+        w = await Restart(w);
+        var g = GitHubRepoDir("gh-fork");
+        await Open(w, g);
+        await Until(() => Buttons(w, "同期 ↓3").Count == 1, "フォーク元より遅れている数が出る");
+        await Press(w, "同期 ↓3");
+        var d = await NextDialog(w);
+        Shot(d, "gh-sync-fork");
+        d.Accept();
+        await Until(() => Texts(w).Any(t => t.Contains("の更新を origin/main に取り込みました")), "同期する");
+        await Until(() => Buttons(w, "同期").Count == 1, "遅れがなくなる");
+        Check(gh.SyncedBranches.SequenceEqual(new[] { "main" }), "フォークの同期");
+        PressKey(w, Key.D3, Primary());
+        await Until(() => GhRows(w).Contains(12), "一覧が出る");
+        ClickAt(w, GhRow(w, 12));
+        await Press(w, "ブランチをチェックアウト");
+        await Until(() => Texts(w).Any(t => t.Contains("をチェックアウトしました")), "取り出す");
+        await Idle(w);
+        Check(g.Git("branch", "--show-current").Trim() == "feature/login-validation", "PR のブランチをチェックアウトする");
+        string? opened = null;
+        MainWindow.UrlOpened = u => opened = u;
+        g.Git("remote", "set-url", "origin", "https://github.com/sample-org/sample-app.git");
+        await Press(w, "ブラウザ");
+        await Until(() => opened != null, "ブラウザで開く");
+        Check(opened == "https://github.com/sample-org/sample-app", "リポジトリのページを開く");
+        MainWindow.UrlOpened = null;
+    }));
+
+    await Case("GitHub のアカウントとコミットの作成者", () => WithGitHub(async gh =>
+    {
+        w = await Restart(w);
+        var s = Edamichi.Linux.Program.AppSettings;
+        var g = GitHubRepoDir("gh-accounts");
+        await Open(w, g, changes: true);
+        await Until(() => w.Accounts.Count == 3 && s.DefaultAccountFor("github.com") == "you-dev", "既定のアカウントが決まる");
+        await Idle(w);
+        RepoView.LastMenu = null;
+        Click(w.TabBarForTest.AccountButton);
+        await Until(() => RepoView.LastMenu != null, "メニューが開く");
+        await Task.Delay(100);
+        Shot(TopLevel.GetTopLevel(RepoView.LastMenu) ?? w, "gh-account-menu");
+        ChooseAccount("you-work");
+        await Until(() => g.TryGit("config", "--local", "credential.https://github.com.username").Trim() == "you-work", "git の認証も変える");
+        Check(s.RepoAccounts.Values.Contains("github.com/you-work"), "リポジトリ用のアカウントを決める");
+        await Idle(w);
+        // このコミットだけ別のアカウント
+        var author = w.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && Texts(b).Contains("このリポジトリ用のアカウント"));
+        RepoView.LastMenu = null;
+        Click(author);
+        await Until(() => RepoView.LastMenu != null, "作成者のメニュー");
+        ChooseAccount("you-dev");
+        await Until(() => Texts(w).Contains("このコミットだけ you-dev"), "このコミットだけのしるし");
+        Shot(w, "gh-author");
+        g.Write("by.txt", "1"); g.Git("add", "-A");
+        await Press(w, "更新");
+        await Idle(w);
+        Box(w, "コミットメッセージ (概要)").Text = "作成者を変える";
+        await Task.Delay(100);
+        Click(w.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content is string c && c.StartsWith("コミット", StringComparison.Ordinal)));
+        await Until(() => g.Git("log", "-1", "--format=%s").Trim() == "作成者を変える", "コミットする");
+        await Idle(w);
+        Check(g.Git("log", "-1", "--format=%an").Trim() == s.IdentityFor("github.com", "you-dev")!.Name && !Texts(w).Contains("このコミットだけ you-dev"), "その名前でコミットして、元に戻す");
+        // 管理とログイン
+        GhCliFake.LoginDelayMs = 700;
+        _ = w.ManageAccountsAsync(w);
+        var d = await NextDialog(w);
+        await Until(() => Buttons(d, "既定にする").Count == 1, "一覧が出る");
+        Shot(d, "gh-accounts");
+        Click(Buttons(d, "既定にする")[0]);
+        await Until(() => s.DefaultAccountFor("github.com") == "you-work", "既定を変える");
+        Click(Buttons(d, "＋ アカウントを追加 (ブラウザでログイン)…")[0]);
+        (await NextDialogOf(d)).Accept();
+        await Until(() => d.OwnedWindows.OfType<Dialog>().Any(x => Texts(x).Any(t => t.StartsWith("ブラウザでの認証を待っています", StringComparison.Ordinal))), "コードが出る");
+        var login = d.OwnedWindows.OfType<Dialog>().First();
+        Check(login.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == "ABCD-1234"), "ワンタイムコードを出す");
+        Shot(login, "gh-login");
+        await Until(() => Texts(d).Contains("new-user"), "ログインすると一覧に出る");
+        Check(s.DefaultAccountFor("github.com") == "you-work", "ログインしても既定は変わらない");
+        Button? Logout() => Buttons(d, "ログアウト").FirstOrDefault(b => Texts(b.GetVisualAncestors().OfType<DockPanel>().First()).Contains("new-user"));
+        await Until(() => Logout() != null, "ログアウトのボタンが出る");
+        Click(Logout()!);
+        (await NextDialogOf(d)).Accept();
+        await Until(() => !GhCliFake.Accounts.Any(a => a.User == "new-user") && !Texts(d).Contains("new-user"), "ログアウトする");
+        Check(true, "ログインとログアウト");
+        d.Close();
+    }));
+
+    await Case("GitHub の通知", () => WithGitHub(async gh =>
+    {
+        w = await Restart(w);
+        await Open(w, GitHubRepoDir("gh-notify"));
+        var bell = w.TabBarForTest.BellButton;
+        await Until(() => Texts(bell).Any(t => t.Length > 0), "未読の数が出る");
+        int before = int.Parse(Texts(bell).First(t => t.Length > 0), System.Globalization.CultureInfo.InvariantCulture);
+        Click(bell);
+        await Until(() => MainWindow.LastNotifications is { } l && Texts(l).Any(t => t.StartsWith("hanako: @you-dev", StringComparison.Ordinal)), "一覧と最新のコメントが出る");
+        await Task.Delay(150);
+        Shot(TopLevel.GetTopLevel(MainWindow.LastNotifications!) ?? w, "gh-notifications");
+        var row = MainWindow.LastNotifications!.GetVisualDescendants().OfType<Border>().First(b => b.Tag is Edamichi.GitHub.GhNotification { Number: 12 });
+        await w.OpenNotificationAsync((Edamichi.GitHub.GhNotification)row.Tag!);
+        await Until(() => Texts(w).Any(t => t.Contains("未入力チェックは送信前にも必要だと思います。")), "PR が開く");
+        await Until(() => !gh.IsNotificationUnread(MockGitHub.Me, "3001"), "GitHub でも既読になる");
+        await Until(() => Texts(bell).First(t => t.Length > 0) == (before - 1).ToString(System.Globalization.CultureInfo.InvariantCulture), "未読の数が減る");
+        Check(true, "通知から開いて、既読にする");
+        await w.OpenNotificationAsync((Edamichi.GitHub.GhNotification)row.Tag!);
+        gh.BumpNotification(MockGitHub.Me, "3005", "taro", "いいですね");
+        await w.RefreshNotificationsAsync();
+        await Until(() => Texts(w).Any(t => t.StartsWith("🔔 ", StringComparison.Ordinal)), "新しい返信を知らせる");
+        Check(true, "新しい通知を知らせる");
+    }));
+
     w.Close();
+}
+
+// ---- GitHub
+
+async Task WithGitHub(Func<MockGitHub, Task> body)
+{
+    var gh = new MockGitHub(18000 + Environment.ProcessId % 20000);
+    gh.Start();
+    AppEnv.GitHubApiOverride = $"http://localhost:{18000 + Environment.ProcessId % 20000}";
+    AppEnv.GitHubRepoOverride = $"{MockGitHub.Owner}/{MockGitHub.Name}";
+    var drafts = Edamichi.GitHub.PendingReviewStore.Key(Edamichi.GitHub.GitHubRepoRef.Parse($"https://github.com/{AppEnv.GitHubRepoOverride}")!, 12);
+    Edamichi.GitHub.PendingReviewStore.Shared.Remove(drafts);   // 前のテストの書きかけ
+    try { await body(gh); }
+    finally
+    {
+        Edamichi.GitHub.PendingReviewStore.Shared.Remove(drafts);
+        (AppEnv.GitHubApiOverride, AppEnv.GitHubRepoOverride) = (null, null);
+        gh.Stop();
+        var s = Edamichi.Linux.Program.AppSettings;
+        s.RepoAccounts.Clear();
+        s.DefaultAccounts.Clear();
+    }
+}
+
+// PR #12 のブランチがリモートにあるリポジトリ
+TestRepo GitHubRepoDir(string name)
+{
+    var g = NewRepo(name, remote: true);
+    g.Write("a.txt", "1"); g.Commit("最初のコミット");
+    g.Git("push", "-q", "-u", "origin", "main");
+    g.Git("checkout", "-q", "-b", "feature/login-validation"); g.Write("login.txt", "1"); g.Commit("入力チェック");
+    g.Git("push", "-q", "origin", "feature/login-validation");
+    g.Git("checkout", "-q", "main");
+    g.Git("branch", "-q", "-D", "feature/login-validation");
+    g.Git("fetch", "-q", "origin");
+    return g;
+}
+
+static int Requests(MockGitHub gh, string method, string path) => gh.RequestLog.ToList().Count(r => r.StartsWith(method, StringComparison.Ordinal) && r.Contains(path, StringComparison.Ordinal));
+static List<int> GhRows(Visual root) => root.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.IsEffectivelyVisible && i.DataContext is Edamichi.GitHub.GhItem).Select(i => ((Edamichi.GitHub.GhItem)i.DataContext!).Number).ToList();
+static void ClickText(MainWindow w, string text) => ClickAt(w, w.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text == text));
+static Control GhRow(Visual root, int number) => root.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsEffectivelyVisible && i.DataContext is Edamichi.GitHub.GhItem x && x.Number == number);
+static CheckBox CheckBoxOf(Visual root, string start) => root.GetVisualDescendants().OfType<CheckBox>().First(c => (c.Content as TextBlock)?.Text?.StartsWith(start, StringComparison.Ordinal) == true);
+
+// 区切りのボタン (文字の先頭で探す)
+async Task PressTab(MainWindow w, string start)
+{
+    Avalonia.Controls.Primitives.ToggleButton? Find() => w.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().FirstOrDefault(b => b.IsEffectivelyVisible && b.IsEnabled && Texts(b).Any(t => t.StartsWith(start, StringComparison.Ordinal)));
+    await Until(() => Find() != null, $"「{start}」が出る");
+    Find()!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    await Task.Delay(20);
+}
+
+// PR の差分の行 (右クリックできる部品)
+async Task<Control> GhLine(MainWindow w, string text)
+{
+    TextBlock? Find() => DiffList(w).GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text == text);
+    await Until(() => Lists(w).Any(l => l.IsEffectivelyVisible && l.Items.OfType<DiffLine>().Any()) && Find() != null, "差分の行が出る");
+    return Find()!;
+}
+
+static void ChooseAccount(string user)
+{
+    var item = RepoView.LastMenu!.Items.OfType<MenuItem>().First(m => m.Tag as string == user);
+    RepoView.LastMenu.Close();
+    item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 }
 
 // ---- タブ

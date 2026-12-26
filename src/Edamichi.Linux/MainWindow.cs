@@ -42,6 +42,7 @@ public sealed partial class MainWindow : Window
                 if (f.TryGetLocalPath() is { } dropped && Directory.Exists(dropped)) await OpenRepoAsync(dropped);
         });
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        _notifyTimer.Tick += async (_, _) => await RefreshNotificationsAsync();
         Opened += async (_, _) =>
         {
             try { await OnStartupAsync(); }
@@ -49,9 +50,12 @@ public sealed partial class MainWindow : Window
         };
         // ほかのツール (ターミナルの git など) で変えたときのために、ウィンドウに戻ったら読み直す
         Activated += async (_, _) => { if (_started.Task.IsCompleted && Program.ScreenshotPath == null && _active?.View is { } v) await v.OnActivatedAsync(); };
+        // しばらくぶりに戻ってきたら、通知も確かめる
+        Activated += async (_, _) => { if (_notifyTimer.IsEnabled && _notifications.LastChecked is { } at && DateTimeOffset.Now - at > TimeSpan.FromSeconds(60)) await RefreshNotificationsAsync(); };
         Closing += (_, _) =>
         {
             SaveWindowState();
+            _notifyTimer.Stop();
             foreach (var t in _tabs) t.View?.Dispose();
         };
     }
@@ -84,6 +88,9 @@ public sealed partial class MainWindow : Window
         return Task.CompletedTask;
     }
 
+    /// <summary>PR / Issue の画面 (GitHub のリポジトリのときだけ)。</summary>
+    private Task ShowGitHub(bool pulls) => _active?.View is { GitHubRepo: not null } ? Show(pulls ? RepoView.NavKind.Pulls : RepoView.NavKind.Issues) : Task.CompletedTask;
+
     private Task Search()
     {
         _active?.View?.FocusSearch();
@@ -108,9 +115,16 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>ブラウザで開く (http / https だけ)。</summary>
-    internal async Task OpenUrlAsync(string url)
+    internal Task OpenUrlAsync(string url) => OpenUrlAsync(this, url);
+
+    /// <summary>テスト用: ブラウザで開く代わりに呼ぶ。</summary>
+    internal static Action<string>? UrlOpened { get; set; }
+
+    internal static async Task OpenUrlAsync(TopLevel from, string url)
     {
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") await Launcher.LaunchUriAsync(uri);
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
+        if (UrlOpened is { } opened) opened(url);
+        else if (!AppEnv.TestMode) await from.Launcher.LaunchUriAsync(uri);
     }
 
     private Task CloseActiveOrWindow()
@@ -146,7 +160,9 @@ public sealed partial class MainWindow : Window
                 {
                     Item(L("ローカル変更"), () => Show(RepoView.NavKind.Changes), Key.D1),
                     Item(Terms.T(L("すべてのコミット")), () => Show(RepoView.NavKind.History), Key.D2),
-                    Item(L("ファイル"), () => Show(RepoView.NavKind.Files), Key.D3),
+                    Item(Terms.T(L("プルリクエスト")), () => ShowGitHub(pulls: true), Key.D3),
+                    Item("Issue", () => ShowGitHub(pulls: false), Key.D4),
+                    Item(L("ファイル"), () => Show(RepoView.NavKind.Files), Key.D5),
                     Item(Terms.T(L("コミットを検索")), Search, Key.F),
                     Item(L("戻る"), () => Go(-1), Key.OemOpenBrackets),
                     Item(L("進む"), () => Go(1), Key.OemCloseBrackets),
@@ -194,7 +210,9 @@ public sealed partial class MainWindow : Window
             (KeyModifiers.Control, Key.OemComma) => OpenSettingsAsync,
             (KeyModifiers.Control, Key.D1) => () => Show(RepoView.NavKind.Changes),
             (KeyModifiers.Control, Key.D2) => () => Show(RepoView.NavKind.History),
-            (KeyModifiers.Control, Key.D3) => () => Show(RepoView.NavKind.Files),
+            (KeyModifiers.Control, Key.D3) => () => ShowGitHub(pulls: true),
+            (KeyModifiers.Control, Key.D4) => () => ShowGitHub(pulls: false),
+            (KeyModifiers.Control, Key.D5) => () => Show(RepoView.NavKind.Files),
             (KeyModifiers.Control, Key.F) => Search,
             (KeyModifiers.Alt, Key.Left) => () => Go(-1),
             (KeyModifiers.Alt, Key.Right) => () => Go(1),
@@ -223,6 +241,12 @@ public sealed partial class MainWindow : Window
 
     private async Task OnStartupAsync()
     {
+        // gh の確認には時間がかかることがあるので、待たずに始める (撮影では、実際のアカウントを写さない)
+        if (Program.ScreenshotPath == null)
+        {
+            _ = LoadAccountsAsync();
+            _ = StartNotificationsAsync();
+        }
         await RestoreTabsAsync();
         foreach (var path in Program.StartupRepos) await OpenRepoAsync(path);
         if (_active?.View is { } v)
@@ -272,6 +296,8 @@ public sealed partial class MainWindow : Window
         if (!await d.ShowAsync(this)) return;
         s.Save();
         _tabBar.QuickButton.IsVisible = s.ShowQuickLaunchBar;
+        await d.ApplyAccountsAsync();
+        _ = StartNotificationsAsync();
         _ = _folders.ScanAsync();
         if ((s.Language == "en") != language || s.Theme != theme || s.GitTermsEnglish != terms) await RebuildAsync();
         else foreach (var t in _tabs) t.View?.ApplySettings();

@@ -23,6 +23,8 @@
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <!-- PR / Issue の本文・コメントの Markdown の解析 (表示は Avalonia の部品で組み立てる) -->
+    <PackageReference Include="Markdig" Version="1.8.0" />
   </ItemGroup>
 
   <ItemGroup>

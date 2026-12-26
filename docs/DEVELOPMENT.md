@@ -327,7 +327,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --dialog 
 
 ### 画面のテスト
 
-`tests/Edamichi.Linux.Tests` は、一時フォルダに作ったリポジトリをウィンドウで開き、ボタン・メニュー・ダイアログを操作して git の状態を確かめます。Avalonia.Headless を使うので画面のない環境でも動き、CI では Linux と macOS の両方で実行します。
+`tests/Edamichi.Linux.Tests` は、一時フォルダに作ったリポジトリをウィンドウで開き、ボタン・メニュー・ダイアログを操作して git の状態を確かめます。GitHub の画面は、自己テストと同じ偽の API (`MockGitHub`) と偽の gh (`GhCliFake`) で動かし、本物の GitHub にはアクセスしません。Avalonia.Headless を使うので画面のない環境でも動き、CI では Linux と macOS の両方で実行します。
 
 ```bash
 dotnet run --project tests/Edamichi.Linux.Tests -c Release -- artifacts/ui             # 画像も保存する (フォルダは省略可)
@@ -359,11 +359,14 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- --part 1/3        
 | リモートの設定 | GitHub に作成 (gh) / 既存を選ぶ / URL、名前・URL の変更、削除 | RepoView.Remote |
 | ファイル | 作業フォルダかコミットの時点のファイルをツリーで見る。絞り込み、画像の表示 | FileBrowser (ツリーは Core の FileNode) |
 | .gitignore | 変更の右クリックから追加、エディタ (一致するファイルの確認・並べ替え・テンプレート・テキスト編集)、大きなファイルの確認 | GitIgnoreEditor・PatternDialog (Core の GitIgnoreDocument・PathCandidate) |
+| プルリクエスト / Issue | 一覧 (絞り込み・並び順・検索・続きの読み込み)、会話・チェック・変更ファイル、コメント、行へのコメントとレビュー、作成 (Issue テンプレートとフォーム)、編集・クローズ、チェックアウト、マージ (方法を図で選ぶ・ブランチの後片付け)、コンフリクトの解決の案内。ブランチとコミットに PR の番号を出す | GitHubView・RepoView.GitHub (通信と判定は Core の GitHubClient・PullMerge・TimelineBuilder) |
+| アカウント・通知 | gh のアカウントの選択 (リポジトリごと / 既定)・ブラウザでのログイン・ログアウト、コミットの作成者、通知 (タブバーのベル) | MainWindow.Accounts・Notifications、RepoView.Author (Core の GhAuth・GhLogin・NotificationStore) |
+| フォークの同期 | フォーク元より遅れているコミットの数と「同期」 | RepoView.SyncFork |
 | そのほか | フェッチ、プッシュ (上流がなければ設定)、マージ / リベースの途中のバナー (続行・中止)、フォルダのドラッグ＆ドロップで開く | ツールバー・バナー |
 
 ### 制限 (Windows 版との違い)
 
-- GitHub 連携 (プルリクエスト / Issue / 通知・アカウント) はない
+- プルリクエスト / Issue の本文は、画像をリンクで表示する (WebView2 を使わず、Markdig で読んで部品で表示する)
 - 履歴の 3 カラムのレイアウト、サイドバーの折りたたみ・フォルダ分け・絞り込みはない
 - ファイルの画面は、画像のほかはテキストで表示する (Markdown・HTML・SVG の表示は WebView2 を使う Windows 版だけ)
 - 設定画面に出すのは、この版で効くものだけ
@@ -373,7 +376,7 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- --part 1/3        
 
 `src/Edamichi.Linux` は macOS (Apple Silicon の Mac、macOS 12 以降) でも動きます。できること・制限は上の Linux 版と同じで、macOS だけの処理は `MacIntegration.cs` にまとめています。
 
-- メニューバー: 新しいタブ (⌘T)・開く (⌘O)・タブを閉じる (⌘W)・設定 (⌘,)・ローカル変更 (⌘1)・すべてのコミット (⌘2)・更新 (⌘R)・フェッチ / プル / プッシュ (⇧⌘F / L / P)・マージ
+- メニューバー: 新しいタブ (⌘T)・開く (⌘O)・タブを閉じる (⌘W)・設定 (⌘,)・ローカル変更 (⌘1)・すべてのコミット (⌘2)・プルリクエスト (⌘3)・Issue (⌘4)・ファイル (⌘5)・更新 (⌘R)・フェッチ / プル / プッシュ (⇧⌘F / L / P)・マージ
 - Dock のアイコンにフォルダをドロップするか、Finder の「このアプリケーションで開く」でリポジトリを開く
 - Finder から起動したときも Homebrew の git・git-lfs などを使えるよう、`/opt/homebrew/bin` などを PATH に足す
 - 設定は `~/Library/Application Support/Edamichi/settings.json`

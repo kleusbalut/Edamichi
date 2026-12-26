@@ -204,7 +204,4 @@ public sealed partial class RepoView
                   + (tracking > 0 ? L($"追跡しているローカルブランチ {tracking} 件は追跡先がなくなります。") : "") + L("\n\nあとで同じ URL を追加し直せば元に戻せます。");
         if (await Dialog.ConfirmAsync(owner, L("リモートを削除"), msg, L("削除"), danger: true)) await RunOp(L("リモートを削除"), () => _repo.ExecAsync("remote", "remove", name));
     }
-
-    /// <summary>gh を動かすときの環境変数 (このリポジトリで使うアカウントを決めてあれば、それで動かす)。</summary>
-    private Task<IReadOnlyDictionary<string, string>?> GhEnvAsync() => Task.FromResult<IReadOnlyDictionary<string, string>?>(null);
 }

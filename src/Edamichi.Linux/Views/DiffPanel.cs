@@ -153,6 +153,63 @@ public sealed class DiffPanel : DockPanel
         if (name != null) ((TextBlock)_external.Content!).Text = L($"{name} で差分");
     }
 
+    // ---- 行へのコメント (プルリクエストのレビュー)
+
+    /// <summary>行の右クリックに出す項目 (右クリックした行, 選んでいる行)。</summary>
+    public Func<DiffLine, IReadOnlyList<DiffLine>, IEnumerable<Control>>? LineMenu { get; set; }
+    /// <summary>コメントの本文のリンクを押した。</summary>
+    public Action<string>? LinkOpened { get; set; }
+    /// <summary>表示中の差分の行 (行のコメント Notes を付けたら RefreshNotes を呼ぶ)。</summary>
+    public IReadOnlyList<DiffLine> CurrentLines => _diff?.Lines ?? new List<DiffLine>();
+
+    /// <summary>行のコメントが変わったので、行を作り直す (スクロールの位置は保つ)。</summary>
+    public void RefreshNotes()
+    {
+        var offset = _lines.Scroll?.Offset;
+        _lines.ItemsSource = null;
+        SetLines();
+        if (offset is { } o) Dispatcher.UIThread.Post(() => { if (_lines.Scroll is { } sc) sc.Offset = o; }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>その行を選んで見せる。</summary>
+    public void ScrollTo(DiffLine line)
+    {
+        if (_lines.Items.FirstOrDefault(o => o == line || o is SideRow r && r.Lines.Contains(line)) is not { } item) return;
+        _lines.SelectedItems?.Clear();
+        _lines.SelectedItem = item;
+        Dispatcher.UIThread.Post(() => _lines.ScrollIntoView(item), DispatcherPriority.Background);
+    }
+
+    /// <summary>行に右クリックのメニューを付け、コメントがあれば行の下に出す。</summary>
+    private Control WithNotes(Control row, params DiffLine?[] lines)
+    {
+        if (LineMenu == null) return row;
+        var notes = lines.OfType<DiffLine>().SelectMany(l => l.Notes ?? new()).ToList();
+        if (notes.Count == 0) return row;
+        var panel = new StackPanel { Children = { row } };
+        foreach (var n in notes) panel.Children.Add(NoteView(n));
+        return panel;
+    }
+
+    private void AddLineMenu(Control target, DiffLine? line)
+    {
+        if (LineMenu == null || line == null) return;
+        RepoView.LazyMenu(target, () => LineMenu(line, Selected()).ToArray() is { Length: > 0 } items ? RepoView.Menu(items) : null);
+    }
+
+    private Border NoteView(DiffNote n)
+    {
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Palette.Label(n.Author, 12, Palette.Text, FontWeight.SemiBold) } };
+        if (n.IsPending) head.Children.Add(new Border { Background = Palette.BadgeTag, CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0, 7, 1), Child = Palette.Label(n.Header, 10.5, Brushes.White) });
+        else head.Children.Add(Palette.Label(n.Header, 11.5, Palette.TextDim));
+        return new Border
+        {
+            BorderBrush = n.IsPending ? Palette.BadgeTag : Palette.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Background = Palette.Bg1, Padding = new Thickness(12, 7, 12, 9),
+            Margin = new Thickness(n.IsReply ? 124 : 100, 3, 16, 5), MaxWidth = 680, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new StackPanel { Spacing = 4, Children = { head, MarkdownText.Create(n.Body, null, url => LinkOpened?.Invoke(url)) } },
+        };
+    }
+
     /// <summary>前 (-1) / 次 (+1) のハンクへ移る。</summary>
     public void JumpHunk(int direction)
     {
@@ -240,18 +297,21 @@ public sealed class DiffPanel : DockPanel
             };
             var number = new Border { Background = noBg, Child = No(no) };
             DockPanel.SetDock(number, Dock.Left);
-            return new DockPanel
+            var half = new DockPanel
             {
-                Background = bg, Width = _sideWidth, MinHeight = 21, ClipToBounds = true,
+                Background = bg ?? Brushes.Transparent, Width = _sideWidth, MinHeight = 21, ClipToBounds = true,
                 Children =
                 {
                     number,
                     new TextBlock { Text = l?.Text ?? "", FontFamily = Palette.MonoFont, FontSize = 12.5, Foreground = Palette.Text, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(8, 0), TextTrimming = TextTrimming.CharacterEllipsis },
                 },
             };
+            AddLineMenu(half, l);
+            return half;
         }
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { Half(r.Left, r.LeftNo), new Border { Width = 1, Background = Palette.BorderBrush }, Half(r.Right, r.RightNo) } };
-        return new Panel { Children = { row, new Border { Classes = { "linesel" }, Background = Palette.LineSelect, IsHitTestVisible = false } } };
+        var line = new Panel { Children = { row, new Border { Classes = { "linesel" }, Background = Palette.LineSelect, IsHitTestVisible = false } } };
+        return WithNotes(line, r.Left, r.Left == r.Right ? null : r.Right);
     }
 
     private static TextBlock No(string s) => new()
@@ -278,6 +338,8 @@ public sealed class DiffPanel : DockPanel
         row.Children.Add(new Border { Background = noBg, Child = No(l.NewNoText) });
         row.Children.Add(new TextBlock { Text = l.Prefix, FontFamily = Palette.MonoFont, FontSize = 12.5, Foreground = prefixFg, Width = 18, Padding = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(new TextBlock { Text = l.Text.Replace("\t", "    "), FontFamily = Palette.MonoFont, FontSize = 12.5, Foreground = Palette.Text, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 0, 16, 0) });
-        return new Panel { Children = { row, new Border { Classes = { "linesel" }, Background = Palette.LineSelect, IsHitTestVisible = false } } };
+        var line = new Panel { Background = Brushes.Transparent, Children = { row, new Border { Classes = { "linesel" }, Background = Palette.LineSelect, IsHitTestVisible = false } } };
+        AddLineMenu(line, l);
+        return WithNotes(line, l);
     }
 }

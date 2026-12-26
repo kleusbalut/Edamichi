@@ -14,6 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 偽の GitHub API (本物の GitHub には触らない) -->
+    <Compile Include="..\Edamichi.SelfTest\MockGitHub.cs" Link="MockGitHub.cs" />
+    <!-- 自己テスト (WPF) では System.IO が既定で入らず、MockGitHub.cs に書いてあるので合わせる -->
+    <Using Remove="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Edamichi.Linux\Edamichi.Linux.csproj" />
   </ItemGroup>
 

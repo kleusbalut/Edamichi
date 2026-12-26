@@ -50,8 +50,7 @@ public sealed class GhLogin
         psi.Environment["GH_NO_UPDATE_NOTIFIER"] = "1";
         psi.Environment["NO_COLOR"] = "1";
         // ブラウザは Edamichi が開く (gh には開かせない)
-        psi.Environment["GH_BROWSER"] = "cmd /c rem";
-        psi.Environment["BROWSER"] = "cmd /c rem";
+        psi.Environment["GH_BROWSER"] = psi.Environment["BROWSER"] = OperatingSystem.IsWindows() ? "cmd /c rem" : "true";
 
         using var p = new Process { StartInfo = psi };
         try { p.Start(); }

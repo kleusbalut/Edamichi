@@ -64,6 +64,9 @@
     <Compile Remove="RepoInit.cs" />
     <Compile Remove="RepoFolderTree.cs" />
     <Compile Remove="QuickSearch.cs" />
+    <Compile Remove="Views\TimelineEntry.cs" />
+    <Compile Remove="Views\TimelineEvents.cs" />
+    <Compile Remove="Views\GhLabelRgb.cs" />
     <EmbeddedResource Remove="Localization\*.resx" />
   </ItemGroup>
 

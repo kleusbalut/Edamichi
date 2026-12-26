@@ -1384,15 +1384,11 @@ public partial class RepoView : UserControl
         };
     }
 
-    /// <summary>コミット時点のファイルの GitHub URL (削除されたファイルは親コミットの内容)。</summary>
-    public static string GitHubFileUrl(GitHubRepoRef repo, string sha, string path) =>
-        $"{repo.WebUrl}/blob/{sha}/{string.Join("/", path.Split('/').Select(Uri.EscapeDataString))}";
-
     private async Task CopyGitHubFileUrlAsync(CommitDetail detail, FileItem f, bool open)
     {
         if (_github == null) return;
         var sha = f.Status == 'D' && detail.Parents.Length > 0 ? detail.Parents[0] : detail.Sha;
-        var url = GitHubFileUrl(_github.Repo, sha, f.Status == 'D' ? f.OrigPath ?? f.Path : f.Path);
+        var url = _github.Repo.FileUrl(sha, f.Status == 'D' ? f.OrigPath ?? f.Path : f.Path);
         if (open) GitHubView.OpenUrl(url);
         else Copy(url);
         // まだプッシュしていないコミットは GitHub に存在しない
@@ -2596,7 +2592,7 @@ public partial class RepoView : UserControl
     {
         if (pr.Head?.Ref is not { } h || _refs.Locals.FirstOrDefault(l => l.Name == h) is not { } local) return null;
         if (_refs.CurrentBranch == h) return L($"手元の {h} は今いるブランチのため残しました");
-        if (!await IsContainedInAsync(Repo.Root, local.Sha, pr.Head.Sha)) return L($"手元の {h} にはプルリクエストにないコミットがあるため残しました");
+        if (!await GitRepo.IsContainedInAsync(Repo.Root, local.Sha, pr.Head.Sha)) return L($"手元の {h} にはプルリクエストにないコミットがあるため残しました");
         if (WorktreeOf(h) is { } wt)
         {
             if (wt.IsMain) return L($"手元の {h} はメインのワークツリーでチェックアウト中のため残しました");
@@ -2619,11 +2615,6 @@ public partial class RepoView : UserControl
         }
         return await RunOp(L("ブランチを削除"), () => Repo.DeleteBranchAsync(h, force: true)) ? L($"手元の {h} を削除しました") : null;
     }
-
-    /// <summary>手元のコミット localSha が、PR の最後のコミット headSha とその祖先に含まれるか (消しても失うものがないか)。headSha が手元になければ false。</summary>
-    public static async Task<bool> IsContainedInAsync(string root, string localSha, string? headSha) =>
-        localSha == headSha ||
-        (headSha is { Length: > 0 } && (await GitRunner.RunAsync(root, new[] { "merge-base", "--is-ancestor", localSha, headSha })).Ok);
 
     /// <summary>手元のブランチが PR の最後のコミットと同じなら、消しても失うものはない (スカッシュでは -d が通らないので -D で消す)。</summary>
     private bool CanDeleteMergedLocal(GhItem pr) =>

@@ -35,12 +35,13 @@ public sealed partial class RepoView : UserControl
     // ツールバー
     private readonly TextBlock _repoName = Palette.Label("Edamichi", 14, Palette.Text, FontWeight.SemiBold);
     private readonly TextBlock _branchText = Palette.Label("", 11.5, Palette.TextDim);
-    private readonly Button _fetchBtn, _pullBtn, _pushBtn, _stashBtn, _popBtn, _branchBtn, _mergeBtn, _refreshBtn;
+    private readonly Button _fetchBtn, _pullBtn, _pushBtn, _stashBtn, _popBtn, _branchBtn, _mergeBtn, _refreshBtn, _webBtn;
 
     // 左
     private readonly ListBox _nav = new() { SelectionMode = SelectionMode.Single };
     private readonly ListBox _branches = new() { SelectionMode = SelectionMode.Single };
-    private readonly NavItem _navChanges = new(NavKind.Changes), _navHistory = new(NavKind.History), _navFiles = new(NavKind.Files);
+    private readonly NavItem _navChanges = new(NavKind.Changes), _navHistory = new(NavKind.History), _navFiles = new(NavKind.Files),
+        _navPulls = new(NavKind.Pulls), _navIssues = new(NavKind.Issues);
 
     // 履歴
     private readonly Grid _historyPanel = new() { RowDefinitions = new RowDefinitions("Auto,*,5,320") };
@@ -92,6 +93,8 @@ public sealed partial class RepoView : UserControl
         _statusRefresh = new Coalescer(RefreshStatusCoreAsync);
         _subs = new SubmoduleChanges(repo);
         _files = new FilesPanel(this) { IsVisible = false };
+        _githubPanel = new GitHubPanel(this) { IsVisible = false };
+        BuildForkRow();
         _fetchBtn = Palette.ToolButton("fetch", Terms.T(L("フェッチ")), Terms.Tip(L("フェッチ")));
         _pullBtn = Palette.ToolButton("pull", Terms.T(L("プル")), Terms.Tip(L("プル")));
         _pushBtn = Palette.ToolButton("push", Terms.T(L("プッシュ")), Terms.Tip(L("プッシュ")));
@@ -103,24 +106,26 @@ public sealed partial class RepoView : UserControl
         _branchBtn.Click += async (_, _) => await NewBranchFromSelectionAsync();
         _mergeBtn = Palette.ToolButton("merge", Terms.T(L("マージ")), Terms.T(L("ブランチを取り込む")));
         _refreshBtn = Palette.ToolButton("refresh", L("更新"));
+        _webBtn = Palette.ToolButton("web", L("ブラウザ"), Terms.T(L("リポジトリのページをブラウザで開く")));
+        _webBtn.Click += async (_, _) => await OpenRemoteWebAsync();
         var openBtn = Palette.ToolButton("open", L("開く"), Terms.T(L("リポジトリを開く")));
         openBtn.Click += async (_, _) => await _window.OpenWithPromptAsync();
         _fetchBtn.Click += async (_, _) => await FetchAsync();
         _pullBtn.Click += async (_, _) => await PullAsync();
         _pushBtn.Click += async (_, _) => await PushAsync(null);
         _mergeBtn.Click += async (_, _) => await IntegrateAsync(null, rebase: false);
-        _refreshBtn.Click += async (_, _) => await RefreshAllAsync();
+        _refreshBtn.Click += async (_, _) => await RefreshEverythingAsync();
 
         var branchLine = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Children = { new Border { Margin = new Thickness(0, 0, 5, 0), Child = Icons.Create("branch", 11, Palette.StAdded) }, _branchText },
         };
-        var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 220, Margin = new Thickness(16, 0, 12, 0), Children = { _repoName, branchLine } };
+        var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 220, Margin = new Thickness(16, 0, 12, 0), Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { _repoName, _visibility } }, branchLine, _forkRow } };
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { openBtn, Separator(), _fetchBtn, _pullBtn, _pushBtn, Separator(), _stashBtn, _popBtn, Separator(), _branchBtn, _mergeBtn, Separator(), _refreshBtn },
+            Children = { openBtn, Separator(), _fetchBtn, _pullBtn, _pushBtn, Separator(), _stashBtn, _popBtn, Separator(), _branchBtn, _mergeBtn, Separator(), _webBtn, _refreshBtn },
         };
         var toolbar = new Border
         {
@@ -145,7 +150,7 @@ public sealed partial class RepoView : UserControl
         BuildChangesPanel();
 
         // ---- 状態のバナー (マージ中など)
-        _bannerContinue.Click += async (_, _) => { var st = _state; await RunOp(L("続行"), () => _repo.ContinueAsync(st)); };
+        _bannerContinue.Click += async (_, _) => { var st = _state; if (await RunOp(L("続行"), () => _repo.ContinueAsync(st)) && st == RepoState.Merging) OfferPullConflictPush(L("コンフリクトを解決しました")); };
         _bannerAbort.Click += async (_, _) => await AbortAsync();
         _bannerConflicts.Click += (_, _) => OpenFirstConflict();
         var bannerButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0), Children = { _bannerConflicts, _bannerContinue, _bannerAbort } };
@@ -159,6 +164,7 @@ public sealed partial class RepoView : UserControl
         main.Children.Add(_historyPanel);
         main.Children.Add(_changesPanel);
         main.Children.Add(_files);
+        main.Children.Add(_githubPanel);
         var mainDock = new DockPanel();
         DockPanel.SetDock(_banner, Dock.Top);
         mainDock.Children.Add(_banner);
@@ -327,9 +333,16 @@ public sealed partial class RepoView : UserControl
 
     // ---- 行のテンプレート
 
-    internal enum NavKind { Changes, History, Files }
+    internal enum NavKind { Changes, History, Files, Pulls, Issues }
 
-    private NavItem[] NavItems() => new[] { _navChanges, _navHistory, _navFiles };
+    private NavItem[] NavItems() => _github == null ? new[] { _navChanges, _navHistory, _navFiles } : new[] { _navChanges, _navHistory, _navPulls, _navIssues, _navFiles };
+
+    private void RebuildNav()
+    {
+        var sel = _nav.SelectedItem;
+        _nav.ItemsSource = NavItems();
+        _nav.SelectedItem = sel;
+    }
 
     private sealed class NavItem
     {
@@ -344,6 +357,8 @@ public sealed partial class RepoView : UserControl
         {
             NavKind.Changes => (Terms.T(L("ローカル変更")), "changes"),
             NavKind.Files => (L("ファイル"), "open"),
+            NavKind.Pulls => (Terms.T(L("プルリクエスト")), "pr"),
+            NavKind.Issues => ("Issue", "issue"),
             _ => (Terms.T(L("すべてのコミット")), "history"),
         };
         var row = new DockPanel { Height = 32, Margin = new Thickness(8, 0) };
@@ -396,6 +411,13 @@ public sealed partial class RepoView : UserControl
             DockPanel.SetDock(ab, Dock.Right);
             row.Children.Add(ab);
         }
+        if (PrForBranch(b) is { } pr)
+        {
+            var badge = PrBadge(pr.Number, PrTip(pr));
+            badge.Margin = new Thickness(4, 0, 0, 0);
+            DockPanel.SetDock(badge, Dock.Right);
+            row.Children.Add(badge);
+        }
         // DockPanel なので、長い名前は右の ↑↓ に重ならずに … で切れる
         row.Children.Add(new DockPanel
         {
@@ -434,7 +456,7 @@ public sealed partial class RepoView : UserControl
         {
             var badges = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             foreach (var r in c.Refs)
-                badges.Children.Add(new Border
+                badges.Children.Add(r.Kind == RefKind.PullRequest ? PrBadge(r.Number, r.ToolTipText ?? "") : new Border
                 {
                     Background = Palette.BadgeBrush(r), CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 0, 5, 1), Margin = new Thickness(0, 0, 4, 0), Height = 17,
                     Child = new TextBlock { Text = r.Display, FontSize = 11, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, FontWeight = r.IsCurrent ? FontWeight.SemiBold : FontWeight.Normal },
@@ -528,6 +550,7 @@ public sealed partial class RepoView : UserControl
     private async Task InitializeAsync()
     {
         await RefreshAllAsync();
+        await _ghDetect;
         if (_nav.SelectedItem == null) _nav.SelectedItem = _navHistory;
         if (_commitList.SelectedItem == null && _commits.Count > 0) SelectCommit(Math.Max(0, _commits.FindIndex(c => c.IsHead)));
         _ = StartAutoFetchAsync();
@@ -567,7 +590,7 @@ public sealed partial class RepoView : UserControl
     private readonly Coalescer _refresh, _statusRefresh;
 
     /// <summary>テスト用: 操作も読み直しもしていない。</summary>
-    internal bool IsIdle => _init is not { IsCompleted: false } && !_busy && _refresh.IsIdle && _statusRefresh.IsIdle;
+    internal bool IsIdle => _init is not { IsCompleted: false } && _ghDetect.IsCompleted && !_busy && _refresh.IsIdle && _statusRefresh.IsIdle;
 
     /// <summary>参照・履歴・ステータスを読み直す。</summary>
     public Task RefreshAllAsync() => _refresh.RunAsync();
@@ -582,6 +605,7 @@ public sealed partial class RepoView : UserControl
         int lanes = await Task.Run(() => GraphBuilder.Build(commits));
         _refs = refs;
         _state = repo.GetState();
+        AddPrBadges(commits, refs);
 
         var selectedSha = (_commitList.SelectedItem as CommitInfo)?.Sha;
         bool same = _commits.Count == commits.Count && _commits.Select(c => c.Sha + string.Join(",", c.Refs.Select(r => r.Name))).SequenceEqual(commits.Select(c => c.Sha + string.Join(",", c.Refs.Select(r => r.Name))));
@@ -603,6 +627,8 @@ public sealed partial class RepoView : UserControl
         BuildBranches();
         await RefreshStatusAsync();
         UpdateToolbar();
+        _ = DetectGitHubAsync();
+        _ = UpdateForkBarAsync();   // ブランチが変わったら、同期の対象も変わる
     }
 
     private void BuildBranches()
@@ -651,9 +677,7 @@ public sealed partial class RepoView : UserControl
         UpdateCommitButton();
         await FillMergeMessageAsync();
         _navChanges.Count = _unstaged.Count + _staged.Count(s => !_unstaged.Any(u => u.Path == s.Path));
-        var sel = _nav.SelectedItem;
-        _nav.ItemsSource = NavItems();
-        _nav.SelectedItem = sel;
+        RebuildNav();
         await SelectDefaultChangeAsync();
         UpdateBanner();
         HeaderChanged?.Invoke();
@@ -694,23 +718,35 @@ public sealed partial class RepoView : UserControl
 
     internal void ShowView(NavKind kind)
     {
+        if (_github == null && kind is NavKind.Pulls or NavKind.Issues) kind = NavKind.History;   // GitHub のリポジトリでなくなった
+        bool github = kind is NavKind.Pulls or NavKind.Issues, same = kind == CurrentView;
+        _githubPanel.IsVisible = github;
         _historyPanel.IsVisible = kind == NavKind.History;
         _changesPanel.IsVisible = kind == NavKind.Changes;
         _files.IsVisible = kind == NavKind.Files;
         var item = NavItems().First(n => n.Kind == kind);
         if (_nav.SelectedItem != item) _nav.SelectedItem = item;
         if (kind == NavKind.Files) _ = RefreshFilesAsync();
+        if (github)
+        {
+            if (!same && _githubPanel.Current?.IsPull != (kind == NavKind.Pulls)) Visit(kind, null);
+            _ = _githubPanel.ShowKindAsync(kind == NavKind.Pulls);
+            if (!same && _githubPanel.Current is { } shown) VisitGitHub(shown);
+            return;
+        }
         Visit(kind, kind switch { NavKind.History => (_commitList.SelectedItem as CommitInfo)?.Sha, NavKind.Files => _files.SelectedPath, _ => null });
         _ = SelectDefaultChangeAsync();
     }
 
-    private NavKind CurrentView => _files.IsVisible ? NavKind.Files : _changesPanel.IsVisible ? NavKind.Changes : NavKind.History;
+    private NavKind CurrentView => _githubPanel.IsVisible ? (_githubPanel.ShowingPulls ? NavKind.Pulls : NavKind.Issues) : _files.IsVisible ? NavKind.Files : _changesPanel.IsVisible ? NavKind.Changes : NavKind.History;
 
     // ------------------------------------------------------------------ 履歴・詳細・差分
 
+    private bool _syncingCommits;   // 同じコミットのまま、行を作り直している
+
     private async Task OnCommitSelectedAsync()
     {
-        if (_commitList.SelectedItem is not CommitInfo c) return;
+        if (_syncingCommits || _commitList.SelectedItem is not CommitInfo c) return;
         if (CurrentView == NavKind.History) Visit(NavKind.History, c.Sha);
         await LoadDetailAsync(c.Sha);
     }
@@ -864,7 +900,7 @@ public sealed partial class RepoView : UserControl
     {
         var st = _state;
         if (!await Dialog.ConfirmAsync(_window, L("中止"), L("進行中の操作を中止して、開始前の状態に戻します。"), L("中止する"), danger: true)) return;
-        await RunOp(L("中止"), () => _repo.AbortAsync(st));
+        if (await RunOp(L("中止"), () => _repo.AbortAsync(st))) _prConflict = null;
     }
 
     private async Task IntegrateAsync(string? target, bool rebase)

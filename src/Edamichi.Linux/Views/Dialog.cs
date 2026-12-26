@@ -34,7 +34,7 @@ public sealed class Dialog : Window
 
         OkButton = new Button { Content = okText, MinWidth = 96, IsDefault = true, Classes = { "accent" }, HorizontalContentAlignment = HorizontalAlignment.Center };
         CancelButton = new Button { Content = cancelText ?? L("キャンセル"), MinWidth = 96, IsCancel = true, Margin = new Thickness(8, 0, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Center };
-        if (danger) OkButton.Background = Palette.Danger;
+        if (danger) ColorOk(Palette.Danger);
         OkButton.Click += (_, _) => Accept();
         CancelButton.Click += (_, _) => Close(false);
 
@@ -63,7 +63,7 @@ public sealed class Dialog : Window
         });
         Content = root;
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(false); };
-        Opened += (_, _) => { _firstBox?.Focus(); _firstBox?.SelectAll(); };
+        Opened += (_, _) => { _firstBox?.Focus(); if (_firstBox?.AcceptsReturn == false) _firstBox.SelectAll(); };
     }
 
     /// <summary>入力に問題がないときの、最後の確認 (上書きプッシュなど)。false なら閉じない。</summary>
@@ -131,7 +131,22 @@ public sealed class Dialog : Window
         return Add(new ComboBox { ItemsSource = items, SelectedItem = selected, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 10) });
     }
 
-    private void AddLabel(string label) => Add(new TextBlock { Text = Terms.T(label), Foreground = Palette.TextDim, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
+    /// <summary>Markdown の入力欄 (書く / プレビュー)。送信キーで OK。</summary>
+    public MarkdownBox AddMarkdown(GitHub.GitHubRepoRef? repo, string text, double height, string? placeholder = null, bool document = false)
+    {
+        var box = Add(new MarkdownBox(repo, text, height, placeholder, document));
+        box.Submitted += Accept;
+        _firstBox ??= box.Editor;
+        return box;
+    }
+
+    /// <summary>OK のボタンの色を変える (アクセントの色はテーマのリソースなので、そのボタンだけ差し替える)。</summary>
+    public void ColorOk(IBrush brush)
+    {
+        foreach (var state in new[] { "", "PointerOver", "Pressed" }) OkButton.Resources["AccentButtonBackground" + state] = brush;
+    }
+
+    public void AddLabel(string label) => Add(new TextBlock { Text = Terms.T(label), Foreground = Palette.TextDim, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
 
     /// <summary>枠で囲んだ一覧 (ファイル名など)。</summary>
     public Border AddBox(Control content) => Add(new Border
@@ -171,8 +186,12 @@ public sealed class Dialog : Window
         return Add(box);
     }
 
-    public CheckBox AddCheckBox(string label, bool isChecked) =>
-        Add(new CheckBox { Content = new TextBlock { Text = Terms.T(label), TextWrapping = TextWrapping.Wrap }, IsChecked = isChecked, Margin = new Thickness(0, 0, 0, 6) });
+    public CheckBox AddCheckBox(string label, bool isChecked, string? tip = null)
+    {
+        var c = Add(new CheckBox { Content = new TextBlock { Text = Terms.T(label), TextWrapping = TextWrapping.Wrap }, IsChecked = isChecked, Margin = new Thickness(0, 0, 0, 6) });
+        if (tip != null) ToolTip.SetTip(c, Terms.T(tip));
+        return c;
+    }
 
     /// <summary>最後に足した選択肢 (使えないものを無効にするときなど)。</summary>
     public IReadOnlyList<RadioButton> LastRadios { get; private set; } = Array.Empty<RadioButton>();

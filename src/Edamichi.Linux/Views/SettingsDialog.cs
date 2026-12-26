@@ -7,7 +7,7 @@ namespace Edamichi.Linux.Views;
 
 /// <summary>
 /// 設定画面。左でページを選び、右に中身を出す (Windows 版の設定画面と同じ並び)。
-/// この版で効くものだけを出す。GitHub・更新などは、その機能を移植するときに足す。
+/// この版で効くものだけを出す。更新などは、その機能を移植するときに足す。
 /// </summary>
 public sealed class SettingsDialog
 {
@@ -16,6 +16,7 @@ public sealed class SettingsDialog
     private readonly Panel _pages = new();
     private readonly List<(Button Tab, Control Page)> _tabs = new();
     private Action _apply = () => { };
+    private readonly List<Func<Task>> _applyAccounts = new();
 
     private static (int Minutes, string Label)[] AutoFetchOptions => new[]
     {
@@ -87,6 +88,25 @@ public sealed class SettingsDialog
             (L("開いているすべてのタブ"), L("裏のタブも定期的にフェッチします。タブを切り替えたときには、すでに最新です")),
             (L("表示中のタブだけ (既定)"), L("裏のタブはフェッチしません (通信と負荷を減らす)。タブを表示したとき、間隔を過ぎていればその場でフェッチします")),
         }, s.AutoFetchAllTabs ? 0 : 1, i => s.AutoFetchAllTabs = i == 0);
+
+        // ---- GitHub
+        Page("GitHub");
+        Heading(L("既定のアカウント"));
+        var hosts = owner.Accounts.GroupBy(a => a.Host, StringComparer.OrdinalIgnoreCase).ToList();
+        if (hosts.Count == 0) Window.AddText(L("ログインしているアカウントはありません。下の「アカウントの管理」から追加してください。"), dim: true);
+        foreach (var g in hosts)
+        {
+            var account = Window.AddCombo(hosts.Count > 1 ? L($"既定のアカウント ({g.Key})") : L("既定のアカウント"), g.Select(a => a.User).ToList(), s.DefaultAccountFor(g.Key));
+            _applyAccounts.Add(() => account.SelectedItem is string user && user != s.DefaultAccountFor(g.Key) ? owner.SetDefaultAccountAsync(g.Key, user) : Task.CompletedTask);
+        }
+        Window.AddText(Terms.T(L("リポジトリ用のアカウントを決めていないリポジトリと、クローンで使います (PR / Issue、gh でのリポジトリの作成、git の認証)。")
+            + L("リポジトリ用のアカウントは、そのリポジトリを開いてタイトルバーのアカウントのアイコンから選びます。")), dim: true);
+        var manage = Window.Add(new Button { Content = L("アカウントの管理… (既定の変更・追加・ログアウト)"), Margin = new Thickness(0, 0, 0, 10) });
+        manage.Click += async (_, _) => await owner.ManageAccountsAsync(Window);
+        Heading(L("通知"));
+        var notify = Window.AddCheckBox(L("GitHub の通知を確認する (タイトルバーのベル)"), s.GitHubNotifications,
+            L("ログインしているアカウントごとに、自分が作成・コメントした PR / Issue への返信、メンション、レビュー依頼を GitHub の通知から確認し、未読の数をベルに出します。"));
+        _apply += () => s.GitHubNotifications = notify.IsChecked == true;
 
         // ---- 入力
         Page(L("入力"));
@@ -163,6 +183,12 @@ public sealed class SettingsDialog
         if (!await Window.ShowAsync(owner)) return false;
         _apply();
         return true;
+    }
+
+    /// <summary>既定のアカウントの変更を反映する (保存したあとに呼ぶ)。</summary>
+    public async Task ApplyAccountsAsync()
+    {
+        foreach (var apply in _applyAccounts) await apply();
     }
 
     private void Page(string title)

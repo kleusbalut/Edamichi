@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Edamichi.Git;
+using Edamichi.GitHub;
 using Edamichi.Linux.Views;
 
 namespace Edamichi.Linux;
@@ -27,12 +28,13 @@ public sealed partial class RepoView
             // 書きかけのメッセージは残し、空なら直前のコミットのメッセージを入れる
             if (_amend.IsChecked == true && string.IsNullOrEmpty(_summary.Text) && _refs.HeadSha != null) FillMessage(await _repo.GetCommitMessageAsync("HEAD"));
         };
+        _authorBtn.Click += (_, _) => ShowAuthorMenu();
         _summaryCount.Margin = new Thickness(0, 0, 12, 0);
         DockPanel.SetDock(_commitBtn, Dock.Right);
         DockPanel.SetDock(_summaryCount, Dock.Right);
         _commitBox.Child = new StackPanel
         {
-            Children = { _summary, _description, new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _commitBtn, _summaryCount, _amend } } },
+            Children = { _authorBtn, _summary, _description, new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _commitBtn, _summaryCount, _amend } } },
         };
     }
 
@@ -84,14 +86,22 @@ public sealed partial class RepoView
             await Say(L("サブモジュールの中の変更はアメンドできません。\nサブモジュールの中の変更のステージを解除するか、アメンドをやめてください。"));
             return;
         }
+        var author = _commitAccount is { } account ? await AccountIdentities.ResolveAsync(Program.AppSettings, RepoAccountHost, account) : null;
+        bool merging = _state == RepoState.Merging;
         if (!await RunOp(amend ? L("アメンド") : L("コミット"), async () =>
             {
                 foreach (var m in modules)
-                    if (await _subs.InnerRepoAsync(m) is { } r) await r.CommitAsync(message, amend: false);
-                if (parent) await _repo.CommitAsync(message, amend);
+                    if (await _subs.InnerRepoAsync(m) is { } r) await r.CommitAsync(message, amend: false, author);
+                if (parent) await _repo.CommitAsync(message, amend, author);
             })) return;
         _summary.Text = _description.Text = "";
         _amend.IsChecked = false;
+        if (_commitAccount != null)
+        {
+            _commitAccount = null;   // 「このコミットだけ」なので戻す
+            await UpdateCommitAuthorAsync();
+        }
+        if (merging) OfferPullConflictPush(L("コンフリクトを解決しました"));
         if (modules.Count == 0) return;
         var names = string.Join(", ", modules.Select(Path.GetFileName));
         ShowNotice(L($"サブモジュール {names} にコミットしました。親のリポジトリに記録するには、「サブモジュール」の行 ({names}) をステージしてコミットします"),
