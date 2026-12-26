@@ -381,7 +381,27 @@ public sealed class GitIgnoreWindow : Window
     /// <summary>dir からの相対パス ("/" 区切り)。dir の外か dir そのものなら null。</summary>
     private static string? Relative(string dir, string path)
     {
-        var rel = Path.GetRelativePath(dir, Path.GetFullPath(path)).Replace('\\', '/').TrimEnd('/');
+        // git はリンクをたどったパスを返すので、リンクを通って選んだもの (macOS の /var → /private/var など) は、たどってから比べる
+        path = Path.GetFullPath(path);
+        return RelativeCore(dir, path) ?? RelativeCore(Path.GetDirectoryName(RealPath(Path.Combine(dir, ".git")))!, RealPath(path));
+    }
+
+    /// <summary>途中のフォルダのシンボリックリンクをたどったパス (最後の名前がリンクなら、それはそのまま。リンク自体を無視するパターンにするため)。</summary>
+    private static string RealPath(string path)
+    {
+        if (Path.GetDirectoryName(path) is not { } parent) return path;
+        var folder = new DirectoryInfo(RealPath(parent));
+        try
+        {
+            if (folder.ResolveLinkTarget(returnFinalTarget: true) is { } target) folder = new DirectoryInfo(RealPath(target.FullName));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* たどれなければ、そのまま比べる */ }
+        return Path.Combine(folder.FullName, Path.GetFileName(path));
+    }
+
+    private static string? RelativeCore(string dir, string path)
+    {
+        var rel = Path.GetRelativePath(dir, path).Replace('\\', '/').TrimEnd('/');
         return rel is "." or ".." || rel.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(rel) ? null : rel;
     }
 
