@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Edamichi;
 using Edamichi.Git;
@@ -18,8 +19,10 @@ using Edamichi.Linux.Views;
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 Console.OutputEncoding = Encoding.UTF8;
 AppEnv.TestMode = true;
+AppEnv.UiTest = true;   // 設定は、テスト用のフォルダに本当に保存する
 Loc.Init("ja");
 Terms.English = false;
+Edamichi.Linux.Program.AppSettings.GitTermsEnglish = false;
 int part = 1, parts = 1, caseNo = 0;
 var partArg = Array.IndexOf(args, "--part");
 if (partArg >= 0)
@@ -33,6 +36,7 @@ if (shots != null) Directory.CreateDirectory(shots);
 
 var work = Path.Combine(Path.GetTempPath(), "edamichi-ui-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(work);
+Environment.SetEnvironmentVariable("EDAMICHI_SETTINGS_DIR", Path.Combine(work, "app-settings"));
 // 実行する人の git の設定に左右されないように
 var config = Path.Combine(work, "gitconfig");
 File.WriteAllText(config, "[user]\n\tname = Test\n\temail = test@example.com\n[core]\n\tautocrlf = false\n[init]\n\tdefaultBranch = main\n");
@@ -212,7 +216,7 @@ async Task RunAsync()
         await Idle(w);
         Check(g.Git("branch", "--show-current").Trim() == "feature/a_b", "ブランチを作って切り替える");
         g.Write("a.txt", "2"); g.Commit("2"); g.Git("push", "-q", "-u", "origin", "feature/a_b"); g.Write("a.txt", "3"); g.Commit("3"); g.Git("checkout", "-q", "main");
-        await w.RefreshAllAsync();
+        await w.ActiveTab!.View!.RefreshAllAsync();
         await MenuClick(SideRow(w, "feature/a_b"), "名前を変更…");
         d = await NextDialog(w);
         d.GetVisualDescendants().OfType<TextBox>().First().Text = "renamed"; d.Accept();
@@ -292,11 +296,11 @@ async Task RunAsync()
         Check(g.Git("log", "-1", "--format=%s").Trim() == "two" && File.Exists(g.Full("b.txt")) && g.Read("a.txt").Trim() == "1", "リセット (mixed): コミットは外れ、変更は残る");
 
         g.Git("stash", "push", "-q", "-u"); g.Git("stash", "drop", "-q");
-        await w.RefreshAllAsync();
+        await w.ActiveTab!.View!.RefreshAllAsync();
         await MenuClick(CommitRow(w, "picked"), "チェリーピック");
         await Until(() => w.IsIdle && File.Exists(g.Full("c.txt")), "チェリーピック");
         g.Write("a.txt", "dirty");
-        await w.RefreshAllAsync();
+        await w.ActiveTab!.View!.RefreshAllAsync();
         await MenuClick(CommitRow(w, "one"), "'main' をここまでリセット", "hard — 変更をすべて破棄");
         d = await NextDialog(w);
         d.Accept();
@@ -307,7 +311,264 @@ async Task RunAsync()
         Check(g.Git("log", "-1", "--format=%s").Trim() == "one" && g.Read("a.txt").Trim() == "1", "リセット (hard)");
     });
 
+    await Case("タブ: 開く・切り替え・閉じる・復元", async () =>
+    {
+        var (a, b, c) = (Small("tab-a"), Small("tab-b"), Small("tab-c"));
+        w = await Restart(w);
+        await Open(w, a); await Open(w, b); await Open(w, c);
+        Check(Names(w) == "tab-a tab-b tab-c" && w.ActiveTab!.Name == "tab-c", "開くたびにタブが増える");
+        await Open(w, a);
+        Check(w.Tabs.Count == 3 && w.ActiveTab!.Name == "tab-a", "開いているリポジトリは、そのタブに移る");
+        PressKey(w, Key.Tab, KeyModifiers.Control | KeyModifiers.Shift);
+        Check(w.ActiveTab!.Name == "tab-c", "Ctrl+Shift+Tab で前のタブ (先頭の前は最後)");
+
+        // 裏のタブの書きかけと選択は、そのまま残る
+        await Open(w, c, changes: true);
+        var box = Box(w, "コミットメッセージ (概要)");
+        box.Text = "書きかけ";
+        ClickAt(w, w.TabBarForTest.BodyOf(w.Tabs[1])!);
+        await Idle(w);
+        Check(w.ActiveTab!.Name == "tab-b" && Texts(w).Contains("tab-b のコミット") && !Texts(w).Contains("tab-c のコミット"), "タブを押すと、そのリポジトリの画面になる");
+        ClickAt(w, w.TabBarForTest.BodyOf(w.Tabs[2])!);
+        await Idle(w);
+        Check(Box(w, "コミットメッセージ (概要)").Text == "書きかけ", "戻ると、書きかけのメッセージが残っている");
+
+        c.Write("new.txt", "x");
+        await w.ActiveTab!.View!.RefreshAllAsync();
+        Check(w.ActiveTab.Dirty && !w.Tabs[0].Dirty, "変更のあるタブに印が付く");
+        Shot(w, "tabs");
+
+        PressKey(w, Key.T, Primary());
+        await Until(() => Texts(w).Contains("最近使ったリポジトリ"), "最近使ったリポジトリが出る");
+        Check(w.ActiveTab is { View: null } && w.Tabs.Count == 4, "新しいタブ");
+        Shot(w, "new-tab");
+        await Open(w, Small("tab-d"));
+        Check(Names(w) == "tab-a tab-b tab-c tab-d", "「新しいタブ」で開くと、そのタブが置き換わる");
+        PressKey(w, Key.W, Primary());
+        Check(Names(w) == "tab-a tab-b tab-c" && w.ActiveTab!.Name == "tab-c", "タブを閉じると、隣のタブに移る");
+        await TabMenu(w, 1, "タブの名前を変更…");
+        var d = await NextDialog(w);
+        d.GetVisualDescendants().OfType<TextBox>().First().Text = "べつの名前"; d.Accept();
+        await Idle(w);
+
+        w = await Restart(w, keep: true);
+        Check(Names(w) == "tab-a べつの名前 tab-c" && w.ActiveTab!.Name == "tab-c", "起動し直すと、タブ・名前・表示中のタブが戻る");
+        Directory.Move(a.Root, a.Root + "-moved");
+        w = await Restart(w, keep: true);
+        Check(Names(w) == "べつの名前 tab-c" && w.ActiveTab!.Name == "tab-c", "なくなったリポジトリのタブは飛ばし、表示中のタブは変わらない");
+    });
+
+    await Case("タブ: 並べ替え・ピン留め・グループ", async () =>
+    {
+        w = await Restart(w);
+        foreach (var n in new[] { "g1", "g2", "g3", "g4" }) await Open(w, Small(n));
+        Drag(w, w.TabBarForTest.BodyOf(w.Tabs[3])!, w.TabBarForTest.BodyOf(w.Tabs[0])!, 0.2);
+        Check(Names(w) == "g4 g1 g2 g3", "ドラッグで並べ替え");
+        await TabMenu(w, 3, "ピン留め");
+        Check(Names(w) == "g3 g4 g1 g2" && w.Tabs[0].IsPinned, "ピン留めすると左端に移る");
+        Drag(w, w.TabBarForTest.BodyOf(w.Tabs[3])!, w.TabBarForTest.BodyOf(w.Tabs[0])!, 0.2);
+        Check(Names(w) == "g3 g2 g4 g1" && !w.Tabs[1].IsPinned, "ピン留めしたタブの左には動かせない");
+
+        // Ctrl + クリックで 2 つ選んで、グループにする
+        ClickAt(w, w.TabBarForTest.BodyOf(w.Tabs[1])!);
+        ClickAt(w, w.TabBarForTest.BodyOf(w.Tabs[3])!, MacIntegration.IsMac ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        await TabMenu(w, 3, "新しいグループに追加 (2 タブ)");
+        await Until(() => MainWindow.LastGroupEditor?.IsEffectivelyVisible == true, "グループの名前を付ける画面が開く");
+        var edit = MainWindow.LastGroupEditor!;
+        edit.GetVisualDescendants().OfType<TextBox>().First().Text = "仕事";
+        Click(edit.GetVisualDescendants().OfType<Button>().First(x => x.Tag as string == "green"));
+        edit.GetVisualDescendants().OfType<TextBox>().First().RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        await Until(() => Texts(w.TabBarForTest).Contains("仕事"), "グループの名前が出る");
+        var g = w.Tabs[1].Group!;
+        Check(Names(w) == "g3 g2 g1 g4" && w.Tabs[2].Group == g && w.Tabs[3].Group == null && g.Color == "green", "選んだタブをグループにまとめる");
+        Shot(w, "tab-group");
+
+        ClickAt(w, w.TabBarForTest.ChipOf(g)!);
+        Check(g.Collapsed && w.ActiveTab!.Name == "g4", "ラベルを押すと折りたたみ、表示中のタブはグループの外へ移る");
+        w = await Restart(w, keep: true);
+        g = w.Tabs[1].Group!;
+        Check(Names(w) == "g3 g2 g1 g4" && g is { Name: "仕事", Color: "green", Collapsed: true } && w.Tabs[2].Group == g && w.Tabs[0].IsPinned && w.ActiveTab!.Name == "g4", "起動し直すと、グループ・折りたたみ・ピン留めが戻る");
+        ClickAt(w, w.TabBarForTest.ChipOf(g)!);
+        Check(!g.Collapsed, "もう一度押すと開く");
+        Drag(w, w.TabBarForTest.BodyOf(w.Tabs[3])!, w.TabBarForTest.BodyOf(w.Tabs[2])!, 0.2);
+        Check(Names(w) == "g3 g2 g4 g1" && w.Tabs[2].Group == g, "グループの中に落とすと、グループに入る");
+        await TabMenu(w, 2, "グループから外す");
+        Check(w.Tabs.Single(t => t.Name == "g4").Group == null && w.Tabs.Count(t => t.Group == g) == 2, "グループから外す");
+
+        // グループを閉じて、開き直す
+        w.TabBarForTest.ChipOf(g)!.RaiseEvent(new ContextRequestedEventArgs());
+        await Until(() => MainWindow.LastGroupEditor != edit && MainWindow.LastGroupEditor?.IsEffectivelyVisible == true, "グループの編集が開く");
+        Click(Buttons(MainWindow.LastGroupEditor!, "グループを閉じる").Single());
+        await Idle(w);
+        Check(Names(w) == "g3 g4" && w.TabBarForTest.ClosedGroupsButton.IsVisible, "グループを閉じる");
+        Click(w.TabBarForTest.ClosedGroupsButton);
+        await Task.Delay(20);
+        await Choose("仕事");
+        await Until(() => w.Tabs.Count == 4 && w.IsIdle, "グループを開き直す");
+        Check(Names(w) == "g3 g4 g2 g1" && w.Tabs[2].Group is { Name: "仕事" } && w.ActiveTab!.Name == "g2" && !w.TabBarForTest.ClosedGroupsButton.IsVisible, "閉じたグループを開き直す");
+
+        await TabMenu(w, 1, "ほかのタブを閉じる");
+        (await NextDialog(w)).Accept();
+        await Idle(w);
+        Check(Names(w) == "g3 g4", "ほかのタブを閉じても、ピン留めしたタブは残る");
+        for (int i = 0; i < 14; i++) await w.OpenFromOsAsync(Small("many-tabs-" + i).Root);
+        await Idle(w);
+        var last = w.TabBarForTest.BodyOf(w.ActiveTab!)!;
+        double right = last.TranslatePoint(new Point(last.Bounds.Width, 0), w)!.Value.X;
+        Check(right <= w.ClientSize.Width - 60, "収まらないときはスクロールし、選んだタブが見える");
+        Shot(w, "tabs-overflow");
+    });
+
+    await Case("設定", async () =>
+    {
+        var g = NewRepo("settings", remote: true);
+        g.Write("src/a.txt", "1"); g.Commit("設定のテスト"); g.Git("push", "-q", "-u", "origin", "main");
+        g.Write("src/a.txt", "2"); g.Git("add", "-A");
+        w = await Restart(w);
+        await Open(w, g, changes: true);
+        Check(Box(w, "コミットメッセージ (概要)").TranslatePoint(default, w)!.Value.X > 400, "コミット欄は差分の下 (既定)");
+        Box(w, "コミットメッセージ (概要)").Text = "書きかけの概要";
+
+        var d = await OpenSettings();
+        Shot(d, "settings");
+        Radio(d, "ライト"); Radio(d, "ファイル一覧の下"); Radio(d, "リポジトリのルートからのパス"); Radio(d, "Enter で送信");
+        Click(Buttons(d, "フェッチ・プル").First());
+        await Task.Delay(30);
+        Shot(d, "settings-fetch");
+        d.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Idle(w);
+        var s = Edamichi.Linux.Program.AppSettings;
+        Check(s is { Theme: "Dark", EnterToSend: false, CommitBoxBelowDiff: true, FilePathMode: "name" }, "キャンセルすると変えない");
+
+        d = await OpenSettings();
+        Radio(d, "ファイル一覧の下"); Radio(d, "リポジトリのルートからのパス"); Radio(d, "Enter で送信");
+        d.Accept();
+        await Idle(w);
+        Check(Box(w, "コミットメッセージ (概要)").TranslatePoint(default, w)!.Value.X < 400 && Texts(w).Contains("src/"), "コミット欄の位置とファイルの表示がすぐに変わる");
+        d = await OpenSettings();
+        Radio(d, "ライト"); d.Accept();
+        await Idle(w);
+        Check(Palette.Light && Box(w, "コミットメッセージ (概要)").Text == "書きかけの概要", "ライトテーマに変えても、画面と書きかけは引き継ぐ");
+        Shot(w, "light-changes");
+        await Open(w, g);
+        Shot(w, "light-history");
+        await Open(w, g, changes: true);
+        d = await OpenSettings();
+        Radio(d, "English"); d.Accept();
+        await Idle(w);
+        Check(Loc.English && Texts(w).Contains("Local Changes") | Texts(w).Contains("Local changes") && !Texts(w).Contains("ローカル変更"), "再起動しないで英語になる");
+        Shot(w, "english");
+        await Until(() => w.IsIdle, "読み直し");
+        d = await OpenSettings();
+        Radio(d, "日本語"); d.Accept();
+        await Idle(w);
+        Edamichi.Linux.Program.ReloadSettings();
+        s = Edamichi.Linux.Program.AppSettings;
+        Check(s is { Theme: "Light", EnterToSend: true, CommitBoxBelowDiff: false, FilePathMode: "full", Language: "ja" }, "設定を保存する");
+
+        // Enter で送信
+        var summary = Box(w, "コミットメッセージ (概要)");
+        summary.Text = "Enter でコミット";
+        summary.Focus();
+        PressKey(w, Key.Enter, KeyModifiers.None);
+        await Until(() => w.IsIdle && g.Git("log", "-1", "--format=%s").Trim() == "Enter でコミット", "Enter で送信の設定なら、概要の Enter でコミットする");
+
+        // 自動フェッチ: ほかの人がプッシュした分が ↓ に出る
+        var other = new TestRepo(Path.Combine(work, "settings-other"));
+        other.Git("clone", "-q", g.Root + ".git", ".");
+        other.Write("b.txt", "x"); other.Commit("ほかの人"); other.Git("push", "-q");
+        await w.ActiveTab!.View!.AutoFetchAsync();
+        Check(Texts(w).Any(t => t.Contains("↓1")) && Texts(w).Any(t => t.StartsWith("✓ 自動フェッチ origin/main", StringComparison.Ordinal)), "自動フェッチで、プルできる数が出る");
+        d = await OpenSettings();
+        Radio(d, "ダーク"); d.Accept();
+        await Idle(w);
+        Check(!Palette.Light, "ダークテーマに戻す");
+
+        async Task<Dialog> OpenSettings()
+        {
+            Click(w.TabBarForTest.SettingsButton);
+            return await NextDialog(w);
+        }
+    });
+
     w.Close();
+}
+
+// ---- タブ
+
+static KeyModifiers Primary() => MacIntegration.IsMac ? KeyModifiers.Meta : KeyModifiers.Control;
+
+// 起動し直す (keep = 前回のタブと設定のまま。なければ何も開いていない状態から)
+async Task<MainWindow> Restart(MainWindow old, bool keep = false)
+{
+    old.Close();
+    if (keep) Edamichi.Linux.Program.ReloadSettings();
+    else
+    {
+        var s = Edamichi.Linux.Program.AppSettings;
+        s.OpenTabs = new(); s.OpenRepos = new(); s.TabGroups = new(); s.ClosedTabGroups = new(); s.PinnedTabs = 0; s.TabNames = new();
+    }
+    var w = new MainWindow();
+    w.Show();
+    await Idle(w);
+    return w;
+}
+
+TestRepo Small(string name)
+{
+    var g = NewRepo(name);
+    g.Write("a.txt", "1"); g.Commit(name + " のコミット");
+    return g;
+}
+
+static string Names(MainWindow w) => string.Join(" ", w.Tabs.Select(t => t.Name));
+static TextBox Box(Visual root, string placeholder) => root.GetVisualDescendants().OfType<TextBox>().First(b => b.IsEffectivelyVisible && b.PlaceholderText == placeholder);
+
+async Task TabMenu(MainWindow w, int tab, string item)
+{
+    w.TabBarForTest.BodyOf(w.Tabs[tab])!.RaiseEvent(new ContextRequestedEventArgs());
+    await Task.Delay(20);
+    await Choose(item);
+}
+
+static void Radio(Dialog d, string label) =>
+    ((ILogical)d).GetSelfAndLogicalDescendants().OfType<RadioButton>().First(r => ((StackPanel)r.Content!).Children[0] is TextBlock t && t.Text == label).IsChecked = true;
+
+static Point At(MainWindow w, Control c, double fx = 0.5)
+{
+    w.UpdateLayout();
+    return c.TranslatePoint(new Point(c.Bounds.Width * fx, c.Bounds.Height / 2), w)!.Value;
+}
+
+static void ClickAt(MainWindow w, Control c, RawInputModifiers mods = RawInputModifiers.None)
+{
+    var p = At(w, c, 0.3);
+    w.MouseDown(p, MouseButton.Left, mods);
+    w.MouseUp(p, MouseButton.Left, mods);
+    w.UpdateLayout();
+}
+
+static void Drag(MainWindow w, Control from, Control to, double fx)
+{
+    var (a, b) = (At(w, from, 0.3), At(w, to, fx));
+    w.MouseDown(a, MouseButton.Left);
+    w.MouseMove(new Point((a.X + b.X) / 2, a.Y), RawInputModifiers.LeftMouseButton);
+    w.MouseMove(b, RawInputModifiers.LeftMouseButton);
+    w.MouseUp(b, MouseButton.Left);
+    w.UpdateLayout();
+}
+
+static void PressKey(MainWindow w, Key key, KeyModifiers mods)
+{
+    // macOS ではメニューバーが受けるキー (⌘T など) は、メニューの項目を直接実行する
+    if (mods == KeyModifiers.Meta && NativeMenu.GetMenu(w) is { } menu)
+    {
+        var item = menu.Items.OfType<NativeMenuItem>().SelectMany(m => m.Menu!.Items.OfType<NativeMenuItem>()).First(i => i.Gesture is { } g && g.Key == key && g.KeyModifiers == mods);
+        ((INativeMenuItemExporterEventsImplBridge)item).RaiseClicked();
+        return;
+    }
+    var target = (InputElement?)w.FocusManager?.GetFocusedElement() ?? w;
+    target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = mods, Source = target });
 }
 
 // ---- 画面の操作
@@ -346,7 +607,7 @@ async Task Open(MainWindow w, TestRepo g, bool changes = false)
 {
     foreach (var d in w.OwnedWindows.ToList()) d.Close();
     await w.OpenFromOsAsync(g.Root);
-    var nav = Lists(w).First(l => l.ItemCount == 2 && l.Items[0]?.GetType().Name == "NavItem");
+    var nav = Lists(w).First(l => l.IsEffectivelyVisible && l.ItemCount == 2 && l.Items[0]?.GetType().Name == "NavItem");
     nav.SelectedIndex = changes ? 0 : 1;
     await Idle(w);
 }
@@ -362,7 +623,13 @@ async Task MenuClick(Control target, params string[] path)
 {
     target.RaiseEvent(new ContextRequestedEventArgs());
     await Task.Delay(20);
-    IEnumerable<object?> items = MainWindow.LastMenu!.Items;
+    await Choose(path);
+}
+
+// 最後に出したメニューの項目を選ぶ
+async Task Choose(params string[] path)
+{
+    IEnumerable<object?> items = RepoView.LastMenu!.Items;
     MenuItem? hit = null;
     foreach (var header in path)
     {
@@ -371,7 +638,7 @@ async Task MenuClick(Control target, params string[] path)
         items = hit.Items;
     }
     if (!hit!.IsEnabled) throw new InvalidOperationException($"「{path[^1]}」が使えない");
-    MainWindow.LastMenu.Close();
+    RepoView.LastMenu.Close();
     hit.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     await Task.Delay(20);
 }
@@ -400,7 +667,7 @@ static ListBox DiffList(Visual root) => Lists(root).First(l => l.IsEffectivelyVi
 static Control SideRow(Visual root, string text) => Row(root, text, "SideItem");
 static Control CommitRow(Visual root, string subject) => Row(root, subject, "CommitInfo");
 static Control Row(Visual root, string text, string itemType) => root.GetVisualDescendants().OfType<ListBoxItem>()
-    .Where(i => i.DataContext?.GetType().Name == itemType && Texts(i).Contains(text)).Select(i => (Control)i.Presenter!.Child!).FirstOrDefault()
+    .Where(i => i.IsEffectivelyVisible && i.DataContext?.GetType().Name == itemType && Texts(i).Contains(text)).Select(i => (Control)i.Presenter!.Child!).FirstOrDefault()
     ?? throw new InvalidOperationException($"行がない: {text}");
 
 TestRepo NewRepo(string name, bool remote = false)
@@ -421,7 +688,11 @@ internal sealed class TestRepo
     public TestRepo(string root) { Root = root; Directory.CreateDirectory(root); }
     public string Root { get; }
     public string Full(string path) => Path.Combine(Root, path);
-    public void Write(string path, params string[] lines) => File.WriteAllText(Full(path), string.Join("\n", lines) + "\n");
+    public void Write(string path, params string[] lines)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Full(path))!);
+        File.WriteAllText(Full(path), string.Join("\n", lines) + "\n");
+    }
     public string Read(string path) => File.ReadAllText(Full(path));
     public void Commit(string message) { Git("add", "-A"); Git("commit", "-q", "-m", message); }
     public string Head() => Git("rev-parse", "HEAD").Trim();

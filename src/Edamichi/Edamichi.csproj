@@ -54,6 +54,7 @@
     <Compile Remove="Loc.cs" />
     <Compile Remove="Terms.cs" />
     <Compile Remove="Settings.cs" />
+    <Compile Remove="TabLayout.cs" />
     <EmbeddedResource Remove="Localization\*.resx" />
   </ItemGroup>
 

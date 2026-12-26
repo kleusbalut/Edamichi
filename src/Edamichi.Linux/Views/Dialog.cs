@@ -66,9 +66,14 @@ public sealed class Dialog : Window
         if (problem == null) Close(true);
     }
 
+    private Panel? _target;
+
+    /// <summary>このあとの部品を足す先 (設定画面のページなど)。null でダイアログの本体に戻す。</summary>
+    public void SetTarget(Panel? target) => _target = target;
+
     public T Add<T>(T element) where T : Control
     {
-        _body.Children.Add(element);
+        (_target ?? _body).Children.Add(element);
         return element;
     }
 
@@ -97,14 +102,15 @@ public sealed class Dialog : Window
         Add(new CheckBox { Content = new TextBlock { Text = Terms.T(label), TextWrapping = TextWrapping.Wrap }, IsChecked = isChecked, Margin = new Thickness(0, 0, 0, 6) });
 
     /// <summary>1 つ選ぶ選択肢 (見出しと説明)。戻り値は、選んでいる番号を返す関数。</summary>
-    public Func<int> AddRadios(IReadOnlyList<(string Label, string Desc)> options, int selected, Action<int>? changed = null)
+    public Func<int> AddRadios(IReadOnlyList<(string Label, string Desc)> options, int selected, Action<int>? changed = null, bool translate = true)
     {
+        string T(string s) => translate ? Terms.T(s) : s;
         var buttons = new List<RadioButton>();
         var group = Guid.NewGuid().ToString("N");
         foreach (var (label, desc) in options)
         {
-            var text = new StackPanel { Children = { new TextBlock { Text = Terms.T(label), TextWrapping = TextWrapping.Wrap } } };
-            if (desc.Length > 0) text.Children.Add(new TextBlock { Text = Terms.T(desc), TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Foreground = Palette.TextDim });
+            var text = new StackPanel { Children = { new TextBlock { Text = T(label), TextWrapping = TextWrapping.Wrap } } };
+            if (desc.Length > 0) text.Children.Add(new TextBlock { Text = T(desc), TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Foreground = Palette.TextDim });
             int index = buttons.Count;
             var b = new RadioButton { GroupName = group, IsChecked = index == selected, Content = text, Margin = new Thickness(0, 0, 0, 8) };
             b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true) changed?.Invoke(index); };

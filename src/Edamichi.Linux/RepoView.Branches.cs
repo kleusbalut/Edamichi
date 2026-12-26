@@ -6,14 +6,14 @@ using Edamichi.Linux.Views;
 namespace Edamichi.Linux;
 
 /// <summary>ブランチ・タグ・スタッシュ・コミットの操作と、その右クリックのメニュー。</summary>
-public sealed partial class MainWindow
+public sealed partial class RepoView
 {
     // ---- メニューの部品
 
-    internal static ContextMenu? LastMenu { get; private set; }   // テスト用: 最後に出したメニュー
+    internal static ContextMenu? LastMenu { get; set; }   // テスト用: 最後に出したメニュー
 
     /// <summary>右クリックのたびにメニューを作って出す (行ごとに先に作っておくと、長い履歴で無駄が多い)。</summary>
-    private static void LazyMenu(Control target, Func<ContextMenu?> build) => target.ContextRequested += (_, e) =>
+    internal static void LazyMenu(Control target, Func<ContextMenu?> build) => target.ContextRequested += (_, e) =>
     {
         if (e.Handled || build() is not { } menu) return;
         e.Handled = true;
@@ -21,10 +21,10 @@ public sealed partial class MainWindow
         menu.Open(target);
     };
 
-    private static ContextMenu Menu(params Control[] items) => new() { ItemsSource = items };
+    internal static ContextMenu Menu(params Control[] items) => new() { ItemsSource = items };
 
     /// <summary>見出しは TextBlock で渡す (文字列だと、ブランチ名の _ がアクセスキーとして消える)。</summary>
-    private static MenuItem Item(string header, Func<Task> action, bool enabled = true)
+    internal static MenuItem Item(string header, Func<Task> action, bool enabled = true)
     {
         var mi = new MenuItem { Header = new TextBlock { Text = Terms.T(header) }, IsEnabled = enabled };
         mi.Click += async (_, _) => await action();
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
 
     private async Task CopyAsync(string text)
     {
-        if (Clipboard is { } cb) await cb.SetTextAsync(text);
+        if (_window.Clipboard is { } cb) await cb.SetTextAsync(text);
     }
 
     private string DefaultRemote() => _refs.RemoteNames.Contains("origin") ? "origin" : _refs.RemoteNames.FirstOrDefault() ?? "origin";
@@ -67,7 +67,7 @@ public sealed partial class MainWindow
                 Item(L("ブランチ名をコピー"), () => CopyAsync(b.Name))),
             SideKind.Tag => Menu(
                 Item(L("このタグをチェックアウト…"), () => CheckoutDetachedAsync(b.Name)),
-                Item(L("リモートへプッシュ"), () => RunOp(L("タグをプッシュ"), () => _repo!.PushTagAsync(DefaultRemote(), b.Name)), _refs.RemoteNames.Count > 0),
+                Item(L("リモートへプッシュ"), () => RunOp(L("タグをプッシュ"), () => _repo.PushTagAsync(DefaultRemote(), b.Name)), _refs.RemoteNames.Count > 0),
                 Item(L("削除…"), () => DeleteTagAsync(b.Name)),
                 new Separator(),
                 Item(L("タグ名をコピー"), () => CopyAsync(b.Name))),
@@ -116,7 +116,7 @@ public sealed partial class MainWindow
             new Separator(),
             Item(L($"'{label}' を '{cur}' にマージ…"), () => IntegrateAsync(target, rebase: false), notHead && cur != null),
             Item(L($"'{cur}' を '{label}' にリベース…"), () => IntegrateAsync(target, rebase: true), notHead && cur != null),
-            Item(L("チェリーピック"), () => RunOp(L("チェリーピック"), () => _repo!.CherryPickAsync(c.Sha)), notHead),
+            Item(L("チェリーピック"), () => RunOp(L("チェリーピック"), () => _repo.CherryPickAsync(c.Sha)), notHead),
             Item(L("このコミットを取り消す… (リバート / リセットを比べて選ぶ)"), () => UndoCommitAsync(c, preferRevert: false)),
             Item(L("リバート (打ち消しコミットを作成)…"), () => UndoCommitAsync(c, preferRevert: true)),
             reset,
@@ -131,19 +131,19 @@ public sealed partial class MainWindow
 
     private async Task StashAsync()
     {
-        if (ChangeCount == 0) { await Dialog.ShowMessageAsync(this, Terms.T(L("スタッシュ")), Terms.T(L("スタッシュする変更がありません。"))); return; }
+        if (ChangeCount == 0) { await Dialog.ShowMessageAsync(_window, Terms.T(L("スタッシュ")), Terms.T(L("スタッシュする変更がありません。"))); return; }
         var d = new Dialog(Terms.T(L("スタッシュ")), Terms.T(L("スタッシュ")));
         var msg = d.AddTextBox(L("メッセージ (任意)"), "", L("例: 作業途中の変更"));
         var untracked = d.AddCheckBox(L("未追跡ファイルも含める"), true);
-        if (!await d.ShowAsync(this)) return;
-        await RunOp(L("スタッシュ"), () => _repo!.StashAsync(msg.Text?.Trim(), untracked.IsChecked == true));
+        if (!await d.ShowAsync(_window)) return;
+        await RunOp(L("スタッシュ"), () => _repo.StashAsync(msg.Text?.Trim(), untracked.IsChecked == true));
     }
 
     private async Task PopLatestStashAsync()
     {
         // 「Edamichi 退避」はブランチの状態の記録で、取り出すものではない
         if (_refs.Stashes.FirstOrDefault(s => !s.IsBackup) is { } s) await ApplyStashAsync(s, pop: true);
-        else await Dialog.ShowMessageAsync(this, Terms.T(L("スタッシュ適用")), Terms.T(L("スタッシュはありません。")));
+        else await Dialog.ShowMessageAsync(_window, Terms.T(L("スタッシュ適用")), Terms.T(L("スタッシュはありません。")));
     }
 
     private async Task ApplyStashAsync(StashInfo s, bool pop)
@@ -151,32 +151,32 @@ public sealed partial class MainWindow
         var d = new Dialog(Terms.T(pop ? L("スタッシュをポップ") : L("スタッシュを適用")), Terms.T(pop ? L("ポップ") : L("適用")));
         d.AddText($"{s.Name}: {s.Message}");
         var drop = d.AddCheckBox(L("適用後にスタッシュを削除する"), pop);
-        if (!await d.ShowAsync(this)) return;
+        if (!await d.ShowAsync(_window)) return;
         // stash@{n} の番号は、ほかで積み降ろしすると別のものを指すので、選んだものか確かめてから使う
-        if (drop.IsChecked == true) await RunOp(L("スタッシュをポップ"), async () => await _repo!.StashPopAsync(await StashNameAsync(s)));
-        else await RunOp(L("スタッシュを適用"), async () => await _repo!.StashApplyAsync(await StashNameAsync(s)));
+        if (drop.IsChecked == true) await RunOp(L("スタッシュをポップ"), async () => await _repo.StashPopAsync(await StashNameAsync(s)));
+        else await RunOp(L("スタッシュを適用"), async () => await _repo.StashApplyAsync(await StashNameAsync(s)));
     }
 
     private async Task DropStashAsync(StashInfo s)
     {
-        if (!await Dialog.ConfirmAsync(this, L("スタッシュを削除"), L($"{s.Name}: {s.Message}\n\nこのスタッシュを削除します。元に戻せません。"), L("削除"), danger: true)) return;
-        await RunOp(L("スタッシュを削除"), async () => await _repo!.StashDropAsync(await StashNameAsync(s)));
+        if (!await Dialog.ConfirmAsync(_window, L("スタッシュを削除"), L($"{s.Name}: {s.Message}\n\nこのスタッシュを削除します。元に戻せません。"), L("削除"), danger: true)) return;
+        await RunOp(L("スタッシュを削除"), async () => await _repo.StashDropAsync(await StashNameAsync(s)));
     }
 
     /// <summary>スタッシュのいまの名前 (stash@{n})。もうなければ例外。</summary>
     private async Task<string> StashNameAsync(StashInfo s) =>
-        (await _repo!.GetRefsAsync()).Stashes.FirstOrDefault(x => x.Sha == s.Sha)?.Name ?? throw new InvalidOperationException(Terms.T(L("スタッシュはありません。")));
+        (await _repo.GetRefsAsync()).Stashes.FirstOrDefault(x => x.Sha == s.Sha)?.Name ?? throw new InvalidOperationException(Terms.T(L("スタッシュはありません。")));
 
     /// <summary>「Edamichi 退避」に記録した状態に、いまのブランチを戻す。</summary>
     private async Task UndoToBackupAsync(StashInfo s)
     {
-        if (!await Dialog.ConfirmAsync(this, L("元に戻す"),
+        if (!await Dialog.ConfirmAsync(_window, L("元に戻す"),
                 L($"現在のブランチ ({_refs.CurrentBranch ?? "HEAD"}) を、退避したときの状態に戻します。\nこの操作のあとに行った、コミットしていない変更は失われます。"), L("元に戻す"), danger: true)) return;
         var st = _state;
         await RunOp(L("元に戻す"), async () =>
         {
-            if (st != RepoState.Normal) await _repo!.AbortAsync(st);
-            await _repo!.ResetAsync(s.BaseSha!, "hard");
+            if (st != RepoState.Normal) await _repo.AbortAsync(st);
+            await _repo.ResetAsync(s.BaseSha!, "hard");
         });
     }
 
@@ -192,9 +192,9 @@ public sealed partial class MainWindow
         d.AddText(L($"起点: {label}"), dim: true);
         var name = d.AddTextBox(Terms.T(L("ブランチ名")), "", L("例: feature/login"), RefName.Validate);
         var checkout = d.AddCheckBox(L("作成後にチェックアウトする"), true);
-        if (!await d.ShowAsync(this)) return;
+        if (!await d.ShowAsync(_window)) return;
         var n = name.Text!.Trim();
-        await RunOp(L("ブランチを作成"), () => _repo!.CreateBranchAsync(n, startPoint, checkout.IsChecked == true));
+        await RunOp(L("ブランチを作成"), () => _repo.CreateBranchAsync(n, startPoint, checkout.IsChecked == true));
     }
 
     private async Task NewTagAsync(string sha)
@@ -205,25 +205,25 @@ public sealed partial class MainWindow
         var msg = d.AddTextBox(Terms.T(L("メッセージ (指定すると注釈付きタグ)")), "", multiline: true);
         var push = d.AddCheckBox(L("作成後にリモートへプッシュする"), false);
         push.IsEnabled = _refs.RemoteNames.Count > 0;
-        if (!await d.ShowAsync(this)) return;
+        if (!await d.ShowAsync(_window)) return;
         var n = name.Text!.Trim();
-        if (await RunOp(L("タグを作成"), () => _repo!.CreateTagAsync(n, sha, msg.Text?.Trim())) && push.IsChecked == true)
-            await RunOp(L("タグをプッシュ"), () => _repo!.PushTagAsync(DefaultRemote(), n));
+        if (await RunOp(L("タグを作成"), () => _repo.CreateTagAsync(n, sha, msg.Text?.Trim())) && push.IsChecked == true)
+            await RunOp(L("タグをプッシュ"), () => _repo.PushTagAsync(DefaultRemote(), n));
     }
 
     private async Task DeleteTagAsync(string name)
     {
-        if (!await Dialog.ConfirmAsync(this, L("タグを削除"), L($"ローカルのタグ '{name}' を削除します。"), L("削除"), danger: true)) return;
-        await RunOp(L("タグを削除"), () => _repo!.DeleteTagAsync(name));
+        if (!await Dialog.ConfirmAsync(_window, L("タグを削除"), L($"ローカルのタグ '{name}' を削除します。"), L("削除"), danger: true)) return;
+        await RunOp(L("タグを削除"), () => _repo.DeleteTagAsync(name));
     }
 
     private async Task RenameBranchAsync(BranchInfo b)
     {
         var d = new Dialog(Terms.T(L("ブランチ名を変更")), L("変更"));
         var name = d.AddTextBox(L("新しい名前"), b.Name, validate: RefName.Validate);
-        if (!await d.ShowAsync(this)) return;
+        if (!await d.ShowAsync(_window)) return;
         var n = name.Text!.Trim();
-        if (n != b.Name) await RunOp(L("ブランチ名を変更"), () => _repo!.RenameBranchAsync(b.Name, n));
+        if (n != b.Name) await RunOp(L("ブランチ名を変更"), () => _repo.RenameBranchAsync(b.Name, n));
     }
 
     private async Task DeleteBranchAsync(BranchInfo b)
@@ -233,15 +233,15 @@ public sealed partial class MainWindow
         var force = d.AddCheckBox(L("マージされていなくても削除する (-D)"), false);
         var remote = b.Upstream == null ? null : _refs.Remotes.FirstOrDefault(r => r.Name == b.Upstream);
         var alsoRemote = remote == null ? null : d.AddCheckBox(L($"リモートブランチ '{b.Upstream}' も削除する"), false);
-        if (!await d.ShowAsync(this)) return;
-        if (await RunOp(L("ブランチを削除"), () => _repo!.DeleteBranchAsync(b.Name, force.IsChecked == true)) && alsoRemote?.IsChecked == true)
-            await RunOp(L("リモートブランチを削除"), () => _repo!.DeleteRemoteBranchAsync(remote!.Remote!, remote.ShortName));
+        if (!await d.ShowAsync(_window)) return;
+        if (await RunOp(L("ブランチを削除"), () => _repo.DeleteBranchAsync(b.Name, force.IsChecked == true)) && alsoRemote?.IsChecked == true)
+            await RunOp(L("リモートブランチを削除"), () => _repo.DeleteRemoteBranchAsync(remote!.Remote!, remote.ShortName));
     }
 
     private async Task DeleteRemoteBranchAsync(BranchInfo b)
     {
-        if (!await Dialog.ConfirmAsync(this, L("リモートブランチを削除"), L($"リモート '{b.Remote}' からブランチ '{b.ShortName}' を削除します。\n他の人にも影響します。"), L("削除"), danger: true)) return;
-        await RunOp(L("リモートブランチを削除"), () => _repo!.DeleteRemoteBranchAsync(b.Remote!, b.ShortName));
+        if (!await Dialog.ConfirmAsync(_window, L("リモートブランチを削除"), L($"リモート '{b.Remote}' からブランチ '{b.ShortName}' を削除します。\n他の人にも影響します。"), L("削除"), danger: true)) return;
+        await RunOp(L("リモートブランチを削除"), () => _repo.DeleteRemoteBranchAsync(b.Remote!, b.ShortName));
     }
 
     // ---- チェックアウト
@@ -252,7 +252,7 @@ public sealed partial class MainWindow
         string? blocked = null;
         bool ok = await RunOp(L("チェックアウト"), async () =>
         {
-            try { await _repo!.ExecAsync(args.Prepend("checkout").ToArray()); }
+            try { await _repo.ExecAsync(args.Prepend("checkout").ToArray()); }
             catch (GitException ex) when (CheckoutBlock.IsBlocked(ex.Result.Message)) { blocked = ex.Result.Message; }
         });
         if (blocked == null) return ok;
@@ -277,21 +277,21 @@ public sealed partial class MainWindow
         warn = d.AddText(L("⚠ 変更は元に戻せません。必要なものがないか確認してください。"));
         warn.Foreground = Palette.StDeleted;
         warn.IsVisible = false;
-        if (!await d.ShowAsync(this)) return false;
+        if (!await d.ShowAsync(_window)) return false;
 
         var how = choice();
         if (how == 2)
         {
-            if (!await Dialog.ConfirmAsync(this, L("変更を破棄して切り替える"), L($"ローカルの変更を破棄して '{target}' に切り替えます。元に戻せません。"), L("破棄して切り替える"), danger: true)) return false;
-            return await RunOp(L("チェックアウト"), () => _repo!.ExecAsync(new[] { "checkout", "--force" }.Concat(args).ToArray()));
+            if (!await Dialog.ConfirmAsync(_window, L("変更を破棄して切り替える"), L($"ローカルの変更を破棄して '{target}' に切り替えます。元に戻せません。"), L("破棄して切り替える"), danger: true)) return false;
+            return await RunOp(L("チェックアウト"), () => _repo.ExecAsync(new[] { "checkout", "--force" }.Concat(args).ToArray()));
         }
         // 退避するのは追跡中のファイルの変更と、切り替えを止めている未追跡のファイルだけ (ビルドの出力などは巻き込まない)
         var message = L($"Edamichi: {_refs.CurrentBranch ?? "HEAD"} から {target} への切り替え前の変更");
         bool stashed = false;
-        if (!await RunOp(L("スタッシュ"), async () => stashed = await _repo!.StashForSwitchAsync(message, GitRepo.UntrackedBlockingFiles(output)))) return false;
-        if (!await RunOp(L("チェックアウト"), () => _repo!.ExecAsync(args.Prepend("checkout").ToArray()))) return false;
+        if (!await RunOp(L("スタッシュ"), async () => stashed = await _repo.StashForSwitchAsync(message, GitRepo.UntrackedBlockingFiles(output)))) return false;
+        if (!await RunOp(L("チェックアウト"), () => _repo.ExecAsync(args.Prepend("checkout").ToArray()))) return false;
         if (!stashed) return true;
-        if (how == 1) return await RunOp(L("スタッシュをポップ"), () => _repo!.StashPopAsync("stash@{0}"));
+        if (how == 1) return await RunOp(L("スタッシュをポップ"), () => _repo.StashPopAsync("stash@{0}"));
         SetStatus(Terms.T(L($"✓ 変更をスタッシュして '{target}' に切り替えました。戻すときはサイドバーのスタッシュから「適用」")));
         return true;
     }
@@ -299,7 +299,7 @@ public sealed partial class MainWindow
     private async Task CheckoutDetachedAsync(string rev)
     {
         var label = rev.Length == 40 ? rev[..8] : rev;
-        if (!await Dialog.ConfirmAsync(this, L("チェックアウト"), L($"'{label}' をチェックアウトします。\nHEAD がブランチから切り離された状態になります。"), L("チェックアウト"))) return;
+        if (!await Dialog.ConfirmAsync(_window, L("チェックアウト"), L($"'{label}' をチェックアウトします。\nHEAD がブランチから切り離された状態になります。"), L("チェックアウト"))) return;
         await CheckoutWithConfirmAsync(label, rev);
     }
 
@@ -315,7 +315,7 @@ public sealed partial class MainWindow
         var d = new Dialog(Terms.T(L("リモートブランチをチェックアウト")), Terms.T(L("チェックアウト")));
         d.AddText(Terms.T(L($"'{remote.Name}' を追跡するローカルブランチを作成します。")));
         var name = d.AddTextBox(Terms.T(L("ローカルブランチ名")), remote.ShortName, validate: RefName.Validate);
-        if (!await d.ShowAsync(this)) return;
+        if (!await d.ShowAsync(_window)) return;
         var n = name.Text!.Trim();
         await CheckoutWithConfirmAsync(n, "-b", n, "--track", remote.Name);
     }
@@ -324,9 +324,8 @@ public sealed partial class MainWindow
 
     private async Task UndoCommitAsync(CommitInfo c, bool preferRevert)
     {
-        if (_repo == null) return;
         var d = new UndoDialog(_repo, _refs, c, preferRevert, ChangeCount);
-        if (!await d.ShowAsync(this)) return;
+        if (!await d.ShowAsync(_window)) return;
         if (d.Revert) { await RunOp(L("リバート"), () => _repo.RevertAsync(c.Sha, c.IsMerge)); return; }
         await ResetToAsync(d.Data!.Parent!.Value.Sha, d.KeepChanges ? "mixed" : "hard");
     }
@@ -342,13 +341,13 @@ public sealed partial class MainWindow
             ("mixed", L("コミットとステージを取り消し、変更は作業ツリーに残します")),
             ("hard", L("コミット・ステージ・作業ツリーの変更をすべて破棄します (元に戻せません)")),
         }, Array.IndexOf(modes, mode));
-        if (await d.ShowAsync(this)) await ResetToAsync(c.Sha, modes[sel()]);
+        if (await d.ShowAsync(_window)) await ResetToAsync(c.Sha, modes[sel()]);
     }
 
     private async Task ResetToAsync(string sha, string mode)
     {
         if (mode == "hard" && ChangeCount > 0 &&
-            !await Dialog.ConfirmAsync(this, L("リセット (hard)"), L("コミットされていない変更がすべて失われます。続行しますか？"), L("破棄してリセット"), danger: true)) return;
-        await RunOp(L("リセット"), () => _repo!.ResetAsync(sha, mode));
+            !await Dialog.ConfirmAsync(_window, L("リセット (hard)"), L("コミットされていない変更がすべて失われます。続行しますか？"), L("破棄してリセット"), danger: true)) return;
+        await RunOp(L("リセット"), () => _repo.ResetAsync(sha, mode));
     }
 }

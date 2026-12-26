@@ -9,7 +9,7 @@ using Edamichi.Views;
 namespace Edamichi.Linux;
 
 /// <summary>ローカル変更: ファイル・ハンク・行ごとのステージ / 解除 / 破棄と、コンフリクトの解決。</summary>
-public sealed partial class MainWindow
+public sealed partial class RepoView
 {
     private bool _syncingSelection;
     private int _changeReq;
@@ -72,7 +72,7 @@ public sealed partial class MainWindow
 
     private async Task ShowSelectedChangeAsync()
     {
-        if (_repo is not { } repo) return;
+        var repo = _repo;
         var req = ++_changeReq;
         var files = SelectedFiles(_unstagedList);
         if (files.Count == 0) files = SelectedFiles(_stagedList);
@@ -95,20 +95,20 @@ public sealed partial class MainWindow
     private async Task StageAsync(List<FileItem> files)
     {
         if (files.Count == 0 || !await ConfirmMarkersAsync(files)) return;
-        await RunOp(L("ステージ"), () => _repo!.StageAsync(files.Select(f => f.Path)), full: false);
+        await RunOp(L("ステージ"), () => _repo.StageAsync(files.Select(f => f.Path)), full: false);
     }
 
     private async Task StageAllAsync()
     {
         if (_unstaged.Count == 0 || !await ConfirmMarkersAsync(_unstaged)) return;
-        await RunOp(L("ステージ"), () => _repo!.StageAllAsync(), full: false);
+        await RunOp(L("ステージ"), () => _repo.StageAllAsync(), full: false);
     }
 
     /// <summary>コンフリクトの印が残っているファイルをステージしようとしていたら確認する。</summary>
     private async Task<bool> ConfirmMarkersAsync(IEnumerable<FileItem> files)
     {
         int remaining = files.Where(f => f.IsConflict).Sum(f => ConflictFile.Load(FullPath(f.Path))?.ConflictCount ?? 0);
-        return remaining == 0 || await Dialog.ConfirmAsync(this, L("解決済みにする"),
+        return remaining == 0 || await Dialog.ConfirmAsync(_window, L("解決済みにする"),
             L($"まだ {remaining} か所にコンフリクトの印 (<<<<<<< など) が残っています。\nこのままステージすると、印がファイルに残ったままコミットされます。続けますか？"), L("このままステージ"), danger: true);
     }
 
@@ -117,7 +117,7 @@ public sealed partial class MainWindow
         if (files.Count == 0) return;
         // 名前の変更は、元の名前のほうも一緒に戻す
         var paths = files.SelectMany(f => f.OrigPath != null ? new[] { f.Path, f.OrigPath } : new[] { f.Path }).ToList();
-        await RunOp(L("ステージ解除"), () => _repo!.UnstageAsync(paths), full: false);
+        await RunOp(L("ステージ解除"), () => _repo.UnstageAsync(paths), full: false);
     }
 
     private async Task DiscardAsync(List<FileItem> files)
@@ -127,8 +127,8 @@ public sealed partial class MainWindow
         var names = string.Join("\n", files.Take(8).Select(f => L("・") + f.Path)) + (files.Count > 8 ? L($"\n… ほか {files.Count - 8} 件") : "");
         var msg = L($"次のファイルの変更を破棄します。この操作は元に戻せません。\n\n{names}")
                   + (files.Any(f => f.Untracked) ? L("\n\n※ 未追跡 (新規) ファイルは削除されます。") : "");
-        if (!await Dialog.ConfirmAsync(this, L("変更を破棄"), msg, L("破棄する"), danger: true)) return;
-        await RunOp(L("変更を破棄"), () => _repo!.DiscardAsync(files), full: false);
+        if (!await Dialog.ConfirmAsync(_window, L("変更を破棄"), msg, L("破棄する"), danger: true)) return;
+        await RunOp(L("変更を破棄"), () => _repo.DiscardAsync(files), full: false);
     }
 
     // ---- ハンク・行単位
@@ -141,23 +141,23 @@ public sealed partial class MainWindow
 
     private async Task ApplyHunkAsync(FileDiff diff, int hunk, HunkAction action)
     {
-        if (action == HunkAction.Discard && !await Dialog.ConfirmAsync(this, L("ハンクを破棄"), L("このハンクの変更を作業ツリーから破棄します。元に戻せません。"), L("破棄する"), danger: true)) return;
+        if (action == HunkAction.Discard && !await Dialog.ConfirmAsync(_window, L("ハンクを破棄"), L("このハンクの変更を作業ツリーから破棄します。元に戻せません。"), L("破棄する"), danger: true)) return;
         var label = action switch { HunkAction.Stage => L("ハンクをステージ"), HunkAction.Unstage => L("ハンクのステージを解除"), _ => L("ハンクを破棄") };
-        await RunOp(label, () => _repo!.ApplyPatchAsync(diff.BuildHunkPatch(hunk), cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage), full: false);
+        await RunOp(label, () => _repo.ApplyPatchAsync(diff.BuildHunkPatch(hunk), cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage), full: false);
     }
 
     private async Task ApplyLinesAsync(FileDiff diff, IReadOnlyList<DiffLine> lines, HunkAction action)
     {
         if (action == HunkAction.Discard &&
-            !await Dialog.ConfirmAsync(this, L("選択行を破棄"), L($"選択した {lines.Count} 行の変更を作業ツリーから取り消します。元に戻せません。"), L("破棄する"), danger: true)) return;
+            !await Dialog.ConfirmAsync(_window, L("選択行を破棄"), L($"選択した {lines.Count} 行の変更を作業ツリーから取り消します。元に戻せません。"), L("破棄する"), danger: true)) return;
         if (diff.BuildLinesPatch(lines, reverse: action != HunkAction.Stage) is not { } patch) return;
         var label = action switch { HunkAction.Stage => L("選択行をステージ"), HunkAction.Unstage => L("選択行のステージを解除"), _ => L("選択行を破棄") };
-        await RunOp(label, () => _repo!.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage, recount: true), full: false);
+        await RunOp(label, () => _repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage, recount: true), full: false);
     }
 
     // ---- コンフリクトの解決
 
-    private string FullPath(string rel) => Path.Combine(_repo!.Root, rel);
+    private string FullPath(string rel) => Path.Combine(_repo.Root, rel);
 
     private void ShowConflict(FileItem f)
     {
@@ -167,28 +167,28 @@ public sealed partial class MainWindow
         ConflictFile? cf = null;
         try { cf = ConflictFile.Load(FullPath(f.Path)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // 画面に「読み込めませんでした」と出る
-        _conflict.Show(f, cf, ConflictSides.For(_state, _refs, _repo!.GetIncomingName()));
+        _conflict.Show(f, cf, ConflictSides.For(_state, _refs, _repo.GetIncomingName()));
     }
 
     private void WireConflict()
     {
         _conflict.BlockResolved += async (index, choice) => await ResolveBlockAsync(index, choice);
-        _conflict.WholeFileRequested += async ours => await ResolveAsync(p => _repo!.TakeSideAsync(p, ours));
-        _conflict.KeepFileRequested += async () => await ResolveAsync(p => _repo!.KeepFileAsync(p));
+        _conflict.WholeFileRequested += async ours => await ResolveAsync(p => _repo.TakeSideAsync(p, ours));
+        _conflict.KeepFileRequested += async () => await ResolveAsync(p => _repo.KeepFileAsync(p));
         _conflict.DeleteFileRequested += async () =>
         {
-            if (_conflictFile is { } f && await Dialog.ConfirmAsync(this, L("ファイルを削除"), L($"{f.Path} を削除してコンフリクトを解決します。"), L("削除する"), danger: true))
-                await ResolveAsync(p => _repo!.RemoveFileAsync(p));
+            if (_conflictFile is { } f && await Dialog.ConfirmAsync(_window, L("ファイルを削除"), L($"{f.Path} を削除してコンフリクトを解決します。"), L("削除する"), danger: true))
+                await ResolveAsync(p => _repo.RemoveFileAsync(p));
         };
         _conflict.MarkResolvedRequested += async _ =>
         {
             // 表示したあとにエディタで変えたかもしれないので、残りはファイルを読み直して数える
-            if (_conflictFile is { } f && await ConfirmMarkersAsync(new[] { f })) await ResolveAsync(p => _repo!.StageAsync(new[] { p }));
+            if (_conflictFile is { } f && await ConfirmMarkersAsync(new[] { f })) await ResolveAsync(p => _repo.StageAsync(new[] { p }));
         };
         _conflict.OpenEditorRequested += async () =>
         {
             if (_conflictFile is not { } f) return;
-            if (!await Launcher.LaunchFileInfoAsync(new FileInfo(FullPath(f.Path)))) SetStatus(L("ファイルを開けませんでした"));
+            if (!await _window.Launcher.LaunchFileInfoAsync(new FileInfo(FullPath(f.Path)))) SetStatus(L("ファイルを開けませんでした"));
         };
     }
 
@@ -203,7 +203,7 @@ public sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            await Dialog.ShowMessageAsync(this, Terms.T(L("コンフリクトの解決")), ex.Message);
+            await Dialog.ShowMessageAsync(_window, Terms.T(L("コンフリクトの解決")), ex.Message);
             return;
         }
         ShowConflict(f);

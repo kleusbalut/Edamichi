@@ -7,9 +7,11 @@ using Edamichi.Updates;
 
 namespace Edamichi.Linux;
 
-/// <summary>macOS だけで要る処理 (メニューバー・Dock からのフォルダ・PATH)。ほかの OS では呼ばない。</summary>
+/// <summary>macOS だけで要る処理 (メニューバー・Dock からのフォルダ・PATH)。IsMac のほかは、ほかの OS では呼ばない。</summary>
 public static class MacIntegration
 {
+    public static readonly bool IsMac = OperatingSystem.IsMacOS();
+
     /// <summary>
     /// Finder や Dock から起動したアプリの PATH には /usr/bin などしかなく、Homebrew の git・git-lfs・Git Credential Manager・gh が
     /// 見つからない。よくある置き場所を PATH の先頭に足す (すでに入っているもの = ターミナルから起動したときなどは、順番も変えない)。

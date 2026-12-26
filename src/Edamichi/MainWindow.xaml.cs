@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -17,7 +17,7 @@ using Edamichi.Views;
 namespace Edamichi;
 
 /// <summary>タブ1つ分。View が null のときは「新しいタブ」(スタートページ)。</summary>
-public sealed partial class RepoTab : INotifyPropertyChanged
+public sealed partial class RepoTab : INotifyPropertyChanged, ITabEntry
 {
     private bool _isActive;
     private bool _dirty;
@@ -349,7 +349,7 @@ public partial class MainWindow : Window
     {
         var active = _active;
         bool closingActive = active != null && tabs.Contains(active);
-        int idx = _tabs.TakeWhile(t => t != active).Count(t => !tabs.Contains(t));
+        var next = closingActive ? TabLayout.NextActive(_tabs, active!, tabs) : null;
         foreach (var tab in tabs)
         {
             if (!_tabs.Remove(tab)) continue;
@@ -361,12 +361,6 @@ public partial class MainWindow : Window
         }
         if (closingActive)
         {
-            var right = _tabs.Skip(idx);
-            var left = _tabs.Take(idx).Reverse();
-            var nearby = right.Concat(left);
-            var next = nearby.FirstOrDefault(t => active!.Group != null && t.Group == active.Group)
-                ?? nearby.FirstOrDefault(t => t.Group?.Collapsed != true)
-                ?? nearby.FirstOrDefault();
             if (next != null) Activate(next);
             else if (keepNewTab) NewTab();
             else ShowWelcome();
@@ -407,7 +401,7 @@ public partial class MainWindow : Window
         _settings.OpenRepos = _tabs.Where(t => !t.IsEmpty).Select(t => t.Path).ToList();
         _settings.OpenTabs = _tabs.Select(t => t.Path).ToList();
         _settings.ActiveIndex = _active == null ? 0 : Math.Max(0, _tabs.IndexOf(_active));
-        _settings.TabGroups = GroupSettings();
+        _settings.TabGroups = TabLayout.Settings(_tabs);
         _settings.PinnedTabs = PinnedCount;
         _settings.Save();
     }
