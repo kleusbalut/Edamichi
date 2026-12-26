@@ -312,6 +312,7 @@ public sealed partial class GitHubPanel
         if (!await SendAsync(L("レビューの送信"), async c =>
                 state = (await c.SubmitReviewAsync(pr.Number, pr.Head?.Sha ?? "", choice() switch { 1 => "APPROVE", 2 => "REQUEST_CHANGES", _ => "COMMENT" }, box.Text.Trim(), pending)).StateText)) return;
         Store.Remove(PendingReviewStore.Key(svc.Repo, pr.Number));
+        UpdatePending();   // 読み直しを待たずに、送ったことが分かるように
         _view.Notify(L($"✓ {pr.NumberText} にレビューを送信しました ({state})"));
         await ReloadAsync();
         if (_shown.FirstOrDefault(IsShown) is { } item) SetDrafts(item);
