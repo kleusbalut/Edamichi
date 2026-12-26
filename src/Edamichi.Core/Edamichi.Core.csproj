@@ -40,6 +40,7 @@
     <Compile Include="..\Edamichi\Loc.cs" Link="Loc.cs" />
     <Compile Include="..\Edamichi\Terms.cs" Link="Terms.cs" />
     <Compile Include="..\Edamichi\Settings.cs" Link="Settings.cs" />
+    <Compile Include="..\Edamichi\TabLayout.cs" Link="TabLayout.cs" />
     <EmbeddedResource Include="..\Edamichi\Localization\Strings.resx" Link="Localization\Strings.resx" />
     <EmbeddedResource Include="..\Edamichi\Localization\Strings.en.resx" Link="Localization\Strings.en.resx" />
   </ItemGroup>

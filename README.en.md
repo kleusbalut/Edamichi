@@ -115,7 +115,7 @@ Pass a repository folder as an argument to open it (`Edamichi.exe C:\src\my-app`
 
 ### Mac (Apple Silicon) — experimental
 
-There is a version for Macs with Apple Silicon. It isn't distributed yet, so build it from source. It covers everyday git work (history, diffs, line staging, conflict resolution, stashes, merge / rebase preview, undoing commits) but has no GitHub integration or tabs. See [macOS version](docs/DEVELOPMENT.en.md#macos-version-experimental-apple-silicon) in the developer guide.
+There is a version for Macs with Apple Silicon. It isn't distributed yet, so build it from source. It covers everyday git work (history, diffs, line staging, conflict resolution, stashes, merge / rebase preview, undoing commits), with tabs and settings, but has no GitHub integration. See [macOS version](docs/DEVELOPMENT.en.md#macos-version-experimental-apple-silicon) in the developer guide.
 
 To build from source or run the tests, see the [developer guide](docs/DEVELOPMENT.en.md).
 

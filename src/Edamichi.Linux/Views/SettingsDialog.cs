@@ -1,0 +1,145 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace Edamichi.Linux.Views;
+
+/// <summary>
+/// 設定画面。左でページを選び、右に中身を出す (Windows 版の設定画面と同じ並び)。
+/// この版で効くものだけを出す。GitHub・リポジトリのフォルダ・更新などは、その機能を移植するときに足す。
+/// </summary>
+public sealed class SettingsDialog
+{
+    public Dialog Window { get; } = new(L("設定"), L("保存"), 760);
+    private readonly StackPanel _nav = new() { Margin = new Thickness(0, 0, 14, 0), Spacing = 2 };
+    private readonly Panel _pages = new();
+    private readonly List<(Button Tab, Control Page)> _tabs = new();
+    private Action _apply = () => { };
+
+    private static (int Minutes, string Label)[] AutoFetchOptions => new[]
+    {
+        (0, L("オフ")), (1, L("1 分ごと")), (5, L("5 分ごと")), (10, L("10 分ごと")), (30, L("30 分ごと")),
+    };
+
+    public SettingsDialog(Settings s, Action openFolder)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("170,1,*"), Height = 470 };
+        grid.Children.Add(_nav);
+        var line = new Border { Background = Palette.BorderBrush };
+        Grid.SetColumn(line, 1);
+        grid.Children.Add(line);
+        Grid.SetColumn(_pages, 2);
+        grid.Children.Add(_pages);
+        Window.Add(grid);
+
+        // ---- 表示
+        Page(L("表示"));
+        // 言語の名前は、どちらの言語の画面でもそのまま見せる
+        Heading("言語 / Language");
+        Radios(new[] { ("日本語", "Japanese"), ("English", "英語") }, Loc.English ? 1 : 0, i => s.Language = i == 1 ? "en" : "ja", translate: false);
+        Heading(L("テーマ"));
+        Radios(new[] { (L("ダーク"), L("既定のテーマ")), (L("ライト"), L("明るい背景のテーマ")) }, s.Theme == "Light" ? 1 : 0, i => s.Theme = i == 1 ? "Light" : "Dark");
+        if (!Loc.English)
+        {
+            // 英語の画面では Git 用語も英語 (カタカナ表記は日本語の画面だけ)
+            Heading(L("Git 用語の表示"));
+            Radios(new[] { (L("英語"), "Commit, Push, Branch, Merge …"), (L("日本語"), "コミット, プッシュ, ブランチ, マージ …") },
+                s.GitTermsEnglish ? 0 : 1, i => s.GitTermsEnglish = i == 0, translate: false);
+        }
+        Heading(L("変更ファイルの表示"));
+        Radios(new[] { (L("ファイル名の後ろにフォルダ (既定)"), "LoginForm.cs  src/Views"), (L("リポジトリのルートからのパス"), "src/Views/LoginForm.cs") },
+            s.FilePathMode == "full" ? 1 : 0, i => s.FilePathMode = i == 1 ? "full" : "name");
+        Heading(L("コミット欄の位置"));
+        Radios(new[]
+        {
+            (L("差分の下 (既定)"), L("差分を見ながらメッセージを書けます。ファイル一覧を縦に広く使えます")),
+            (L("ファイル一覧の下"), L("ステージしたファイルのすぐ下で書けます。差分を縦に広く使えます")),
+        }, s.CommitBoxBelowDiff ? 0 : 1, i => s.CommitBoxBelowDiff = i == 0);
+
+        // ---- フェッチ・プル
+        Page(L("フェッチ・プル"));
+        Heading(L("自動フェッチの間隔"));
+        var options = AutoFetchOptions;
+        var interval = Window.Add(new ComboBox
+        {
+            ItemsSource = options.Select(o => o.Label).ToList(), MinWidth = 180, Margin = new Thickness(0, 0, 0, 6),
+            SelectedIndex = Math.Max(0, Array.FindIndex(options, o => o.Minutes == s.AutoFetchMinutes) is var at && at >= 0 ? at : Array.FindIndex(options, o => o.Minutes == 5)),
+        });
+        _apply += () => s.AutoFetchMinutes = options[Math.Max(0, interval.SelectedIndex)].Minutes;
+        Window.AddText(Terms.T(L("チェックアウト中のブランチの追跡先 (例: origin/main) を定期的にフェッチし、")
+            + L("プルできるコミット数 (↓) とグラフを最新に保ちます。資格情報の入力画面は出さず、失敗したときはステータスバーに表示します。")), dim: true);
+        Heading(L("自動フェッチの対象"));
+        Radios(new[]
+        {
+            (L("開いているすべてのタブ"), L("裏のタブも定期的にフェッチします。タブを切り替えたときには、すでに最新です")),
+            (L("表示中のタブだけ (既定)"), L("裏のタブはフェッチしません (通信と負荷を減らす)。タブを表示したとき、間隔を過ぎていればその場でフェッチします")),
+        }, s.AutoFetchAllTabs ? 0 : 1, i => s.AutoFetchAllTabs = i == 0);
+
+        // ---- 入力
+        Page(L("入力"));
+        Heading(L("コミットの送信キー"));
+        Radios(new[]
+        {
+            (MacIntegration.IsMac ? L("⌘+Enter で送信 (既定)") : L("Ctrl+Enter で送信 (既定)"), L("Enter は改行。コミットメッセージの概要欄で Enter を押すと説明欄へ移ります")),
+            (L("Enter で送信"), L("改行は Shift+Enter。日本語入力の変換確定の Enter では送信しません")),
+        }, s.EnterToSend ? 1 : 0, i => s.EnterToSend = i == 1);
+
+        // ---- その他
+        Page(L("その他"));
+        Heading(L("設定の保存先"));
+        Window.Add(new SelectableTextBlock { Text = Settings.Dir, FontFamily = Palette.MonoFont, FontSize = 12, Foreground = Palette.TextDim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var open = new Button { Content = L("フォルダを開く") };
+        open.Click += (_, _) => openFolder();
+        Window.Add(open);
+
+        Window.SetTarget(null);
+        Select(0);
+    }
+
+    /// <summary>「保存」なら、選んだ内容を設定に書き込んで true。</summary>
+    public async Task<bool> ShowAsync(Window owner)
+    {
+        if (!await Window.ShowAsync(owner)) return false;
+        _apply();
+        return true;
+    }
+
+    private void Page(string title)
+    {
+        title = Terms.T(title);
+        var content = new StackPanel { Margin = new Thickness(20, 0, 14, 8) };
+        content.Children.Add(Palette.Label(title, 16, Palette.Text, FontWeight.SemiBold));
+        content.Children.Add(new Border { Height = 12 });
+        var page = new ScrollViewer { Content = content };
+        _pages.Children.Add(page);
+        int index = _tabs.Count;
+        var tab = new Button
+        {
+            Content = new TextBlock { Text = title }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(12, 7), BorderThickness = new Thickness(0),
+        };
+        tab.Click += (_, _) => Select(index);
+        _nav.Children.Add(tab);
+        _tabs.Add((tab, page));
+        Window.SetTarget(content);
+    }
+
+    internal void Select(int index)
+    {
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            _tabs[i].Page.IsVisible = i == index;
+            _tabs[i].Tab.Background = i == index ? Palette.Select : Brushes.Transparent;
+        }
+    }
+
+    private void Heading(string text) =>
+        Window.Add(new TextBlock { Text = Terms.T(text), FontWeight = FontWeight.SemiBold, Foreground = Palette.Text, Margin = new Thickness(0, 6, 0, 6) });
+
+    private void Radios(IReadOnlyList<(string, string)> options, int selected, Action<int> apply, bool translate = true)
+    {
+        var get = Window.AddRadios(options, selected, translate: translate);
+        _apply += () => apply(get());
+    }
+}

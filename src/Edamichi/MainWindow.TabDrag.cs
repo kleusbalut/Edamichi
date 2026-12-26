@@ -141,7 +141,7 @@ public partial class MainWindow
     private void ShowTabDropMarker(double x, TabGroup? group)
     {
         TabDropMarkerOffset.X = x - TabDropMarker.Width / 2;
-        TabDropMarker.Background = group == null ? (Brush)FindResource("Accent") : TabGroup.BrushOf(group.Color);
+        TabDropMarker.Background = group == null ? (Brush)FindResource("Accent") : TabGroupBrush.Of(group.Color);
         TabDropMarker.Visibility = Visibility.Visible;
     }
 

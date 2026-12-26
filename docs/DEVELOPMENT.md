@@ -305,7 +305,7 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 ```bash
 dotnet build src/Edamichi.Linux -c Release
-dotnet run --project src/Edamichi.Linux -c Release -- <リポジトリのフォルダ>   # 省略すると前回開いたリポジトリ
+dotnet run --project src/Edamichi.Linux -c Release -- <リポジトリのフォルダ>   # 前回のタブに足して開く。省略すると前回のタブだけ
 ```
 
 `Edamichi.sln` にも入っているので、Windows で `dotnet build Edamichi.sln` してもビルドされます (Avalonia は Windows でもビルドできる)。
@@ -321,7 +321,8 @@ xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --view ch
 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --select 3 <repo>            # 4 番目のコミットを選んで
 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --dialog merge:main <repo>   # マージ (rebase:<branch> / deliver:<branch> / pull も可)
 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --dialog merge:main --run-dialog <repo>  # 既定の選択のまま実行して結果を撮る
-xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --lang en <repo>             # 英語の画面で
+xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --lang en <repo>             # 英語の画面で (--theme light でライトテーマ)
+xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --dialog settings <repo1> <repo2>  # 設定画面 (リポジトリを複数渡すとタブで開く)
 ```
 
 ### 画面のテスト
@@ -337,6 +338,8 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- --part 1/3        
 
 | 画面 | 内容 | Windows 版で対応するもの |
 |---|---|---|
+| タブ | リポジトリごとのタブ。ドラッグで並べ替え、Ctrl (⌘) / Shift + クリックで複数選択、ピン留め、名前の変更、グループ (名前・色・折りたたみ・閉じて開き直す)。収まらなければスクロール。起動すると前回のタブに戻る | MainWindow のタブ (並びの計算は Core の TabLayout を共用) |
+| 設定 | 言語・テーマ (ダーク / ライト)・Git 用語の表示・変更ファイルの表示・コミット欄の位置・自動フェッチ・コミットの送信キー。言語とテーマも再起動しないで変わる | 設定画面 |
 | 履歴 | すべてのブランチのコミットをグラフ (レーン・色・マージの線) 付きで一覧。ブランチ / タグのバッジ、作者・日時・SHA | RepoView の CommitList と GraphCell |
 | コミットの詳細 | 件名・本文・SHA・作者・日時・親、変更されたファイル、ファイルごとの差分 | RepoView の詳細と DiffView (統合表示) |
 | サイドバー | ローカル変更 (件数)・すべてのコミット、ブランチ (↑↓ 件数)・リモート・タグ。選ぶとそのコミットへ、ダブルクリックで切り替え (リモートブランチは追跡ブランチを作る)。右クリックでマージ / リベース・作成・名前の変更・削除・タグのプッシュ | RepoView のサイドバー |
@@ -352,15 +355,15 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- --part 1/3        
 ### 制限 (Windows 版との違い)
 
 - プレビューはアニメーションせず、結果の図 (最後のステップ) だけを表示する
-- タブ・タブのグループ、クイック起動、GitHub 連携 (プルリクエスト / Issue / 通知・アカウント)、ファイルブラウザ、ワークツリー・サブモジュール・分岐の解決・直前のコミットの修正 (amend)、左右の差分、ライトテーマ、設定画面はない
-- 設定画面がないので、保存するのは「最近使ったリポジトリ」だけ (画面の言語 `Language` と Git 用語の表示 `GitTermsEnglish` は、settings.json を書き換えれば反映される)
+- クイック起動、リポジトリのフォルダ、GitHub 連携 (プルリクエスト / Issue / 通知・アカウント)、ファイルブラウザ、ワークツリー・サブモジュール・分岐の解決・直前のコミットの修正 (amend)、左右の差分はない
+- 設定画面に出すのは、この版で効くものだけ
 - 設定は `~/.config/Edamichi/settings.json` (Windows 版と同じ形式)。配布用のパッケージはまだない
 
 ## macOS 版 (試験的、Apple Silicon)
 
 `src/Edamichi.Linux` は macOS (Apple Silicon の Mac、macOS 12 以降) でも動きます。できること・制限は上の Linux 版と同じで、macOS だけの処理は `MacIntegration.cs` にまとめています。
 
-- メニューバー: 開く (⌘O)・閉じる (⌘W)・ローカル変更 (⌘1)・すべてのコミット (⌘2)・更新 (⌘R)・フェッチ / プル / プッシュ (⇧⌘F / L / P)・マージ
+- メニューバー: 新しいタブ (⌘T)・開く (⌘O)・タブを閉じる (⌘W)・設定 (⌘,)・ローカル変更 (⌘1)・すべてのコミット (⌘2)・更新 (⌘R)・フェッチ / プル / プッシュ (⇧⌘F / L / P)・マージ
 - Dock のアイコンにフォルダをドロップするか、Finder の「このアプリケーションで開く」でリポジトリを開く
 - Finder から起動したときも Homebrew の git・git-lfs などを使えるよう、`/opt/homebrew/bin` などを PATH に足す
 - 設定は `~/Library/Application Support/Edamichi/settings.json`

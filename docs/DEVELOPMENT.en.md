@@ -300,7 +300,7 @@ dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>
 xvfb-run -a dotnet src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll --screenshot out.png <repo>
 ```
 
-Main limitations: the preview shows only the result (no animation), and tabs, GitHub integration, the file browser, worktrees, submodules, divergence resolution, amend, side-by-side diffs, the light theme and the settings screen are not available.
+Main limitations: the preview shows only the result (no animation), and quick launch, repository folders, GitHub integration, the file browser, worktrees, submodules, divergence resolution, amend and side-by-side diffs are not available.
 
 UI tests (`tests/Edamichi.Linux.Tests`, Avalonia.Headless) drive the window against real git repositories and run on Linux and macOS in CI:
 
@@ -310,7 +310,7 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- artifacts/ui   # t
 
 ## macOS version (experimental, Apple Silicon)
 
-`src/Edamichi.Linux` also runs on Macs with Apple Silicon (macOS 12 or later), with the same features and limitations as the Linux version. Code used only on macOS is in `MacIntegration.cs`: the menu bar (⌘O, ⌘W, ⌘1, ⌘2, ⌘R, ⇧⌘F / L / P), opening folders dropped on the Dock icon, and adding the Homebrew folders to PATH when started from Finder. Settings are stored in `~/Library/Application Support/Edamichi/settings.json`.
+`src/Edamichi.Linux` also runs on Macs with Apple Silicon (macOS 12 or later), with the same features and limitations as the Linux version. Code used only on macOS is in `MacIntegration.cs`: the menu bar (⌘T, ⌘O, ⌘W, ⌘,, ⌘1, ⌘2, ⌘R, ⇧⌘F / L / P), opening folders dropped on the Dock icon, and adding the Homebrew folders to PATH when started from Finder. Settings are stored in `~/Library/Application Support/Edamichi/settings.json`.
 
 You need the .NET 8 SDK (arm64) and git (`xcode-select --install` or `brew install git`).
 

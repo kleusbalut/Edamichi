@@ -17,8 +17,8 @@ public sealed class GraphCell : Control
 
     private static readonly IBrush[] Brushes;
     private static readonly IPen[] Pens;
-    private static readonly IPen NodeRing = new ImmutablePen(new ImmutableSolidColorBrush(Palette.CBg0), 1.5);
-    private static readonly IBrush HeadFill = new ImmutableSolidColorBrush(Palette.CBg0);
+    private static IPen NodeRing => new ImmutablePen(new ImmutableSolidColorBrush(Palette.CBg0), 1.5);
+    private static IBrush HeadFill => Palette.Bg0;
 
     static GraphCell()
     {

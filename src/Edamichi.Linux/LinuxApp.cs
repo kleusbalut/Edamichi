@@ -10,21 +10,28 @@ using Avalonia.Themes.Fluent;
 
 namespace Edamichi.Linux;
 
-/// <summary>アプリ全体: Fluent テーマ (ダーク) を Windows 版の配色に寄せ、メインウィンドウを開く。</summary>
+/// <summary>アプリ全体: Fluent テーマ を Windows 版の配色に寄せ、メインウィンドウを開く。</summary>
 public sealed class LinuxApp : Application
 {
     public override void Initialize()
     {
         Name = "Edamichi";   // macOS のメニューバーに出る名前
         if (OperatingSystem.IsMacOS()) MacIntegration.SetAppMenu(this);
-        RequestedThemeVariant = ThemeVariant.Dark;
+        ApplyTheme();
+    }
+
+    /// <summary>Palette.Light に合わせて、部品の配色を作り直す (起動時と、設定でテーマを変えたとき)。</summary>
+    public void ApplyTheme()
+    {
+        RequestedThemeVariant = Palette.Light ? ThemeVariant.Light : ThemeVariant.Dark;
+        Styles.Clear();
         Styles.Add(new FluentTheme());
         // メニューやツールチップ (ウィンドウの外に出るので、ウィンドウの字体を引き継がない) も同じ字体に
         Resources["ContentControlThemeFontFamily"] = Palette.UiFont;
         // Fluent の強調色・背景を Windows 版の色に
         Resources["SystemAccentColor"] = Palette.CAccent;
-        Resources["SystemAccentColorLight1"] = Color.Parse("#5A93EE");
-        Resources["SystemAccentColorDark1"] = Color.Parse("#2F6AD0");
+        Resources["SystemAccentColorLight1"] = Color.Parse(Palette.Light ? "#4C86E4" : "#5A93EE");
+        Resources["SystemAccentColorDark1"] = Color.Parse(Palette.Light ? "#2459B3" : "#2F6AD0");
         Resources["SystemRegionColor"] = Palette.CBg0;
 
         // 一覧の行: 余白なし (行の中身で決める)・選択中は Windows 版と同じ色

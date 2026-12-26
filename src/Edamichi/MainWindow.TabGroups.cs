@@ -9,28 +9,12 @@ using Edamichi.Git;
 
 namespace Edamichi;
 
-/// <summary>タブのグループ (名前と色の付いたラベルでまとめ、クリックで折りたたむ)。</summary>
-public sealed class TabGroup
+/// <summary>グループの色のブラシ (色の一覧は TabGroup.Palette)。</summary>
+public static class TabGroupBrush
 {
-    public string Name { get; set; } = "";
-    public string Color { get; set; } = "blue";
-    public bool Collapsed { get; set; }
-
-    /// <summary>
-    /// グループの色。ラベルは白い文字で書くので、どの色も白とのコントラスト比が 4.5 以上 (WCAG AA) になる濃さにしている
-    /// (ダーク・ライトのどちらの背景でも、ラベルや下線が見分けられる)。
-    /// </summary>
-    public static readonly (string Key, string Label, string Hex)[] Palette =
+    public static Brush Of(string key)
     {
-        ("grey", L("グレー"), "#70757F"), ("blue", L("青"), "#196DF3"), ("red", L("赤"), "#DF2D23"), ("yellow", L("黄"), "#8F701D"),
-        ("green", L("緑"), "#2D8439"), ("pink", L("ピンク"), "#D13387"), ("purple", L("紫"), "#8C4DF5"), ("cyan", L("シアン"), "#218086"),
-        ("orange", L("オレンジ"), "#BC570F"),
-    };
-
-    public static Brush BrushOf(string key)
-    {
-        var hex = Palette.FirstOrDefault(p => p.Key == key).Hex ?? Palette[1].Hex;
-        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(TabGroup.HexOf(key)));
         b.Freeze();
         return b;
     }
@@ -47,7 +31,7 @@ public sealed partial class RepoTab
     public Visibility ChipVisibility => _group != null && _isGroupStart ? Visibility.Visible : Visibility.Collapsed;
     public Visibility TabVisibility => _group?.Collapsed == true ? Visibility.Collapsed : Visibility.Visible;
     public Visibility GroupLineVisibility => _group != null ? Visibility.Visible : Visibility.Collapsed;
-    public Brush GroupBrush => _group != null ? TabGroup.BrushOf(_group.Color) : Brushes.Transparent;
+    public Brush GroupBrush => _group != null ? TabGroupBrush.Of(_group.Color) : Brushes.Transparent;
     /// <summary>ラベルの文字 (名前。名前がなければ空で、色の丸だけ。タブの数はツールチップに出す)。</summary>
     public string ChipText => _group?.Name ?? "";
     public Thickness ChipPadding => ChipText.Length > 0 ? new Thickness(9, 1, 9, 2) : new Thickness(0);
@@ -56,7 +40,7 @@ public sealed partial class RepoTab
     public Thickness ChipPinMargin => ChipText.Length > 0 ? new Thickness(0, 1, 5, 0) : new Thickness(3, 1, 3, 0);
     public string ChipToolTip => _group == null ? "" : L($"{GroupLabel(_group.Name)} ({_groupCount} タブ)\nクリックで{(_group.Collapsed ? L("開く") : L("折りたたむ"))} ・ 右クリックで名前・色の変更");
 
-    internal static string GroupLabel(string name) => name.Length > 0 ? name : L("名前のないグループ");
+    internal static string GroupLabel(string name) => TabGroup.LabelOf(name);
 
     internal void RefreshGroup(bool isStart, int count)
     {
@@ -93,35 +77,13 @@ public partial class MainWindow
     }
 
     /// <summary>移動元を除いた位置にタブをまとめて差し込む。index は移動前の並びの境界。</summary>
-    private void MoveTabs(IReadOnlyList<RepoTab> tabs, int index)
-    {
-        var order = _tabs.Where(t => !tabs.Contains(t)).ToList();
-        int destination = _tabs.Take(index).Count(t => !tabs.Contains(t));
-        order.InsertRange(destination, tabs);
-        SetTabOrder(order);
-    }
+    private void MoveTabs(IReadOnlyList<RepoTab> tabs, int index) => SetTabOrder(TabLayout.Move(_tabs, tabs, index));
 
-    private IEnumerable<TabGroup> Groups => _tabs.Select(t => t.Group).OfType<TabGroup>().Distinct();
-
-    private string NextGroupColor()
-    {
-        var used = Groups.Select(g => g.Color).ToHashSet();
-        return TabGroup.Palette.Select(p => p.Key).FirstOrDefault(k => !used.Contains(k)) ?? TabGroup.Palette[0].Key;
-    }
+    private IEnumerable<TabGroup> Groups => TabLayout.Groups(_tabs);
 
     private void RemoveTabsFromGroups(List<RepoTab> tabs)
     {
-        foreach (var g in tabs.Select(t => t.Group).OfType<TabGroup>().Distinct().ToList())
-        {
-            var members = _tabs.Where(t => t.Group == g).ToList();
-            int first = _tabs.IndexOf(members[0]);
-            int middle = members.Count / 2;
-            var removed = members.Where(tabs.Contains).ToList();
-            var left = members.Take(middle).Where(tabs.Contains);
-            var right = members.Skip(middle).Where(tabs.Contains);
-            MoveTabs(left.Concat(members.Except(removed)).Concat(right).ToList(), first);
-            foreach (var t in removed) t.Group = null;
-        }
+        SetTabOrder(TabLayout.RemoveFromGroups(_tabs, tabs));
         ClearTabSelection();
         RefreshTabGroups();
         SaveOpenRepos();
@@ -140,7 +102,7 @@ public partial class MainWindow
     {
         var tabs = _tabs.Where(x => x.Group == g).ToList();
         if (tabs.Count == 0) return;
-        if (!delete) _settings.ClosedTabGroups.Insert(0, GroupSetting(g, tabs));
+        if (!delete) _settings.ClosedTabGroups.Insert(0, TabLayout.Setting(g, tabs));
         UpdateClosedGroupsButton();
         ClearTabSelection();
         RemoveTabs(tabs, keepNewTab: true);
@@ -153,9 +115,7 @@ public partial class MainWindow
         // 折りたたんだグループに表示中のタブがあれば、ほかのタブに移る (なければ新しいタブ)
         if (g.Collapsed && _active?.Group == g)
         {
-            var idx = _tabs.IndexOf(_active);
-            var next = _tabs.Skip(idx).Concat(_tabs.Take(idx).Reverse()).FirstOrDefault(t => t.Group != g && t.Group?.Collapsed != true);
-            if (next != null) Activate(next);
+            if (TabLayout.AfterCollapse(_tabs, _active) is { } next) Activate(next);
             else NewTab();
             return;
         }
@@ -209,7 +169,7 @@ public partial class MainWindow
             };
             var swatch = new Border
             {
-                Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = TabGroup.BrushOf(key), Child = check,
+                Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = TabGroupBrush.Of(key), Child = check,
             };
             var ring = new Border
             {
@@ -321,7 +281,7 @@ public partial class MainWindow
                         Orientation = Orientation.Horizontal,
                         Children =
                         {
-                            new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = TabGroup.BrushOf(g.Color), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center },
+                            new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = TabGroupBrush.Of(g.Color), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center },
                             new TextBlock { Text = g.Name.Length > 0 ? g.Name : L($"名前のないグループ ({_tabs.Count(t => t.Group == g)} タブ)") },
                         },
                     },
@@ -355,16 +315,9 @@ public partial class MainWindow
 
     private void AddTabsToNewGroup(List<RepoTab> tabs)
     {
-        var g = new TabGroup { Color = NextGroupColor() };
+        var g = new TabGroup { Color = TabLayout.NextColor(_tabs) };
         var first = tabs[0];
-        int index = first.Group is { } old ? _tabs.IndexOf(_tabs.Last(t => t.Group == old)) + 1 : _tabs.IndexOf(first);
-        MoveTabs(tabs, index);
-        foreach (var t in tabs)
-        {
-            t.Group = g;
-            t.IsPinned = first.IsPinned;   // 最初のタブがある側 (ピン留めの有無) にまとめる
-        }
-        NormalizePins();
+        SetTabOrder(TabLayout.AddToNewGroup(_tabs, tabs, g));
         ClearTabSelection();
         RefreshTabGroups();
         SaveOpenRepos();
@@ -376,17 +329,7 @@ public partial class MainWindow
 
     private void AddTabsToGroup(List<RepoTab> tabs, TabGroup g)
     {
-        int first = _tabs.IndexOf(_tabs.First(t => t.Group == g));
-        int last = _tabs.IndexOf(_tabs.Last(t => t.Group == g));
-        MoveTabs(tabs.Where(t => _tabs.IndexOf(t) > last).ToList(), last + 1);
-        MoveTabs(tabs.Where(t => _tabs.IndexOf(t) < first).ToList(), first);
-        bool pinned = IsGroupPinned(g);
-        foreach (var t in tabs)
-        {
-            t.Group = g;
-            t.IsPinned = pinned;   // グループと同じ (ピン留めしたグループに入れるとピン留め)
-        }
-        NormalizePins();
+        SetTabOrder(TabLayout.AddToGroup(_tabs, tabs, g));
         if (_active?.Group == g) g.Collapsed = false;
         ClearTabSelection();
         RefreshTabGroups();
@@ -426,7 +369,7 @@ public partial class MainWindow
             var open = new MenuItem
             {
                 Header = name, ToolTip = L($"{group.Paths.Count} タブ"),
-                Icon = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = TabGroup.BrushOf(group.Color) },
+                Icon = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = TabGroupBrush.Of(group.Color) },
             };
             open.Click += async (_, _) => await ReopenGroupAsync(group);
             var delete = new MenuItem { Header = name };
@@ -491,20 +434,6 @@ public partial class MainWindow
         Activate(tabs[0]);
     }
 
-    private static TabGroupSetting GroupSetting(TabGroup g, List<RepoTab> tabs) => new()
-    {
-        Name = g.Name, Color = g.Color, Collapsed = g.Collapsed, Pinned = tabs.Count > 0 && tabs[0].IsPinned, Paths = tabs.Select(t => t.Path).ToList(),
-    };
-
-    private List<TabGroupSetting> GroupSettings() =>
-        Groups.Select(g =>
-        {
-            var tabs = _tabs.Where(t => t.Group == g).ToList();
-            var saved = GroupSetting(g, tabs);
-            saved.StartIndex = _tabs.IndexOf(tabs[0]);
-            return saved;
-        }).ToList();
-
     private void RestoreGroups(RepoTab?[] restored, bool restoreSession)
     {
         // ピン留め: 保存したタブの並びの先頭から PinnedTabs 個 (開けなかったリポジトリは飛ばす)
@@ -519,19 +448,7 @@ public partial class MainWindow
                 foreach (var n in parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries))
                     if (int.TryParse(n, out var k) && k >= 0 && k < _tabs.Count) _tabs[k].Group = g;
         }
-        foreach (var s in _settings.TabGroups)
-        {
-            var g = new TabGroup { Name = s.Name, Color = s.Color, Collapsed = s.Collapsed };
-            var members = s.StartIndex is int start && restoreSession
-                ? restored.Skip(start).Take(s.Paths.Count).OfType<RepoTab>()
-                : _tabs.Where(t => !t.IsEmpty && s.Paths.Contains(t.Path, StringComparer.OrdinalIgnoreCase));
-            foreach (var t in members)
-                t.Group = g;
-        }
-        var seen = new HashSet<TabGroup>();
-        SetTabOrder(_tabs.SelectMany(t => t.Group == null ? new[] { t }
-            : seen.Add(t.Group) ? _tabs.Where(member => member.Group == t.Group) : Enumerable.Empty<RepoTab>()).ToList());
-        NormalizePins();
+        SetTabOrder(TabLayout.RestoreGroups(_tabs, restored, _settings.TabGroups, restoreSession));
         RefreshTabGroups();
     }
 }

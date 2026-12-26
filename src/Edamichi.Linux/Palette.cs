@@ -7,8 +7,7 @@ using Avalonia.Media.Immutable;
 namespace Edamichi.Linux;
 
 /// <summary>
-/// 配色と字体。Windows 版のダークテーマ (src/Edamichi/Themes/Colors.Dark.xaml) と同じ色にする。
-/// Linux 版・macOS 版はダークテーマだけ。
+/// 配色と字体。Windows 版のテーマ (src/Edamichi/Themes/Colors.Dark.xaml と Colors.Light.xaml) と同じ色にする。
 /// </summary>
 public static class Palette
 {
@@ -19,55 +18,66 @@ public static class Palette
     public static readonly FontFamily UiFont = new(Mac ? "Hiragino Sans, Helvetica Neue" : "Noto Sans CJK JP, Noto Sans, DejaVu Sans, sans-serif");
     public static readonly FontFamily MonoFont = new(Mac ? "Menlo, Hiragino Sans" : "Noto Sans Mono CJK JP, DejaVu Sans Mono, Liberation Mono, monospace");
 
-    public static readonly Color CBg0 = Color.Parse("#1E1F22");
-    public static readonly Color CAccent = Color.Parse("#3D7EEB");
+    /// <summary>ライトテーマか。変えたら LinuxApp.ApplyTheme を呼び、画面を作り直す (部品は作ったときの色を持つ)。</summary>
+    public static bool Light { get; set; }
 
-    public static readonly IBrush Bg0 = Brush("#1E1F22");
-    public static readonly IBrush Bg1 = Brush("#26282C");
-    public static readonly IBrush Bg2 = Brush("#2E3035");
-    public static readonly IBrush Bg3 = Brush("#383B41");
-    public static readonly IBrush BorderBrush = Brush("#3A3D43");
-    public static readonly IBrush Text = Brush("#DCDDDE");
-    public static readonly IBrush TextDim = Brush("#8E9297");
-    public static readonly IBrush Accent = Brush("#3D7EEB");
-    public static readonly IBrush Select = Brush("#2D4B7A");
-    public static readonly IBrush Hover = Brush("#30333A");
+    public static Color CBg0 => ((ISolidColorBrush)Bg0).Color;
+    public static Color CAccent => ((ISolidColorBrush)Accent).Color;
 
-    public static readonly IBrush DiffAddBg = Brush("#1F3A2A");
-    public static readonly IBrush DiffDelBg = Brush("#45262B");
-    public static readonly IBrush DiffAddNo = Brush("#18301F");
-    public static readonly IBrush DiffDelNo = Brush("#3A1F23");
-    public static readonly IBrush DiffHunkBg = Brush("#24324A");
-    public static readonly IBrush DiffHunkFg = Brush("#8DB4EC");
-    public static readonly IBrush DiffAddFg = Brush("#7BD69A");
-    public static readonly IBrush DiffDelFg = Brush("#F08A90");
+    public static IBrush Bg0 => Brush("#1E1F22", "#FFFFFF");
+    public static IBrush Bg1 => Brush("#26282C", "#F4F5F7");
+    public static IBrush Bg2 => Brush("#2E3035", "#ECEEF1");
+    public static IBrush Bg3 => Brush("#383B41", "#E1E4E8");
+    public static IBrush BorderBrush => Brush("#3A3D43", "#D3D7DD");
+    public static IBrush Text => Brush("#DCDDDE", "#1F2328");
+    public static IBrush TextDim => Brush("#8E9297", "#5F6670");
+    public static IBrush Accent => Brush("#3D7EEB", "#2F6FD8");
+    public static IBrush Select => Brush("#2D4B7A", "#CFE1FB");
+    public static IBrush Hover => Brush("#30333A", "#EBEEF2");
 
-    public static readonly IBrush StAdded = Brush("#4FC97B");
-    public static readonly IBrush StModified = Brush("#E3B341");
-    public static readonly IBrush StDeleted = Brush("#F0636B");
-    public static readonly IBrush StRenamed = Brush("#4EA1F7");
-    public static readonly IBrush StConflict = Brush("#F07052");
+    public static IBrush DiffAddBg => Brush("#1F3A2A", "#E3F5E7");
+    public static IBrush DiffDelBg => Brush("#45262B", "#FCE7E9");
+    public static IBrush DiffAddNo => Brush("#18301F", "#D3EDDA");
+    public static IBrush DiffDelNo => Brush("#3A1F23", "#F7D6DA");
+    public static IBrush DiffHunkBg => Brush("#24324A", "#E8EFFA");
+    public static IBrush DiffHunkFg => Brush("#8DB4EC", "#3A5C90");
+    public static IBrush DiffAddFg => Brush("#7BD69A", "#1C7A38");
+    public static IBrush DiffDelFg => Brush("#F08A90", "#B32630");
 
-    public static readonly IBrush BadgeLocal = Brush("#2F5E9E");
-    public static readonly IBrush BadgeCurrent = Brush("#2E7D4F");
-    public static readonly IBrush BadgeRemote = Brush("#55437E");
-    public static readonly IBrush BadgeTag = Brush("#7A5A1E");
-    public static readonly IBrush BadgeHead = Brush("#8A3B3B");
+    public static IBrush StAdded => Brush("#4FC97B", "#2F9A4C");
+    public static IBrush StModified => Brush("#E3B341", "#C08A16");
+    public static IBrush StDeleted => Brush("#F0636B", "#D6434B");
+    public static IBrush StRenamed => Brush("#4EA1F7", "#2A86C8");
+    public static IBrush StConflict => Brush("#F07052", "#D2552E");
 
-    public static readonly IBrush ConflictOursBg = Brush("#1D2E45");
-    public static readonly IBrush ConflictOursHead = Brush("#284470");
-    public static readonly IBrush ConflictTheirsBg = Brush("#3B2B14");
-    public static readonly IBrush ConflictTheirsHead = Brush("#5E431A");
-    public static readonly IBrush ConflictBlockBg = Brush("#2A2D33");
-    public static readonly IBrush Danger = Brush("#B3383F");
+    public static IBrush BadgeLocal => Brush("#2F5E9E", "#3B73C4");
+    public static IBrush BadgeCurrent => Brush("#2E7D4F", "#2E8B57");
+    public static IBrush BadgeRemote => Brush("#55437E", "#7A5FB0");
+    public static IBrush BadgeTag => Brush("#7A5A1E", "#A8781E");
+    public static IBrush BadgeHead => Brush("#8A3B3B", "#B04A4A");
+
+    public static IBrush ConflictOursBg => Brush("#1D2E45", "#E6EFFC");
+    public static IBrush ConflictOursHead => Brush("#284470", "#CADDF8");
+    public static IBrush ConflictTheirsBg => Brush("#3B2B14", "#FCF1DE");
+    public static IBrush ConflictTheirsHead => Brush("#5E431A", "#F2DCB2");
+    public static IBrush ConflictBlockBg => Brush("#2A2D33", "#EEF0F3");
+    public static IBrush Danger => Brush("#B3383F", "#C93C44");
     /// <summary>差分の行の選択 (追加・削除の色が見えるように重ねる)。</summary>
-    public static readonly IBrush LineSelect = Brush("#553D7EEB");
+    public static IBrush LineSelect => Brush("#553D7EEB", "#552F6FD8");
 
-    public static readonly IBrush BannerWarn = Brush("#4A3A16");
-    public static readonly IBrush BannerError = Brush("#4A1F22");
-    public static readonly IBrush StatusBadgeFg = Brush("#1E1F22");
+    public static IBrush BannerWarn => Brush("#4A3A16", "#FFF1CC");
+    public static IBrush BannerError => Brush("#4A1F22", "#FDE6E8");
+    public static IBrush StatusBadgeFg => Brush("#1E1F22", "#FFFFFF");
 
-    private static IBrush Brush(string hex) => new ImmutableSolidColorBrush(Color.Parse(hex));
+    private static readonly Dictionary<string, IBrush> Cache = new();
+
+    private static IBrush Brush(string dark, string light) => Of(Light ? light : dark);
+
+    /// <summary>#RRGGBB のブラシ (同じ色は使い回す)。</summary>
+    public static IBrush Of(string hex)
+    {
+        lock (Cache) return Cache.TryGetValue(hex, out var b) ? b : Cache[hex] = new ImmutableSolidColorBrush(Color.Parse(hex));
+    }
 
     /// <summary>ファイルの状態 (A M D R ? U) の色。</summary>
     public static IBrush StatusBrush(char status) => status switch

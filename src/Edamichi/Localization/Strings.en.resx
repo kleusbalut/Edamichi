@@ -6195,4 +6195,31 @@ Click to open in the browser</value>
   <data name="ファイルを開けませんでした" xml:space="preserve">
     <value>Could not open the file</value>
   </data>
+  <data name="設定…" xml:space="preserve">
+    <value>Settings…</value>
+  </data>
+  <data name="ファイル名の後ろにフォルダ (既定)" xml:space="preserve">
+    <value>File name, then folder (default)</value>
+  </data>
+  <data name="リポジトリのルートからのパス" xml:space="preserve">
+    <value>Path from the repository root</value>
+  </data>
+  <data name="コミットの送信キー" xml:space="preserve">
+    <value>Key to commit</value>
+  </data>
+  <data name="⌘+Enter で送信 (既定)" xml:space="preserve">
+    <value>Send with ⌘+Enter (default)</value>
+  </data>
+  <data name="その他" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="左へスクロール" xml:space="preserve">
+    <value>Scroll left</value>
+  </data>
+  <data name="右へスクロール" xml:space="preserve">
+    <value>Scroll right</value>
+  </data>
+  <data name="閉じたグループを開く" xml:space="preserve">
+    <value>Open a closed group</value>
+  </data>
 </root>
