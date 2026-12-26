@@ -220,6 +220,10 @@ dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18765     # start t
 
 PR badges appear on local branches whose name matches the PR branch (e.g. feature/login-validation). In tests, unsent review comments are stored in `%TEMP%\Edamichi-test`.
 
+## When no macOS runner is assigned
+
+When GitHub's macOS runners are busy, the macOS job can fail after waiting 15 minutes without ever starting (`The job was not acquired by Runner …`). Only in that case, `.github/workflows/retry-macos.yml` reruns the job automatically (up to 3 times, for CI and releases). Build and test failures are not retried.
+
 ## UI checks in CI (regression checks)
 
 When a pull request changes files that affect the UI (`src/`, `tests/`, `tools/`, `docs/release-notes/`, the solution, or this workflow), `.github/workflows/ui.yml` runs on GitHub's Windows runners. It doesn't run on merges to main (the PR already checked them). You can also run it by hand from the Actions page.

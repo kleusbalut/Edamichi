@@ -225,6 +225,10 @@ dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18765     # 偽 Git
 
 PR バッジは、PR のブランチ名 (例: feature/login-validation) と同じ名前のローカルブランチに付きます。テスト時の未送信のレビューコメントは `%TEMP%\Edamichi-test` に保存します。
 
+## Mac のランナーが割り当てられなかったとき
+
+GitHub の Mac のランナーが混んでいると、Mac 版のジョブが 15 分待って一度も動かないまま失敗することがあります (`The job was not acquired by Runner …`)。このときだけ、`.github/workflows/retry-macos.yml` がそのジョブを自動でやり直します (3 回まで。CI とリリースが対象)。ビルドやテストの失敗はやり直しません。
+
 ## CI での画面の確認 (デグレード検査)
 
 プルリクエストで画面に関わるファイル (`src/`・`tests/`・`tools/`・`docs/release-notes/`・ソリューション・このワークフロー) を変えたときに、`.github/workflows/ui.yml` が GitHub の Windows ランナー上で実行します。main へのマージでは実行しません (PR で確認済みのため)。Actions の画面から手動でも実行できます。

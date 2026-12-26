@@ -1,0 +1,37 @@
+# GitHub の Mac のランナーが混んでいて割り当てられず (15 分待って打ち切り)、一度も動かないまま失敗した Mac 版のジョブを、自動でやり直す。
+# テストやビルドの失敗はやり直さない (見分け方と回数は tools/ci/retry-unassigned.sh)。
+# やり直すのは、割り当てられなかったジョブ (と、それを待つジョブ) だけ。リリースでは、Mac 版ができたあとに添付 (attach) もやり直される
+#
+# workflow_run なので、main に入っているこのファイルとスクリプトが動く (PR で書き換えても、マージするまで変わらない)。
+# 書き込みの権限があるので、PR のコードはチェックアウトしない
+name: Retry macOS jobs
+
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: write   # ジョブをやり直す
+  checks: read     # 失敗の理由 (注釈) を読む
+
+# 同じ実行を、2 つ同時にやり直さない
+concurrency:
+  group: retry-macos-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.conclusion != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: bash tools/ci/retry-unassigned.sh "$GITHUB_REPOSITORY" "$RUN_ID"
