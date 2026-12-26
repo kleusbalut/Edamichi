@@ -263,7 +263,7 @@ public sealed partial class MainWindow : Window
     private void BuildHistoryPanel()
     {
         // 列の見出し (Windows 版と同じ: グラフ / メッセージ・作者・日時・SHA)
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,140,122,80"), Height = 28 };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,140,142,80"), Height = 28 };
         void Head(string text, int col)
         {
             var t = Palette.Label(text, 11.5, Palette.TextDim);
@@ -455,9 +455,10 @@ public sealed partial class MainWindow : Window
             DockPanel.SetDock(ab, Dock.Right);
             row.Children.Add(ab);
         }
-        row.Children.Add(new StackPanel
+        // DockPanel なので、長い名前は右の ↑↓ に重ならずに … で切れる
+        row.Children.Add(new DockPanel
         {
-            Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 new Border { Width = 18, Child = Icons.Create(icon, 12, current ? Palette.StAdded : Palette.TextDim), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center },
@@ -476,7 +477,7 @@ public sealed partial class MainWindow : Window
 
     private Control CommitRow(CommitInfo c)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,140,122,80"), Height = 24, Background = Brushes.Transparent };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,140,142,80"), Height = 24, Background = Brushes.Transparent };
         var msg = new DockPanel();
         var graph = new GraphCell { Row = c.Graph, Width = _graphWidth, Height = 24 };
         DockPanel.SetDock(graph, Dock.Left);
