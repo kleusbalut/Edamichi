@@ -940,6 +940,12 @@ async Task RunAsync()
         await Until(() => Texts(ed).Contains("/bu"), "一覧に足される");
         ed.AddPaths(new[] { g.Full("build") });
         await Until(() => Texts(ed).Contains("/build/"), "フォルダのパスから足す");
+        if (!OperatingSystem.IsWindows())   // Windows ではリンクを作るのに権限が要る
+        {
+            Directory.CreateSymbolicLink(g.Root + "-link", g.Root);
+            ed.AddPaths(new[] { g.Root + "-link/keep.txt" });
+            await Until(() => Texts(ed).Contains("/keep.txt"), "リンクを通ったパスから足す");
+        }
         await Task.Delay(300);
         Shot(ed, "ignore-editor");
         Click(Buttons(ed, "適用")[0]);
