@@ -1,6 +1,7 @@
 using System.Text;
 using Avalonia;
 using Avalonia.Media;
+using Velopack;
 
 namespace Edamichi.Linux;
 
@@ -29,6 +30,24 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        try
+        {
+            // 更新の途中で起動されたときの処理。ダウンロード済みの更新を起動時に勝手に適用しない (「更新して再起動」を押したときだけ)。
+            // この exe の Main に直接書くこと (vpk pack が、ここで呼んでいるかを確かめる)
+            VelopackApp.Build().SetArgs(args).SetAutoApplyOnStartup(false).Run();
+        }
+        catch
+        {
+            // Velopack で作っていないビルドなどでも、起動は続ける
+        }
+        // 動作確認用 (画面なし): 更新の確認・適用だけをして終了する (tools/ci/update-test.sh)
+        if (args.Length >= 2 && args[0] == "--update-selftest")
+        {
+            var (ok, log) = Updates.AppUpdater.SelfTestAsync(apply: args.Contains("--apply")).GetAwaiter().GetResult();
+            File.WriteAllText(args[1], log);
+            return ok ? 0 : 1;
+        }
+
         // 差分の文字コード (Shift-JIS など) の判定に使う
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 

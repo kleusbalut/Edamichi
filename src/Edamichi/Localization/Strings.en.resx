@@ -6401,4 +6401,13 @@ Double-click to open that worktree</value>
   <data name="古い差分" xml:space="preserve">
     <value>Outdated</value>
   </data>
+  <data name="いまの場所からは更新できません。Edamichi を終了して、Edamichi.app を「アプリケーション」フォルダに移してから開き直してください。" xml:space="preserve">
+    <value>Edamichi can't update from its current location. Quit Edamichi, move Edamichi.app to the Applications folder, and open it again.</value>
+  </data>
+  <data name="Release の zip から取り出した Edamichi.app で、新しい版を確認して更新できます。" xml:space="preserve">
+    <value>You can check for and install updates when you run the Edamichi.app from the release zip.</value>
+  </data>
+  <data name="Release の AppImage で起動した Edamichi で、新しい版を確認して更新できます。" xml:space="preserve">
+    <value>You can check for and install updates when you run Edamichi from the release AppImage.</value>
+  </data>
 </root>

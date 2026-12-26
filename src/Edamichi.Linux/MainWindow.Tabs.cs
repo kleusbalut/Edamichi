@@ -70,6 +70,8 @@ public sealed partial class MainWindow
         bar.SettingsButton.Click += async (_, _) => await OpenSettingsAsync();
         bar.BellButton.Click += async (_, _) => await ShowNotificationsAsync();
         bar.AccountButton.Click += async (_, _) => await ShowAccountMenuAsync();
+        bar.UpdateButton.Click += (_, _) => ShowUpdatePanel();
+        UpdateUpdateButton();
         UpdateBell();
         UpdateAccountButton();
         bar.ClosedGroupsButton.Click += (_, _) => ShowClosedGroups();

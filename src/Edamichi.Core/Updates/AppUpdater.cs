@@ -32,7 +32,7 @@ public sealed class AvailableUpdate
 /// サインインしていない API の呼び出しは同じ IP アドレスから 1 時間に 60 回までで、会社の回線や VPN などでは
 /// ほかの人・ほかのツールの分で使い切られ、「403 rate limit exceeded」で確認できなくなるため (<see cref="ReleaseFeedSource"/>)。
 /// 自動では更新しない: 確認して新しい版があれば画面で知らせ、ユーザーが「更新して再起動」を押したときだけダウンロードして適用する。
-/// Windows 版・Linux 版 (AppImage) の両方から使う (画面の部分はそれぞれのアプリ)。
+/// Windows 版・Linux 版 (AppImage)・Mac 版 (Edamichi.app) から使う (画面の部分はそれぞれのアプリ)。
 /// 起動時の VelopackApp.Build().Run() は、それぞれの exe の Main に直接書く (vpk pack が確かめるため)。
 /// </summary>
 public static class AppUpdater
@@ -70,6 +70,20 @@ public static class AppUpdater
 
     /// <summary>更新できる (インストーラ・ポータブル版の zip で入れた Edamichi)。開発中のビルドでは false。</summary>
     public static bool IsAvailable => Fake != null || Manager?.IsInstalled == true;
+
+    /// <summary>
+    /// いまの置き場所のままでは更新できない理由 (なければ null)。macOS は、ダウンロードしたアプリを移動せずに開くと、
+    /// 読み取り専用の一時的な場所 (AppTranslocation) から動かすので、入れ替えられない。
+    /// </summary>
+    public static string? BlockedReason => IsTranslocated(AppContext.BaseDirectory)
+        ? L("いまの場所からは更新できません。Edamichi を終了して、Edamichi.app を「アプリケーション」フォルダに移してから開き直してください。") : null;
+
+    public static bool IsTranslocated(string appFolder) => appFolder.Contains("/AppTranslocation/", StringComparison.Ordinal);
+
+    /// <summary>更新できない環境で、更新できる入れ方を案内する文。</summary>
+    public static string InstallHint => OperatingSystem.IsMacOS() ? L("Release の zip から取り出した Edamichi.app で、新しい版を確認して更新できます。")
+        : OperatingSystem.IsLinux() ? L("Release の AppImage で起動した Edamichi で、新しい版を確認して更新できます。")
+        : L("インストーラー (またはポータブル版の zip) で入れた Edamichi で、新しい版を確認して更新できます。");
 
     /// <summary>いまの版 (Velopack で入れていなければアセンブリの版)。</summary>
     public static string CurrentVersion

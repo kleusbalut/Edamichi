@@ -81,17 +81,30 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 - `Edamichi-<版>-win-x64-portable.zip` — ポータブル版
 - `Edamichi-<版>-full.nupkg`・`-delta.nupkg`・`releases.win.json` など — アプリ内の更新 (Velopack) が読むファイル。名前を変えたり消したりしないこと
 
+- `Edamichi-<版>-linux-x64.AppImage`・`Edamichi-<版>-macos-arm64.zip` — Linux 版と Mac 版 (試験的)。更新用のファイルは `*-linux-*.nupkg`・`releases.linux.json` と `*-osx-*.nupkg`・`releases.osx.json` など
+
+Linux 版と Mac 版は別のジョブ (`unix`) で `tools/pack-linux.sh`・`tools/pack-mac.sh` を使って作り、Windows 版の Release ができたあとに `attach` ジョブ (`tools/release-attach.ps1`) が添付して、本文のダウンロードの表に行を足します。どちらかを作れなくても、Windows 版のリリースは止まりません (一覧のない Release は、アプリが読み飛ばして前の版を見ます)。
+
 ### 配布物の仕組み
 
 - **Velopack** (`vpk pack`): 更新用のパッケージ・前の版との差分・Velopack の Setup.exe・ポータブル版を作ります。アプリは起動時 (`Program.Main` の `VelopackApp`) と更新の確認・適用 (`src/Edamichi.Core/Updates/AppUpdater.cs`) で使います。ダウンロード済みの更新も起動時に勝手には適用しません
 - **Inno Setup** (`installer/Edamichi.iss`): インストール先を選ぶウィザードだけを担当し、Velopack の Setup.exe を `--installto <フォルダ> --silent` で実行します。アンインストーラーは作らず、「アプリ」の項目とアンインストールは Velopack のものを使います。Velopack はアンインストールでフォルダごと消すので、中身のあるフォルダは選べません。`%LOCALAPPDATA%\Edamichi` はアプリのデータ (WebView2・アバター) の置き場所なので、既定のインストール先は `%LOCALAPPDATA%\Programs\Edamichi` です
 - **コード署名** (SignPath Foundation): リポジトリの変数 `SIGNPATH_ORGANIZATION_ID` とシークレット `SIGNPATH_API_TOKEN` を設定すると、インストーラーとポータブル版を SignPath で署名してから添付します (リリースのたびに SignPath の画面で承認。待つのは最大 1 時間)。署名するファイルは `.signpath/artifact-configuration.xml`。設定がなければ署名せずに添付します
 
+- **Linux 版**: `vpk pack` が AppImage を作ります。更新では AppImage のファイルを新しい版に置き換えます
+- **Mac 版**: `pack-mac.sh` が作った `Edamichi.app` に、vpk が更新用のプログラム (UpdateMac) を足して ad-hoc で署名し直します。ダウンロードしたアプリを移動せずに開くと、macOS が読み取り専用の一時的な場所から動かすので更新できません (移すように案内します)
+
 手元で作るときは、vpk (`dotnet tool install -g vpk --version 1.2.161`) と Inno Setup 6 (`winget install JRSoftware.InnoSetup`) を入れて実行します。
 
 ```powershell
 .\tools\pack.ps1 -Version 0.5.0                       # artifacts\installer に作る
 .\tools\pack.ps1 -Version 0.5.1 -PreviousFrom artifacts\installer\feed -Out artifacts\v051 -SkipInstaller   # 差分の更新も作る
+```
+
+```bash
+bash tools/pack-linux.sh 0.5.0                                   # artifacts/linux-app に作る (Windows の Git Bash でも動く)
+bash tools/pack-mac.sh 0.5.0                                     # artifacts/mac に作る (macOS だけ。vpk がなければ更新の機能なし)
+bash tools/ci/update-test.sh 0.5.0 0.5.1                         # 2 つの版を作り、古い版から更新できるかを確かめる (CI でも実行)
 ```
 
 更新を手元で試すときは、インストールした Edamichi を環境変数 `EDAMICHI_UPDATE_SOURCE` (新しい版の `feed` フォルダ) を付けて起動します。画面を出さずに確かめるときは `Edamichi.exe --update-selftest <結果のファイル> [--apply]` (確認・ダウンロード・終了後の適用だけをして終了)。
@@ -297,7 +310,7 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 ### 必要なもの
 
-- .NET 8 SDK (実行だけなら .NET 8 ランタイム)
+- .NET 8 SDK (AppImage で使うだけなら不要)
 - git (2.38 以降だとコンフリクトの予測も使える)
 - 日本語のフォント (Noto Sans CJK JP があればそれを使う。Ubuntu なら `fonts-noto-cjk`)
 
@@ -362,6 +375,7 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- --part 1/3        
 | プルリクエスト / Issue | 一覧 (絞り込み・並び順・検索・続きの読み込み)、会話・チェック・変更ファイル、コメント、行へのコメントとレビュー、作成 (Issue テンプレートとフォーム)、編集・クローズ、チェックアウト、マージ (方法を図で選ぶ・ブランチの後片付け)、コンフリクトの解決の案内。ブランチとコミットに PR の番号を出す | GitHubView・RepoView.GitHub (通信と判定は Core の GitHubClient・PullMerge・TimelineBuilder) |
 | アカウント・通知 | gh のアカウントの選択 (リポジトリごと / 既定)・ブラウザでのログイン・ログアウト、コミットの作成者、通知 (タブバーのベル) | MainWindow.Accounts・Notifications、RepoView.Author (Core の GhAuth・GhLogin・NotificationStore) |
 | フォークの同期 | フォーク元より遅れているコミットの数と「同期」 | RepoView.SyncFork |
+| 更新 | 新しい版があるとタブバーに「更新があります」。押したときだけダウンロードして入れ替える | MainWindow.Updates (状態は Core の UpdateSession) |
 | そのほか | フェッチ、プッシュ (上流がなければ設定)、マージ / リベースの途中のバナー (続行・中止)、フォルダのドラッグ＆ドロップで開く | ツールバー・バナー |
 
 ### 制限 (Windows 版との違い)
@@ -370,7 +384,7 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- --part 1/3        
 - 履歴の 3 カラムのレイアウト、サイドバーの折りたたみ・フォルダ分け・絞り込みはない
 - ファイルの画面は、画像のほかはテキストで表示する (Markdown・HTML・SVG の表示は WebView2 を使う Windows 版だけ)
 - 設定画面に出すのは、この版で効くものだけ
-- 設定は `~/.config/Edamichi/settings.json` (Windows 版と同じ形式)。配布用のパッケージはまだない
+- 設定は `~/.config/Edamichi/settings.json` (Windows 版と同じ形式)。配布は x64 の AppImage だけ。実行には libicu と fontconfig が要る (多くのデスクトップ環境には入っている)
 
 ## macOS 版 (試験的、Apple Silicon)
 
@@ -388,7 +402,7 @@ dotnet run --project src/Edamichi.Linux -c Release -- <リポジトリのフォ�
 bash tools/pack-mac.sh                                                          # artifacts/mac に Edamichi.app と zip を作る (.NET のランタイム同梱)
 ```
 
-CI の macos ジョブも同じスクリプトでアプリを作って画面を撮影します (成果物 `macos-app` と `macos-screenshots`)。Release にはまだ添付していません。
+CI の macos ジョブも同じスクリプトでアプリを作り、更新のテストと画面の撮影をします (成果物 `macos-app` と `macos-screenshots`)。
 
 アプリの署名は ad-hoc で、Apple の公証は受けていません。ダウンロードしたアプリは初めて開くときに止められるので、「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で許可します (手元で作ったアプリはそのまま開けます)。
 

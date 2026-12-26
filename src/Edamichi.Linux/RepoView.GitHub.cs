@@ -134,6 +134,7 @@ public sealed partial class RepoView
     // ---- 知らせる・移る
 
     internal void Notify(string text) => ShowNotice(text);
+    internal void NotifyWithAction(string text, string button, Func<Task> run) => ShowNotice(text, (button, run));
 
     internal async void ReportGitHubError(string what, GitHubException ex)
     {

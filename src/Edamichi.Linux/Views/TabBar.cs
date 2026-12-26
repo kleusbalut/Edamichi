@@ -28,6 +28,12 @@ public sealed class TabBar : Border
     /// <summary>GitHub の通知と、使うアカウント (中身は MainWindow が作る)。</summary>
     public Button BellButton { get; } = IconButton("bell", "");
     public Button AccountButton { get; } = IconButton("person", "");
+    /// <summary>新しい版があるときだけ出す。</summary>
+    public Button UpdateButton { get; } = new()
+    {
+        IsVisible = false, Focusable = false, Classes = { "accent" }, Padding = new Thickness(10, 3), Margin = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center,
+        Content = new TextBlock { Text = L("更新があります"), FontSize = 11.5 },
+    };
 
     /// <summary>描いてあるタブ。Cell = ラベルとタブ、Chip = グループのラベル (先頭のタブだけ)、Body = タブ。</summary>
     private sealed record Part(RepoTab Tab, Control Cell, Control? Chip, Control Body);
@@ -66,6 +72,7 @@ public sealed class TabBar : Border
             Focusable = false, Padding = new Thickness(10, 3), Margin = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center, Background = Palette.Bg1, BorderBrush = Palette.BorderBrush,
             Content = new TextBlock { Text = L("クイック起動") + "   " + MainWindow.Shortcut("Ctrl+P"), FontSize = 11.5, Foreground = Palette.TextDim },
         };
+        _end.Children.Add(UpdateButton);
         _end.Children.Add(ClosedGroupsButton);
         _end.Children.Add(QuickButton);
         AccountButton.Padding = new Thickness(5, 4);

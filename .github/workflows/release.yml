@@ -3,6 +3,9 @@
 #   Edamichi-<版>-win-x64-portable.zip    … ポータブル版 (展開して使う)
 #   Edamichi-<版>-full.nupkg / -delta.nupkg・releases.win.json など
 #                                         … アプリ内の更新 (Velopack) が読む。ファイル名を変えないこと
+#   Edamichi-<版>-linux-x64.AppImage・Edamichi-<版>-macos-arm64.zip と、その更新用の *-linux-*.nupkg・releases.linux.json・*-osx-*.nupkg・releases.osx.json など
+#                                         … Linux 版・Mac 版 (試験的)。別のジョブ (unix) で作り、Windows 版の Release ができてから添付する (attach)。
+#                                           作れなくても Windows 版のリリースは止まらない (その版では Linux・Mac 版を添付しないだけ)
 # Release の本文の一番上に、インストーラとポータブル版へのリンク (ダウンロードの欄) を置く (Assets はファイル名の順に並び、並べ替えられないため)
 #
 # コード署名 (SignPath Foundation): リポジトリの変数 SIGNPATH_ORGANIZATION_ID を設定すると、インストーラとポータブル版を
@@ -366,3 +369,67 @@ jobs:
             artifacts/release
             artifacts/screenshots
           retention-days: 30
+
+  # Linux 版 (AppImage)・Mac 版 (Edamichi.app) を作る。Release にはまだ触らない
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux, script: tools/pack-linux.sh, out: artifacts/linux-app }
+          - { os: macos-latest, name: macos, script: tools/pack-mac.sh, out: artifacts/mac }   # arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Package
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          bash ${{ matrix.script }} "${GITHUB_REF_NAME#v}" "https://github.com/$GITHUB_REPOSITORY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ matrix.name }}
+          path: |
+            ${{ matrix.out }}/*.AppImage
+            ${{ matrix.out }}/*.zip
+            ${{ matrix.out }}/feed
+          if-no-files-found: error
+          retention-days: 7
+
+  # Windows 版の Release ができたあとに、作れたものを添付する (片方が失敗していても、もう片方は添付する)
+  attach:
+    needs: [release, unix]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read   # 同じ実行の成果物を取る
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for name in linux macos; do
+            gh run download "$GITHUB_RUN_ID" --name "app-$name" --dir "artifacts/unix/$name" || echo "::warning::$name の配布物がありません"
+          done
+        shell: bash
+
+      - name: Attach to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/release-attach.ps1 -Tag $env:GITHUB_REF_NAME -Repo $env:GITHUB_REPOSITORY -Dir artifacts/unix

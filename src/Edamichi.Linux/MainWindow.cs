@@ -42,6 +42,7 @@ public sealed partial class MainWindow : Window
                 if (f.TryGetLocalPath() is { } dropped && Directory.Exists(dropped)) await OpenRepoAsync(dropped);
         });
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        InitUpdates();
         _notifyTimer.Tick += async (_, _) => await RefreshNotificationsAsync();
         Opened += async (_, _) =>
         {
@@ -56,6 +57,7 @@ public sealed partial class MainWindow : Window
         {
             SaveWindowState();
             _notifyTimer.Stop();
+            _updateTimer.Stop();
             foreach (var t in _tabs) t.View?.Dispose();
         };
     }
@@ -248,6 +250,7 @@ public sealed partial class MainWindow : Window
             _ = StartNotificationsAsync();
         }
         await RestoreTabsAsync();
+        if (Program.ScreenshotPath == null) _ = StartUpdateChecksAsync();
         foreach (var path in Program.StartupRepos) await OpenRepoAsync(path);
         if (_active?.View is { } v)
         {
@@ -283,7 +286,7 @@ public sealed partial class MainWindow : Window
     internal async Task OpenSettingsAsync()
     {
         var s = Settings;
-        var (language, theme, terms) = (Loc.English, s.Theme, s.GitTermsEnglish);
+        var (language, theme, terms, checkUpdates) = (Loc.English, s.Theme, s.GitTermsEnglish, s.CheckForUpdates);
         var d = new SettingsDialog(s, this, async () =>
         {
             try
@@ -298,6 +301,12 @@ public sealed partial class MainWindow : Window
         _tabBar.QuickButton.IsVisible = s.ShowQuickLaunchBar;
         await d.ApplyAccountsAsync();
         _ = StartNotificationsAsync();
+        if (d.RestartForUpdate)
+        {
+            await CloseForUpdateAsync();   // 言語・テーマも、起動し直したときに反映される
+            return;
+        }
+        if (s.CheckForUpdates != checkUpdates) _ = StartUpdateChecksAsync();
         _ = _folders.ScanAsync();
         if ((s.Language == "en") != language || s.Theme != theme || s.GitTermsEnglish != terms) await RebuildAsync();
         else foreach (var t in _tabs) t.View?.ApplySettings();

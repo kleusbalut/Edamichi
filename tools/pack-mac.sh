@@ -1,16 +1,21 @@
 #!/bin/bash
 # macOS 版 (Apple Silicon) のアプリ (Edamichi.app) と、それを入れた zip を作る。macOS で実行する (codesign・ditto を使う)
 #
-#   使い方: tools/pack-mac.sh [版]     (省略時は Directory.Build.props の Version)
+#   使い方: tools/pack-mac.sh [版] [前の版の取得元]     (版の省略時は Directory.Build.props の Version。取得元は pack-linux.sh と同じ)
 #   出力:   artifacts/mac/Edamichi.app
 #           artifacts/mac/Edamichi-<版>-macos-arm64.zip
+#           artifacts/mac/feed/ … アプリ内の更新 (Velopack) が読むパッケージ。Release にそのまま添付する (名前を変えないこと)
+#
+# vpk (dotnet tool install -g vpk --version 1.2.161。別の場所なら環境変数 VPK) があれば、アプリの中から更新できる版を作る。
+# なければ、更新の機能が働かないアプリと zip だけを作る (手元で試すとき)
 #
 # 署名は ad-hoc (Apple Silicon では署名のない実行ファイルは動かないため)。公証はしていないので、
 # ダウンロードした人は初回だけ「プライバシーとセキュリティ」で開くのを許可する (docs/DEVELOPMENT.md)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/pack-feed.sh
 
-version="${1:-$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)}"
+version="${1:-$(default_version)}"
 out=artifacts/mac
 app="$out/Edamichi.app"
 rm -rf "$out"
@@ -62,5 +67,25 @@ codesign --force --sign - "$app/Contents/MacOS/"*.dylib
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 
-ditto -c -k --keepParent "$app" "$out/Edamichi-$version-macos-arm64.zip"
-echo "$out/Edamichi-$version-macos-arm64.zip"
+zip="$out/Edamichi-$version-macos-arm64.zip"
+if ! command -v "$VPK" > /dev/null; then
+  ditto -c -k --keepParent "$app" "$zip"
+  echo "$zip (vpk がないので、更新の機能は働きません)"
+  exit 0
+fi
+
+# vpk は .app に更新用のプログラム (UpdateMac) と版の情報を入れるので、入れたあとに署名し直す (- は ad-hoc)
+mkdir -p "$out/releases" "$out/feed"
+previous_release osx "${2:-}" "$out/releases" "$version"
+"$VPK" pack --packId Edamichi --packVersion "$version" --packDir "$app" --mainExe Edamichi \
+  --packTitle Edamichi --packAuthors kleusbalut --icon src/Edamichi/Assets/Edamichi.icns \
+  --channel osx --runtime osx-arm64 --signAppIdentity - --noInst --outputDir "$out/releases"
+cp "$out/releases/"*-Portable.zip "$zip"
+collect_feed "$version" "$out/releases" "$out/feed"
+rm -rf "$out/releases" "$app"
+
+# 配布する zip の中身を確かめる: 署名が正しく、更新の機能が入っている
+ditto -x -k "$zip" "$out"
+codesign --verify --deep --strict "$app"
+test -x "$app/Contents/MacOS/UpdateMac"
+ls -l "$out" "$out/feed"
