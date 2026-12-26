@@ -46,6 +46,10 @@ jobs:
       - name: Xvfb と日本語のフォント
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb fonts-noto-cjk
 
+      - name: UI tests (Avalonia.Headless)
+        timeout-minutes: 5
+        run: dotnet run --project tests/Edamichi.Linux.Tests -c Release -- artifacts/linux/ui
+
       - name: Screenshots
         shell: pwsh
         run: |
@@ -90,6 +94,10 @@ jobs:
 
       - name: Package (macOS 版)
         run: bash tools/pack-mac.sh
+
+      - name: UI tests (Avalonia.Headless)
+        timeout-minutes: 5
+        run: dotnet run --project tests/Edamichi.Linux.Tests -c Release -- artifacts/macos/ui
 
       - name: Screenshots
         timeout-minutes: 8

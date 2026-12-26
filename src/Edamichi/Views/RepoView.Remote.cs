@@ -75,7 +75,7 @@ public partial class RepoView
         var mode = d.AddRadios(RemoteModes, ghOk ? 0 : 2, m => onMode?.Invoke(m));
         if (!ghOk) d.LastRadios[0].IsEnabled = d.LastRadios[1].IsEnabled = false;
 
-        var remote = d.AddTextBox(L("リモート名"), remoteName ?? "origin", null, ValidateRefName);
+        var remote = d.AddTextBox(L("リモート名"), remoteName ?? "origin", null, RefName.Validate);
 
         // ---- 新しく作る
         ComboBox createOwner = null!, visibility = null!;
@@ -301,7 +301,7 @@ public partial class RepoView
         var nameBox = d.AddTextBox(L("名前"), name, L("例: origin"), s =>
         {
             s = s.Trim();
-            if (ValidateRefName(s) is { } err) return err;
+            if (RefName.Validate(s) is { } err) return err;
             return s != name && _refs.RemoteNames.Contains(s) ? L($"リモート {s} はすでにあります。") : null;
         });
         var fetchBox = d.AddTextBox(L("URL (フェッチ・プッシュ)"), fetch, L("https://github.com/user/repo.git または git@github.com:user/repo.git"),

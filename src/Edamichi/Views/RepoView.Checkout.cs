@@ -11,16 +11,6 @@ namespace Edamichi.Views;
 /// </summary>
 public partial class RepoView
 {
-    /// <summary>git の出力が「ローカルの変更があるので切り替えられない」か。</summary>
-    public static bool IsBlockedByLocalChanges(string output) =>
-        output.Contains("would be overwritten by checkout", StringComparison.OrdinalIgnoreCase) ||
-        output.Contains("commit your changes or stash them", StringComparison.OrdinalIgnoreCase) ||
-        output.Contains("Please move or remove them before you switch branches", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>出力から、切り替えを止めたファイルの一覧を取り出す (タブで字下げされた行)。</summary>
-    public static List<string> BlockingFiles(string output) =>
-        output.Replace("\r\n", "\n").Split('\n').Where(l => l.StartsWith('\t')).Select(l => l.Trim()).Where(l => l.Length > 0).Distinct().ToList();
-
     /// <summary>
     /// チェックアウトする。args は checkout の後ろの引数 (例: ["feature/x"] / ["-b", "x", "--track", "origin/x"])。
     /// ローカルの変更で止められたら、ユーザーに確認してから続ける。
@@ -34,7 +24,7 @@ public partial class RepoView
         bool ok = await RunOp(L("チェックアウト"), async () =>
         {
             try { await Repo.ExecAsync(new[] { "checkout" }.Concat(args).ToArray()); }
-            catch (GitException ex) when (IsBlockedByLocalChanges(ex.Result.Message))
+            catch (GitException ex) when (CheckoutBlock.IsBlocked(ex.Result.Message))
             {
                 blocked = ex.Result.Message;   // エラーにはしない (下で確認する)
             }
@@ -47,7 +37,7 @@ public partial class RepoView
 
     private async Task<bool> ResolveBlockedCheckoutAsync(string target, string[] args, string output)
     {
-        var files = BlockingFiles(output);
+        var files = CheckoutBlock.Files(output);
         var d = new PromptDialog(Owner, L("チェックアウト"), L("切り替える"), width: 600);
         d.AddText(L($"ローカルの変更が '{target}' の内容と重なるため、このままでは切り替えられません。"));
         if (files.Count > 0)

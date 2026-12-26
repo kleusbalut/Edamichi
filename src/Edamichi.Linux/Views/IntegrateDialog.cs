@@ -163,7 +163,7 @@ public sealed class IntegrateDialog
         if (_d.OkButton.IsEnabled) _d.Close(true);
     }
 
-    private static ToggleButton SegButton(string text, string? tip)
+    internal static ToggleButton SegButton(string text, string? tip)
     {
         var b = new ToggleButton
         {
@@ -209,7 +209,7 @@ public sealed class IntegrateDialog
         return card;
     }
 
-    private static void SetCard(Border b, bool on, bool enabled)
+    internal static void SetCard(Border b, bool on, bool enabled)
     {
         b.BorderBrush = on ? Palette.Accent : Palette.BorderBrush;
         b.Background = on ? Palette.Select : Palette.Bg0;
@@ -233,15 +233,18 @@ public sealed class IntegrateDialog
         SetCard(_deliverCard, _goal == IntegrateGoal.Deliver, _deliverReason == null);
     }
 
-    private void AddChip(string text, string kind)
+    private void AddChip(string text, string kind) => _chips.Children.Add(Chip(text, kind));
+
+    /// <summary>結果の要点 1 つ (kind: ok / warn / bad / lock)。</summary>
+    internal static Border Chip(string text, string kind)
     {
         IBrush bg = kind switch { "ok" => Palette.DiffAddBg, "warn" => Palette.BannerWarn, "bad" => Palette.DiffDelBg, _ => Palette.Bg3 };
         IBrush fg = kind switch { "ok" => Palette.DiffAddFg, "warn" => Palette.StModified, "bad" => Palette.DiffDelFg, "lock" => Palette.TextDim, _ => Palette.Text };
-        _chips.Children.Add(new Border
+        return new Border
         {
             Background = bg, CornerRadius = new CornerRadius(9), Padding = new Thickness(9, 1, 9, 2), Margin = new Thickness(0, 0, 6, 4),
             Child = new TextBlock { Text = (kind == "lock" ? "🔒 " : "") + Terms.T(text), FontSize = 11.5, Foreground = fg },
-        });
+        };
     }
 
     /// <summary>データはそのまま、表示 (目的・やり方の組み合わせ) だけを作り直す。</summary>

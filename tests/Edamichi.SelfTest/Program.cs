@@ -504,8 +504,8 @@ try
             await G("checkout", "main");
             File.WriteAllText(Path.Combine(cd, "a.txt"), "local\n");      // other と重なる変更
             var co = await GitRunner.RunAsync(cd, new[] { "checkout", "other" });
-            Check(!co.Ok && Edamichi.Views.RepoView.IsBlockedByLocalChanges(co.Message) && Edamichi.Views.RepoView.BlockingFiles(co.Message).SequenceEqual(new[] { "a.txt" })
-                  && !Edamichi.Views.RepoView.IsBlockedByLocalChanges("error: pathspec 'nope' did not match any file(s) known to git"),
+            Check(!co.Ok && CheckoutBlock.IsBlocked(co.Message) && CheckoutBlock.Files(co.Message).SequenceEqual(new[] { "a.txt" })
+                  && !CheckoutBlock.IsBlocked("error: pathspec 'nope' did not match any file(s) known to git"),
                 "チェックアウト: ローカルの変更で止められたことと、そのファイルを判定");
             try { Directory.Delete(cd, true); } catch { }
         }

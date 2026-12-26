@@ -4785,9 +4785,6 @@ Uncommitted changes made after that will be lost.</value>
   <data name="ドラッグでウィンドウを移動 ・ ダブルクリックで最大化 / 元に戻す" xml:space="preserve">
     <value>Drag to move the window · double-click to maximize / restore</value>
   </data>
-  <data name="コンフリクトが {0} ファイルあります。エディタで解決してからステージしてください (この版には解決の画面はありません)。" xml:space="preserve">
-    <value>There are conflicts in {0} files. Resolve them in an editor, then stage them (this version has no conflict resolution screen).</value>
-  </data>
   <data name="大きなファイルがあります" xml:space="preserve">
     <value>Large files found</value>
   </data>
@@ -6194,5 +6191,8 @@ Click to open in the browser</value>
   </data>
   <data name="git を使えません。git をインストールしてから、もう一度開いてください。" xml:space="preserve">
     <value>Git is not available. Install Git, then open the repository again.</value>
+  </data>
+  <data name="ファイルを開けませんでした" xml:space="preserve">
+    <value>Could not open the file</value>
   </data>
 </root>

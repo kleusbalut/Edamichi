@@ -3,6 +3,10 @@ using System.Text;
 
 namespace Edamichi.Git;
 
+/// <summary>差分をどこから取ったか (できる操作が変わる)。</summary>
+public enum DiffMode { ReadOnly, Unstaged, Staged }
+public enum HunkAction { Stage, Unstage, Discard }
+
 public enum DiffLineKind { Context, Add, Delete, Hunk, Info }
 
 public sealed class DiffLine

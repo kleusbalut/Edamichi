@@ -32,6 +32,8 @@
     <Compile Include="..\Edamichi\GitHub\**\*.cs" LinkBase="GitHub" />
     <Compile Include="..\Edamichi\Graph\GraphBuilder.cs" Link="Graph\GraphBuilder.cs" />
     <Compile Include="..\Edamichi\Views\IntegrateScenario.cs" Link="Views\IntegrateScenario.cs" />
+    <Compile Include="..\Edamichi\Views\UndoScenario.cs" Link="Views\UndoScenario.cs" />
+    <Compile Include="..\Edamichi\Views\ConflictRows.cs" Link="Views\ConflictRows.cs" />
     <Compile Include="..\Edamichi\Views\RelativeTime.cs" Link="Views\RelativeTime.cs" />
     <Compile Include="..\Edamichi\Views\ViewNavHistory.cs" Link="Views\ViewNavHistory.cs" />
     <Compile Include="..\Edamichi\Views\PopupWebHider.cs" Link="Views\PopupWebHider.cs" />
