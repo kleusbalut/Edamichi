@@ -882,6 +882,13 @@ async Task RunAsync()
 
     await Case("ファイルの画面", async () =>
     {
+        // 件数の表示より、行が並ぶほうが遅いことがある
+        async Task<ListBoxItem> FirstFileRow()
+        {
+            ListBoxItem? Find() => w.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault(i => i.IsEffectivelyVisible && i.DataContext is Edamichi.Views.FileNode);
+            await Until(() => Find() != null, "ファイルの行が並ぶ");
+            return Find()!;
+        }
         w = await Restart(w);
         var g = NewRepo("files");
         g.Write("docs/guide.md", "# 手引き", "本文"); g.Write("a.txt", "古い"); g.Commit("1");
@@ -892,7 +899,7 @@ async Task RunAsync()
         await Until(() => Texts(w).Any(t => t.StartsWith("3 ファイル", StringComparison.Ordinal)), "作業フォルダのファイルが並ぶ");
         Box(w, "ファイル名で絞り込み").Text = "guide";
         await Until(() => Texts(w).Any(t => t.Contains("1 件が一致")), "絞り込む");
-        ClickAt(w, w.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsEffectivelyVisible && i.DataContext is Edamichi.Views.FileNode));
+        ClickAt(w, await FirstFileRow());
         await Until(() => Texts(w).Contains("# 手引き"), "中身を表示する");
         Shot(w, "files");
         // コミットの時点のファイル
@@ -901,7 +908,7 @@ async Task RunAsync()
         await Until(() => Buttons(w, "作業フォルダに戻る").Count == 1, "コミットの時点の表示になる");
         Box(w, "ファイル名で絞り込み").Text = "a.txt";
         await Until(() => Texts(w).Any(t => t.Contains("1 件が一致")), "絞り込む");
-        ClickAt(w, w.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsEffectivelyVisible && i.DataContext is Edamichi.Views.FileNode));
+        ClickAt(w, await FirstFileRow());
         await Until(() => Texts(w).Contains("古い"), "その時点の中身を表示する");
         Check(true, "ファイルの一覧・絞り込み・コミットの時点の表示");
         await Press(w, "作業フォルダに戻る");
@@ -1326,9 +1333,8 @@ async Task RunAsync()
 
 async Task WithGitHub(Func<MockGitHub, Task> body)
 {
-    var gh = new MockGitHub(18000 + Environment.ProcessId % 20000);
-    gh.Start();
-    AppEnv.GitHubApiOverride = $"http://localhost:{18000 + Environment.ProcessId % 20000}";
+    var gh = MockGitHub.StartNew();
+    AppEnv.GitHubApiOverride = gh.Url;
     AppEnv.GitHubRepoOverride = $"{MockGitHub.Owner}/{MockGitHub.Name}";
     var drafts = Edamichi.GitHub.PendingReviewStore.Key(Edamichi.GitHub.GitHubRepoRef.Parse($"https://github.com/{AppEnv.GitHubRepoOverride}")!, 12);
     Edamichi.GitHub.PendingReviewStore.Shared.Remove(drafts);   // 前のテストの書きかけ

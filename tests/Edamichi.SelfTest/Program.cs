@@ -621,9 +621,11 @@ try
             }
         }
 
-        int port = 18000 + Random.Shared.Next(1000);
-        var mock = new MockGitHub(port);
-        mock.Start();
+        var mock = MockGitHub.StartNew();
+        int port = new Uri(mock.Url).Port;
+        var second = MockGitHub.StartNew(port);
+        Check(second.Url != mock.Url, "偽の GitHub: 使用中のポートを避けて始める");
+        second.Stop();
         var repoRef = new GitHubRepoRef("github.com", MockGitHub.Owner, MockGitHub.Name);
         var gh = new GitHubClient(repoRef, "test-token", $"http://localhost:{port}");
         try
