@@ -12,6 +12,8 @@ using System.Text.RegularExpressions;
 public sealed class MockGitHub
 {
     private readonly HttpListener _listener = new();
+    /// <summary>null でなければ、どの要求にも 200 でこの本文をそのまま返す (JSON でない応答のテスト用)。</summary>
+    public string? RawReply { get; set; }
     /// <summary>true: 中身 (PR・Issue・コメント・通知・テンプレート) を英語にする (README.en.md のスクリーンショット用。--serve-mock 番号 --english)。</summary>
     public static bool English { get; set; }
     private static string E(string ja, string en) => English ? en : ja;
@@ -646,6 +648,13 @@ public sealed class MockGitHub
         var path = ctx.Request.Url!.AbsolutePath;
         var query = ctx.Request.QueryString;
         RequestLog.Add($"{method} {path}");
+        if (RawReply is { } raw)
+        {
+            ctx.Response.StatusCode = 200;
+            ctx.Response.OutputStream.Write(Encoding.UTF8.GetBytes(raw));
+            ctx.Response.OutputStream.Close();
+            return;
+        }
         // .gitignore のテンプレート (GitHub API の /gitignore/templates と github/gitignore のファイル)。認証なしで使える
         if (method == "GET" && path == "/gitignore/templates")
         {
