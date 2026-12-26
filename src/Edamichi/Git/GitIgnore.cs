@@ -83,4 +83,14 @@ public static class GitIgnore
         bytes >= 1024L * 1024 * 1024 ? $"{bytes / (1024.0 * 1024 * 1024):0.0} GB"
         : bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024):0.0} MB"
         : bytes >= 1024 ? $"{bytes / 1024.0:0.0} KB" : $"{bytes} B";
+
+    /// <summary>パターンの種類の名前。</summary>
+    public static string KindLabel(GitIgnoreKind kind) => kind switch
+    {
+        GitIgnoreKind.Folder => L("フォルダ"),
+        GitIgnoreKind.Extension => L("拡張子"),
+        GitIgnoreKind.Wildcard => L("ワイルドカード"),
+        GitIgnoreKind.Negate => L("除外 (無視しない)"),
+        _ => L("ファイル"),
+    };
 }

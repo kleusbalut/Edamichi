@@ -9,7 +9,7 @@ namespace Edamichi.Linux;
 internal enum RepoCommand { Refresh, Fetch, Pull, Push, Stash, Pop, Branch, Merge }
 
 /// <summary>画面を作り直すとき (テーマ・言語の変更) に引き継ぐもの。</summary>
-internal sealed record RepoViewState(bool Changes, string? Summary, string? Description, string? Commit);
+internal sealed record RepoViewState(RepoView.NavKind View, string? Summary, string? Description, string? Commit, bool Amend);
 
 /// <summary>タブとしての動き: 表示されたときの読み直し・自動フェッチ・設定の反映・画面の作り直し。</summary>
 public sealed partial class RepoView
@@ -28,7 +28,7 @@ public sealed partial class RepoView
         {
             RepoCommand.Fetch => (_fetchBtn, FetchAsync),
             RepoCommand.Pull => (_pullBtn, PullAsync),
-            RepoCommand.Push => (_pushBtn, PushAsync),
+            RepoCommand.Push => (_pushBtn, () => PushAsync(null)),
             RepoCommand.Stash => (_stashBtn, StashAsync),
             RepoCommand.Pop => (_popBtn, PopLatestStashAsync),
             RepoCommand.Branch => (_branchBtn, NewBranchFromSelectionAsync),
@@ -89,7 +89,7 @@ public sealed partial class RepoView
             var r = await _repo.FetchBranchQuietAsync(remote, upstream[(remote.Length + 1)..]);
             if (_disposed) return;
             var time = DateTime.Now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-            if (!_busy)
+            if (!_busy && _statusActions.Children.Count == 0)   // 次にすることのボタンを消さない
                 SetStatus(Terms.T(r.Ok ? L($"✓ 自動フェッチ {upstream} ({time})") : L($"✗ 自動フェッチに失敗しました ({time}) — {r.Message.Trim().Split('\n')[0]}")));
             if (r.Ok) await RefreshAllAsync();
         }
@@ -117,12 +117,9 @@ public sealed partial class RepoView
         place.IsVisible = true;
         other.IsVisible = false;
         // 行を作り直す (ファイルの表示)
-        foreach (var list in new[] { _unstagedList, _stagedList, _commitFiles })
-        {
-            var template = list.ItemTemplate;
-            list.ItemTemplate = null;
-            list.ItemTemplate = template;
-        }
+        SetChangeLists();
+        SetCommitFiles(keepSelection: true);
+        SetDiffSideBySide(s.DiffSideBySide);
         var keys = s.EnterToSend ? "Enter" : MacIntegration.IsMac ? "⌘+Enter" : "Ctrl+Enter";
         Avalonia.Controls.ToolTip.SetTip(_commitBtn, Terms.T(L("コミット")) + $" ({keys})");
     }
@@ -148,7 +145,7 @@ public sealed partial class RepoView
     // ---- 作り直し
 
     internal RepoViewState SaveState() =>
-        new(_changesPanel.IsVisible, _summary.Text, _description.Text, (_commitList.SelectedItem as CommitInfo)?.Sha);
+        new(CurrentView, _summary.Text, _description.Text, (_commitList.SelectedItem as CommitInfo)?.Sha, _amend.IsChecked == true);
 
     /// <summary>作り直す前の状態に戻す (書きかけのコミットメッセージも)。読み込んでから呼ぶ。</summary>
     internal async Task RestoreStateAsync(RepoViewState s)
@@ -157,7 +154,8 @@ public sealed partial class RepoView
         _description.Text = s.Description;
         await EnsureInitializedAsync();
         if (s.Commit != null) SelectCommit(_commits.FindIndex(c => c.Sha == s.Commit));
-        ShowView(s.Changes ? NavKind.Changes : NavKind.History);
+        _amend.IsChecked = s.Amend;
+        ShowView(s.View);
     }
 
     /// <summary>タブを閉じるとき。</summary>

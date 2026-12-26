@@ -47,6 +47,15 @@ public static class ExternalEditors
     private static IEnumerable<string> VsCodeCandidates()
     {
         string? Env(string name) => Environment.GetEnvironmentVariable(name);
+        if (!OperatingSystem.IsWindows())
+        {
+            // code コマンド。Finder から起動した Mac のアプリの PATH には /usr/local/bin などがないので、決まった場所も見る
+            foreach (var dir in (Env("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries).Concat(new[] { "/usr/local/bin", "/opt/homebrew/bin", "/snap/bin", "/usr/bin" }))
+                yield return Path.Combine(dir, "code");
+            foreach (var apps in new[] { "/Applications", Path.Combine(Env("HOME") ?? "/", "Applications") })
+                yield return Path.Combine(apps, "Visual Studio Code.app/Contents/Resources/app/bin/code");
+            yield break;
+        }
         if (Env("LOCALAPPDATA") is { } local) yield return Path.Combine(local, "Programs", "Microsoft VS Code", "Code.exe");
         if (Env("ProgramFiles") is { } pf) yield return Path.Combine(pf, "Microsoft VS Code", "Code.exe");
         if (Env("ProgramFiles(x86)") is { } pf86) yield return Path.Combine(pf86, "Microsoft VS Code", "Code.exe");

@@ -323,19 +323,8 @@ public sealed class GitIgnoreEditor : Window
     /// <summary>一覧の 1 行ずつの単位 (空行は飛ばす)。続けて書いた見出し・説明 (# の行) は 1 つにまとめる。</summary>
     private List<List<GitIgnoreLine>> Units() => UnitsOf(_doc.Lines);
 
-    public static List<List<GitIgnoreLine>> UnitsOf(IEnumerable<GitIgnoreLine> lines)
-    {
-        var units = new List<List<GitIgnoreLine>>();
-        GitIgnoreLine? prev = null;
-        foreach (var line in lines)
-        {
-            if (line.Type == GitIgnoreLineType.Blank) { prev = line; continue; }
-            if (line.Type == GitIgnoreLineType.Comment && prev?.Type == GitIgnoreLineType.Comment) units[^1].Add(line);
-            else units.Add(new List<GitIgnoreLine> { line });
-            prev = line;
-        }
-        return units;
-    }
+    public static List<List<GitIgnoreLine>> UnitsOf(IEnumerable<GitIgnoreLine> lines) => GitIgnoreDocument.UnitsOf(lines);
+    public static List<string> HeadingLines(string text) => GitIgnoreDocument.HeadingLines(text);
 
     /// <summary>行を含む一覧の単位 (複数行の見出しならその全部)。</summary>
     private List<GitIgnoreLine> BlockOf(GitIgnoreLine line) =>
@@ -412,14 +401,7 @@ public sealed class GitIgnoreEditor : Window
         return tb;
     }
 
-    public static string KindLabel(GitIgnoreKind kind) => kind switch
-    {
-        GitIgnoreKind.Folder => L("フォルダ"),
-        GitIgnoreKind.Extension => L("拡張子"),
-        GitIgnoreKind.Wildcard => L("ワイルドカード"),
-        GitIgnoreKind.Negate => L("除外 (無視しない)"),
-        _ => L("ファイル"),
-    };
+    public static string KindLabel(GitIgnoreKind kind) => GitIgnore.KindLabel(kind);
 
     /// <summary>選んだ行 (複数行の見出しはその全部の行)。</summary>
     private List<GitIgnoreLine> Selected() =>
@@ -478,17 +460,7 @@ public sealed class GitIgnoreEditor : Window
     /// <summary>パターンを足す (すでにある有効なパターンは足さない)。足した行。</summary>
     private List<GitIgnoreLine> AddPatterns(IEnumerable<string> patterns)
     {
-        var have = _doc.Lines.Where(l => l.Type == GitIgnoreLineType.Rule).Select(l => l.Text).ToHashSet(StringComparer.Ordinal);
-        int at = InsertIndex();
-        var added = new List<GitIgnoreLine>();
-        foreach (var p in patterns)
-        {
-            if (string.IsNullOrWhiteSpace(p) || !have.Add(p)) continue;
-            var line = new GitIgnoreLine { Type = GitIgnoreLineType.Rule, Text = p };
-            _doc.Lines.Insert(at++, line);
-            added.Add(line);
-        }
-        return added;
+        return _doc.AddPatterns(InsertIndex(), patterns);
     }
 
     private async Task NewRuleAsync()
@@ -544,15 +516,6 @@ public sealed class GitIgnoreEditor : Window
         Changed(result);
     }
 
-    /// <summary>複数行の入力を # の行の文に分ける (前後の空行は除く。先頭に書いた # は取る)。</summary>
-    public static List<string> HeadingLines(string text)
-    {
-        var lines = text.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim().TrimStart('#').Trim()).ToList();
-        while (lines.Count > 0 && lines[0].Length == 0) lines.RemoveAt(0);
-        while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
-        return lines;
-    }
-
     private static void HeadingBoxStyle(TextBox tb)
     {
         tb.TextWrapping = TextWrapping.NoWrap;
@@ -579,22 +542,7 @@ public sealed class GitIgnoreEditor : Window
     {
         var selLines = Selected();
         if (selLines.Count == 0 || _rawMode) return;
-        var units = Units();
-        var sel = units.Where(u => u.Any(selLines.Contains)).ToList();
-        // 動かす方向の端から順に
-        foreach (var u in dir < 0 ? sel : Enumerable.Reverse(sel))
-        {
-            int ui = units.IndexOf(u), uj = ui + dir;
-            if (uj < 0 || uj >= units.Count || sel.Contains(units[uj])) break;
-            var (first, second) = dir < 0 ? (units[uj], u) : (u, units[uj]);
-            // first と second を入れ替える (間の空行はそのまま)
-            int start = _doc.Lines.IndexOf(first[0]);
-            int gapStart = _doc.Lines.IndexOf(first[^1]) + 1, gapEnd = _doc.Lines.IndexOf(second[0]);
-            var gap = _doc.Lines.GetRange(gapStart, gapEnd - gapStart);
-            _doc.Lines.RemoveRange(start, _doc.Lines.IndexOf(second[^1]) + 1 - start);
-            _doc.Lines.InsertRange(start, second.Concat(gap).Concat(first));
-            (units[ui], units[uj]) = (units[uj], units[ui]);
-        }
+        _doc.Move(selLines, dir);
         Changed(selLines);
     }
 
@@ -702,19 +650,7 @@ public sealed class GitIgnoreEditor : Window
         string text;
         try { text = await GitignoreTemplates.FetchAsync(path); }
         catch (Exception ex) { MessageDialog.Show(this, L("テンプレート"), ex.Message); return; }
-        var tpl = GitIgnoreDocument.Parse(text);
-        var have = _doc.Lines.Where(l => l.Type == GitIgnoreLineType.Rule).Select(l => l.Text).ToHashSet(StringComparer.Ordinal);
-        int at = _doc.Lines.Count;
-        if (at > 0 && _doc.Lines[^1].Type != GitIgnoreLineType.Blank) _doc.Lines.Add(new GitIgnoreLine { Type = GitIgnoreLineType.Blank });
-        var heading = new GitIgnoreLine { Type = GitIgnoreLineType.Comment, Text = $"{name} (github/gitignore)" };
-        _doc.Lines.Add(heading);
-        int added = 0;
-        foreach (var l in tpl.Lines)
-        {
-            if (l.Type == GitIgnoreLineType.Rule && !have.Add(l.Text)) continue;
-            if (l.Type == GitIgnoreLineType.Rule) added++;
-            _doc.Lines.Add(new GitIgnoreLine { Type = l.Type, Text = l.Text });
-        }
+        var (heading, added) = _doc.AddTemplate(name, text);
         _status.Text = L($"{name} のテンプレートから {added} 件のパターンを追加しました (「適用」で保存)");
         Changed(new[] { heading });
         _list.ScrollIntoView(_list.SelectedItem);

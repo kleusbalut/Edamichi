@@ -16,6 +16,7 @@ public sealed class Dialog : Window
     private readonly List<Func<string?>> _validators = new();
     private readonly TextBlock _error = new() { Foreground = Palette.StDeleted, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 8) };
     private TextBox? _firstBox;
+    private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
     public Button OkButton { get; }
     public Button CancelButton { get; }
 
@@ -37,11 +38,12 @@ public sealed class Dialog : Window
         OkButton.Click += (_, _) => Accept();
         CancelButton.Click += (_, _) => Close(false);
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { OkButton, CancelButton } };
+        _buttons.Children.Add(OkButton);
+        _buttons.Children.Add(CancelButton);
         var footer = new Border
         {
             Background = Palette.Bg0, BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(18, 12), Child = buttons,
+            Padding = new Thickness(18, 12), Child = _buttons,
         };
         var root = new DockPanel();
         DockPanel.SetDock(footer, Dock.Bottom);
@@ -49,21 +51,56 @@ public sealed class Dialog : Window
         root.Children.Add(new Border
         {
             Padding = new Thickness(20, 16, 20, 10),
-            Child = new StackPanel { Children = { Palette.Label(title, 15, Palette.Text, FontWeight.SemiBold), new Border { Height = 12 }, _body, _error } },
+            Child = new DockPanel
+            {
+                Children =
+                {
+                    new StackPanel { [DockPanel.DockProperty] = Dock.Top, Children = { Palette.Label(title, 15, Palette.Text, FontWeight.SemiBold), new Border { Height = 12 } } },
+                    new Border { [DockPanel.DockProperty] = Dock.Bottom, Child = _error },
+                    new ScrollViewer { Content = _body },   // 画面より高くなる内容は、ボタンを残したままスクロールする
+                },
+            },
         });
         Content = root;
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(false); };
         Opened += (_, _) => { _firstBox?.Focus(); _firstBox?.SelectAll(); };
     }
 
+    /// <summary>入力に問題がないときの、最後の確認 (上書きプッシュなど)。false なら閉じない。</summary>
+    public Func<Task<bool>>? Confirming { get; set; }
+    private bool _confirming;
+
     /// <summary>OK を押したときの確認。入力に問題があれば説明を出して閉じない。</summary>
-    public void Accept()
+    public async void Accept()
     {
-        if (!OkButton.IsEnabled) return;
+        if (!OkButton.IsEnabled || _confirming) return;
         var problem = _validators.Select(v => v()).FirstOrDefault(m => m != null);
-        _error.Text = problem;
-        _error.IsVisible = problem != null;
-        if (problem == null) Close(true);
+        ShowError(problem);
+        if (problem != null) return;
+        if (Confirming != null)
+        {
+            _confirming = true;
+            try { if (!await Confirming()) return; }
+            finally { _confirming = false; }
+        }
+        Close(true);
+    }
+
+    public void ShowError(string? message)
+    {
+        _error.Text = message;
+        _error.IsVisible = message != null;
+    }
+
+    public void AddValidator(Func<string?> validate) => _validators.Add(validate);
+
+    /// <summary>OK の左に足すボタン。</summary>
+    public Button AddFooterButton(string text, Action onClick)
+    {
+        var b = new Button { Content = text, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0), HorizontalContentAlignment = HorizontalAlignment.Center };
+        b.Click += (_, _) => onClick();
+        _buttons.Children.Insert(_buttons.Children.IndexOf(OkButton), b);
+        return b;
     }
 
     private Panel? _target;
@@ -77,29 +114,68 @@ public sealed class Dialog : Window
         return element;
     }
 
-    public TextBlock AddText(string text, bool dim = false)
+    /// <summary>まとめて出し入れする部品の組。</summary>
+    public StackPanel AddGroup(Action build)
+    {
+        var group = Add(new StackPanel());
+        var outer = _target;
+        _target = group;
+        build();
+        _target = outer;
+        return group;
+    }
+
+    public ComboBox AddCombo(string label, IReadOnlyList<string> items, string? selected)
+    {
+        AddLabel(label);
+        return Add(new ComboBox { ItemsSource = items, SelectedItem = selected, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 10) });
+    }
+
+    private void AddLabel(string label) => Add(new TextBlock { Text = Terms.T(label), Foreground = Palette.TextDim, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
+
+    /// <summary>枠で囲んだ一覧 (ファイル名など)。</summary>
+    public Border AddBox(Control content) => Add(new Border
+    {
+        Background = Palette.Bg0, BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
+        Padding = new Thickness(10, 6), Margin = new Thickness(0, 0, 0, 10), Child = content,
+    });
+
+    /// <summary>リンク風のボタン。</summary>
+    public Button AddLink(string text, Action onClick)
+    {
+        var b = Palette.LinkButton(Terms.T(text), onClick);
+        b.HorizontalAlignment = HorizontalAlignment.Left;
+        b.Margin = new Thickness(-4, 0, 0, 8);
+        return Add(b);
+    }
+
+    public TextBlock AddText(string text, bool dim = false, bool mono = false)
     {
         var t = new TextBlock
         {
             Text = text, TextWrapping = TextWrapping.Wrap, Foreground = dim ? Palette.TextDim : Palette.Text,
             Margin = new Thickness(0, 0, 0, 10),
         };
+        if (mono) t.FontFamily = Palette.MonoFont;
         return Add(t);
     }
 
     /// <param name="validate">入力の問題の説明を返す (問題がなければ null)。</param>
     public TextBox AddTextBox(string label, string value, string? placeholder = null, Func<string, string?>? validate = null, bool multiline = false)
     {
-        Add(new TextBlock { Text = label, Foreground = Palette.TextDim, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
+        AddLabel(label);
         var box = new TextBox { Text = value, PlaceholderText = placeholder, Margin = new Thickness(0, 0, 0, 10) };
         if (multiline) { box.AcceptsReturn = true; box.TextWrapping = TextWrapping.Wrap; box.Height = 72; }
         if (validate != null) _validators.Add(() => validate(box.Text ?? ""));
-        _firstBox ??= box;
+        if (_target?.IsVisible != false) _firstBox ??= box;
         return Add(box);
     }
 
     public CheckBox AddCheckBox(string label, bool isChecked) =>
         Add(new CheckBox { Content = new TextBlock { Text = Terms.T(label), TextWrapping = TextWrapping.Wrap }, IsChecked = isChecked, Margin = new Thickness(0, 0, 0, 6) });
+
+    /// <summary>最後に足した選択肢 (使えないものを無効にするときなど)。</summary>
+    public IReadOnlyList<RadioButton> LastRadios { get; private set; } = Array.Empty<RadioButton>();
 
     /// <summary>1 つ選ぶ選択肢 (見出しと説明)。戻り値は、選んでいる番号を返す関数。</summary>
     public Func<int> AddRadios(IReadOnlyList<(string Label, string Desc)> options, int selected, Action<int>? changed = null, bool translate = true)
@@ -116,10 +192,15 @@ public sealed class Dialog : Window
             b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true) changed?.Invoke(index); };
             buttons.Add(Add(b));
         }
+        LastRadios = buttons;
         return () => Math.Max(0, buttons.FindIndex(b => b.IsChecked == true));
     }
 
-    public async Task<bool> ShowAsync(Window owner) => await ShowDialog<bool?>(owner) == true;
+    public async Task<bool> ShowAsync(Window owner)
+    {
+        if (owner.Screens.ScreenFromWindow(owner) is { } screen) MaxHeight = Math.Max(400, screen.WorkingArea.Height / screen.Scaling - 60);
+        return await ShowDialog<bool?>(owner) == true;
+    }
 
     /// <summary>実行してよいかの確認。</summary>
     public static async Task<bool> ConfirmAsync(Window owner, string title, string message, string okText, bool danger = false)

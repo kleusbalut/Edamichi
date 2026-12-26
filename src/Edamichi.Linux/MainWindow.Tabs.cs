@@ -40,6 +40,7 @@ public sealed partial class MainWindow
     /// <summary>テスト用: 操作も読み直しもしていない。</summary>
     internal bool IsIdle => _started.Task.IsCompleted && !_restoring && _tabs.All(t => t.View?.IsIdle != false);
     internal IReadOnlyList<RepoTab> Tabs => _tabs;
+    internal RepoTab? Active => _active;
     internal RepoTab? ActiveTab => _active;
     internal TabBar TabBarForTest => _tabBar;
 

@@ -7,19 +7,6 @@ using Edamichi.GitHub;
 
 namespace Edamichi.Views;
 
-/// <summary>コミットしていない変更でプルが止まるときに、プルの前にすること。</summary>
-public enum PullLocalAction
-{
-    /// <summary>何もしないでプルする。</summary>
-    None,
-    /// <summary>スタッシュしてプルし、終わったらスタッシュを取り出す (git stash pop)。</summary>
-    StashAndRestore,
-    /// <summary>スタッシュしてからプルする (変更はスタッシュに残す)。</summary>
-    Stash,
-    /// <summary>すべての変更をコミットしてからプルする。</summary>
-    Commit,
-}
-
 /// <summary>
 /// プル: 上流 (origin/main など) の最新をいまのブランチに取り込む。
 /// マージ / リベースと同じく、実際のコミットで「押すとどうなるか」をアニメーションで見せる (最後のフェッチ時点の状態)。
@@ -28,21 +15,6 @@ public enum PullLocalAction
 /// </summary>
 public partial class RepoView
 {
-    private static readonly (PullFastForward Ff, string Label, string Tip)[] PullFfOptions =
-    {
-        (PullFastForward.Allow, L("fast-forward を許可 (既定)"), L("自分のコミットがなければ、マージコミットを作らずに位置を進めるだけ。あればマージコミットを作ります")),
-        (PullFastForward.Never, L("常にマージコミットを作る (--no-ff)"), L("fast-forward できるときもマージコミットを作ります")),
-        (PullFastForward.Only, L("fast-forward だけ (--ff-only)"), L("自分のコミットがあって fast-forward できないときは、プルを中止します")),
-    };
-
-    /// <summary>コミットしていない変更があるときの選択肢 (並びは PullLocalAction の StashAndRestore から)。</summary>
-    private static readonly (PullLocalAction Action, string Label, string Desc)[] PullLocalOptions =
-    {
-        (PullLocalAction.StashAndRestore, L("スタッシュしてプルし、終わったら戻す"), L("変更をスタッシュに退避してプルし、終わったらスタッシュを取り出します (git stash pop)。重なる部分はコンフリクトになることがあります (おすすめ)")),
-        (PullLocalAction.Stash, L("スタッシュしてからプルする"), L("変更をスタッシュに退避してからプルします。変更はスタッシュに残るので、あとで「スタッシュ適用」で戻せます")),
-        (PullLocalAction.Commit, L("コミットしてからプルする"), L("すべての変更 (未追跡のファイルを含む) をコミットしてからプルします。そのコミットも一緒にマージ (リベース) されます")),
-    };
-
     public async Task PullAsync()
     {
         var cur = _refs.Current;
@@ -162,7 +134,7 @@ public partial class RepoView
         public required TextBox Message { get; init; }
         public required List<UIElement> MessageGroup { get; init; }
 
-        public PullLocalAction Action => Panel.Visibility == Visibility.Visible ? PullLocalOptions[Math.Max(0, Choice())].Action : PullLocalAction.None;
+        public PullLocalAction Action => Panel.Visibility == Visibility.Visible ? PullOptions.Local[Math.Max(0, Choice())].Action : PullLocalAction.None;
 
         /// <summary>止めるファイルと理由を表示する (reason が null なら理由の行は出さない)。</summary>
         public void Show(IReadOnlyList<string> files, string? reason)
@@ -176,7 +148,7 @@ public partial class RepoView
         /// <summary>「コミットしてからプル」を選べるか (--ff-only では、コミットすると分岐してプルが中止されるので選べない)。</summary>
         public void SetCommitAllowed(bool allowed)
         {
-            var rb = Radios[Array.FindIndex(PullLocalOptions, o => o.Action == PullLocalAction.Commit)];
+            var rb = Radios[Array.FindIndex(PullOptions.Local, o => o.Action == PullLocalAction.Commit)];
             rb.IsEnabled = allowed;
             rb.ToolTip = allowed ? null : Terms.T(L("「fast-forward だけ」でプルするときは、コミットすると分岐してプルが中止されるため選べません"));
             ToolTipService.SetShowOnDisabled(rb, true);
@@ -185,7 +157,7 @@ public partial class RepoView
         }
 
         public void UpdateMessage() =>
-            PromptDialog.ShowGroup(MessageGroup, PullLocalOptions[Math.Max(0, Choice())].Action == PullLocalAction.Commit);
+            PromptDialog.ShowGroup(MessageGroup, PullOptions.Local[Math.Max(0, Choice())].Action == PullLocalAction.Commit);
     }
 
     private PullLocalUi AddPullLocalOptions(PromptDialog d)
@@ -196,7 +168,7 @@ public partial class RepoView
         reason.Foreground = (Brush)FindResource("St.Modified");
         var files = d.AddText("", dim: true, mono: true);
         CopyMenu.AttachText(files);
-        var choice = d.AddRadios(PullLocalOptions.Select(o => (o.Label, o.Desc)).ToList(), 0);
+        var choice = d.AddRadios(PullOptions.Local.Select(o => (o.Label, o.Desc)).ToList(), 0);
         var radios = d.LastRadios;
         // コミットメッセージ (AddTextBox は最初のフォーカス先になるので使わない。プルの画面では OK にフォーカスを置く)
         var label = new TextBlock { Text = Terms.T(L("コミットメッセージ")), Margin = new Thickness(24, 0, 0, 4), Foreground = (Brush)FindResource("TextDim"), FontSize = 11.5 };
@@ -241,8 +213,8 @@ public partial class RepoView
             Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { mergeRb, rebaseRb } },
         });
         var ffBox = new ComboBox { Width = 270, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        foreach (var o in PullFfOptions) ffBox.Items.Add(new ComboBoxItem { Content = Terms.T(o.Label), ToolTip = Terms.T(o.Tip) });
-        ffBox.SelectedIndex = Math.Max(0, Array.FindIndex(PullFfOptions, o => o.Ff == AppSettings.PullFastForward));
+        foreach (var o in PullOptions.FastForward) ffBox.Items.Add(new ComboBoxItem { Content = Terms.T(o.Label), ToolTip = Terms.T(o.Tip) });
+        ffBox.SelectedIndex = Math.Max(0, Array.FindIndex(PullOptions.FastForward, o => o.Ff == AppSettings.PullFastForward));
         ffBox.ToolTip = Terms.Tip("fast-forward");
         row.Children.Add(new Border { Child = ffBox, HorizontalAlignment = HorizontalAlignment.Left });
         d.AddElement(row);
@@ -275,7 +247,7 @@ public partial class RepoView
         IntegrateData? data = null;
         PullBlockInputs? local = null;
         bool Rebase() => rebaseRb.IsChecked == true;
-        PullFastForward Ff() => PullFfOptions[Math.Max(0, ffBox.SelectedIndex)].Ff;
+        PullFastForward Ff() => PullOptions.FastForward[Math.Max(0, ffBox.SelectedIndex)].Ff;
 
         void Chip(string text, string kind)
         {

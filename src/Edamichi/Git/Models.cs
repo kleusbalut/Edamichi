@@ -85,6 +85,21 @@ public sealed class RefsSnapshot
     public string? HeadSha { get; set; }
 
     public BranchInfo? Current => Locals.FirstOrDefault(b => b.IsCurrent);
+
+    /// <summary>このブランチをチェックアウトしている、ほかのワークツリー (なければ null)。</summary>
+    public WorktreeInfo? WorktreeOf(string branch) => Worktrees.FirstOrDefault(w => !w.IsCurrent && w.Branch == branch);
+
+    /// <summary>既定の作成先: メインのワークツリーの隣に「リポジトリ名-ブランチ名」。</summary>
+    public string DefaultWorktreePath(string root, string branch)
+    {
+        var main = Worktrees.FirstOrDefault(w => w.IsMain)?.Path ?? root;
+        var parent = System.IO.Path.GetDirectoryName(main.TrimEnd('\\', '/')) ?? main;
+        var safe = new string(branch.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) || c is '/' or ':' ? '-' : c).ToArray()).Trim('-', '.');
+        var baseName = System.IO.Path.GetFileName(main.TrimEnd('\\', '/')) + "-" + (safe.Length > 0 ? safe : "worktree");
+        var path = System.IO.Path.Combine(parent, baseName);
+        for (int i = 2; Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any(); i++) path = System.IO.Path.Combine(parent, $"{baseName}-{i}");
+        return path;
+    }
 }
 
 public enum RepoState { Normal, Merging, Rebasing, CherryPicking, Reverting }
@@ -106,6 +121,14 @@ public sealed class WorktreeInfo
     /// <summary>フォルダがなくなっている (git worktree prune で記録を消せる)。</summary>
     public bool IsPrunable { get; init; }
     public string Name => System.IO.Path.GetFileName(Path.TrimEnd('\\', '/'));
+    /// <summary>名前の後ろに出すもの (ブランチ、なければコミット)。</summary>
+    public string Detail => IsPrunable ? L("フォルダなし") : Branch ?? (IsBare ? "bare" : Head is { Length: >= 7 } h ? h[..7] : "");
+    /// <summary>一覧の行の説明。</summary>
+    public string Tip => Name + (IsMain ? L(" (メイン)") : "") + (Detail.Length > 0 ? "  (" + Detail + ")" : "") + "\n" + Path
+            + (IsMain ? L("\nメインのワークツリー") : "")
+            + (IsCurrent ? L("\nいま開いているワークツリー") : L("\nダブルクリックでタブで開きます"))
+            + (IsLocked ? L("\nロック中 (git worktree lock)") : "")
+            + (IsPrunable ? L("\nフォルダが見つかりません。右クリック →「記録を整理」で消せます") : "");
 }
 
 /// <summary>プル (マージ) 時の fast-forward の扱い。Allow = 可能なら FF (--ff) / Never = 常にマージコミット (--no-ff) / Only = FF できなければ中止 (--ff-only)。</summary>

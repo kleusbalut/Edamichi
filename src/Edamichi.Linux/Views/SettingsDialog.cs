@@ -48,14 +48,18 @@ public sealed class SettingsDialog
                 s.GitTermsEnglish ? 0 : 1, i => s.GitTermsEnglish = i == 0, translate: false);
         }
         Heading(L("変更ファイルの表示"));
-        Radios(new[] { (L("ファイル名の後ろにフォルダ (既定)"), "LoginForm.cs  src/Views"), (L("リポジトリのルートからのパス"), "src/Views/LoginForm.cs") },
-            s.FilePathMode == "full" ? 1 : 0, i => s.FilePathMode = i == 1 ? "full" : "name");
+        Radios(new[] { (L("ファイル名の後ろにフォルダ (既定)"), "LoginForm.cs  src/Views"), (L("リポジトリのルートからのパス"), "src/Views/LoginForm.cs"), (L("フォルダのツリー"), L("フォルダごとにまとめ、開いたり閉じたりできます")) },
+            s.FilePathMode switch { "full" => 1, "tree" => 2, _ => 0 }, i => s.FilePathMode = i switch { 1 => "full", 2 => "tree", _ => "name" });
         Heading(L("コミット欄の位置"));
         Radios(new[]
         {
             (L("差分の下 (既定)"), L("差分を見ながらメッセージを書けます。ファイル一覧を縦に広く使えます")),
             (L("ファイル一覧の下"), L("ステージしたファイルのすぐ下で書けます。差分を縦に広く使えます")),
         }, s.CommitBoxBelowDiff ? 0 : 1, i => s.CommitBoxBelowDiff = i == 0);
+
+        Heading(L("マージ・リベース・プルの画面"));
+        var anim = Window.AddCheckBox(L("結果のプレビューをアニメーションで再生する"), s.IntegrateAnimation);
+        _apply += () => s.IntegrateAnimation = anim.IsChecked == true;
 
         Heading(L("タブバー"));
         var quick = Window.AddCheckBox(L("クイック起動のボタンを表示する"), s.ShowQuickLaunchBar);
@@ -92,6 +96,18 @@ public sealed class SettingsDialog
             (MacIntegration.IsMac ? L("⌘+Enter で送信 (既定)") : L("Ctrl+Enter で送信 (既定)"), L("Enter は改行。コミットメッセージの概要欄で Enter を押すと説明欄へ移ります")),
             (L("Enter で送信"), L("改行は Shift+Enter。日本語入力の変換確定の Enter では送信しません")),
         }, s.EnterToSend ? 1 : 0, i => s.EnterToSend = i == 1);
+
+        // ---- エディタ
+        Page(L("エディタ"));
+        Heading(L("差分を開くエディタ"));
+        var editors = ExternalEditors.Installed;
+        var names = editors.Select(e => e.Name).Prepend(L("使わない")).ToList();
+        var editor = Window.Add(new ComboBox { ItemsSource = names, SelectedIndex = editors.ToList().FindIndex(e => e.Id == s.DiffEditor) + 1, MinWidth = 220, Margin = new Thickness(0, 0, 0, 6) });
+        _apply += () => s.DiffEditor = editor.SelectedIndex > 0 ? editors[editor.SelectedIndex - 1].Id : null;
+        Window.AddText(Terms.T(editors.Count > 0 ? L("差分の右上に、このエディタで左右に並べて開くボタンを出します。") : L("対応しているエディタ (Visual Studio Code など) が見つかりませんでした。")), dim: true);
+        Heading(".gitignore");
+        var ignore = Window.AddCheckBox(L("ダブルクリックで .gitignore のエディタを開く"), s.OpenGitIgnoreInEditor);
+        _apply += () => s.OpenGitIgnoreInEditor = ignore.IsChecked == true;
 
         // ---- その他
         Page(L("その他"));

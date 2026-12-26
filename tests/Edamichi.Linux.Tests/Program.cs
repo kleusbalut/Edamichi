@@ -19,6 +19,7 @@ using Edamichi.Linux.Views;
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 Console.OutputEncoding = Encoding.UTF8;
 AppEnv.TestMode = true;
+GhCli.Fake = GhCliFake.RunAsync;   // 本物の gh と GitHub には触らない
 AppEnv.UiTest = true;   // 設定は、テスト用のフォルダに本当に保存する
 Loc.Init("ja");
 Terms.English = false;
@@ -598,6 +599,400 @@ async Task RunAsync()
         Check(Directory.Exists(Path.Combine(plain, ".git")) && File.Exists(Path.Combine(plain, "memo.txt")), "初期化しても、中のファイルはそのまま");
     });
 
+    // ---------------------------------------------------------------- ワークツリー・サブモジュール・リモートとのやり取り
+
+    await Case("ワークツリー", async () =>
+    {
+        w = await Restart(w);
+        var g = Small("wt");
+        g.Git("branch", "side");
+        await Open(w, g);
+        await MenuClick(SideRow(w, "side"), "このブランチのワークツリーを追加…");
+        var d = await NextDialog(w);
+        Shot(d, "worktree-add");
+        var dir = Path.GetFullPath(d.GetVisualDescendants().OfType<TextBox>().Last(b => b.IsEffectivelyVisible).Text!);
+        d.Accept();
+        await Until(() => w.Tabs.Count == 2 && w.Active?.View?.CurrentBranch == "side", "追加したワークツリーがタブで開く");
+        await Idle(w);
+        Check(Directory.Exists(dir) && Texts(w).Contains("wt (メイン)"), "ワークツリーを追加して、タブで開く");
+        Shot(w, "worktree-tab");
+        // 元のリポジトリから、チェックアウト中のブランチへ切り替えようとする
+        await Open(w, g);
+        await MenuClick(SideRow(w, "side"), "チェックアウト");
+        d = await NextDialog(w);
+        Check(Texts(d).Any(t => t.Contains("チェックアウト中のため")), "ほかのワークツリーで使っているブランチは、そのワークツリーを開くか聞く");
+        d.Close(false);
+        await Idle(w);
+        // 変更が残っていると削除は止まり、強制なら消せる
+        File.WriteAllText(Path.Combine(dir, "new.txt"), "x");
+        await MenuClick(SideRow(w, Path.GetFileName(dir)), "削除…");
+        (await NextDialog(w)).Accept();
+        await Until(() => w.OwnedWindows.OfType<Dialog>().Any(x => Texts(x).Any(t => t.Contains("失敗しました"))), "削除が止まる");
+        w.OwnedWindows.OfType<Dialog>().First().Close(false);
+        await Idle(w);
+        Check(Directory.Exists(dir) && w.Tabs.Count == 2, "変更があると削除しない");
+        await MenuClick(SideRow(w, Path.GetFileName(dir)), "削除…");
+        d = await NextDialog(w);
+        d.GetVisualDescendants().OfType<CheckBox>().First().IsChecked = true;
+        d.Accept();
+        await Idle(w);
+        Check(!Directory.Exists(dir) && w.Tabs.Count == 1, "強制で削除すると、タブも閉じる");
+    });
+
+    await Case("サブモジュールと入れ子のリポジトリ", async () =>
+    {
+        w = await Restart(w);
+        var lib = Small("lib");
+        var g = Small("parent");
+        g.Git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib.Root, "mods/lib");
+        g.Commit("サブモジュール");
+        var inner = new TestRepo(g.Full("mods/lib"));
+        inner.Write("a.txt", "2");
+        var nested = new TestRepo(g.Full("nested"));
+        nested.Git("init", "-q", "-b", "main");
+        nested.Write("n.txt", "1"); nested.Commit("n");
+        await Open(w, g, changes: true);
+        Check(Texts(w).Contains("mods/lib") && Texts(w).Contains("Git リポジトリ"), "サイドバーと変更の一覧に出る");
+        Shot(w, "submodule");
+        await Press(w, "すべてステージ ↓");
+        await Idle(w);
+        Check(inner.Git("diff", "--cached", "--name-only").Trim() == "a.txt" && !g.Git("diff", "--cached", "--name-only").Contains("nested"), "中の変更はサブモジュールでステージし、入れ子のリポジトリは含めない");
+        Box(w, "コミットメッセージ (概要)").Text = "lib を直す";
+        await Press(w, "コミット (1)");
+        await Idle(w);
+        Check(inner.Git("log", "-1", "--format=%s").Trim() == "lib を直す" && g.Git("log", "-1", "--format=%s").Trim() == "サブモジュール", "サブモジュールのリポジトリにコミットする");
+        await Press(w, "記録をステージ");
+        await Idle(w);
+        Check(g.Git("diff", "--cached", "--name-only").Trim() == "mods/lib", "親の記録をステージする");
+        await MenuClick(ChangeRow(w, "nested"), "サブモジュールとして登録…");
+        var d = await NextDialog(w);
+        d.GetVisualDescendants().OfType<TextBox>().First().Text = lib.Root;
+        d.Accept();
+        await Idle(w);
+        Check(File.ReadAllText(g.Full(".gitmodules")).Contains("nested"), "入れ子のリポジトリをサブモジュールとして登録する");
+    });
+
+    await Case("プッシュとプル", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("sync", remote: true);
+        g.Write("a.txt", "1"); g.Write("b.txt", "1"); g.Commit("1");
+        await Open(w, g);
+        await Press(w, "プッシュ");
+        var d = await NextDialog(w);
+        Shot(d, "push");
+        d.Accept();
+        await Idle(w);
+        Check(g.Git("rev-parse", "origin/main").Trim() == g.Head() && g.Git("rev-parse", "--abbrev-ref", "@{u}").Trim() == "origin/main", "最初のプッシュで上流を設定する");
+        // 強制プッシュは、もう一度確認する
+        g.Git("commit", "-q", "--amend", "-m", "1 改");
+        await w.Active!.View!.RefreshAllAsync();
+        await Press(w, "プッシュ");
+        d = await NextDialog(w);
+        d.GetVisualDescendants().OfType<CheckBox>().Last().IsChecked = true;
+        d.Accept();
+        (await NextDialogOf(d)).Accept();
+        await Idle(w);
+        Check(g.Git("ls-remote", "origin", "main").StartsWith(g.Head(), StringComparison.Ordinal), "強制プッシュは確認してから");
+
+        // コミットしていない変更が邪魔をするプル: スタッシュして、終わったら戻す
+        var other = Clone(g, "sync-other");
+        other.Write("a.txt", "2"); other.Commit("相手"); other.Git("push", "-q");
+        g.Git("fetch", "-q");
+        g.Write("a.txt", "1", "手元");
+        await w.Active.View.RefreshAllAsync();
+        await Press(w, "プル");
+        d = await NextDialog(w);
+        await Until(() => Texts(d).Any(t => t.Contains("このままではプルできない")), "プルが止まることを知らせる");
+        await Until(() => Texts(d).Contains("スタッシュしてプルし、終わったら戻す"), "プルの前にどうするかを選べる");
+        Shot(d, "pull-blocked");
+        Radio(d, "コミットしてからプルする");
+        d.Accept();
+        await Task.Delay(30);
+        Check(d.IsVisible, "メッセージがなければコミットしない");
+        Radio(d, "スタッシュしてからプルする");
+        d.Accept();
+        await Idle(w);
+        Check(g.Git("log", "-1", "--format=%s").Trim() == "相手" && g.Git("stash", "list").Contains("プル前の変更") && Buttons(w, "変更を戻す").Count == 1, "スタッシュしてからプルする");
+    });
+
+    await Case("分岐の解決", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("diverge", remote: true);
+        g.Write("a.txt", "1"); g.Commit("1"); g.Git("push", "-q", "-u", "origin", "main");
+        var other = Clone(g, "diverge-other");
+        other.Write("b.txt", "相手"); other.Commit("相手の変更"); other.Git("push", "-q");
+        g.Write("c.txt", "手元"); g.Commit("手元の変更");
+        g.Git("fetch", "-q");
+        g.Write("a.txt", "書きかけ");
+        await Open(w, g);
+        var before = g.Head();
+        await MenuClick(SideRow(w, "main"), "分岐を解決…");
+        var d = await NextDialog(w);
+        Check(Texts(d).Any(t => t.Contains("おすすめ")) && Texts(d).Contains("手元の変更") && Texts(d).Contains("相手の変更"), "両側のコミットとおすすめを出す");
+        Shot(d, "divergence");
+        d.Accept();
+        await Until(() => Buttons(w, "元に戻す").Count > 0, "終わったら、元に戻すボタンが出る");
+        await Idle(w);
+        Check(g.Git("rev-list", "--count", "HEAD..origin/main").Trim() == "0" && g.Read("a.txt").Contains("書きかけ"), "取り込んで、書きかけの変更は残る");
+        Shot(w, "divergence-done");
+        await Press(w, "元に戻す");
+        (await NextDialog(w)).Accept();
+        await Idle(w);
+        Check(g.Head() == before, "実行前の状態に戻せる");
+    });
+
+    await Case("原因の分かる失敗の直し方", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("fixes", remote: true);
+        // git は「From …」の URL から .git を省いて出すので、隣に同じ名前の作業フォルダがあると、そちらを指してしまう
+        Directory.Move(g.Root + ".git", g.Root + "-remote");
+        g.Git("remote", "set-url", "origin", g.Root + "-remote");
+        g.Write("a.txt", "1"); g.Commit("1"); g.Git("tag", "v1"); g.Git("push", "-q", "-u", "origin", "main", "v1");
+        g.Write("a.txt", "2"); g.Commit("2"); g.Git("tag", "-f", "v1"); g.Git("push", "-q");
+        await Open(w, g);
+        // 手元とリモートで、同じ名前のタグが別のコミットを指している
+        await Press(w, "フェッチ");
+        var d = await NextDialog(w);
+        Check(Texts(d).Contains("タグが食い違っています"), "タグの食い違いを説明する");
+        Shot(d, "tag-clobber");
+        d.GetVisualDescendants().OfType<CheckBox>().First().IsChecked = true;
+        d.Accept();
+        await Idle(w);
+        Check(g.Git("rev-parse", "v1").Trim() == g.Git("rev-parse", "HEAD~1").Trim() && g.Git("rev-parse", "v1-local").Trim() == g.Head(), "リモートのタグに置き換え、手元のタグは別の名前で残す");
+        // 取り込み元が複数
+        g.Git("push", "-q", "origin", "main:dev");
+        g.Git("config", "--add", "branch.main.merge", "refs/heads/dev");
+        await w.Active!.View!.RefreshAllAsync();
+        await Press(w, "プル");
+        d = await NextDialog(w);
+        Check(Texts(d).Contains("プルの取り込み元が複数あります"), "取り込み元が複数あることを説明する");
+        d.GetVisualDescendants().OfType<CheckBox>().First().IsChecked = false;
+        d.Accept();
+        await Idle(w);
+        Check(g.Git("config", "--get-all", "branch.main.merge").Trim() == "refs/heads/main", "1 つにする");
+        // 遅れているときのプッシュ: 失敗の説明に、プルのボタンを付ける
+        var other = Clone(g, "fixes-other");
+        other.Write("b.txt", "1"); other.Commit("相手"); other.Git("push", "-q");
+        g.Write("c.txt", "1"); g.Commit("手元");
+        await w.Active.View.RefreshAllAsync();
+        await Press(w, "プッシュ");
+        (await NextDialog(w)).Accept();
+        await Until(() => w.OwnedWindows.OfType<Dialog>().Any(x => Buttons(x, "プルする").Count > 0), "プルを勧める");
+        d = w.OwnedWindows.OfType<Dialog>().First(x => Buttons(x, "プルする").Count > 0);
+        Check(Buttons(d, "分岐を解決…").Count == 1, "プッシュできないときは、プルか分岐の解決を勧める");
+        Shot(d, "push-rejected");
+        d.Close(false);
+        await Idle(w);
+        // 大きなファイル: ステージする前に確かめる
+        RepoView.LargeFileThreshold = 1000;
+        try
+        {
+            g.Write("big.bin", new string('x', 2000));
+            await Open(w, g, changes: true);
+            await Press(w, "すべてステージ ↓");
+            d = await NextDialog(w);
+            Shot(d, "large-file");
+            Radio(d, ".gitignore に追加 (ステージしない)");
+            d.Accept();
+            await Idle(w);
+            Check(g.Read(".gitignore").Contains("/big.bin") && !g.Git("status", "--porcelain").Contains("big.bin"), "大きなファイルを無視する");
+        }
+        finally { RepoView.LargeFileThreshold = GitIgnore.GitHubWarn; }
+    });
+
+    // ---------------------------------------------------------------- コミット欄・一覧・差分
+
+    await Case("コミットの修正とステージの省略・ドラッグ", async () =>
+    {
+        w = await Restart(w);
+        var g = Small("commit");
+        g.Write("a.txt", "2"); g.Write("b.txt", "1");
+        await Open(w, g, changes: true);
+        var (u, s) = (ChangeList(w, 0), ChangeList(w, 1));
+        Drag(w, ChangeRow(w, "b.txt"), s, 0.5);
+        await Idle(w);
+        Check(g.Git("diff", "--cached", "--name-only").Trim() == "b.txt", "ドラッグでステージする");
+        Drag(w, ChangeRow(w, "b.txt"), u, 0.5);
+        await Idle(w);
+        Check(g.Git("diff", "--cached", "--name-only").Trim() == "", "ドラッグでステージを解除する");
+        var summary = Box(w, "コミットメッセージ (概要)");
+        summary.Text = "まとめて";
+        await Press(w, "コミット");
+        (await NextDialog(w)).Accept();
+        await Idle(w);
+        Check(g.Git("log", "-1", "--format=%s").Trim() == "まとめて" && g.Git("status", "--porcelain").Trim() == "", "ステージがなければ、すべてステージしてコミットするか聞く");
+        w.GetVisualDescendants().OfType<CheckBox>().First(c => c.IsEffectivelyVisible && Texts(c).Contains("直前のコミットを修正 (アメンド)")).IsChecked = true;
+        await Until(() => summary.Text == "まとめて", "直前のメッセージが入る");
+        summary.Text = "直した";
+        await Press(w, "アメンド");
+        await Idle(w);
+        Check(g.Git("log", "--format=%s").Trim() == "直した\ncommit のコミット", "直前のコミットを直す");
+    });
+
+    await Case("ツリー表示・左右の差分・検索・戻る", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("lists");
+        g.Write("src/app/a.txt", "1", "2", "3"); g.Write("src/app/b.txt", "1"); g.Write("top.txt", "1"); g.Commit("最初");
+        g.Write("src/app/a.txt", "1", "two", "3"); g.Write("src/app/b.txt", "2"); g.Write("top.txt", "2"); g.Commit("まとめて変更");
+        g.Write("top.txt", "3"); g.Commit("三つ目");
+        g.Write("src/app/a.txt", "1", "TWO", "3"); g.Write("src/app/b.txt", "3"); g.Write("top.txt", "4");
+        var st = Edamichi.Linux.Program.AppSettings;
+        try
+        {
+            st.FilePathMode = "tree";
+            await Open(w, g, changes: true);
+            var folder = ChangeRow(w, "src/app");
+            Check(folder != null, "フォルダの行が出る");
+            await Press(w, "左右");
+            await Task.Delay(60);
+            Check(st.DiffSideBySide, "左右の表示を覚える");
+            ChangeList(w, 0).SelectedIndex = 1;
+            await Task.Delay(150);
+            Shot(w, "tree-side");
+            ChangeList(w, 0).SelectedIndex = 0;
+            await MenuClick(ChangeRow(w, "src/app"), "ステージ");
+            await Idle(w);
+            Check(g.Git("diff", "--cached", "--name-only").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == 2, "フォルダごとステージする");
+
+            // 検索
+            PressKey(w, Key.F, Primary());
+            var box = Box(w, "検索 (件名・作者・SHA・ブランチ)");
+            box.Text = "まとめ";
+            await Until(() => Lists(w).First(l => l.IsEffectivelyVisible && l.Items.FirstOrDefault() is CommitInfo).ItemCount == 1, "一致するコミットだけになる");
+            await Task.Delay(100);
+            Shot(w, "search");
+            box.Text = "";
+            await Until(() => Lists(w).First(l => l.IsEffectivelyVisible && l.Items.FirstOrDefault() is CommitInfo).ItemCount == 3, "空にすると戻る");
+            var commits = Lists(w).First(l => l.IsEffectivelyVisible && l.Items.FirstOrDefault() is CommitInfo);
+            commits.SelectedIndex = 0;
+            commits.SelectedIndex = 2;
+            await Task.Delay(50);
+            await w.Active!.View!.GoAsync(-1);
+            Check(commits.SelectedIndex == 0, "戻ると、前に見たコミットになる");
+            await w.Active.View.GoAsync(1);
+            Check(commits.SelectedIndex == 2, "進むと元に戻る");
+        }
+        finally { st.FilePathMode = "name"; w.SetDiffSideBySide(false); }
+    });
+
+    await Case("ファイルの画面", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("files");
+        g.Write("docs/guide.md", "# 手引き", "本文"); g.Write("a.txt", "古い"); g.Commit("1");
+        g.Write("a.txt", "新しい"); g.Commit("2");
+        g.Write("new.txt", "x");
+        await Open(w, g);
+        PressKey(w, Key.D3, Primary());
+        await Until(() => Texts(w).Any(t => t.StartsWith("3 ファイル", StringComparison.Ordinal)), "作業フォルダのファイルが並ぶ");
+        Box(w, "ファイル名で絞り込み").Text = "guide";
+        await Until(() => Texts(w).Any(t => t.Contains("1 件が一致")), "絞り込む");
+        ClickAt(w, w.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsEffectivelyVisible && i.DataContext is Edamichi.Views.FileNode));
+        await Until(() => Texts(w).Contains("# 手引き"), "中身を表示する");
+        Shot(w, "files");
+        // コミットの時点のファイル
+        await Open(w, g);
+        await MenuClick(CommitRow(w, "1"), "この時点のファイルを表示");
+        await Until(() => Buttons(w, "作業フォルダに戻る").Count == 1, "コミットの時点の表示になる");
+        Box(w, "ファイル名で絞り込み").Text = "a.txt";
+        await Until(() => Texts(w).Any(t => t.Contains("1 件が一致")), "絞り込む");
+        ClickAt(w, w.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsEffectivelyVisible && i.DataContext is Edamichi.Views.FileNode));
+        await Until(() => Texts(w).Contains("古い"), "その時点の中身を表示する");
+        Check(true, "ファイルの一覧・絞り込み・コミットの時点の表示");
+        await Press(w, "作業フォルダに戻る");
+        await Until(() => Texts(w).Contains("新しい"), "作業フォルダの中身に戻る");
+        Check(Buttons(w, "作業フォルダに戻る").Count == 0, "作業フォルダに戻る");
+    });
+
+    await Case(".gitignore", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("ignore");
+        g.Write("keep.txt", "1"); g.Write("old.log", "1"); g.Commit("1");
+        g.Write("build/out.o", "1"); g.Write("x.log", "1"); g.Write("old.log", "2");
+        await Open(w, g, changes: true);
+        ClickAt(w, ChangeRow(w, "x.log"));
+        await Task.Delay(30);
+        await MenuClick(ChangeRow(w, "x.log"), ".gitignore に追加", "同じ拡張子のファイルすべて (*.log)");
+        var d = await NextDialog(w);
+        Check(Texts(d).Any(t => t.Contains("old.log")), "追跡中のファイルは、外すか確認する");
+        d.Accept();
+        await Idle(w);
+        Check(g.Read(".gitignore").Trim() == "*.log" && g.Git("ls-files", "old.log").Trim() == "" && File.Exists(g.Full("old.log")), "追加して、追跡をやめる (ファイルは残る)");
+        // エディタ
+        await Press(w, "編集…");
+        await Until(() => w.OwnedWindows.OfType<GitIgnoreWindow>().Any(), "エディタが開く");
+        var ed = w.OwnedWindows.OfType<GitIgnoreWindow>().First();
+        await Until(() => Texts(ed).Contains("*.log"), "パターンが並ぶ");
+        Click(Buttons(ed, "新規…")[0]);
+        d = await NextDialogOf(ed);
+        var box = d.GetVisualDescendants().OfType<TextBox>().First();
+        box.Text = "/bu";
+        await Until(() => Texts(d).Contains("build/"), "パスの候補が出る");
+        Shot(d, "ignore-pattern");
+        d.Accept();
+        Check(d.IsVisible == false, "パターンを入力する");
+        await Until(() => Texts(ed).Contains("/bu"), "一覧に足される");
+        ed.AddPaths(new[] { g.Full("build") });
+        await Until(() => Texts(ed).Contains("/build/"), "フォルダのパスから足す");
+        if (!OperatingSystem.IsWindows())   // Windows ではリンクを作るのに権限が要る
+        {
+            Directory.CreateSymbolicLink(g.Root + "-link", g.Root);
+            ed.AddPaths(new[] { g.Root + "-link/keep.txt" });
+            await Until(() => Texts(ed).Contains("/keep.txt"), "リンクを通ったパスから足す");
+        }
+        await Task.Delay(300);
+        Shot(ed, "ignore-editor");
+        Click(Buttons(ed, "適用")[0]);
+        await Until(() => Texts(ed).Contains(".gitignore に書き込みました"), "書き込む");
+        ed.Close();
+        await Idle(w);
+        Check(g.Read(".gitignore") is var text && text.Contains("*.log") && !g.Git("status", "--porcelain").Contains("build"), "適用すると無視される");
+    });
+
+    await Case("リモートの設定", async () =>
+    {
+        w = await Restart(w);
+        var g = Small("remotes");
+        g.Git("init", "-q", "--bare", "-b", "main", g.Root + ".git");
+        var calls = new List<string>();
+        GhCli.Fake = (_, a) => { calls.Add(string.Join(' ', a)); return Task.FromResult(new GitResult(1, Array.Empty<byte>(), "not logged in")); };
+        try
+        {
+            await Open(w, g);
+            await Press(w, "プッシュ");
+            (await NextDialog(w)).Accept();
+            await Until(() => w.OwnedWindows.OfType<Dialog>().Any(x => Texts(x).Contains("リモートを設定")), "リモートの設定が開く");
+            var d = w.OwnedWindows.OfType<Dialog>().First(x => Texts(x).Contains("リモートを設定"));
+            Shot(d, "remote-setup");
+            Box(d, "例: https://github.com/owner/repo.git または git@server:owner/repo.git").Text = g.Root + ".git";
+            d.Accept();
+            await Idle(w);
+            Check(g.Git("remote", "get-url", "origin").Trim() == g.Root + ".git", "URL を指定してリモートを足す");
+            await MenuClick(SideRow(w, "origin"), "編集 (URL・名前)…");
+            d = await NextDialog(w);
+            d.GetVisualDescendants().OfType<TextBox>().First().Text = "server";
+            d.Accept();
+            await Idle(w);
+            Check(g.Git("remote").Trim() == "server", "名前を変える");
+            await MenuClick(SideRow(w, "server"), "リモートの管理…");
+            d = await NextDialog(w);
+            await Until(() => Texts(d).Contains("server"), "一覧が出る");
+            Shot(d, "remote-manage");
+            d.Close(false);
+            await Idle(w);
+            await MenuClick(SideRow(w, "server"), "削除…");
+            (await NextDialog(w)).Accept();
+            await Idle(w);
+            Check(g.Git("remote").Trim() == "", "登録を外す");
+        }
+        finally { GhCli.Fake = GhCliFake.RunAsync; }
+    });
+
     w.Close();
 }
 
@@ -686,8 +1081,15 @@ async Task Case(string name, Func<Task> body)
     Console.WriteLine("\n" + name);
     var sw = Stopwatch.StartNew();
     try { await body(); }
-    catch (Exception ex) { failed++; Console.WriteLine("  NG  " + ex.Message + "\n" + ex.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Program.cs"))); }
+    catch (Exception ex) { failed++; Console.WriteLine("  NG  " + ex.Message + "\n" + ex.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Program.cs")) + "\n" + OpenDialogs()); }
     Console.WriteLine($"  ({sw.ElapsedMilliseconds} ms)");
+}
+
+// 失敗したときに開いていたダイアログの文章
+static string OpenDialogs()
+{
+    static IEnumerable<Window> All(Window o) => o.OwnedWindows.SelectMany(c => All(c).Prepend(c));
+    return string.Join("\n", All(TestApp.Window!).Select(d => "  ダイアログ: " + string.Join(" | ", Texts(d))));
 }
 
 void Check(bool ok, string what)
@@ -705,6 +1107,7 @@ async Task Until(Func<bool> done, string what)
 
 async Task Idle(MainWindow w)
 {
+    TestApp.Window = w;
     await Task.Delay(30);
     await Until(() => w.IsIdle && w.OwnedWindows.Count == 0, "操作が終わる");
     await Task.Delay(60);   // 差分の表示
@@ -714,7 +1117,7 @@ async Task Open(MainWindow w, TestRepo g, bool changes = false)
 {
     foreach (var d in w.OwnedWindows.ToList()) d.Close();
     await w.OpenFromOsAsync(g.Root);
-    var nav = Lists(w).First(l => l.IsEffectivelyVisible && l.ItemCount == 2 && l.Items[0]?.GetType().Name == "NavItem");
+    var nav = Lists(w).First(l => l.IsEffectivelyVisible && l.ItemCount > 0 && l.Items[0]?.GetType().Name == "NavItem");
     nav.SelectedIndex = changes ? 0 : 1;
     await Idle(w);
 }
@@ -777,6 +1180,26 @@ static Control Row(Visual root, string text, string itemType) => root.GetVisualD
     .Where(i => i.IsEffectivelyVisible && i.DataContext?.GetType().Name == itemType && Texts(i).Contains(text)).Select(i => (Control)i.Presenter!.Child!).FirstOrDefault()
     ?? throw new InvalidOperationException($"行がない: {text}");
 
+static ListBox ChangeList(Visual root, int index) => Lists(root).Where(l => l.IsEffectivelyVisible && l.SelectionMode == SelectionMode.Multiple && l.ItemTemplate != null && l.FindAncestorOfType<DiffPanel>() == null).ElementAt(index);
+static Control ChangeRow(Visual root, string name) => root.GetVisualDescendants().OfType<ListBoxItem>()
+    .Where(i => i.IsEffectivelyVisible && i.DataContext is FileItem or Edamichi.Views.FolderRow && Texts(i).Contains(name)).Select(i => (Control)i.Presenter!.Child!).FirstOrDefault()
+    ?? throw new InvalidOperationException($"ファイルの行がない: {name}");
+
+// ダイアログの上に開いたダイアログ
+async Task<Dialog> NextDialogOf(Window owner)
+{
+    await Until(() => owner.OwnedWindows.OfType<Dialog>().Any(d => d.IsVisible), "ダイアログが開く");
+    await Task.Delay(30);
+    return owner.OwnedWindows.OfType<Dialog>().First(d => d.IsVisible);
+}
+
+TestRepo Clone(TestRepo from, string name)
+{
+    var g = new TestRepo(Path.Combine(work, name));
+    g.Git("clone", "-q", from.Git("remote", "get-url", "origin").Trim(), ".");
+    return g;
+}
+
 TestRepo NewRepo(string name, bool remote = false)
 {
     var g = new TestRepo(Path.Combine(work, name));
@@ -825,6 +1248,7 @@ internal sealed class TestRepo
 
 internal static class TestApp
 {
+    public static Window? Window { get; set; }
     public static AppBuilder BuildAvaloniaApp() => Edamichi.Linux.Program.BuildAvaloniaApp()
         .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }

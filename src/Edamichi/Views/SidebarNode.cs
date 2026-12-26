@@ -69,7 +69,7 @@ public sealed class SidebarNode : INotifyPropertyChanged
         {
             if (Kind == NodeKind.Section) return Count > 0 ? Count.ToString(CultureInfo.InvariantCulture) : "";
             if (Worktree != null) return "";   // ワークツリーのブランチは名前のすぐ後ろ (WorktreeDetail。長ければ省略)
-            if (Submodule is { } sm) return SubmoduleStateText(sm);
+            if (Submodule is { } sm) return sm.StateText;
             if (Branch == null) return "";
             var s = CheckedOutIn != null ? "⧉ " : "";
             if (Branch.Ahead > 0) s += $"↑{Branch.Ahead} ";
@@ -79,20 +79,7 @@ public sealed class SidebarNode : INotifyPropertyChanged
     }
 
     /// <summary>ワークツリーの行で、名前の後ろに薄く出すもの (ブランチ。幅が足りなければ省略して、名前を優先する)。</summary>
-    public string WorktreeDetail => Worktree is { } w
-        ? w.IsPrunable ? L("フォルダなし") : w.Branch ?? (w.IsBare ? "bare" : w.Head is { Length: >= 7 } h ? h[..7] : "")
-        : "";
-
-    /// <summary>サブモジュールの行の右に出す状態。</summary>
-    public static string SubmoduleStateText(SubmoduleInfo s) => s.State switch
-    {
-        SubmoduleState.Nested => L("未登録"),
-        SubmoduleState.Unregistered => L("登録が不完全"),
-        SubmoduleState.NotCheckedOut => L("未取得"),
-        SubmoduleState.Moved => L("記録と違うコミット"),
-        SubmoduleState.Dirty => L($"変更 {s.InnerChanges}"),
-        _ => "",
-    };
+    public string WorktreeDetail => Worktree?.Detail ?? "";
 
     /// <summary>セクション見出しの説明 (Git 用語の補足)。</summary>
     public string? TipText { get; init; }
@@ -104,29 +91,12 @@ public sealed class SidebarNode : INotifyPropertyChanged
         NodeKind.LocalBranch when CheckedOutIn != null =>
             L($"{Branch!.Name}{(Branch.Upstream != null ? " → " + Branch.Upstream : "")}\nワークツリー {CheckedOutIn.Name} でチェックアウト中 ({CheckedOutIn.Path})\nダブルクリックでそのワークツリーを開きます"),
         NodeKind.LocalBranch when Branch?.Upstream != null => $"{Branch.Name} → {Branch.Upstream}",
-        NodeKind.Worktree => Name + (WorktreeDetail.Length > 0 ? "  (" + WorktreeDetail + ")" : "") + "\n" + Worktree!.Path
-            + (Worktree.IsMain ? L("\nメインのワークツリー") : "")
-            + (Worktree.IsCurrent ? L("\nいま開いているワークツリー") : L("\nダブルクリックでタブで開きます"))
-            + (Worktree.IsLocked ? L("\nロック中 (git worktree lock)") : "")
-            + (Worktree.IsPrunable ? L("\nフォルダが見つかりません。右クリック →「記録を整理」で消せます") : ""),
-        NodeKind.Submodule => SubmoduleTip(Submodule!),
+        NodeKind.Worktree => Worktree!.Tip,
+        NodeKind.Submodule => Submodule!.Tip,
         NodeKind.Stash when Stash!.IsBackup => Stash.Message + L("\n(分岐の解決などの前に記録したブランチの状態です。右クリックで、この状態に戻せます)"),
         NodeKind.Stash => Stash!.Name + ": " + Stash.Message,
         _ => Name,
     };
-
-    private static string SubmoduleTip(SubmoduleInfo s) =>
-        s.Path + (s.Url != null ? "\n" + s.Url : "")
-        + "\n" + (s.State switch
-        {
-            SubmoduleState.Nested => L("親に登録していない、別の Git リポジトリです。右クリックでサブモジュールとして登録できます"),
-            SubmoduleState.Unregistered => L("親にコミットの記録はありますが、.gitmodules に登録がありません (ほかの人は中身を取得できません)。右クリックで登録できます"),
-            SubmoduleState.NotCheckedOut => L("中身をまだ取得していません。右クリックで取得できます"),
-            SubmoduleState.Moved => L($"中のコミット ({SubmoduleInfo.Short(s.InnerHead)}) が、親の記録 ({SubmoduleInfo.Short(s.IndexSha)}) と違います"),
-            SubmoduleState.Dirty => L($"中に未コミットの変更が {s.InnerChanges} 件あります"),
-            _ => L("親の記録と同じコミットで、変更はありません"),
-        })
-        + (s.HasRepo ? (s.InnerBranch != null ? L($"\nブランチ: {s.InnerBranch}") : L("\nブランチなし (コミットを直接チェックアウト中。サブモジュールではふつうです)")) + L("\nダブルクリックでタブで開きます") : "");
 
     public bool IsExpanded
     {

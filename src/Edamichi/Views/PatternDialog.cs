@@ -15,9 +15,6 @@ namespace Edamichi.Views;
 /// </summary>
 public static class PatternDialog
 {
-    /// <summary>補完の候補 1 つ。Rel: baseDir からのパス (フォルダは "/" で終わる)。</summary>
-    public sealed record Candidate(string Name, string Rel, bool IsDir, bool Ignored);
-
     public static async Task<string?> AskAsync(Window owner, GitRepo repo, string baseDir, string title, string initial)
     {
         var d = new PromptDialog(owner, title, initial.Length == 0 ? L("追加") : "OK", width: 520);
@@ -59,8 +56,8 @@ public static class PatternDialog
         async Task RefreshAsync()
         {
             int v = ++version;
-            List<Candidate> items;
-            try { items = await CandidatesAsync(repo, baseDir, box.Text); }
+            List<PathCandidate> items;
+            try { items = await PathCandidate.FindAsync(repo, baseDir, box.Text); }
             catch (Exception ex)
             {
                 // 候補が出せなくても入力はできる。原因は error.log に残す
@@ -74,10 +71,10 @@ public static class PatternDialog
             if (list.Items.Count > 0) list.SelectedIndex = 0;
         }
 
-        void Accept(Candidate c)
+        void Accept(PathCandidate c)
         {
             accepting = true;
-            box.Text = Complete(box.Text, c);
+            box.Text = PathCandidate.Complete(box.Text, c);
             box.CaretIndex = box.Text.Length;
             accepting = false;
             popup.IsOpen = false;
@@ -102,7 +99,7 @@ public static class PatternDialog
                     list.ScrollIntoView(list.SelectedItem);
                     e.Handled = true;
                     break;
-                case Key.Enter or Key.Tab when list.SelectedItem is ListBoxItem { Tag: Candidate c }:
+                case Key.Enter or Key.Tab when list.SelectedItem is ListBoxItem { Tag: PathCandidate c }:
                     Accept(c);
                     e.Handled = true;
                     break;
@@ -114,7 +111,7 @@ public static class PatternDialog
         };
         list.PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (RepoView.FindAncestorOf<ListBoxItem>(e.OriginalSource as DependencyObject) is { Tag: Candidate c }) { Accept(c); box.Focus(); }
+            if (RepoView.FindAncestorOf<ListBoxItem>(e.OriginalSource as DependencyObject) is { Tag: PathCandidate c }) { Accept(c); box.Focus(); }
         };
         // ダイアログを動かしたら候補も閉じる
         box.Loaded += (_, _) =>
@@ -123,7 +120,7 @@ public static class PatternDialog
         };
     }
 
-    private static FrameworkElement Row(Candidate c)
+    private static FrameworkElement Row(PathCandidate c)
     {
         var icon = new TextBlock { Text = c.IsDir ? "" : "", FontSize = 12, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(FrameworkElement.StyleProperty, "Icon");
@@ -134,54 +131,5 @@ public static class PatternDialog
         var name = new TextBlock { Text = c.Name + (c.IsDir ? "/" : ""), VerticalAlignment = VerticalAlignment.Center };
         if (c.Ignored) name.SetResourceReference(TextBlock.ForegroundProperty, "TextDim");
         return new DockPanel { Children = { state, icon, name } };
-    }
-
-    /// <summary>
-    /// 入力中のパスの候補 ("/build/o" → build フォルダの o で始まるもの)。
-    /// ワイルドカードを含む・フォルダがないときは出さない。
-    /// </summary>
-    public static async Task<List<Candidate>> CandidatesAsync(GitRepo? repo, string baseDir, string text)
-    {
-        var t = text.Trim().TrimStart('!');
-        if (t.IndexOfAny(new[] { '*', '?', '[', '\\' }) >= 0) return new List<Candidate>();
-        var rel = t.TrimStart('/');
-        int slash = rel.LastIndexOf('/');
-        var dirPart = slash >= 0 ? rel[..(slash + 1)] : "";
-        var prefix = slash >= 0 ? rel[(slash + 1)..] : rel;
-        var dir = Path.Combine(baseDir, dirPart.Replace('/', '\\'));
-        if (!Directory.Exists(dir)) return new List<Candidate>();
-        List<(string Name, bool IsDir)> entries;
-        try
-        {
-            entries = new DirectoryInfo(dir).EnumerateFileSystemInfos()
-                .Where(i => i.Name != ".git" && i.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                .Select(i => (i.Name, IsDir: i is DirectoryInfo))
-                // 入力したのと同じ名前のファイルだけなら出さない (確定済み)
-                .Where(i => !(i.Name == prefix && !i.IsDir))
-                .OrderBy(i => i.IsDir ? 0 : 1).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-                .Take(60).ToList();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new List<Candidate>(); }
-        var rels = entries.Select(e => dirPart + e.Name).ToList();
-        // 「無視済み」の印は補助なので、調べられなくても候補は出す
-        var ignored = new HashSet<string>();
-        if (repo != null)
-        {
-            try { ignored = await repo.CheckIgnoredAsync(baseDir, rels); }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
-        }
-        return entries.Select((e, i) => new Candidate(e.Name, rels[i] + (e.IsDir ? "/" : ""), e.IsDir, ignored.Contains(rels[i]))).ToList();
-    }
-
-    /// <summary>候補を選んだあとの入力 (先頭の ! と / は入力どおり。記号は打ち消す)。</summary>
-    public static string Complete(string text, Candidate c)
-    {
-        var t = text.Trim();
-        var bang = t.StartsWith('!') ? "!" : "";
-        t = t.TrimStart('!');
-        // 先頭に / がなくても、途中に / がない 1 段目の名前ならルートに固定する
-        var lead = t.StartsWith('/') || !t.Contains('/') ? "/" : "";
-        var p = GitIgnore.PatternFor(c.Rel.TrimEnd('/'), c.IsDir);
-        return bang + (lead.Length > 0 ? p : p.TrimStart('/'));
     }
 }

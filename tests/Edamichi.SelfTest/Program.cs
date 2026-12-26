@@ -2099,13 +2099,13 @@ Console.WriteLine("\n.gitignore のエディタ");
     Directory.CreateDirectory(Path.Combine(cdir, "Bundle"));
     File.WriteAllText(Path.Combine(cdir, "build.txt"), "");
     File.WriteAllText(Path.Combine(cdir, "readme.md"), "");
-    var c1 = await Edamichi.Views.PatternDialog.CandidatesAsync(null, cdir, "/bu");
+    var c1 = await PathCandidate.FindAsync(null, cdir, "/bu");
     Check(string.Join(",", c1.Select(c => c.Rel)) == "build/,Bundle/,build.txt", $"補完: フォルダが先、大文字小文字を区別しない ({string.Join(",", c1.Select(c => c.Rel))})");
-    var c2 = await Edamichi.Views.PatternDialog.CandidatesAsync(null, cdir, "build/");
+    var c2 = await PathCandidate.FindAsync(null, cdir, "build/");
     Check(c2.Count == 1 && c2[0].Rel == "build/out/", "補完: フォルダの中");
-    Check((await Edamichi.Views.PatternDialog.CandidatesAsync(null, cdir, "*.md")).Count == 0, "補完: ワイルドカードには出さない");
-    Check(Edamichi.Views.PatternDialog.Complete("/bu", c1[0]) == "/build/" && Edamichi.Views.PatternDialog.Complete("!bu", c1[2]) == "!/build.txt"
-          && Edamichi.Views.PatternDialog.Complete("build/o", c2[0]) == "build/out/", "補完の確定 (! と先頭の / は入力に合わせる)");
+    Check((await PathCandidate.FindAsync(null, cdir, "*.md")).Count == 0, "補完: ワイルドカードには出さない");
+    Check(PathCandidate.Complete("/bu", c1[0]) == "/build/" && PathCandidate.Complete("!bu", c1[2]) == "!/build.txt"
+          && PathCandidate.Complete("build/o", c2[0]) == "build/out/", "補完の確定 (! と先頭の / は入力に合わせる)");
     try { Directory.Delete(cdir, true); } catch { }
 }
 

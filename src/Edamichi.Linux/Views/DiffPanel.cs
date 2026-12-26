@@ -8,11 +8,12 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Edamichi.Git;
+using Edamichi.Views;
 
 namespace Edamichi.Linux.Views;
 
 /// <summary>
-/// 差分の表示 (統合表示)。見出しにファイル名・フォルダ・増減の行数、本文は行番号 (旧 / 新) と +/- の行。
+/// 差分の表示 (統合 / 左右)。見出しにファイル名・フォルダ・増減の行数、本文は行番号 (旧 / 新) と +/- の行。
 /// 解析は Edamichi.Core の DiffParser。ローカル変更では、ハンク・選んだ行ごとにステージ / 解除 / 破棄できる。
 /// </summary>
 public sealed class DiffPanel : DockPanel
@@ -27,6 +28,15 @@ public sealed class DiffPanel : DockPanel
     };
     private readonly ListBox _lines = new() { SelectionMode = SelectionMode.Multiple };
     private readonly StackPanel _lineActions = new() { Orientation = Orientation.Horizontal, IsVisible = false, Margin = new Thickness(0, 0, 12, 0) };
+
+    private readonly ToggleButton _unifiedBtn, _sideBtn;
+    private readonly Button _external;
+    private Func<Task>? _openExternal;
+    private bool _side = Program.AppSettings.DiffSideBySide;
+    private double _sideWidth = 400;
+
+    /// <summary>統合 / 左右 を切り替えた (もう一方の差分と、ほかのタブにも反映する)。</summary>
+    public event Action<bool>? ViewModeChanged;
 
     private FileDiff? _diff;
     private DiffMode _mode;
@@ -44,6 +54,23 @@ public sealed class DiffPanel : DockPanel
         _dir.Margin = new Thickness(8, 1, 0, 0);
         _stats.FontFamily = Palette.MonoFont;
         var header = new DockPanel { Height = 36 };
+        _unifiedBtn = IntegrateDialog.SegButton(L("統合"), L("変更前と変更後を 1 列に並べます"));
+        _sideBtn = IntegrateDialog.SegButton(L("左右"), L("変更前を左、変更後を右に並べます"));
+        foreach (var b in new[] { _unifiedBtn, _sideBtn }) { b.Padding = new Thickness(9, 1); ((TextBlock)b.Content!).FontSize = 11; }
+        _unifiedBtn.Click += (_, _) => { SetSideBySide(false); ViewModeChanged?.Invoke(false); };
+        _sideBtn.Click += (_, _) => { SetSideBySide(true); ViewModeChanged?.Invoke(true); };
+        var seg = new Border
+        {
+            CornerRadius = new CornerRadius(4), BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(1), Background = Palette.Bg0, Padding = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _unifiedBtn, _sideBtn } },
+        };
+        DockPanel.SetDock(seg, Dock.Right);
+        header.Children.Add(seg);
+        _external = Palette.SmallButton("", async () => { if (_openExternal != null) await _openExternal(); });
+        _external.IsVisible = false;
+        _external.Margin = new Thickness(10, 0, 0, 0);
+        DockPanel.SetDock(_external, Dock.Right);
+        header.Children.Add(_external);
         DockPanel.SetDock(_stats, Dock.Right);
         header.Children.Add(_stats);
         DockPanel.SetDock(_lineActions, Dock.Right);
@@ -57,7 +84,7 @@ public sealed class DiffPanel : DockPanel
         DockPanel.SetDock(headerBorder, Dock.Top);
         Children.Add(headerBorder);
 
-        _lines.ItemTemplate = new FuncDataTemplate<DiffLine>((l, _) => l == null ? new Panel() : Row(l), supportsRecycling: false);
+        _lines.ItemTemplate = new FuncDataTemplate<object>((o, _) => o switch { DiffLine l => Row(l), SideRow r => SideBySideRow(r), _ => new Panel() }, supportsRecycling: false);
         _lines.SelectionChanged += (_, _) => _lineActions.IsVisible = _lineOps && SelectedChanges().Count > 0;
         _lines.KeyDown += async (_, e) =>
         {
@@ -71,6 +98,15 @@ public sealed class DiffPanel : DockPanel
         body.Children.Add(_lines);
         body.Children.Add(_placeholder);
         Children.Add(body);
+        // 左右表示は、幅の半分ずつに並べる
+        body.SizeChanged += (_, e) =>
+        {
+            var width = Math.Max(300, e.NewSize.Width / 2 - 10);
+            if (Math.Abs(width - _sideWidth) < 2) return;
+            _sideWidth = width;
+            if (_side) SetLines();
+        };
+        SetSideBySide(_side);
         Clear();
     }
 
@@ -89,7 +125,47 @@ public sealed class DiffPanel : DockPanel
     }
 
     private List<DiffLine> Selected() =>
-        _diff == null || _lines.SelectedItems == null ? new() : _lines.SelectedItems.OfType<DiffLine>().OrderBy(_diff.Lines.IndexOf).ToList();
+        _diff == null || _lines.SelectedItems == null ? new()
+        : _lines.SelectedItems.OfType<object>().SelectMany(o => o switch { DiffLine l => new[] { l }, SideRow r => r.Lines.ToArray(), _ => Array.Empty<DiffLine>() })
+            .Distinct().OrderBy(_diff.Lines.IndexOf).ToList();
+
+    /// <summary>統合 / 左右 を切り替える。</summary>
+    public void SetSideBySide(bool side)
+    {
+        (_unifiedBtn.IsChecked, _sideBtn.IsChecked) = (!side, side);
+        if (_side == side) return;
+        _side = side;
+        SetLines();
+    }
+
+    private void SetLines()
+    {
+        // 左右表示は幅に収める (長い行は切れる。全体は統合表示か、行をコピーして見られる)
+        ScrollViewer.SetHorizontalScrollBarVisibility(_lines, _side ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto);
+        _lines.ItemsSource = _diff is not { Lines.Count: > 0 } d ? null : _side ? SideRow.Build(d.Lines) : d.Lines;
+    }
+
+    /// <summary>外部のエディタで差分を開くボタン (name が null なら出さない)。</summary>
+    public void SetExternal(string? name, Func<Task>? open)
+    {
+        _openExternal = open;
+        _external.IsVisible = name != null && open != null;
+        if (name != null) ((TextBlock)_external.Content!).Text = L($"{name} で差分");
+    }
+
+    /// <summary>前 (-1) / 次 (+1) のハンクへ移る。</summary>
+    public void JumpHunk(int direction)
+    {
+        var items = _lines.Items.ToList();
+        var hunks = Enumerable.Range(0, items.Count).Where(i => items[i] is DiffLine { Kind: DiffLineKind.Hunk } or SideRow { IsHunk: true }).ToList();
+        if (hunks.Count == 0) return;
+        int now = _lines.SelectedIndex;
+        int to = direction > 0 ? hunks.FirstOrDefault(i => i > now, hunks[^1]) : hunks.LastOrDefault(i => i < now, hunks[0]);
+        _lines.SelectedItems?.Clear();
+        _lines.SelectedIndex = to;
+        _lines.ScrollIntoView(items.Count - 1);   // 見出しが上のほうに来るように、いったん下まで送る
+        _lines.ScrollIntoView(to);
+    }
 
     private List<DiffLine> SelectedChanges() => Selected().Where(l => l.IsChange).ToList();
 
@@ -129,7 +205,7 @@ public sealed class DiffPanel : DockPanel
         int add = diff.Lines.Count(l => l.Kind == DiffLineKind.Add), del = diff.Lines.Count(l => l.Kind == DiffLineKind.Delete);
         _stats.Text = diff.IsBinary ? L("バイナリ") : $"+{add}  −{del}";
         _placeholder.IsVisible = false;
-        _lines.ItemsSource = diff.Lines;
+        SetLines();
         Dispatcher.UIThread.Post(() => { if (_lines.Scroll is { } sc) sc.Offset = keep ?? default; }, DispatcherPriority.Loaded);
     }
 
@@ -148,6 +224,42 @@ public sealed class DiffPanel : DockPanel
         return new Border { Background = Palette.DiffHunkBg, Padding = new Thickness(10, 3), Margin = new Thickness(0, 4, 0, 0), Child = row };
     }
 
+    /// <summary>左右表示の 1 行: 左に変更前、右に変更後。</summary>
+    private Control SideBySideRow(SideRow r)
+    {
+        if (r.Hunk != null) return HunkRow(r.Hunk);
+        if (r.Info != null) return Row(new DiffLine { Kind = DiffLineKind.Info, Text = r.Info });
+        Control Half(DiffLine? l, string no)
+        {
+            var (bg, noBg) = l?.Kind switch
+            {
+                DiffLineKind.Add => (Palette.DiffAddBg, Palette.DiffAddNo),
+                DiffLineKind.Delete => (Palette.DiffDelBg, Palette.DiffDelNo),
+                null => (Palette.Bg1, Palette.Bg1),   // 反対側だけの行
+                _ => (null, (IBrush?)null),
+            };
+            var number = new Border { Background = noBg, Child = No(no) };
+            DockPanel.SetDock(number, Dock.Left);
+            return new DockPanel
+            {
+                Background = bg, Width = _sideWidth, MinHeight = 21, ClipToBounds = true,
+                Children =
+                {
+                    number,
+                    new TextBlock { Text = l?.Text ?? "", FontFamily = Palette.MonoFont, FontSize = 12.5, Foreground = Palette.Text, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(8, 0), TextTrimming = TextTrimming.CharacterEllipsis },
+                },
+            };
+        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { Half(r.Left, r.LeftNo), new Border { Width = 1, Background = Palette.BorderBrush }, Half(r.Right, r.RightNo) } };
+        return new Panel { Children = { row, new Border { Classes = { "linesel" }, Background = Palette.LineSelect, IsHitTestVisible = false } } };
+    }
+
+    private static TextBlock No(string s) => new()
+    {
+        Text = s, FontFamily = Palette.MonoFont, FontSize = 12, Foreground = Palette.TextDim, Width = 44, Padding = new Thickness(0, 0, 8, 0),
+        TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
+    };
+
     /// <summary>1 行: 旧の行番号・新の行番号・+/-・本文。ハンクの見出しは青い帯。</summary>
     private Control Row(DiffLine l)
     {
@@ -161,11 +273,6 @@ public sealed class DiffPanel : DockPanel
         IBrush? bg = l.Kind switch { DiffLineKind.Add => Palette.DiffAddBg, DiffLineKind.Delete => Palette.DiffDelBg, _ => null };
         IBrush? noBg = l.Kind switch { DiffLineKind.Add => Palette.DiffAddNo, DiffLineKind.Delete => Palette.DiffDelNo, _ => null };
         IBrush prefixFg = l.Kind switch { DiffLineKind.Add => Palette.DiffAddFg, DiffLineKind.Delete => Palette.DiffDelFg, _ => Palette.TextDim };
-        TextBlock No(string s) => new()
-        {
-            Text = s, FontFamily = Palette.MonoFont, FontSize = 12, Foreground = Palette.TextDim, Width = 44, Padding = new Thickness(0, 0, 8, 0),
-            TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-        };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Background = bg, MinHeight = 21 };
         row.Children.Add(new Border { Background = noBg, Child = No(l.OldNoText) });
         row.Children.Add(new Border { Background = noBg, Child = No(l.NewNoText) });

@@ -41,6 +41,12 @@
     <Compile Include="..\Edamichi\Terms.cs" Link="Terms.cs" />
     <Compile Include="..\Edamichi\Settings.cs" Link="Settings.cs" />
     <Compile Include="..\Edamichi\TabLayout.cs" Link="TabLayout.cs" />
+    <Compile Include="..\Edamichi\ExternalEditors.cs" Link="ExternalEditors.cs" />
+    <Compile Include="..\Edamichi\Views\PreviewMotion.cs" Link="Views\PreviewMotion.cs" />
+    <Compile Include="..\Edamichi\Views\FileNode.cs" Link="Views\FileNode.cs" />
+    <Compile Include="..\Edamichi\Views\FileText.cs" Link="Views\FileText.cs" />
+    <Compile Include="..\Edamichi\Views\SideRow.cs" Link="Views\SideRow.cs" />
+    <Compile Include="..\Edamichi\Views\FileTree.cs" Link="Views\FileTree.cs" />
     <Compile Include="..\Edamichi\RepoInit.cs" Link="RepoInit.cs" />
     <Compile Include="..\Edamichi\RepoFolderTree.cs" Link="RepoFolderTree.cs" />
     <Compile Include="..\Edamichi\QuickSearch.cs" Link="QuickSearch.cs" />

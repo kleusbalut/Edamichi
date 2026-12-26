@@ -84,6 +84,35 @@ public sealed partial class MainWindow : Window
         return Task.CompletedTask;
     }
 
+    private Task Search()
+    {
+        _active?.View?.FocusSearch();
+        return Task.CompletedTask;
+    }
+
+    private Task Go(int delta) => _active?.View?.GoAsync(delta) ?? Task.CompletedTask;
+
+    /// <summary>差分の表示 (統合 / 左右) を、すべてのタブで切り替えて覚える。</summary>
+    internal void SetDiffSideBySide(bool side)
+    {
+        if (Settings.DiffSideBySide == side) return;
+        Settings.DiffSideBySide = side;
+        Settings.Save();
+        foreach (var t in _tabs) t.View?.SetDiffSideBySide(side);
+    }
+
+    /// <summary>そのフォルダを開いているタブを閉じる (ワークツリーを削除したとき)。</summary>
+    internal void CloseRepo(string path)
+    {
+        if (FindTab(path) is { } tab) CloseTab(tab);
+    }
+
+    /// <summary>ブラウザで開く (http / https だけ)。</summary>
+    internal async Task OpenUrlAsync(string url)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") await Launcher.LaunchUriAsync(uri);
+    }
+
     private Task CloseActiveOrWindow()
     {
         if (_active != null) CloseTab(_active);
@@ -117,6 +146,10 @@ public sealed partial class MainWindow : Window
                 {
                     Item(L("ローカル変更"), () => Show(RepoView.NavKind.Changes), Key.D1),
                     Item(Terms.T(L("すべてのコミット")), () => Show(RepoView.NavKind.History), Key.D2),
+                    Item(L("ファイル"), () => Show(RepoView.NavKind.Files), Key.D3),
+                    Item(Terms.T(L("コミットを検索")), Search, Key.F),
+                    Item(L("戻る"), () => Go(-1), Key.OemOpenBrackets),
+                    Item(L("進む"), () => Go(1), Key.OemCloseBrackets),
                     Item(L("更新"), () => Run(RepoCommand.Refresh), Key.R),
                 },
             },
@@ -148,6 +181,8 @@ public sealed partial class MainWindow : Window
         }
         if (_quick.IsVisible && !(e.Key == Key.P && e.KeyModifiers == KeyModifiers.Control)) return;   // キーはクイック起動の入力欄に渡す
         if (e.Key == Key.F1) { e.Handled = true; await ShowShortcutsAsync(); return; }
+        // F7 / Shift+F7: 前後のハンク
+        if (e.Key == Key.F7 && _active?.View is { } view) { e.Handled = true; view.JumpHunk(e.KeyModifiers == KeyModifiers.Shift ? -1 : 1); return; }
         if (MacIntegration.IsMac) return;
         Func<Task>? run = (e.KeyModifiers, e.Key) switch
         {
@@ -159,6 +194,10 @@ public sealed partial class MainWindow : Window
             (KeyModifiers.Control, Key.OemComma) => OpenSettingsAsync,
             (KeyModifiers.Control, Key.D1) => () => Show(RepoView.NavKind.Changes),
             (KeyModifiers.Control, Key.D2) => () => Show(RepoView.NavKind.History),
+            (KeyModifiers.Control, Key.D3) => () => Show(RepoView.NavKind.Files),
+            (KeyModifiers.Control, Key.F) => Search,
+            (KeyModifiers.Alt, Key.Left) => () => Go(-1),
+            (KeyModifiers.Alt, Key.Right) => () => Go(1),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.F) => () => Run(RepoCommand.Fetch),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.L) => () => Run(RepoCommand.Pull),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.P) => () => Run(RepoCommand.Push),

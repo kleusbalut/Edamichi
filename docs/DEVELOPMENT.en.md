@@ -300,7 +300,7 @@ dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>
 xvfb-run -a dotnet src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll --screenshot out.png <repo>
 ```
 
-Main limitations: the preview shows only the result (no animation), and GitHub integration, the file browser, worktrees, submodules, divergence resolution, amend and side-by-side diffs are not available.
+It also covers worktrees, submodules, divergence resolution, amend, side-by-side diffs, the file view, the .gitignore editor and remote management. Main limitations: there is no GitHub integration, no three-column layout, no collapsing or filtering in the sidebar, and the file view shows Markdown, HTML and SVG as text.
 
 UI tests (`tests/Edamichi.Linux.Tests`, Avalonia.Headless) drive the window against real git repositories and run on Linux and macOS in CI:
 

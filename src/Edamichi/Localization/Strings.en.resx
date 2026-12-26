@@ -6261,4 +6261,93 @@ Click to open in the browser</value>
   <data name="クローン時は、上から最初に見つかったフォルダが保存先の初期値になります。" xml:space="preserve">
     <value>When cloning, the first folder in the list that exists is the default destination.</value>
   </data>
+  <data name="戻る" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="進む" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="ローカル変更 / すべてのコミット / ファイル" xml:space="preserve">
+    <value>Local changes / All commits / Files</value>
+  </data>
+  <data name="戻る / 進む (見た場所の履歴)" xml:space="preserve">
+    <value>Back / forward (places you visited)</value>
+  </data>
+  <data name="コミットの一覧で下 / 上へ" xml:space="preserve">
+    <value>Move down / up in the commit list</value>
+  </data>
+  <data name="差分の次 / 前のハンク" xml:space="preserve">
+    <value>Next / previous hunk in the diff</value>
+  </data>
+  <data name="このブランチのワークツリーを追加…" xml:space="preserve">
+    <value>Add a worktree for this branch…</value>
+  </data>
+  <data name="ここから新しいワークツリー…" xml:space="preserve">
+    <value>New worktree from here…</value>
+  </data>
+  <data name="サブモジュールをタブで開く" xml:space="preserve">
+    <value>Open the submodule in a tab</value>
+  </data>
+  <data name="直前のコミットを修正 (アメンド)" xml:space="preserve">
+    <value>Amend the last commit</value>
+  </data>
+  <data name="別のフォルダ" xml:space="preserve">
+    <value>other folder</value>
+  </data>
+  <data name="Git LFS で管理しているファイル" xml:space="preserve">
+    <value>File managed by Git LFS</value>
+  </data>
+  <data name="{0}&#10;ワークツリー {1} でチェックアウト中 ({2})&#10;ダブルクリックでそのワークツリーを開きます" xml:space="preserve">
+    <value>{0}
+Checked out in worktree {1} ({2})
+Double-click to open that worktree</value>
+  </data>
+  <data name="入っているフォルダを開く" xml:space="preserve">
+    <value>Open the containing folder</value>
+  </data>
+  <data name="検索 (件名・作者・SHA・ブランチ)" xml:space="preserve">
+    <value>Search (subject, author, SHA, branch)</value>
+  </data>
+  <data name="ファイルを表示" xml:space="preserve">
+    <value>Show files</value>
+  </data>
+  <data name="リモートを追加・設定…" xml:space="preserve">
+    <value>Add or set up a remote…</value>
+  </data>
+  <data name="{0} をピン留めしました (サイドバーの一番上に表示)" xml:space="preserve">
+    <value>Pinned {0} (shown at the top of the sidebar)</value>
+  </data>
+  <data name="変更前と変更後を 1 列に並べます" xml:space="preserve">
+    <value>Show old and new lines in one column</value>
+  </data>
+  <data name="変更前を左、変更後を右に並べます" xml:space="preserve">
+    <value>Show old lines on the left and new lines on the right</value>
+  </data>
+  <data name="{0} で差分" xml:space="preserve">
+    <value>Diff in {0}</value>
+  </data>
+  <data name="適用する" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="適用していない変更があります。" xml:space="preserve">
+    <value>There are changes you have not applied.</value>
+  </data>
+  <data name="適用しない" xml:space="preserve">
+    <value>Don't apply</value>
+  </data>
+  <data name="フォルダごとにまとめ、開いたり閉じたりできます" xml:space="preserve">
+    <value>Groups files by folder; folders can be expanded and collapsed</value>
+  </data>
+  <data name="マージ・リベース・プルの画面" xml:space="preserve">
+    <value>Merge, rebase and pull dialogs</value>
+  </data>
+  <data name="差分を開くエディタ" xml:space="preserve">
+    <value>Editor for diffs</value>
+  </data>
+  <data name="差分の右上に、このエディタで左右に並べて開くボタンを出します。" xml:space="preserve">
+    <value>Shows a button at the top right of a diff that opens it side by side in this editor.</value>
+  </data>
+  <data name="対応しているエディタ (Visual Studio Code など) が見つかりませんでした。" xml:space="preserve">
+    <value>No supported editor (such as Visual Studio Code) was found.</value>
+  </data>
 </root>

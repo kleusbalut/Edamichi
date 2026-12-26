@@ -77,18 +77,6 @@ public partial class RepoView
         AddTreeExpandItems(menu, n);
     }
 
-    /// <summary>既定の作成先: メインのワークツリーの隣に「リポジトリ名-ブランチ名」。</summary>
-    private string DefaultWorktreePath(string branch)
-    {
-        var main = _refs.Worktrees.FirstOrDefault(w => w.IsMain)?.Path ?? Repo.Root;
-        var parent = Path.GetDirectoryName(main.TrimEnd('\\', '/')) ?? main;
-        var safe = new string(branch.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == '/' ? '-' : c).ToArray()).Trim('-', '.');
-        var baseName = Path.GetFileName(main.TrimEnd('\\', '/')) + "-" + (safe.Length > 0 ? safe : "worktree");
-        var path = Path.Combine(parent, baseName);
-        for (int i = 2; Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any(); i++) path = Path.Combine(parent, $"{baseName}-{i}");
-        return path;
-    }
-
     /// <summary>
     /// ワークツリーを追加する。branch: 既存のブランチをチェックアウトする (null なら選ぶ)。startPoint: 新しいブランチの起点 (コミットから作るとき)。
     /// </summary>
@@ -116,7 +104,7 @@ public partial class RepoView
         {
             newName = d.AddTextBox(L("新しいブランチ名"), "", L("例: feature/login"), s => mode() == 1 ? RefName.Validate(s) : null);
         });
-        var path = d.AddTextBox(L("作成するフォルダ"), DefaultWorktreePath(branch ?? free.FirstOrDefault() ?? "worktree"), null,
+        var path = d.AddTextBox(L("作成するフォルダ"), _refs.DefaultWorktreePath(Repo.Root, branch ?? free.FirstOrDefault() ?? "worktree"), null,
             s => string.IsNullOrWhiteSpace(s) ? L("フォルダを入力してください。")
                : Directory.Exists(s.Trim()) && Directory.EnumerateFileSystemEntries(s.Trim()).Any() ? L("フォルダが空ではありません。別のフォルダを指定してください。") : null);
         var open = d.AddCheckBox(L("追加したらタブで開く"), true);
@@ -129,7 +117,7 @@ public partial class RepoView
             if (mode == null) return;
             PromptDialog.ShowGroup(existingGroup, mode() == 0);
             PromptDialog.ShowGroup(newGroup, mode() == 1);
-            if (!pathEdited && Branch().Length > 0) path.Text = DefaultWorktreePath(Branch());
+            if (!pathEdited && Branch().Length > 0) path.Text = _refs.DefaultWorktreePath(Repo.Root, Branch());
         }
         update = Update;
         if (existing != null) existing.SelectionChanged += (_, _) => Update();
