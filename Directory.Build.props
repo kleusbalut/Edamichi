@@ -24,7 +24,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Version>0.13.0</Version> <!-- x-release-please-version -->
+    <Version>0.14.0</Version> <!-- x-release-please-version -->
   </PropertyGroup>
 
 </Project>
