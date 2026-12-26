@@ -120,6 +120,8 @@ public sealed class GitIgnoreWindow : Window
         {
             if (_closing || !IsDirty) return;
             e.Cancel = true;
+            // Edamichi ごと閉じるとき: ここで止めると本体も閉じないので、確認のあとに本体から閉じ直す
+            if (e.CloseReason != WindowCloseReason.WindowClosing && Owner is MainWindow main) { await main.CloseAfterConfirmAsync(); return; }
             if (!await ConfirmLeaveAsync(L("閉じる"))) return;
             _closing = true;
             Close();
@@ -194,7 +196,8 @@ public sealed class GitIgnoreWindow : Window
     private async Task NewFileAsync()
     {
         var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L(".gitignore を作るフォルダ"), SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(_repo.Root) });
-        if (picked.FirstOrDefault()?.TryGetLocalPath() is not { } dir) return;
+        if (picked.FirstOrDefault()?.TryGetLocalPath() is not { } chosen) return;
+        var dir = MacIntegration.GitPath(chosen, MacIntegration.IsMac);
         if (Relative(_repo.Root, dir) == null && Path.GetFullPath(dir) != Path.GetFullPath(_repo.Root))
         {
             await Dialog.ShowMessageAsync(this, L("新しい .gitignore"), Terms.T(L("リポジトリの中のフォルダを選んでください。")));
@@ -401,6 +404,7 @@ public sealed class GitIgnoreWindow : Window
 
     private static string? RelativeCore(string dir, string path)
     {
+        (dir, path) = (MacIntegration.GitPath(dir, MacIntegration.IsMac), MacIntegration.GitPath(path, MacIntegration.IsMac));
         var rel = Path.GetRelativePath(dir, path).Replace('\\', '/').TrimEnd('/');
         return rel is "." or ".." || rel.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(rel) ? null : rel;
     }
@@ -562,6 +566,16 @@ public sealed class GitIgnoreWindow : Window
         await _applied();
         return true;
     }
+
+    /// <summary>Edamichi ごと閉じる前の確認。閉じてよければ true (まだ閉じない)。</summary>
+    internal async Task<bool> ConfirmCloseAsync()
+    {
+        if (IsDirty) Activate();
+        return await ConfirmLeaveAsync(L("閉じる"));
+    }
+
+    /// <summary>確認は済んだので、次は聞かずに閉じる。</summary>
+    internal void AllowClose() => _closing = true;
 
     /// <summary>適用していない変更があれば、どうするかを聞く。進んでよければ true。</summary>
     private async Task<bool> ConfirmLeaveAsync(string title)

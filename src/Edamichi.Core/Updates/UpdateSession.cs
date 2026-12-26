@@ -62,8 +62,9 @@ public sealed class UpdateSession
             ? L("GitHub へのアクセスが一時的に制限されています (同じ回線からのアクセスが多いため)。1 時間ほど待ってから、もう一度確認してください。")
             : ex.Message;
 
-    /// <summary>更新をダウンロードし、終了後に適用して起動し直すよう Velopack に頼む。頼めたら true (失敗したときは Error)。</summary>
-    public async Task<bool> DownloadAndScheduleAsync()
+    /// <summary>更新をダウンロードし、終了後に適用して起動し直すよう Velopack に頼む。頼めたら true (失敗したときは Error)。
+    /// ready: ダウンロードのあと、適用を頼む前の確認 (false なら頼まずに、押す前の状態に戻す)。</summary>
+    public async Task<bool> DownloadAndScheduleAsync(Func<Task<bool>>? ready = null)
     {
         if (Update is not { } u || Progress >= 0) return false;
         Error = AppUpdater.BlockedReason;
@@ -81,6 +82,11 @@ public sealed class UpdateSession
         catch (Exception ex)
         {
             Error = L("ダウンロードできませんでした: ") + ex.Message;
+            SetProgress(-1);
+            return false;
+        }
+        if (ready != null && (!await ready() || _download.IsCancellationRequested))
+        {
             SetProgress(-1);
             return false;
         }

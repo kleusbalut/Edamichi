@@ -101,6 +101,10 @@ public static class GitRunner
         return psi;
     }
 
+    /// <summary>git が動くか (入っていない・壊れているときは false)。開けない理由が、リポジトリの側か git の側かを見分ける。</summary>
+    public static async Task<bool> IsUsableAsync() =>
+        (await RunAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), new[] { "--version" }).ConfigureAwait(false)).Ok;
+
     public static async Task<GitResult> RunAsync(string workDir, IReadOnlyList<string> args, byte[]? stdin = null,
         CancellationToken ct = default, IReadOnlyDictionary<string, string>? env = null)
     {

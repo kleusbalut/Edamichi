@@ -33,6 +33,8 @@ public sealed partial class MainWindow
     private RepoTab? _active, _selectAnchor;
     /// <summary>復元の途中は保存しない (まだ戻していないタブやグループが消えてしまう)。</summary>
     private bool _restoring;
+    /// <summary>git を使えず、前回のタブをまだ戻せていない。保存したタブはそのまま残し、git を使えるようになったら戻す。</summary>
+    private bool _tabsPending;
 
     // Linux のパスは大文字と小文字を区別する
     private static readonly StringComparison PathComparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
@@ -462,6 +464,7 @@ public sealed partial class MainWindow
     {
         if (_restoring) return;
         var repos = await Task.WhenAll(saved.Paths.Select(p => p.Length == 0 ? Task.FromResult<GitRepo?>(null) : GitRepo.OpenAsync(p)));
+        if (repos.Any(r => r != null)) await RestorePendingTabsAsync();
         if (!Settings.ClosedTabGroups.Contains(saved)) return;   // 待っている間に、もう一度押された
         var missing = saved.Paths.Where((p, i) => p.Length > 0 && repos[i] == null).ToList();
         if (missing.Count > 0)
@@ -493,6 +496,7 @@ public sealed partial class MainWindow
     {
         if (_restoring) return;
         var s = Settings;
+        if (_tabsPending) { s.Save(); return; }   // 空のタブで上書きしない
         s.OpenRepos = _tabs.Where(t => t.View != null).Select(t => t.Path).ToList();
         s.OpenTabs = _tabs.Select(t => t.Path).ToList();
         s.ActiveIndex = _active == null ? 0 : Math.Max(0, _tabs.IndexOf(_active));
@@ -502,7 +506,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>前回のタブを戻す。並べるだけで、中身は表示するタブから順に読み込む。</summary>
-    private async Task RestoreTabsAsync()
+    private async Task RestoreTabsAsync(bool startup = true)
     {
         var s = Settings;
         // タブのなかった版から更新したときは、最後に開いていたリポジトリ
@@ -510,7 +514,18 @@ public sealed partial class MainWindow
         _restoring = true;
         try
         {
-            var repos = await Task.WhenAll(paths.Select(p => p.Length == 0 ? Task.FromResult<GitRepo?>(null) : GitRepo.OpenAsync(p)));
+            GitRepo?[] repos;
+            while (true)
+            {
+                repos = await Task.WhenAll(paths.Select(p => p.Length == 0 ? Task.FromResult<GitRepo?>(null) : GitRepo.OpenAsync(p)));
+                // フォルダがなくなったタブは戻さない。git が動かないだけなら、どのタブも捨てない
+                _tabsPending = paths.Where((p, i) => p.Length > 0 && repos[i] == null).Any() && !await GitRunner.IsUsableAsync();
+                if (!_tabsPending) break;
+                if (!startup || Program.ScreenshotPath != null
+                    || !await Dialog.ConfirmAsync(this, L("前回のタブ"), GitMissingMessage + "\n\n" + L("前回のタブは残してあります。git を使えるようになると、元に戻ります。"), L("もう一度試す"))) break;
+            }
+            if (_tabsPending && !startup) return;
+            if (_tabsPending) repos = Array.Empty<GitRepo?>();
             var restored = repos.Select((repo, i) => repo != null ? CreateTab(repo) : paths[i].Length == 0 ? new RepoTab(null) : null).ToList();
             foreach (var t in restored.Take(s.PinnedTabs)) if (t != null) t.IsPinned = true;
             _tabs = TabLayout.RestoreGroups(restored.OfType<RepoTab>().ToList(), restored, s.TabGroups, bySavedOrder: true);
@@ -519,7 +534,22 @@ public sealed partial class MainWindow
         }
         finally { _restoring = false; }
         ShowActive();
-        if (Program.StartupRepos.Count == 0 && _active?.View is { } v) await v.EnsureInitializedAsync();
+        if ((!startup || Program.StartupRepos.Count == 0) && _active?.View is { } v) await v.EnsureInitializedAsync();
+    }
+
+    private Task? _retryRestore;
+
+    /// <summary>git を使えるようになったとき: 起動のときに戻せなかったタブを戻す (ほかのタブを足す前に呼ぶ)。</summary>
+    private Task RestorePendingTabsAsync()
+    {
+        if (_retryRestore is { IsCompleted: false }) return _retryRestore;
+        return _tabsPending ? _retryRestore = Retry() : Task.CompletedTask;
+
+        async Task Retry()
+        {
+            await RestoreTabsAsync(startup: false);
+            if (!_tabsPending) _ = InitializeBackgroundTabsAsync();
+        }
     }
 
     /// <summary>残りのタブを、裏で 1 つずつ読み込む。</summary>

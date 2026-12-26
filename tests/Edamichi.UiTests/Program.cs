@@ -141,6 +141,67 @@ await Test("タブグループ: アプリを開き直しても残る (#11)", new
     finally { try { again.Kill(); } catch { } }
 });
 
+await Test("git を使えないときの起動: 前回のタブを残し、直ったら戻す", new[] { MakeRepo("juliet", feature: false), MakeRepo("kilo", feature: false) }, async (app, main) =>
+{
+    await WaitTabs(main, 2);
+    main.Close();
+    await WaitUntil(() => app.HasExited, "アプリが終了しない");
+    int Saved()
+    {
+        using var settings = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(settingsDir, "settings.json")));
+        return settings.RootElement.GetProperty("OpenTabs").GetArrayLength();
+    }
+    // リンクを作るまでは git が見つからない。作業フォルダの外に置く (中に置くと、作業フォルダの片付けがリンクの先の Git に及ぶ)
+    var link = Path.Combine(Path.GetTempPath(), "Edamichi-uitest-git-" + Guid.NewGuid().ToString("N")[..8]);
+    var path = Path.Combine(link, "cmd") + ";" + Environment.SystemDirectory;
+    void Repair() { using var p = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{GitRoot()}\"") { CreateNoWindow = true, UseShellExecute = false })!; p.WaitForExit(); }
+    void Break() { if (Directory.Exists(link)) Directory.Delete(link); }   // リンクだけを消す
+    async Task Start(Func<Application, Window, Window, Task> body)
+    {
+        Break();
+        using var again = Launch(Array.Empty<string>(), path);
+        try
+        {
+            var d = await WaitWindow(again, "Previous tabs");
+            var main2 = again.GetAllTopLevelWindows(automation).First(w => SafeName(w) != "Previous tabs");
+            await body(again, main2, d);
+            main2.Close();
+            await WaitUntil(() => again.HasExited, "アプリが終了しない");
+        }
+        finally { try { again.Kill(); } catch { } }
+    }
+    static void Press(Window d, string id) => d.FindFirstDescendant(c => c.ByAutomationId(id))!.Patterns.Invoke.Pattern.Invoke();
+    try
+    {
+        await Start(async (_, main2, d) => { Press(d, "CancelButton"); await WaitTabs(main2, 0); });
+        if (Saved() != 2) throw new Exception($"保存したタブが消えた ({Saved()})");
+
+        await Start(async (_, main2, d) =>
+        {
+            Repair();
+            Press(d, "OkButton");
+            await WaitTabs(main2, 2);
+        });
+
+        // あとで git が直り、リポジトリを開いたとき
+        await Start(async (_, main2, d) =>
+        {
+            Press(d, "CancelButton");
+            Repair();
+            var recent = await WaitElement(main2, cf.ByAutomationId("RecentList"));
+            var item = await WaitElement(recent, cf.ByControlType(ControlType.ListItem));
+            main2.SetForeground();
+            item.Patterns.SelectionItem.Pattern.Select();
+            item.Focus();
+            await WaitUntil(() => IsForeground(main2), "メインウィンドウが前に出ない");
+            Keyboard.Press(VirtualKeyShort.RETURN);
+            await WaitTabs(main2, 2);
+        });
+        if (Saved() != 2) throw new Exception($"戻したタブが保存されていない ({Saved()})");
+    }
+    finally { Break(); }
+});
+
 await Test("タブグループ: ドラッグで出入りでき、ラベルでまとめて移動できる", new[] { repoA, repoB, repoC }, async (app, main) =>
 {
     var tabs = await WaitTabs(main, 3);
@@ -373,11 +434,13 @@ IEnumerable<string?> GroupRepositories()
         .SelectMany(g => g.GetProperty("Paths").EnumerateArray()).Select(p => p.GetString()).ToList();
 }
 
-Application Launch(string[] repos)
+// path: PATH を差し替える (git が見つからない環境を作る)
+Application Launch(string[] repos, string? path = null)
 {
     var psi = new ProcessStartInfo(exe!) { UseShellExecute = false };
     foreach (var a in new[] { "--ui-test", "--lang", "en" }.Concat(repos)) psi.ArgumentList.Add(a);
     psi.Environment["EDAMICHI_SETTINGS_DIR"] = settingsDir;
+    if (path != null) psi.Environment["PATH"] = path;
     return Application.Launch(psi);
 }
 
@@ -521,6 +584,13 @@ static async Task Drag(System.Drawing.Point from, System.Drawing.Point to)
 }
 
 static void Git(string dir, params string[] args) => RunGit(dir, false, args);
+
+// Git for Windows のフォルダ (…\Git\mingw64\libexec\git-core の 3 つ上)
+static string GitRoot()
+{
+    using var p = Process.Start(new ProcessStartInfo("git", "--exec-path") { UseShellExecute = false, RedirectStandardOutput = true })!;
+    return Path.GetFullPath(Path.Combine(p.StandardOutput.ReadToEnd().Trim(), "..", "..", ".."));
+}
 
 static void RunGit(string dir, bool allowFail, string[] args)
 {

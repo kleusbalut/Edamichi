@@ -206,7 +206,7 @@ public sealed class SettingsDialog
         {
             void Stop(object? sender, EventArgs e) => session.CancelDownload();   // 途中で設定を閉じたら、やめる
             Window.Closed += Stop;
-            bool ready = await session.DownloadAndScheduleAsync();
+            bool ready = await session.DownloadAndScheduleAsync(owner.ReadyToCloseAsync);
             Window.Closed -= Stop;
             if (!ready || !Window.IsVisible) return;
             RestartForUpdate = true;
