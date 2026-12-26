@@ -47,7 +47,7 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。
 
   ```powershell
   dotnet build tests\Edamichi.SelfTest -c Release
-  .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots -Only ja-dlg-gitignore,en-dlg-gitignore
+  .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net10.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net10.0-windows -Out artifacts\screenshots -Only ja-dlg-gitignore,en-dlg-gitignore
   .\tools\release-notes-collect.ps1 -Since v0.10.0 -Out artifacts\notes.md
   .\tools\release-notes.ps1 -Notes artifacts\notes.md -Shots artifacts\screenshots -Out artifacts\release-preview -Preview
   ```

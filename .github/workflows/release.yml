@@ -47,7 +47,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Install packaging tools (vpk, Inno Setup)
         shell: pwsh
@@ -133,7 +133,7 @@ jobs:
           $names = @([regex]::Matches((Get-Content '${{ steps.notes.outputs.file }}' -Raw), '\(shot:([A-Za-z0-9_.\-]+?)(?:=(?:\d+|full))?\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
           # 撮影の確認 (訳の抜けなど) で失敗しても、画像ができていればリリースは続ける (PR の UI checks で確認済みのため)。
           # 紹介文で使う画像がなければ、次の release-notes.ps1 で止まる
-          if ($names.Count) { ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots -Only $names -Lanes 4 }
+          if ($names.Count) { ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net10.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net10.0-windows -Out artifacts/screenshots -Only $names -Lanes 4 }
           else { New-Item -ItemType Directory -Force artifacts/screenshots | Out-Null }
           if ($LASTEXITCODE) { Write-Warning "スクリーンショットの確認で問題がありました (Summary を確認)"; $global:LASTEXITCODE = 0 }
           ./tools/release-notes.ps1 -Notes '${{ steps.notes.outputs.file }}' -Shots artifacts/screenshots -Out artifacts/release -Repo '${{ github.repository }}' -Tag '${{ github.ref_name }}'
@@ -387,7 +387,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Package
         shell: bash

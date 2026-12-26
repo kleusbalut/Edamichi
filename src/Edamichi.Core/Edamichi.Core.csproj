@@ -5,7 +5,7 @@
     Windows 版 (src/Edamichi、WPF) と Linux 版 (src/Edamichi.Linux、Avalonia) の両方から使う。WPF などの画面の型は使わないこと
   -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Edamichi.Core</AssemblyName>

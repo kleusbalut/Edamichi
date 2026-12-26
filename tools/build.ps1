@@ -1,4 +1,4 @@
-# Edamichi を dist\ に発行する (.NET 8 デスクトップランタイムが必要な軽量版)
+# Edamichi を dist\ に発行する (.NET 10 デスクトップランタイムが必要な軽量版)
 param(
     [switch]$SelfContained,  # ランタイム同梱版を作る (サイズは大きくなる)
     [string]$Out = 'dist',   # 出力先 (起動中の dist\Edamichi.exe は上書きできないので、そのときは別名に)

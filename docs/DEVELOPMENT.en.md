@@ -8,7 +8,7 @@ Before adding or changing a screen or dialog, read the [UI design guide (DESIGN.
 
 ## Prerequisites
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Git for Windows](https://git-scm.com/download/win)
 - (Only to regenerate the icon) Python 3 with Pillow (`pip install pillow`)
 
@@ -16,7 +16,7 @@ Before adding or changing a screen or dialog, read the [UI design guide (DESIGN.
 
 ```
 Edamichi.sln              Solution (app and tests)
-src/Edamichi/             The app (Windows version; WPF / .NET 8)
+src/Edamichi/             The app (Windows version; WPF / .NET 10)
   Git/                    git CLI wrapper; parsing of log, status and diffs (linked into Edamichi.Core)
   GitHub/                 GitHub API, notifications, accounts (linked into Edamichi.Core)
   Graph/                  Commit graph lane assignment (GraphBuilder; linked into Edamichi.Core) and drawing (GraphCell)
@@ -28,11 +28,11 @@ src/Edamichi/             The app (Windows version; WPF / .NET 8)
   Loc.cs / Terms.cs       UI language, and English / Japanese Git terms with explanations (UI text is written in Japanese; T() swaps only the terms. Linked into Edamichi.Core)
   Settings.cs             Settings (settings.json; linked into Edamichi.Core)
   TermsMarkup.cs          {l:T …} / {l:Tip …} for XAML
-src/Edamichi.Core/        Project for the UI-independent code (.NET 8, any OS), shared by the Windows and Linux / macOS versions.
+src/Edamichi.Core/        Project for the UI-independent code (.NET 10, any OS), shared by the Windows and Linux / macOS versions.
                           Most sources stay in src/Edamichi and are linked into this project (the Windows project excludes them with Compile Remove)
   Views/IntegrateFrames.cs  The preview model (PFrame etc.)
   AppEnv.cs               Startup flags the core needs (test mode etc.; set by the app)
-src/Edamichi.Linux/       Linux and macOS versions (experimental; Avalonia / .NET 8). See "Linux version" and "macOS version" below
+src/Edamichi.Linux/       Linux and macOS versions (experimental; Avalonia / .NET 10). See "Linux version" and "macOS version" below
 tests/Edamichi.UiTests/   UI tests that start the app and drive it (FlaUI)
 tests/Edamichi.SelfTest/  Headless tests for the git layer, preview calculations and GitHub integration (fake API)
 tools/
@@ -142,7 +142,7 @@ Covers hunk staging, Japanese text and Shift-JIS, branches, stashes, divergence 
 With `--screenshot`, the app starts off-screen without taking focus, saves the window as a PNG and exits. In test mode the real gh is never called.
 
 ```powershell
-$E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
+$E = ".\src\Edamichi\bin\Debug\net10.0-windows\Edamichi.exe"
 & $E --screenshot out.png <repo>
 & $E --screenshot out.png --view changes <repo>                     # local changes
 & $E --screenshot out.png --view changes --path-mode tree <repo>    # changed files as a tree (full = paths from the root)
@@ -234,9 +234,9 @@ To run them locally:
 ```powershell
 dotnet build Edamichi.sln -c Release
 # Several windows open at once while it runs, so don't touch the PC (-Lanes 1 takes one at a time)
-.\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots
+.\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net10.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net10.0-windows -Out artifacts\screenshots
 # The UI tests really use the mouse and keyboard, so don't touch the PC while they run
-dotnet tests\Edamichi.UiTests\bin\Release\net8.0-windows\Edamichi.UiTests.dll --exe src\Edamichi\bin\Release\net8.0-windows\Edamichi.exe
+dotnet tests\Edamichi.UiTests\bin\Release\net10.0-windows\Edamichi.UiTests.dll --exe src\Edamichi\bin\Release\net10.0-windows\Edamichi.exe
 ```
 
 Hooks in the app for UI tests: `--ui-test` (test mode, but with the window on screen), the environment variable `EDAMICHI_SETTINGS_DIR` (where settings and error.log are saved), and AutomationIds on the dialog OK / Cancel buttons (`OkButton` / `CancelButton`). Elements with an `x:Name` in XAML can be found by that name.
@@ -307,7 +307,7 @@ UI text is written in Japanese and wrapped in `L("…")` / `L($"…{x}…")` (`s
 dotnet build src/Edamichi.Linux -c Release
 dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>
 # screenshot without a display (same options as the Windows version: --view changes, --dialog merge:main, --run-dialog, --lang en …)
-xvfb-run -a dotnet src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll --screenshot out.png <repo>
+xvfb-run -a dotnet src/Edamichi.Linux/bin/Release/net10.0/Edamichi.Linux.dll --screenshot out.png <repo>
 ```
 
 It also covers worktrees, submodules, divergence resolution, amend, side-by-side diffs, the file view, the .gitignore editor and remote management. Main limitations: there is no GitHub integration, no three-column layout, no collapsing or filtering in the sidebar, and the file view shows Markdown, HTML and SVG as text.
@@ -322,7 +322,7 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- artifacts/ui   # t
 
 `src/Edamichi.Linux` also runs on Macs with Apple Silicon (macOS 12 or later), with the same features and limitations as the Linux version. Code used only on macOS is in `MacIntegration.cs`: the menu bar (⌘T, ⌘O, ⌘W, ⌘,, ⌘1 to ⌘5, ⌘R, ⇧⌘F / L / P), opening folders dropped on the Dock icon, and adding the Homebrew folders to PATH when started from Finder. Settings are stored in `~/Library/Application Support/Edamichi/settings.json`.
 
-You need the .NET 8 SDK (arm64) and git (`xcode-select --install` or `brew install git`).
+You need the .NET 10 SDK (arm64) and git (`xcode-select --install` or `brew install git`).
 
 ```bash
 dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>

@@ -95,7 +95,7 @@ Lists, search, bodies rendered like on GitHub, comments, reviews (queue line com
 | Required | [Git for Windows](https://git-scm.com/download/win) (`winget install --id Git.Git -e`) |
 | Optional | [GitHub CLI](https://cli.github.com/) — sign-in to GitHub, pull requests / issues, creating repositories (`winget install --id GitHub.cli -e`) |
 | Optional | Microsoft Edge WebView2 Runtime — rendering PR / issue bodies (preinstalled on Windows 11) |
-| Runtime | None (the .NET 8 runtime is included) |
+| Runtime | None (the .NET 10 runtime is included) |
 
 If something is missing, Edamichi shows how to install it at startup (also available from Settings → ツール・その他 → 必要なツールを確認…).
 

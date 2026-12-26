@@ -17,7 +17,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Build
         run: dotnet build Edamichi.sln -c Release -nologo
@@ -38,7 +38,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Build (Linux 版)
         run: dotnet build src/Edamichi.Linux -c Release -nologo
@@ -103,7 +103,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # アプリを作り、古い版から新しい版へ更新できるかを確かめる (配布元は手元のフォルダ)
       - name: Package and update test (macOS 版)

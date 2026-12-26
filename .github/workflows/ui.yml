@@ -112,7 +112,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -130,7 +130,7 @@ jobs:
           $build = Start-Process dotnet -ArgumentList 'build', 'tests/Edamichi.SelfTest', '-c', 'Release', '-nologo' -NoNewWindow -PassThru
           $null = $build.Handle   # 終了コードを読めるように
           $only = @{}; if ($env:ONLY) { $only.Only = $env:ONLY }   # 撮る名前 (なければ全場面)
-          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Shard ${{ matrix.shard }} -Shards $env:SHARDS -Phase prepare @only
+          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net10.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net10.0-windows -Shard ${{ matrix.shard }} -Shards $env:SHARDS -Phase prepare @only
           $build.WaitForExit()
           if ($build.ExitCode) { throw "ビルドに失敗しました ($($build.ExitCode))" }
 
@@ -138,7 +138,7 @@ jobs:
         shell: pwsh
         run: |
           $only = @{}; if ($env:ONLY) { $only.Only = $env:ONLY }   # 撮る名前 (なければ全場面)
-          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net8.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net8.0-windows -Out artifacts/screenshots -Shard ${{ matrix.shard }} -Shards $env:SHARDS -Lanes 4 -Phase shoot @only
+          ./tools/ci/screenshots.ps1 -Bin src/Edamichi/bin/Release/net10.0-windows -TestBin tests/Edamichi.SelfTest/bin/Release/net10.0-windows -Out artifacts/screenshots -Shard ${{ matrix.shard }} -Shards $env:SHARDS -Lanes 4 -Phase shoot @only
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -197,7 +197,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -215,7 +215,7 @@ jobs:
         run: |
           git config --global user.name "CI"
           git config --global user.email "ci@example.com"
-          dotnet tests/Edamichi.UiTests/bin/Release/net8.0-windows/Edamichi.UiTests.dll --exe src/Edamichi/bin/Release/net8.0-windows/Edamichi.exe --work artifacts/ui-tests
+          dotnet tests/Edamichi.UiTests/bin/Release/net10.0-windows/Edamichi.UiTests.dll --exe src/Edamichi/bin/Release/net10.0-windows/Edamichi.exe --work artifacts/ui-tests
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

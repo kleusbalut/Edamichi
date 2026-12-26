@@ -7,7 +7,7 @@
 #   出力:   artifacts/linux-app/Edamichi-<版>-linux-x64.AppImage
 #           artifacts/linux-app/feed/ … Release にそのまま添付する (名前を変えないこと)
 #
-# 必要なもの: .NET 8 SDK、vpk (dotnet tool install -g vpk --version 1.2.161。別の場所なら環境変数 VPK)
+# 必要なもの: .NET 10 SDK、vpk (dotnet tool install -g vpk --version 1.2.161。別の場所なら環境変数 VPK)
 # GITHUB_TOKEN があれば、前の版を GitHub から取るときに使う (API の回数制限を避ける)
 set -euo pipefail
 cd "$(dirname "$0")/.."

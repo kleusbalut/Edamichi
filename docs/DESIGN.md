@@ -233,7 +233,7 @@ if (d.ShowDialog() != true) return;
 3. 手元で撮って確かめます（日本語と英語の 2 枚が撮れます）。
 
    ```powershell
-   .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Only 'ja-dlg-mydialog','en-dlg-mydialog'
+   .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net10.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net10.0-windows -Only 'ja-dlg-mydialog','en-dlg-mydialog'
    ```
 
 PR を出すと、UI checks が撮ったスクリーンショットの一覧が、その実行の概要 (Summary) に出ます（[RELEASING.md の「スクリーンショット」](RELEASING.md#スクリーンショット)）。
