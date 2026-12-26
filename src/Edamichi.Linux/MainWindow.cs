@@ -261,9 +261,6 @@ public sealed partial class MainWindow : Window
         else _ = InitializeBackgroundTabsAsync();
     }
 
-    private static async Task<bool> GitWorksAsync() =>
-        (await GitRunner.RunAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), new[] { "--version" })).Ok;
-
     private static string GitMissingMessage => MacIntegration.IsMac
         ? L("git を使えません。ターミナルで xcode-select --install を実行するか、Homebrew (brew install git) でインストールしてから、もう一度開いてください。")
         : L("git を使えません。git をインストールしてから、もう一度開いてください。");
@@ -275,7 +272,7 @@ public sealed partial class MainWindow : Window
         if (repo == null)
         {
             // git がない (macOS では、コマンドラインツールを入れるまで /usr/bin/git が失敗する) のを、リポジトリではないと言わない
-            var hasGit = await GitWorksAsync();
+            var hasGit = await GitRunner.IsUsableAsync();
             var msg = hasGit ? Terms.T(L($"このフォルダは Git リポジトリではありません:\n{path}")) : GitMissingMessage;
             if (hasGit && Program.ScreenshotPath == null && Directory.Exists(path)) { await OfferInitAsync(path); return; }
             if (Program.ScreenshotPath == null) await Dialog.ShowMessageAsync(this, Terms.T(L("リポジトリを開く")), msg);

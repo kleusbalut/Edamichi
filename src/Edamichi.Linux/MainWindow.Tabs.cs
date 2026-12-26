@@ -519,7 +519,7 @@ public sealed partial class MainWindow
             {
                 repos = await Task.WhenAll(paths.Select(p => p.Length == 0 ? Task.FromResult<GitRepo?>(null) : GitRepo.OpenAsync(p)));
                 // フォルダがなくなったタブは戻さない。git が動かないだけなら、どのタブも捨てない
-                _tabsPending = paths.Where((p, i) => p.Length > 0 && repos[i] == null).Any() && !await GitWorksAsync();
+                _tabsPending = paths.Where((p, i) => p.Length > 0 && repos[i] == null).Any() && !await GitRunner.IsUsableAsync();
                 if (!_tabsPending) break;
                 if (!startup || Program.ScreenshotPath != null
                     || !await Dialog.ConfirmAsync(this, L("前回のタブ"), GitMissingMessage + "\n\n" + L("前回のタブは残してあります。git を使えるようになると、元に戻ります。"), L("もう一度試す"))) break;

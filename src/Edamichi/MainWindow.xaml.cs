@@ -194,8 +194,15 @@ public partial class MainWindow : Window
         // 前回のタブを復元: まずタブだけ並べ (git rev-parse のみ)、選択中のタブを先に読み込む
         // (グループを戻すまでは保存しない。途中で保存すると、まだ戻していないグループが空で保存される)
         _restoringTabs = true;
-        var repos = await Task.WhenAll(paths.Select(path => path.Length == 0
-            ? Task.FromResult<GitRepo?>(null) : GitRepo.OpenAsync(path)));
+        var repos = await OpenReposAsync(paths);
+        // git が動かないだけなら、保存したタブを捨てない (直してからやり直せるようにする)
+        while (_tabsPending = await IsGitBrokenAsync(paths, repos))
+        {
+            if (App.ScreenshotPath != null || !PromptDialog.Confirm(this, L("前回のタブ"),
+                    L("git を使えません。git をインストールしてから、もう一度開いてください。") + "\n\n" + L("前回のタブは残してあります。git を使えるようになると、元に戻ります。"), L("もう一度試す"))) break;
+            if (!App.TestMode) Dialogs.Dependencies.Check();   // いまインストールした git は、PATH が古くて見つからないことがある
+            repos = await OpenReposAsync(paths);
+        }
         var restored = new RepoTab?[paths.Count];
         for (int i = 0; i < repos.Length; i++)
         {
@@ -205,6 +212,7 @@ public partial class MainWindow : Window
                 restored[i] = new RepoTab(null);
                 _tabs.Add(restored[i]!);
             }
+            else if (_tabsPending) continue;   // 初期化を勧めない
             else if (fromArgs && Directory.Exists(paths[i]))
             {
                 if (await ShowWslErrorAsync(paths[i])) continue;
@@ -254,6 +262,13 @@ public partial class MainWindow : Window
         }
         existing = _tabs.FirstOrDefault(t => !t.IsEmpty && string.Equals(t.Path, repo.Root, StringComparison.OrdinalIgnoreCase));
         if (existing != null) { if (activate) ActivateExisting(existing); return true; }
+
+        if (_tabsPending)
+        {
+            await RestorePendingTabsAsync();
+            existing = _tabs.FirstOrDefault(t => !t.IsEmpty && string.Equals(t.Path, repo.Root, StringComparison.OrdinalIgnoreCase));
+            if (existing != null) { if (activate) ActivateExisting(existing); return true; }
+        }
 
         var tab = AddRepoTab(repo, activate);
         await tab.View!.EnsureInitializedAsync();
@@ -395,9 +410,62 @@ public partial class MainWindow : Window
     /// <summary>起動時に前回のタブを並べている間 (グループを戻す前) は保存しない。保存するとグループの設定が空で上書きされる (#11)。</summary>
     private bool _restoringTabs;
 
+    /// <summary>git を使えず、前回のタブをまだ戻せていない。保存したタブはそのまま残し、git を使えるようになったら戻す。</summary>
+    private bool _tabsPending;
+    private Task? _retryRestore;
+
+    private static Task<GitRepo?[]> OpenReposAsync(IEnumerable<string> paths) =>
+        Task.WhenAll(paths.Select(path => path.Length == 0 ? Task.FromResult<GitRepo?>(null) : GitRepo.OpenAsync(path)));
+
+    /// <summary>開けないリポジトリがあり、その原因が git か (WSL の中のリポジトリは WSL の git で開くので、数えない)。</summary>
+    private static async Task<bool> IsGitBrokenAsync(IReadOnlyList<string> paths, GitRepo?[] repos) =>
+        paths.Where((p, i) => p.Length > 0 && repos[i] == null && !WslPath.IsWsl(WslPath.ResolveDrive(p))).Any() && !await GitRunner.IsUsableAsync();
+
+    /// <summary>git を使えるようになったとき: 起動のときに戻せなかったタブを戻す (ほかのタブを足す前に呼ぶ)。</summary>
+    private Task RestorePendingTabsAsync()
+    {
+        if (_retryRestore is { IsCompleted: false }) return _retryRestore;
+        return _tabsPending ? _retryRestore = Retry() : Task.CompletedTask;
+
+        async Task Retry()
+        {
+            var paths = (_settings.OpenTabs ?? _settings.OpenRepos).ToList();
+            var repos = await OpenReposAsync(paths);
+            if (await IsGitBrokenAsync(paths, repos)) return;
+            _restoringTabs = true;
+            try
+            {
+                // 起動のときに開けたタブ (WSL の中など) と「新しいタブ」は、そのまま使う
+                var unused = _tabs.ToList();
+                var restored = new RepoTab?[paths.Count];
+                for (int i = 0; i < paths.Count; i++)
+                {
+                    if (paths[i].Length > 0 && repos[i] == null) continue;
+                    var root = repos[i]?.Root ?? "";
+                    restored[i] = unused.FirstOrDefault(t => string.Equals(t.Path, root, StringComparison.OrdinalIgnoreCase));
+                    if (restored[i] is { } open) unused.Remove(open);
+                    else if (repos[i] is { } repo) restored[i] = AddRepoTab(repo, activate: false);
+                    else _tabs.Add(restored[i] = new RepoTab(null));
+                }
+                SetTabOrder(restored.OfType<RepoTab>().Concat(unused).ToList());
+                RestoreGroups(restored, restoreSession: true);
+                _tabsPending = false;
+            }
+            finally { _restoringTabs = false; }
+            _ = InitializeTabsAsync();
+        }
+
+        async Task InitializeTabsAsync()
+        {
+            foreach (var t in _tabs.ToList())
+                if (t.View != null && _tabs.Contains(t)) await t.View.EnsureInitializedAsync();
+        }
+    }
+
     private void SaveOpenRepos()
     {
         if (_restoringTabs) return;
+        if (_tabsPending) { _settings.Save(); return; }   // 戻せていないタブを、空で上書きしない
         _settings.OpenRepos = _tabs.Where(t => !t.IsEmpty).Select(t => t.Path).ToList();
         _settings.OpenTabs = _tabs.Select(t => t.Path).ToList();
         _settings.ActiveIndex = _active == null ? 0 : Math.Max(0, _tabs.IndexOf(_active));

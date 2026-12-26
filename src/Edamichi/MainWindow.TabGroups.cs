@@ -395,6 +395,7 @@ public partial class MainWindow
             : _tabs.FirstOrDefault(t => string.Equals(t.Path, path, StringComparison.OrdinalIgnoreCase))?.View?.Repo is { } open
                 ? Task.FromResult<GitRepo?>(open)
                 : GitRepo.OpenAsync(path)));
+        if (repos.Any(r => r != null)) await RestorePendingTabsAsync();
         if (!IsLoaded || !_settings.ClosedTabGroups.Contains(saved)) return;
         var unavailable = saved.Paths.Where((path, i) => path.Length > 0 && repos[i] == null).ToList();
         if (unavailable.Count > 0)
