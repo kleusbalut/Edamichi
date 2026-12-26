@@ -13,14 +13,15 @@ using Edamichi.Views;
 namespace Edamichi.Linux.Views;
 
 /// <summary>取り込みのダイアログで選んだ内容。</summary>
-public sealed record IntegrateChoice(string Target, IntegrateGoal Goal, bool Rebase, MergeMode Mode, string? DeliverLocal);
+public sealed record IntegrateChoice(string Target, IntegrateGoal Goal, bool Rebase, MergeMode Mode, string? DeliverLocal,
+    PullFastForward Ff = PullFastForward.Allow, PullLocalAction Local = PullLocalAction.None, string CommitMessage = "");
 
 /// <summary>
 /// ブランチの取り込み (マージ / リベース) とプルのダイアログ (Windows 版の RepoView.Integrate / RepoView.Pull に相当)。
 /// 目的 (相手の最新を取り込む / いまのブランチを相手に入れる) とやり方 (マージ / リベース) を選ぶと、
 /// 実際のコミットで「押すとこうなる」の結果の図・要点 (チップ)・コンフリクトの予測を表示する。
 /// コミットの読み込み・図の組み立ては Edamichi.Core (IntegrateData / IntegrateScenario) で、Windows 版と同じもの。
-/// Windows 版はアニメーションで見せるが、Linux 版は結果の図だけ。
+/// プルでは、fast-forward の扱いと、コミットしていない変更で止まる見込みのときにどうするかも選ぶ。
 /// </summary>
 public sealed class IntegrateDialog
 {
@@ -33,6 +34,8 @@ public sealed class IntegrateDialog
     private readonly string? _target;
     private readonly ToggleButton _mergeBtn, _rebaseBtn;
     private readonly ComboBox _modeBox;
+    private readonly PullLocalOptions? _local;
+    private PullBlockInputs? _localInputs;
     private readonly PreviewBox _preview = new() { Margin = new Thickness(0, 0, 0, 8) };
     private readonly WrapPanel _chips = new() { Margin = new Thickness(0, 0, 0, 6) };
     private readonly TextBlock _info;
@@ -52,6 +55,8 @@ public sealed class IntegrateDialog
     /// <summary>最初の読み込みと表示が終わったとき (撮影用)。</summary>
     public Task Ready => _ready.Task;
     public Window Window => _d;
+    /// <summary>「分岐を解決…」を選んで閉じた。</summary>
+    public bool WantsDivergence { get; private set; }
 
     private static readonly string[] MainlineNames = { "main", "master", "develop", "trunk" };
 
@@ -110,23 +115,32 @@ public sealed class IntegrateDialog
         _modeBox = new ComboBox
         {
             Width = 290, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-            ItemsSource = new[]
+            ItemsSource = pull ? PullOptions.FastForward.Select(o => Terms.T(o.Label)).ToArray() : new[]
             {
                 Terms.T(L("標準 (できれば fast-forward)")),
                 Terms.T(L("常にマージコミットを作る (--no-ff)")),
                 Terms.T(L("スカッシュ (1 つにまとめてステージ)")),
             },
-            SelectedIndex = 0,
-            IsVisible = !pull,
+            SelectedIndex = pull ? Math.Max(0, Array.FindIndex(PullOptions.FastForward, o => o.Ff == Program.AppSettings.PullFastForward)) : 0,
         };
-        ToolTip.SetTip(_modeBox, Terms.T(L("マージの方法")));
+        ToolTip.SetTip(_modeBox, pull ? Terms.Tip("fast-forward") : Terms.T(L("マージの方法")));
         _modeBox.SelectionChanged += (_, _) => Render();
         methodRow.Children.Add(_modeBox);
-        _d.Add(methodRow);
+        var replay = Palette.LinkButton(L("↻ もう一度"), () => _preview.Replay(), L("プレビューを最初から再生します"));
+        replay.IsVisible = Program.AppSettings.IntegrateAnimation;
+        DockPanel.SetDock(replay, Dock.Right);
+        _d.Add(new DockPanel { Children = { replay, methodRow } });
 
         // ---- プレビュー・結果の要点・詳細
         _d.Add(_preview);
         _d.Add(_chips);
+        if (pull)
+        {
+            if (cur is { Ahead: > 0, Behind: > 0 })
+                _d.AddLink(L("迷ったら: 分岐を解決… (原因と対応を確認する)"), () => { WantsDivergence = true; _d.Close(false); });
+            _local = new PullLocalOptions(_d);
+            _local.Hide();
+        }
         _info = _d.AddText(L("確認しています…"), dim: true);
         _info.FontSize = 11.5;
 
@@ -135,7 +149,8 @@ public sealed class IntegrateDialog
     }
 
     private string Other() => (_combo?.SelectedItem as string ?? _target ?? "").Trim();
-    private MergeMode Mode() => _pull ? MergeMode.Default : (MergeMode)Math.Max(0, _modeBox.SelectedIndex);
+    private PullFastForward Ff() => _pull ? PullOptions.FastForward[Math.Max(0, _modeBox.SelectedIndex)].Ff : PullFastForward.Allow;
+    private MergeMode Mode() => _pull ? Ff() == PullFastForward.Never ? MergeMode.NoFf : MergeMode.Default : (MergeMode)Math.Max(0, _modeBox.SelectedIndex);
 
     private string DefaultTarget(List<string> candidates)
     {
@@ -154,7 +169,7 @@ public sealed class IntegrateDialog
         if (!await _d.ShowAsync(owner)) return null;
         var tgt = Other();
         if (tgt.Length == 0) return null;
-        return new IntegrateChoice(tgt, _goal, _rebase, Mode(), _deliverLocal);
+        return new IntegrateChoice(tgt, _goal, _rebase, Mode(), _deliverLocal, Ff(), _local?.Action ?? PullLocalAction.None, _local?.CommitMessage ?? "");
     }
 
     /// <summary>テスト用 (--run-dialog): OK を押したことにする。</summary>
@@ -220,7 +235,8 @@ public sealed class IntegrateDialog
     {
         _mergeBtn.IsChecked = !_rebase;
         _rebaseBtn.IsChecked = _rebase;
-        _modeBox.IsVisible = !_pull && !_rebase;
+        _modeBox.IsVisible = _pull || !_rebase;
+        _modeBox.IsEnabled = !_rebase;
         if (_followCard == null || _deliverCard == null) return;
         var other = Other();
         var otherShort = other.Length == 0 ? L("相手") : other;
@@ -254,14 +270,34 @@ public sealed class IntegrateDialog
         if (_data == null) return;
         var data = _data;
         var sc = IntegrateScenario.Build(data, _goal, _rebase, Mode());
-        _preview.Show(sc.Frames);
         _chips.Children.Clear();
-        foreach (var (text, kind) in sc.Chips) AddChip(text, kind);
+        // プルが止まるとき: --ff-only で分岐している / コミットしていない変更が邪魔をする。「そのまま取り込める」ように見せない
+        bool ffBlocked = _pull && !_rebase && Ff() == PullFastForward.Only && data.MineCount > 0 && data.IncomingCount > 0;
+        var check = _pull && !ffBlocked ? _localInputs?.Predict(_rebase, Ff(), data.MineCount, data.IncomingCount) : null;
+        if (ffBlocked || check is { Blocked: true })
+        {
+            var stop = sc.Frames[0].Clone();
+            stop.Danger = 1;
+            stop.Caption = ffBlocked ? L($"**{_cur.Name}** に自分のコミットが {data.MineCount} 件あるため fast-forward できず、**プルは中止** されます")
+                : L("コミットしていない変更があるため、**このままではプルは中止** されます。下でプルの前にどうするかを選んでください");
+            _preview.Show(new List<PFrame> { sc.Frames[0], stop });
+            AddChip(ffBlocked ? L("fast-forward できないので中止される") : L("このままではプルできない (コミットしていない変更)"), "bad");
+            AddChip(ffBlocked ? L("マージかリベースを選ぶと取り込めます") : L("スタッシュかコミットをしてからプルします"), "");
+        }
+        else
+        {
+            _preview.Show(sc.Frames);
+            foreach (var (text, kind) in sc.Chips) AddChip(text, kind);
+            if (check is { ChangedFiles: > 0 })
+                AddChip(check.AutoStash ? L($"コミットしていない変更 ({check.ChangedFiles} ファイル) は git が自動でスタッシュして戻す") : L($"コミットしていない変更 ({check.ChangedFiles} ファイル) はそのまま残る"), "");
+        }
+        if (check is { Blocked: true }) _local!.Show(check.Files, check.Message, commitAllowed: _rebase || Ff() != PullFastForward.Only);
+        else _local?.Hide();
         if (_goal == IntegrateGoal.Deliver && _deliverLocal != null && _refs.Locals.FirstOrDefault(b => b.Name == _deliverLocal) is { Behind: > 0 } lb)
             AddChip(L($"{lb.Name} はリモートより {lb.Behind} 件古い (先にプルがおすすめ)"), "warn");
         if (_pull && data.IncomingCount == 0) AddChip(L("フェッチすると新しいコミットが見つかるかもしれません"), "");
         if (_conflictSupported && _conflicts.Count > 0) AddChip(L($"コンフリクト {_conflicts.Count} ファイル (予測)"), "bad");
-        else if (_conflictSupported && !sc.Disabled) AddChip(L("コンフリクトなし (予測)"), "ok");
+        else if (_conflictSupported && !sc.Disabled && !ffBlocked && check is not { Blocked: true }) AddChip(L("コンフリクトなし (予測)"), "ok");
         _d.OkButton.Content = _pull ? Terms.T(_rebase ? L("プル (リベース)") : L("プル (マージ)")) : Terms.T(sc.OkText);
         _d.OkButton.IsEnabled = !sc.Disabled;
 
@@ -289,6 +325,7 @@ public sealed class IntegrateDialog
         var loaded = await IntegrateData.LoadAsync(_repo, _refs, _cur, effective);
         var (supported, files) = await _repo.PredictConflictsAsync("HEAD", effective);
         var changed = await _repo.CountChangedFilesAsync("HEAD", effective);
+        var local = _pull ? await PullBlock.LoadAsync(_repo, effective) : null;
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (req != _analyzeReq) return;
@@ -296,6 +333,7 @@ public sealed class IntegrateDialog
             _conflictSupported = supported;
             _conflicts = files;
             _changedFiles = changed;
+            _localInputs = local;
             Render();
             _ready.TrySetResult();
         });

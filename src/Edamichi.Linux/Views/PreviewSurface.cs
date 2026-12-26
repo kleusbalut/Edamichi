@@ -1,17 +1,19 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Edamichi.Views;
 
 namespace Edamichi.Linux.Views;
 
 /// <summary>
-/// 取り込みのプレビュー: IntegrateScenario (Edamichi.Core) が作ったフレームのうち、最後 (結果) の状態を
-/// コミット一覧と同じ並び (左にグラフ、バッジ、件名、右端に SHA) で描き、下に結果の説明を出す。
-/// Windows 版 (Views/IntegratePreview) はフレームの間をアニメーションでつなぐが、Linux 版は結果の図だけ。
+/// 取り込みのプレビュー: IntegrateScenario (Edamichi.Core) が作ったフレームを、
+/// コミット一覧と同じ並び (左にグラフ、バッジ、件名、右端に SHA) で動かして見せ、下にいまの説明を出す。
+/// 設定で動きを切っているときとテストでは、結果 (最後のフレーム) だけを出す。
 /// </summary>
 public sealed class PreviewBox : Border
 {
@@ -19,8 +21,18 @@ public sealed class PreviewBox : Border
     private readonly TextBlock _step = new() { FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), Foreground = Palette.TextDim, FontFamily = Palette.MonoFont };
     private readonly TextBlock _caption = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Text };
 
+    private readonly StackPanel _pips = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    private readonly Stopwatch _clock = new();
+    private List<PFrame> _frames = new();
+    private int _captionIndex = -1;
+
+    private static bool Animate => Program.AppSettings.IntegrateAnimation && !AppEnv.TestMode;
+
     public PreviewBox()
     {
+        _timer.Tick += (_, _) => Seek(_clock.Elapsed.TotalMilliseconds);
+        DetachedFromVisualTree += (_, _) => _timer.Stop();
         BorderBrush = Palette.BorderBrush;
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(6);
@@ -33,7 +45,9 @@ public sealed class PreviewBox : Border
         };
         var dock = new DockPanel();
         DockPanel.SetDock(_step, Dock.Left);
+        DockPanel.SetDock(_pips, Dock.Right);
         dock.Children.Add(_step);
+        dock.Children.Add(_pips);
         dock.Children.Add(_caption);
         captionBar.Child = dock;
         var root = new DockPanel();
@@ -43,15 +57,48 @@ public sealed class PreviewBox : Border
         Child = root;
     }
 
-    /// <summary>結果 (最後のフレーム) を表示する。</summary>
+    /// <summary>最初から再生する (動きを切っているときは結果だけ)。</summary>
     public void Show(List<PFrame> frames)
     {
+        _timer.Stop();
+        _frames = frames;
+        _captionIndex = -1;
         _surface.Rows = Math.Max(4, frames.Count == 0 ? 0 : frames.Max(f => f.Nodes.Count == 0 ? 0 : f.Nodes.Max(n => n.R)) + 1);
-        _surface.Frame = frames.Count > 0 ? frames[^1] : null;
         _surface.InvalidateMeasure();
+        _pips.Children.Clear();
+        foreach (var _ in frames) _pips.Children.Add(new Border { Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(2, 0) });
+        _pips.IsVisible = frames.Count > 1;
+        if (frames.Count == 0)
+        {
+            _surface.Frame = null;
+            _surface.InvalidateVisual();
+            _step.Text = "";
+            SetCaption("");
+            return;
+        }
+        if (!Animate || frames.Count == 1) { Seek(double.MaxValue); return; }
+        _clock.Restart();
+        Seek(0);
+        _timer.Start();
+    }
+
+    /// <summary>もう一度最初から。</summary>
+    public void Replay() => Show(_frames);
+
+    /// <summary>最初から ms ミリ秒の時点を表示する。</summary>
+    internal void Seek(double ms)
+    {
+        if (_frames.Count == 0) return;
+        var (frame, caption, done) = PreviewMotion.At(_frames, ms);
+        _surface.Frame = frame;
         _surface.InvalidateVisual();
-        _step.Text = frames.Count > 0 ? $"{frames.Count}/{frames.Count}" : "";   // Windows 版のステップ表示と同じ (結果 = 最後のステップ)
-        SetCaption(frames.Count > 0 ? frames[^1].Caption : "");
+        if (done) _timer.Stop();
+        if (caption == _captionIndex) return;
+        _captionIndex = caption;
+        _step.Text = $"{caption + 1}/{_frames.Count}";
+        for (int i = 0; i < _pips.Children.Count; i++)
+            if (_pips.Children[i] is Border pip) (pip.Width, pip.Background) = i == caption ? (16, Palette.Accent) : (6, Palette.Bg3);
+        SetCaption(_frames[caption].Caption);
     }
 
     /// <summary>**強調** を太字にして表示する。</summary>

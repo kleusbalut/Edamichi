@@ -110,6 +110,19 @@ public static class Palette
         return b;
     }
 
+    /// <summary>枠のない、リンク風のボタン。</summary>
+    public static Button LinkButton(string text, Action onClick, string? tip = null)
+    {
+        var b = new Button
+        {
+            Content = new TextBlock { Text = text, Foreground = Accent, FontSize = 11.5, FontFamily = UiFont },
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4, 2), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center,
+        };
+        b.Click += (_, _) => onClick();
+        if (tip != null) ToolTip.SetTip(b, tip);
+        return b;
+    }
+
     /// <summary>一覧の見出し (「変更されたファイル」など)。</summary>
     public static Border SectionHeader(TextBlock text) => new()
     {

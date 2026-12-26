@@ -19,6 +19,13 @@ public sealed partial class RepoView
         yield return Tool(RepoCommand.Merge, L("マージ…"), "merge", "merge");
         yield return MainWindow.Command(L("ローカル変更を表示"), "changes local status", "changes", Do(() => ShowView(NavKind.Changes)), "Ctrl+1");
         yield return MainWindow.Command(L("すべてのコミットを表示"), "history log commits", "history", Do(() => ShowView(NavKind.History)), "Ctrl+2");
+        yield return MainWindow.Command(L("ファイルを表示"), "files browse tree", "open", Do(() => ShowView(NavKind.Files)), "Ctrl+3");
+        yield return MainWindow.Command(L("コミットを検索"), "search find log", "history", Do(FocusSearch), "Ctrl+F");
+        yield return MainWindow.Command(L("分岐を解決…"), "diverge divergence", "merge", ResolveDivergenceAsync);
+        yield return MainWindow.Command(L("ワークツリーを追加…"), "worktree add", "groups", () => AddWorktreeAsync(null, null));
+        yield return MainWindow.Command(L("リモートを追加・設定…"), "remote add github url", "remote", () => SetupRemoteAsync());
+        yield return MainWindow.Command(L("リモートの管理…"), "remote manage edit remove", "remote", ManageRemotesAsync);
+        yield return MainWindow.Command(L(".gitignore を編集…"), "ignore gitignore", "changes", () => OpenGitIgnoreEditorAsync(null));
         yield return Tool(RepoCommand.Refresh, L("更新"), "refresh reload", "refresh", MacIntegration.IsMac ? "Ctrl+R" : "F5");
         yield return MainWindow.Command(Views.RepoFoldersPanel.FileManager, "explorer finder folder files", "open", () => _window.RevealAsync(_repo.Root));
         foreach (var b in _refs.Locals)
@@ -46,6 +53,10 @@ public sealed partial class RepoView
             yield return new QuickItem { Group = L("操作"), Title = Terms.T(L($"スタッシュを適用: {s.Message}")), Glyph = "stash", Keywords = "stash", Run = () => ApplyStashAsync(s, pop: false) };
         foreach (var t in _refs.Tags)
             yield return new QuickItem { Group = L("タグ"), Title = t.Name, Glyph = "tag", Desc = Terms.T(L("このタグのコミットへ移動")), Run = Do(() => JumpTo(t.Sha)) };
+        foreach (var w in _refs.Worktrees.Where(w => !w.IsCurrent && !w.IsPrunable))
+            yield return new QuickItem { Group = L("ワークツリー"), Title = w.Name, Glyph = "groups", Desc = w.Path, Keywords = "worktree " + w.Branch, Run = () => OpenWorktreeAsync(w) };
+        foreach (var m in _subs.All.Where(m => m.HasRepo))
+            yield return new QuickItem { Group = Terms.T(L("サブモジュール")), Title = m.Path, Glyph = "open", Desc = L("タブで開く"), Keywords = "submodule", Run = () => OpenSubmoduleAsync(m.Path) };
         foreach (var c in _commits)
             yield return new QuickItem { Group = L("コミット"), Title = c.Subject, Glyph = "history", Desc = L($"{c.ShortSha} ・ {c.Author}"), Keywords = c.Sha, Run = Do(() => JumpTo(c.Sha)) };
     }

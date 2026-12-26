@@ -1,6 +1,4 @@
-using System.ComponentModel;
 using System.Globalization;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -9,45 +7,6 @@ using System.Windows.Media;
 using Edamichi.Git;
 
 namespace Edamichi.Views;
-
-/// <summary>ファイルブラウザのツリーの行 (フォルダ / ファイル)。</summary>
-public sealed class FileNode : INotifyPropertyChanged
-{
-    public required string Name { get; init; }
-    /// <summary>リポジトリのルートからのパス ("/" 区切り)。</summary>
-    public required string Path { get; init; }
-    public bool IsDir { get; init; }
-    /// <summary>絞り込み中に出すフォルダ ("src/Views")。</summary>
-    public string Desc { get; init; } = "";
-    /// <summary>作業フォルダでの変更 ("M" 変更 / "A" 追加 / "?" 未追跡 / "" なし)。</summary>
-    public string Status { get; set; } = "";
-    public List<FileNode> Children { get; } = new();
-    /// <summary>行の字下げ (TreeViewItem のテンプレートが使う)。絞り込み中は 0。</summary>
-    public int Depth { get; init; }
-    public GridLength Indent => new(Depth * 14);
-
-    private bool _expanded;
-    public bool IsExpanded
-    {
-        get => _expanded;
-        set { _expanded = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded))); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Glyph))); }
-    }
-
-    private bool _selected;
-    public bool IsSelected
-    {
-        get => _selected;
-        set { _selected = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected))); }
-    }
-
-    public string Glyph => IsDir ? (IsExpanded ? "" : "") : FileBrowser.IsImage(Path) ? "" : "";
-    public string StatusText => Status switch { "M" => "M", "A" => "A", "?" => "U", _ => "" };
-    public string StatusTip => Status switch { "M" => L("変更あり (まだコミットしていない)"), "A" => L("追加 (まだコミットしていない)"), "?" => L("未追跡 (Git にまだ追加していない)"), _ => "" };
-    public Visibility StatusVisibility => Status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-    public int FileCount => IsDir ? Children.Sum(c => c.IsDir ? c.FileCount : 1) : 1;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-}
 
 /// <summary>
 /// ファイルブラウザ: リポジトリのファイルをフォルダのツリーで見て、選んだファイルの中身を右に表示する。
@@ -234,8 +193,8 @@ public sealed class FileBrowser : UserControl
         ShowMessage(L("左のツリーからファイルを選ぶと、ここに中身を表示します"));
     }
 
-    public static bool IsImage(string path) =>
-        System.IO.Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".ico" or ".webp" or ".tif" or ".tiff";
+    public static List<FileNode> BuildTree(IEnumerable<string> files, IReadOnlyDictionary<string, string>? status = null, ISet<string>? expanded = null) => FileNode.BuildTree(files, status, expanded);
+    public static List<FileNode> BuildFiltered(IEnumerable<string> files, string filter, IReadOnlyDictionary<string, string>? status = null) => FileNode.BuildFiltered(files, filter, status);
 
     /// <summary>表示中の時点 (null = 作業フォルダ)。</summary>
     public string? Rev => _rev;
@@ -251,7 +210,7 @@ public sealed class FileBrowser : UserControl
         if (_repo == null) return;
         int version = ++_loadVersion;
         bool sameSource = _rev == rev && _files.Count > 0;
-        var expanded = sameSource ? ExpandedPaths(_roots) : new HashSet<string>();
+        var expanded = sameSource ? FileNode.ExpandedPaths(_roots) : new HashSet<string>();
         _rev = rev;
         _revLabel = label ?? "";
         _source.Text = rev == null ? Terms.T(L("作業フォルダのファイル")) : Terms.T(L($"コミット {_revLabel} の時点のファイル"));
@@ -267,15 +226,7 @@ public sealed class FileBrowser : UserControl
         else ShowMessage(_files.Count == 0 ? L("ファイルがありません") : L("左のツリーからファイルを選ぶと、ここに中身を表示します"));
     }
 
-    private static HashSet<string> ExpandedPaths(IEnumerable<FileNode> nodes)
-    {
-        var set = new HashSet<string>();
-        void Walk(IEnumerable<FileNode> ns) { foreach (var n in ns) if (n.IsDir) { if (n.IsExpanded) set.Add(n.Path); Walk(n.Children); } }
-        Walk(nodes);
-        return set;
-    }
-
-    private void Rebuild() => Rebuild(ExpandedPaths(_roots));
+    private void Rebuild() => Rebuild(FileNode.ExpandedPaths(_roots));
 
     private void Rebuild(HashSet<string> expanded)
     {
@@ -284,67 +235,8 @@ public sealed class FileBrowser : UserControl
         _tree.ItemsSource = _roots;
         int shown = filter.Length > 0 ? _roots.Count : _files.Count;
         _count.Text = filter.Length > 0
-            ? L($"{_files.Count} ファイルのうち {shown} 件が一致") + (shown >= FilterLimit ? L($" (最初の {FilterLimit} 件)") : "")
+            ? L($"{_files.Count} ファイルのうち {shown} 件が一致") + (shown >= FileNode.FilterLimit ? L($" (最初の {FileNode.FilterLimit} 件)") : "")
             : L($"{_files.Count} ファイル") + (_status.Count > 0 ? L($" ・ 変更あり {_status.Count}") : "");
-    }
-
-    public const int FilterLimit = 500;
-
-    /// <summary>フォルダの階層どおりのツリー (同じ階層ではフォルダを先に、名前の順)。</summary>
-    public static List<FileNode> BuildTree(IEnumerable<string> files, IReadOnlyDictionary<string, string>? status = null, ISet<string>? expanded = null)
-    {
-        var root = new FileNode { Name = "", Path = "", IsDir = true };
-        var dirs = new Dictionary<string, FileNode>(StringComparer.Ordinal) { [""] = root };
-        foreach (var f in files.OrderBy(f => f, FileTree.PathComparer.Instance))
-        {
-            int slash = f.LastIndexOf('/');
-            var parent = Dir(slash < 0 ? "" : f[..slash]);
-            parent.Children.Add(new FileNode { Name = f[(slash + 1)..], Path = f, Depth = f.Count(ch => ch == '/'), Status = status != null && status.TryGetValue(f, out var s) ? s : "" });
-        }
-        // 変更のあるファイルを含むフォルダにも印を付ける
-        if (status is { Count: > 0 }) Mark(root);
-        return root.Children;
-
-        FileNode Dir(string path)
-        {
-            if (dirs.TryGetValue(path, out var d)) return d;
-            int slash = path.LastIndexOf('/');
-            var parent = Dir(slash < 0 ? "" : path[..slash]);
-            d = new FileNode { Name = path[(slash + 1)..], Path = path, IsDir = true, Depth = path.Count(ch => ch == '/'), IsExpanded = expanded?.Contains(path) == true };
-            parent.Children.Add(d);
-            dirs[path] = d;
-            return d;
-        }
-
-        static bool Mark(FileNode n)
-        {
-            if (!n.IsDir) return n.Status.Length > 0;
-            bool any = false;
-            foreach (var c in n.Children) any |= Mark(c);
-            if (any && n.Path.Length > 0) n.Status = "M";
-            return any;
-        }
-    }
-
-    /// <summary>絞り込み: ファイル名 (なければパス) に一致するファイルを平らに並べる (ファイル名に一致するものを先に)。</summary>
-    public static List<FileNode> BuildFiltered(IEnumerable<string> files, string filter, IReadOnlyDictionary<string, string>? status = null)
-    {
-        static string NameOf(string f) => f[(f.LastIndexOf('/') + 1)..];
-        return files
-            .Select(f => (f, name: NameOf(f).Contains(filter, StringComparison.OrdinalIgnoreCase), path: f.Contains(filter, StringComparison.OrdinalIgnoreCase)))
-            .Where(x => x.name || x.path)
-            .OrderBy(x => x.name ? 0 : 1).ThenBy(x => x.f, FileTree.PathComparer.Instance)
-            .Take(FilterLimit)
-            .Select(x =>
-            {
-                int slash = x.f.LastIndexOf('/');
-                return new FileNode
-                {
-                    Name = x.f[(slash + 1)..], Path = x.f, Desc = slash < 0 ? "" : x.f[..slash],
-                    Status = status != null && status.TryGetValue(x.f, out var s) ? s : "",
-                };
-            })
-            .ToList();
     }
 
     /// <summary>ファイルを選んだ状態にする (途中のフォルダを開く)。</summary>
@@ -552,23 +444,9 @@ public sealed class FileBrowser : UserControl
         if (sel.Count > 0) CopyMenu.Copy(string.Join(Environment.NewLine, sel));
     }
 
-    public static string FormatSize(long bytes) =>
-        bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0.#} KB" : $"{bytes / 1024.0 / 1024.0:0.#} MB";
-
-    /// <summary>NUL を含むものはバイナリとみなす (git と同じく先頭 8000 バイトを見る)。</summary>
-    public static bool LooksBinary(byte[] bytes) => bytes.AsSpan(0, Math.Min(bytes.Length, 8000)).IndexOf((byte)0) >= 0;
-
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-
-    /// <summary>UTF-8 (BOM あり / なし) として読み、読めなければ Shift-JIS。</summary>
-    public static (string Text, string Encoding) Decode(byte[] bytes)
-    {
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-            return (Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3), "UTF-8 (BOM)");
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return (Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2), "UTF-16");
-        try { return (StrictUtf8.GetString(bytes), "UTF-8"); }
-        catch (DecoderFallbackException) { return (Encoding.GetEncoding(932).GetString(bytes), "Shift-JIS"); }
-    }
+    public static string FormatSize(long bytes) => FileText.FormatSize(bytes);
+    public static bool LooksBinary(byte[] bytes) => FileText.LooksBinary(bytes);
+    public static (string Text, string Encoding) Decode(byte[] bytes) => FileText.Decode(bytes);
 
     // ---- テンプレート (ツリーの行 / 中身の行)
 

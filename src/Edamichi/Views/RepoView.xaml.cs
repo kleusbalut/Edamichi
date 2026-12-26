@@ -3168,36 +3168,11 @@ public partial class RepoView : UserControl
         var d = new DivergenceDialog(Owner, info, ChangeCount, AppSettings.PullRebase);
         if (!await ShowDialogAsync(d)) return;
 
-        var commands = d.BuildCommands();
-        var action = d.Action;
-        bool makeBackup = d.Backup;
-        string? backup = null; // 退避 (スタッシュ) の SHA
-        bool stashed = false, pushed = false;
-        bool ok = await RunOp(L("分岐の解決"), async () =>
-        {
-            if (makeBackup) backup = await Repo.CreateBackupStashAsync(cur.Name, info.LocalSha, L("分岐の解決の前"));
-            foreach (var c in commands)
-            {
-                if (c[0] == "stash" && c[1] == "push")
-                {
-                    // 退避するものがないと stash push は何も積まずに成功する (サブモジュールの中だけの変更など)。
-                    // そのまま pop すると、前からあった別のスタッシュや直前の「Edamichi 退避」を取り出して消してしまう
-                    var before = await Repo.StashTopAsync();
-                    await Repo.ExecAsync(c);
-                    stashed = await Repo.StashTopAsync() != before;
-                    continue;
-                }
-                if (c[0] == "stash" && c[1] == "pop")
-                {
-                    if (!stashed) continue;
-                    await Repo.ExecAsync(c);
-                    stashed = false;
-                    continue;
-                }
-                await Repo.ExecAsync(c);
-                if (c[0] == "push") pushed = true;
-            }
-        });
+        var plan = d.Plan;
+        var action = plan.Action;
+        bool ok = await RunOp(L("分岐の解決"), () => plan.ExecuteAsync(Repo));
+        string? backup = plan.BackupSha;
+        bool stashed = plan.StillStashed, pushed = plan.Pushed;
 
         var undo = new List<(string, Func<Task>)>();
         if (backup != null && !pushed)
@@ -3205,18 +3180,9 @@ public partial class RepoView : UserControl
 
         if (ok)
         {
-            var msg = action switch
-            {
-                DivergenceAction.Merge => L($"{upstream} をマージで取り込みました。プッシュできます"),
-                DivergenceAction.Rebase => L($"{upstream} の先頭に付け替えました。プッシュできます"),
-                DivergenceAction.Replant => L($"{upstream} の上に {d.SelectedLocalOldestFirst.Count} 件のコミットを載せ直しました") +
-                                            (d.SelectedLocalOldestFirst.Count > 0 ? L("。通常のプッシュで送れます") : ""),
-                DivergenceAction.MatchRemote => L($"{upstream} と同じ状態にしました"),
-                _ => L($"{upstream} を手元の内容で上書きしました"),
-            };
-            if (backup != null) msg += L($" (今までの状態はスタッシュの「{GitRepo.BackupPrefix} {cur.Name} @ {info.LocalSha[..8]}」に退避しています)");
+            var msg = plan.DoneText;
             var actions = new List<(string, Func<Task>)>();
-            if (action is DivergenceAction.Merge or DivergenceAction.Rebase || (action == DivergenceAction.Replant && d.SelectedLocalOldestFirst.Count > 0))
+            if (action is DivergenceAction.Merge or DivergenceAction.Rebase || (action == DivergenceAction.Replant && plan.SelectedLocalOldestFirst.Count > 0))
                 actions.Add((L("プッシュ"), () => PushAsync(null)));
             actions.AddRange(undo);
             ShowNotice("✓ " + msg, actions);
@@ -3460,7 +3426,7 @@ public partial class RepoView : UserControl
         catch (GitException ex)
         {
             var output = ex.Result.Message;
-            fail = Explain(output) ?? FirstLine(ex.Message);
+            fail = GitErrors.Explain(output) ?? FirstLine(ex.Message);
             ShowError(label, fail, output, SuggestFixes(output).ToList(), ex.Command);
             if (TagClobber.IsClobber(output)) clobbered = output;
             if (LargeFilePush.IsRejected(output)) tooLarge = output;
@@ -3560,54 +3526,6 @@ public partial class RepoView : UserControl
         StatusText.Foreground = (Brush)FindResource("TextDim");
         StatusText.FontFamily = (FontFamily)FindResource("MonoFont");
         StatusText.ToolTip = null;
-    }
-
-    /// <summary>よくある失敗を日本語で説明する (該当しなければ null = git の 1 行目を表示)。</summary>
-    private static string? Explain(string output)
-    {
-        bool Has(string s) => output.Contains(s, StringComparison.OrdinalIgnoreCase);
-        if (TagClobber.IsClobber(output))
-            return L($"手元のタグとリモートの同じ名前のタグが、別のコミットを指しています ({string.Join(", ", TagClobber.Parse(output).Select(t => t.Name))})");
-        if (LargeFilePush.IsRejected(output))
-        {
-            var bigNames = string.Join(", ", LargeFilePush.Parse(output).Select(f => System.IO.Path.GetFileName(f.Path)));
-            return bigNames.Length > 0
-                ? L($"容量の上限を超えるファイルがあるため、プッシュが拒否されました ({bigNames})")
-                : L("容量の上限を超えるファイルがあるため、プッシュが拒否されました");
-        }
-        if (MultipleUpstream.IsMultiple(output))
-            return L("このブランチには、プルで取り込むリモートブランチ (上流) が複数設定されています。「取り込み元を 1 つにする」で選んでください");
-        if (Has("rejected") && (Has("fetch first") || Has("non-fast-forward") || Has("Updates were rejected")))
-            return L("リモートに手元にないコミットがあるため拒否されました。先にプルしてください");
-        if (Has("Not possible to fast-forward") || Has("Diverging branches") || Has("divergent branches"))
-            return L("ブランチが分岐しているため fast-forward できません。「分岐を解決」で原因と対応を確認できます");
-        if (Has("failed to remove") && (Has("Invalid argument") || Has("Permission denied") || Has("Device or resource busy")))
-            return L("使用中のファイルを消せませんでした。そのファイルを使っているアプリ (実行中の .exe など) を閉じてからやり直してください");
-        if (Has("would be overwritten"))
-            return L("コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください");
-        if (Has("cannot pull with rebase") || Has("cannot rebase: You have unstaged changes") || Has("Your index contains uncommitted changes"))
-            return L("コミットしていない変更があるため、リベースを始められませんでした。スタッシュかコミットしてください");
-        if (Has("has no upstream branch") || Has("no tracking information"))
-            return L("上流ブランチが設定されていません");
-        if (Has("CONFLICT") || Has("could not apply"))
-        {
-            int n = System.Text.RegularExpressions.Regex.Matches(output, @"CONFLICT \(").Count;
-            return (n > 0 ? L($"{n} 個のファイルで") : "") + L("コンフリクトが発生しました。下のローカル変更で、ファイルごとに使う内容を選んで解決してください");
-        }
-        if (Has("Authentication failed") || Has("could not read Username"))
-            return L("認証に失敗しました。資格情報を確認してください");
-        if (Has("Permission denied (publickey)"))
-            return L("SSH 鍵での認証に失敗しました");
-        // GitHub CLI (gh) のエラー
-        if (Has("Name already exists"))
-            return L("同じ名前のリポジトリが GitHub にすでにあります。別の名前にするか、「GitHub の既存のリポジトリを使う」を選んでください");
-        if (Has("gh auth login") || Has("not logged into"))
-            return L("GitHub CLI (gh) にログインしていません。ターミナルで gh auth login を実行してください");
-        if (Has("Resource not accessible") || Has("must have admin rights"))
-            return L("この所有者 (組織) にリポジトリを作る権限がありません");
-        if (Has("Could not resolve host") || Has("unable to access"))
-            return L("リモートに接続できません。ネットワークを確認してください");
-        return null;
     }
 
     /// <summary>git の出力から、次にやるとよい操作を推測する。</summary>

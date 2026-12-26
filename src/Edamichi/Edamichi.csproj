@@ -55,6 +55,12 @@
     <Compile Remove="Terms.cs" />
     <Compile Remove="Settings.cs" />
     <Compile Remove="TabLayout.cs" />
+    <Compile Remove="ExternalEditors.cs" />
+    <Compile Remove="Views\PreviewMotion.cs" />
+    <Compile Remove="Views\FileNode.cs" />
+    <Compile Remove="Views\FileText.cs" />
+    <Compile Remove="Views\SideRow.cs" />
+    <Compile Remove="Views\FileTree.cs" />
     <Compile Remove="RepoInit.cs" />
     <Compile Remove="RepoFolderTree.cs" />
     <Compile Remove="QuickSearch.cs" />

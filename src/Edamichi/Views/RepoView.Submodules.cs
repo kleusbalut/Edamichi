@@ -14,150 +14,31 @@ namespace Edamichi.Views;
 /// </summary>
 public partial class RepoView
 {
-    private List<SubmoduleInfo> _submodules = new();
-    private string _submoduleSig = "";
-    /// <summary>サブモジュールのリポジトリ (パス → GitRepo)。コマンドの表示は親と同じステータスバーに出す。</summary>
-    private readonly Dictionary<string, GitRepo> _innerRepos = new(StringComparer.Ordinal);
+    private SubmoduleChanges? _subs;
+    /// <summary>サブモジュールの一覧と、その中の変更の取り込み (Core)。コマンドの表示は親と同じステータスバーに出す。</summary>
+    private SubmoduleChanges SubmodulesOf => _subs ??= new SubmoduleChanges(Repo, WireRepoEvents);
+    private IReadOnlyList<SubmoduleInfo> _submodules => SubmodulesOf.All;
     /// <summary>いま差分を表示しているファイルのリポジトリ (ハンク・行の操作の対象)。</summary>
     private GitRepo? _diffRepo;
 
     /// <summary>テスト用: サブモジュール (と入れ子のリポジトリ) の一覧。</summary>
     public IReadOnlyList<SubmoduleInfo> SubmodulesForTest => _submodules;
 
-    private async Task<GitRepo?> InnerRepoAsync(string path)
-    {
-        if (_innerRepos.TryGetValue(path, out var cached)) return cached;
-        if (!Repo.IsRepoDir(path)) return null;
-        var full = Repo.FullPathOf(path);
-        var repo = await GitRepo.OpenAsync(full);
-        // 中に .git があってもリポジトリとして開けなければ (壊れているなど)、親を返さないようにする
-        if (repo == null || !string.Equals(Path.GetFullPath(repo.Root).TrimEnd('\\', '/'), Path.GetFullPath(full).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
-            return null;
-        WireRepoEvents(repo);
-        _innerRepos[path] = repo;
-        return repo;
-    }
+    private Task<GitRepo?> InnerRepoAsync(string path) => SubmodulesOf.InnerRepoAsync(path);
 
-    /// <summary>
-    /// 親の status から作った一覧に、サブモジュールの行を足す:
-    /// 親の status にあるサブモジュールの行 (中の変更・コミットの違いを 1 行にまとめたもの) は、中の変更のファイルと「記録」の行に置き換える。
-    /// </summary>
+    /// <summary>親の status から作った一覧に、サブモジュールの行を足す。</summary>
     private async Task<(List<FileItem> Unstaged, List<FileItem> Staged)> ApplySubmodulesAsync(
         List<StatusEntry> status, List<FileItem> unstaged, List<FileItem> staged)
     {
-        List<SubmoduleInfo> subs;
-        try { subs = await Repo.GetSubmodulesAsync(status); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { subs = new(); }
-        if (subs.Count == 0)
-        {
-            SetSubmodules(subs);
-            return (unstaged, staged);
-        }
-        var replaced = subs.Where(s => s.HasRepo || s.IsNested).Select(s => s.Path).ToHashSet(StringComparer.Ordinal);
-        var u = unstaged.Where(f => !replaced.Contains(f.Path.TrimEnd('/'))).ToList();
-        var st = staged.Where(f => !replaced.Contains(f.Path.TrimEnd('/'))).ToList();
-        foreach (var s in subs)
-        {
-            if (s.IsNested)
-            {
-                u.Add(new FileItem
-                {
-                    Path = s.Path + "/", Status = '?', Special = "nested",
-                    Chip = L("Git リポジトリ"),
-                    ChipTip = L("中に .git がある、別の Git リポジトリです。親のリポジトリは中のファイルを追跡しません。\n右クリックで、サブモジュールとして登録 / .gitignore に追加 / タブで開く を選べます"),
-                    Note = L("未登録"),
-                });
-                continue;
-            }
-            if (!s.HasRepo) continue;
-            // 親の記録との違い: 未ステージ = 中のコミット ≠ インデックスの記録、ステージ済み = インデックスの記録 ≠ HEAD の記録
-            if (s.InnerHead != null && s.IndexSha != null && s.InnerHead != s.IndexSha)
-                u.Add(PointerRow(s, staged: false, s.IndexSha, s.InnerHead));
-            if (s.IndexSha != null && s.IndexSha != s.HeadSha)
-                st.Add(PointerRow(s, staged: true, s.HeadSha, s.IndexSha));
-            var inner = await InnerRepoAsync(s.Path);
-            if (inner == null) continue;
-            var innerStatus = await inner.GetStatusAsync();
-            s.InnerChanges = innerStatus.Count;
-            foreach (var e in innerStatus)
-            {
-                if (e.HasUnstaged) u.Add(ModuleRow(FileItem.FromStatus(e, staged: false), s));
-                if (e.HasStaged) st.Add(ModuleRow(FileItem.FromStatus(e, staged: true), s));
-            }
-        }
-        SetSubmodules(subs);
-        return (u, st);
+        var r = await SubmodulesOf.ApplyAsync(status, unstaged, staged);
+        if (r.Changed) BuildSidebar();
+        return (r.Unstaged, r.Staged);
     }
 
-    private static FileItem ModuleRow(FileItem f, SubmoduleInfo s) => new()
-    {
-        Path = s.Path + "/" + f.Path,
-        OrigPath = f.OrigPath != null ? s.Path + "/" + f.OrigPath : null,
-        Status = f.Status, Staged = f.Staged, ConflictCode = f.ConflictCode,
-        Module = s.Path,
-        Chip = s.DisplayName,
-        ChipTip = L($"サブモジュール {s.DisplayName} の中の変更です。ステージ・コミットは {s.DisplayName} のリポジトリに対して行います"),
-    };
+    private Task<string> SubmoduleRowTextAsync(FileItem f) => SubmodulesOf.RowTextAsync(f);
+    private Task<(GitRepo Repo, FileItem File)> RepoForAsync(FileItem f) => SubmodulesOf.RepoForAsync(f);
+    private Task ForModulesAsync(IEnumerable<FileItem> files, Func<GitRepo, List<FileItem>, Task> action) => SubmodulesOf.ForModulesAsync(files, action);
 
-    private static FileItem PointerRow(SubmoduleInfo s, bool staged, string? from, string? to) => new()
-    {
-        Path = s.Path, Status = from == null ? 'A' : 'M', Staged = staged, Special = "pointer",
-        Chip = L("サブモジュール"),
-        ChipTip = staged
-            ? L("親のリポジトリに記録する、サブモジュールのコミットです。コミットすると確定します")
-            : L("サブモジュールの中のコミットが、親のリポジトリの記録と違います。ステージしてコミットすると、親に新しいコミットを記録します"),
-        Note = from == null ? "→ " + SubmoduleInfo.Short(to) : $"{SubmoduleInfo.Short(from)} → {SubmoduleInfo.Short(to)}",
-    };
-
-    private void SetSubmodules(List<SubmoduleInfo> subs)
-    {
-        _submodules = subs;
-        foreach (var gone in _innerRepos.Keys.Where(k => !subs.Any(s => s.Path == k)).ToList()) _innerRepos.Remove(gone);
-        var sig = string.Join("|", subs.Select(s => $"{s.Path}:{s.State}:{s.InnerChanges}:{s.InnerHead}:{s.InnerBranch}:{s.IndexSha}"));
-        if (sig == _submoduleSig) return;
-        _submoduleSig = sig;
-        BuildSidebar();
-    }
-
-    // ================================================================== 差分の欄
-
-    /// <summary>サブモジュールの記録の行・入れ子のリポジトリの行を選んだときの説明。</summary>
-    private async Task<string> SubmoduleRowTextAsync(FileItem f)
-    {
-        var path = f.Path.TrimEnd('/');
-        var s = _submodules.FirstOrDefault(x => x.Path == path);
-        if (f.IsNested)
-            return L($"{path} は別の Git リポジトリです (中に .git があります)。\n親のリポジトリは、このフォルダの中のファイルを追跡しません。\n\n右クリックで次から選べます:\n・サブモジュールとして登録 — 親には「どのリポジトリの、どのコミットを使うか」だけを記録します\n・.gitignore に追加 — 親とは別に管理します\n・タブで開く\n\n「すべてステージ」ではステージしません。");
-        if (s == null) return path;
-        var (from, to) = f.Staged ? (s.HeadSha, s.IndexSha) : (s.IndexSha, s.InnerHead);
-        var fromText = from == null ? L("なし (新しく追加)") : SubmoduleInfo.Short(from);
-        var toText = SubmoduleInfo.Short(to) + (!f.Staged && s.InnerBranch != null ? " (" + s.InnerBranch + ")" : "");
-        var text = f.Staged
-            ? L($"サブモジュール {path} の記録をステージしています。\n親の記録: {fromText} → {toText}")
-            : L($"サブモジュール {path} の中のコミットが、親の記録と違います。\n親の記録: {fromText} → 中のコミット: {toText}");
-        if (from != null && to != null && await InnerRepoAsync(path) is { } inner)
-        {
-            var ahead = await inner.LogRangeAsync(from, to);
-            var behind = await inner.LogRangeAsync(to, from);
-            if (ahead is { Count: > 0 }) text += "\n\n" + L($"増えたコミット ({ahead.Count}):") + "\n" + string.Join("\n", ahead.Select(l => "  " + l));
-            if (behind is { Count: > 0 }) text += "\n\n" + L($"記録より前に戻したコミット ({behind.Count}):") + "\n" + string.Join("\n", behind.Select(l => "  " + l));
-        }
-        text += "\n\n" + (f.Staged
-            ? L("コミットすると、親のリポジトリにこのコミットを記録します。")
-            : L("ステージしてコミットすると、親のリポジトリにこのコミットを記録します。"));
-        return text;
-    }
-
-    /// <summary>そのファイルを扱うリポジトリと、そこからのパス (サブモジュールの中ならサブモジュールのリポジトリ)。</summary>
-    private async Task<(GitRepo Repo, FileItem File)> RepoForAsync(FileItem f) =>
-        f.Module != null && await InnerRepoAsync(f.Module) is { } inner ? (inner, f.ForInner()) : (Repo, f);
-
-    /// <summary>サブモジュールの中のファイルを、サブモジュールごとにまとめて処理する。</summary>
-    private async Task ForModulesAsync(IEnumerable<FileItem> files, Func<GitRepo, List<FileItem>, Task> action)
-    {
-        foreach (var g in files.Where(f => f.Module != null).GroupBy(f => f.Module!))
-            if (await InnerRepoAsync(g.Key) is { } r) await action(r, g.Select(f => f.ForInner()).ToList());
-    }
 
     /// <summary>サブモジュールの中のコミットを、親の記録としてステージする。</summary>
     private Task StagePointersAsync(IEnumerable<string> paths) =>
@@ -247,10 +128,7 @@ public partial class RepoView
     /// </summary>
     private async Task<bool> ConfirmSubmodulesPushedAsync()
     {
-        var missing = new List<string>();
-        foreach (var s in _submodules.Where(s => s.IsRegistered && s.HasRepo && s.HeadSha != null))
-            if (await InnerRepoAsync(s.Path) is { } r && !await r.IsOnRemoteAsync(s.HeadSha!))
-                missing.Add(L("・") + $"{s.Path} ({SubmoduleInfo.Short(s.HeadSha)})");
+        var missing = await SubmodulesOf.UnpushedAsync();
         if (missing.Count == 0) return true;
         var list = string.Join("\n", missing);
         return PromptDialog.Confirm(Owner, L("プッシュ"),

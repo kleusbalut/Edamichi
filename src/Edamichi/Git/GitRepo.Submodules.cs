@@ -52,6 +52,31 @@ public sealed class SubmoduleInfo
         : SubmoduleState.Clean;
 
     public static string Short(string? sha) => sha is { Length: >= 7 } s ? s[..7] : sha ?? "";
+
+    /// <summary>一覧の行の右に出す状態。</summary>
+    public string StateText => State switch
+    {
+        SubmoduleState.Nested => L("未登録"),
+        SubmoduleState.Unregistered => L("登録が不完全"),
+        SubmoduleState.NotCheckedOut => L("未取得"),
+        SubmoduleState.Moved => L("記録と違うコミット"),
+        SubmoduleState.Dirty => L($"変更 {InnerChanges}"),
+        _ => "",
+    };
+
+    /// <summary>一覧の行の説明。</summary>
+    public string Tip =>
+        Path + (Url != null ? "\n" + Url : "")
+        + "\n" + (State switch
+        {
+            SubmoduleState.Nested => L("親に登録していない、別の Git リポジトリです。右クリックでサブモジュールとして登録できます"),
+            SubmoduleState.Unregistered => L("親にコミットの記録はありますが、.gitmodules に登録がありません (ほかの人は中身を取得できません)。右クリックで登録できます"),
+            SubmoduleState.NotCheckedOut => L("中身をまだ取得していません。右クリックで取得できます"),
+            SubmoduleState.Moved => L($"中のコミット ({Short(InnerHead)}) が、親の記録 ({Short(IndexSha)}) と違います"),
+            SubmoduleState.Dirty => L($"中に未コミットの変更が {InnerChanges} 件あります"),
+            _ => L("親の記録と同じコミットで、変更はありません"),
+        })
+        + (HasRepo ? (InnerBranch != null ? L($"\nブランチ: {InnerBranch}") : L("\nブランチなし (コミットを直接チェックアウト中。サブモジュールではふつうです)")) + L("\nダブルクリックでタブで開きます") : "");
 }
 
 public sealed partial class GitRepo

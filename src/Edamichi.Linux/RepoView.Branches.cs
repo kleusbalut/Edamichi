@@ -31,7 +31,7 @@ public sealed partial class RepoView
         return mi;
     }
 
-    private async Task CopyAsync(string text)
+    internal async Task CopyAsync(string text)
     {
         if (_window.Clipboard is { } cb) await cb.SetTextAsync(text);
     }
@@ -46,17 +46,22 @@ public sealed partial class RepoView
         {
             SideKind.LocalBranch => Menu(
                 Item(L("チェックアウト"), () => CheckoutWithConfirmAsync(b.Name, b.Name), !b.IsCurrent),
+                Item(s.Pinned ? L("ピン留めを外す") : L("ピン留め"), () => TogglePinAsync(b)),
+                Item(L("プッシュ…"), () => PushAsync(b.Name)),
+                Item(L("分岐を解決…"), ResolveDivergenceAsync, b.IsCurrent && b.Ahead > 0 && b.Behind > 0),
                 new Separator(),
                 Item(L($"'{b.Name}' を '{cur}' にマージ…"), () => IntegrateAsync(b.Name, rebase: false), !b.IsCurrent && cur != null),
                 Item(L($"'{cur}' を '{b.Name}' にリベース…"), () => IntegrateAsync(b.Name, rebase: true), !b.IsCurrent && cur != null),
                 new Separator(),
                 Item(L("ここから新しいブランチ…"), () => NewBranchAsync(b.Sha, b.Name)),
+                Item(L("このブランチのワークツリーを追加…"), () => AddWorktreeAsync(b.Name, null), !b.IsCurrent && _refs.WorktreeOf(b.Name) == null),
                 Item(L("名前を変更…"), () => RenameBranchAsync(b)),
                 Item(L("削除…"), () => DeleteBranchAsync(b), !b.IsCurrent),
                 new Separator(),
                 Item(L("ブランチ名をコピー"), () => CopyAsync(b.Name))),
             SideKind.RemoteBranch => Menu(
                 Item(L("チェックアウト (ローカルブランチを作成)"), () => CheckoutRemoteAsync(b)),
+                Item(s.Pinned ? L("ピン留めを外す") : L("ピン留め"), () => TogglePinAsync(b)),
                 new Separator(),
                 Item(L($"'{b.Name}' を '{cur}' にマージ…"), () => IntegrateAsync(b.Name, rebase: false), cur != null),
                 Item(L($"'{cur}' を '{b.Name}' にリベース…"), () => IntegrateAsync(b.Name, rebase: true), cur != null),
@@ -112,6 +117,7 @@ public sealed partial class RepoView
             Item(L("このコミットをチェックアウト (切り離し)…"), () => CheckoutDetachedAsync(c.Sha)),
             new Separator(),
             Item(L("ここから新しいブランチ…"), () => NewBranchAsync(c.Sha, null)),
+            Item(L("ここから新しいワークツリー…"), () => AddWorktreeAsync(null, c.Sha)),
             Item(L("タグを作成…"), () => NewTagAsync(c.Sha)),
             new Separator(),
             Item(L($"'{label}' を '{cur}' にマージ…"), () => IntegrateAsync(target, rebase: false), notHead && cur != null),
@@ -121,6 +127,7 @@ public sealed partial class RepoView
             Item(L("リバート (打ち消しコミットを作成)…"), () => UndoCommitAsync(c, preferRevert: true)),
             reset,
             new Separator(),
+            Item(L("この時点のファイルを表示"), () => ShowFilesAtAsync(c)),
             Item(L("SHA をコピー"), () => CopyAsync(c.Sha)),
             Item(L("メッセージをコピー"), () => CopyAsync(c.Subject)),
         });
@@ -249,6 +256,7 @@ public sealed partial class RepoView
     /// <summary>チェックアウトする (args は checkout の後ろの引数)。ローカルの変更で止められたら、どうするかを聞いてから続ける。</summary>
     private async Task<bool> CheckoutWithConfirmAsync(string target, params string[] args)
     {
+        if (args.Length == 1 && _refs.WorktreeOf(args[0]) is { } elsewhere) { await OfferOpenWorktreeAsync(args[0], elsewhere); return false; }
         string? blocked = null;
         bool ok = await RunOp(L("チェックアウト"), async () =>
         {

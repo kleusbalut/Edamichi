@@ -40,10 +40,11 @@ public sealed partial class RepoView : UserControl
     // 左
     private readonly ListBox _nav = new() { SelectionMode = SelectionMode.Single };
     private readonly ListBox _branches = new() { SelectionMode = SelectionMode.Single };
-    private readonly NavItem _navChanges = new(NavKind.Changes), _navHistory = new(NavKind.History);
+    private readonly NavItem _navChanges = new(NavKind.Changes), _navHistory = new(NavKind.History), _navFiles = new(NavKind.Files);
 
     // 履歴
     private readonly Grid _historyPanel = new() { RowDefinitions = new RowDefinitions("Auto,*,5,320") };
+    private readonly FilesPanel _files;
     private readonly ListBox _commitList = new() { SelectionMode = SelectionMode.Single };
     private readonly TextBlock _detailSubject = new() { FontWeight = FontWeight.SemiBold, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Text, Margin = new Thickness(0, 0, 0, 4) };
     private readonly SelectableTextBlock _detailBody = new() { Foreground = Palette.TextDim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
@@ -64,7 +65,8 @@ public sealed partial class RepoView : UserControl
     private readonly TextBlock _stagedHeader = Palette.Label("", 11.5, Palette.TextDim);
     private readonly TextBox _summary = new() { PlaceholderText = Terms.T(L("コミットメッセージ (概要)")) };
     private readonly TextBox _description = new() { PlaceholderText = L("詳細な説明 (任意)"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 84, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly Button _commitBtn = new() { Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 150, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
+    private readonly Button _commitBtn = new() { Classes = { "accent" }, MinWidth = 150, HorizontalContentAlignment = HorizontalAlignment.Center };
+    private readonly CheckBox _amend = new() { Content = new TextBlock { Text = Terms.T(L("直前のコミットを修正 (アメンド)")), FontSize = 12 }, VerticalAlignment = VerticalAlignment.Center };
     private readonly DiffPanel _changesDiff = new();
     private readonly ConflictPanel _conflict = new();
 
@@ -78,6 +80,7 @@ public sealed partial class RepoView : UserControl
     private readonly Button _bannerContinue = new() { Margin = new Thickness(0, 0, 6, 0) };
     private readonly Button _bannerAbort = new() { Content = Terms.T(L("中止")) };
     private readonly TextBlock _statusText = Palette.Label("", 11.5, Palette.TextDim);
+    private readonly StackPanel _statusActions = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _countText = Palette.Label("", 11.5, Palette.TextDim);
 
     public RepoView(MainWindow window, GitRepo repo)
@@ -87,6 +90,8 @@ public sealed partial class RepoView : UserControl
         _repoName.Text = repo.Name;
         _refresh = new Coalescer(RefreshCoreAsync);
         _statusRefresh = new Coalescer(RefreshStatusCoreAsync);
+        _subs = new SubmoduleChanges(repo);
+        _files = new FilesPanel(this) { IsVisible = false };
         _fetchBtn = Palette.ToolButton("fetch", Terms.T(L("フェッチ")), Terms.Tip(L("フェッチ")));
         _pullBtn = Palette.ToolButton("pull", Terms.T(L("プル")), Terms.Tip(L("プル")));
         _pushBtn = Palette.ToolButton("push", Terms.T(L("プッシュ")), Terms.Tip(L("プッシュ")));
@@ -102,7 +107,7 @@ public sealed partial class RepoView : UserControl
         openBtn.Click += async (_, _) => await _window.OpenWithPromptAsync();
         _fetchBtn.Click += async (_, _) => await FetchAsync();
         _pullBtn.Click += async (_, _) => await PullAsync();
-        _pushBtn.Click += async (_, _) => await PushAsync();
+        _pushBtn.Click += async (_, _) => await PushAsync(null);
         _mergeBtn.Click += async (_, _) => await IntegrateAsync(null, rebase: false);
         _refreshBtn.Click += async (_, _) => await RefreshAllAsync();
 
@@ -124,7 +129,7 @@ public sealed partial class RepoView : UserControl
         };
 
         // ---- 左のサイドバー
-        _nav.ItemsSource = new[] { _navChanges, _navHistory };
+        _nav.ItemsSource = NavItems();
         _nav.ItemTemplate = new FuncDataTemplate<NavItem>((n, _) => n == null ? new Panel() : NavRow(n), supportsRecycling: false);
         _nav.SelectionChanged += (_, _) => { if (_nav.SelectedItem is NavItem n) ShowView(n.Kind); };
         _branches.ItemTemplate = new FuncDataTemplate<SideItem>((s, _) => s == null ? new Panel() : SideRow(s), supportsRecycling: false);
@@ -153,6 +158,7 @@ public sealed partial class RepoView : UserControl
         var main = new Grid();
         main.Children.Add(_historyPanel);
         main.Children.Add(_changesPanel);
+        main.Children.Add(_files);
         var mainDock = new DockPanel();
         DockPanel.SetDock(_banner, Dock.Top);
         mainDock.Children.Add(_banner);
@@ -169,7 +175,7 @@ public sealed partial class RepoView : UserControl
         var statusDock = new DockPanel();
         DockPanel.SetDock(_countText, Dock.Right);
         statusDock.Children.Add(_countText);
-        statusDock.Children.Add(_statusText);
+        statusDock.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _statusText, _statusActions } });
         var statusBar = new Border
         {
             Background = Palette.Bg1, BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(0, 1, 0, 0), Height = 26,
@@ -184,6 +190,7 @@ public sealed partial class RepoView : UserControl
         root.Children.Add(body);
         Content = root;
 
+        WireNavigation();
         UpdateToolbar();
         _autoFetch.Tick += async (_, _) => await AutoFetchAsync();
         ApplySettings();
@@ -205,6 +212,7 @@ public sealed partial class RepoView : UserControl
             header.Children.Add(t);
         }
         Head(Terms.T(L("グラフ / メッセージ")), 0);
+        BuildSearch(header);
         Head(L("作者"), 1);
         Head(L("日時"), 2);
         Head("SHA", 3);
@@ -248,7 +256,9 @@ public sealed partial class RepoView : UserControl
         var filesHeader = Palette.SectionHeader(_detailFilesHeader);
         DockPanel.SetDock(filesHeader, Dock.Top);
         detailInfo.Children.Add(filesHeader);
-        _commitFiles.ItemTemplate = new FuncDataTemplate<FileItem>((f, _) => f == null ? new Panel() : FileRow(f), supportsRecycling: false);
+        _commitFiles.ItemTemplate = FileTemplate();
+        _commitFiles.AddHandler(KeyDownEvent, (_, e) => { if (HandleFolderKey(_commitFiles, e.Key)) e.Handled = true; }, RoutingStrategies.Tunnel);
+        LazyMenu(_commitFiles, CommitFileMenu);
         _commitFiles.SelectionChanged += async (_, _) => await OnCommitFileSelectedAsync();
         detailInfo.Children.Add(_commitFiles);
 
@@ -268,7 +278,7 @@ public sealed partial class RepoView : UserControl
         var stageAll = LinkButton(Terms.T(L("すべてステージ")) + " ↓");
         stageAll.Click += async (_, _) => await StageAllAsync();
         var unstageAll = LinkButton(Terms.T(L("すべて戻す")) + " ↑");
-        unstageAll.Click += async (_, _) => await RunOp(L("ステージ解除"), () => _repo.UnstageAllAsync(), full: false);
+        unstageAll.Click += async (_, _) => await UnstageAllAsync();
 
         Border ListHeader(TextBlock text, Button action)
         {
@@ -281,14 +291,14 @@ public sealed partial class RepoView : UserControl
 
         foreach (var list in new[] { _unstagedList, _stagedList })
         {
-            list.ItemTemplate = new FuncDataTemplate<FileItem>((f, _) => f == null ? new Panel() : FileRow(f), supportsRecycling: false);
+            list.ItemTemplate = FileTemplate();
             WireChangeList(list);
         }
 
         _commitBtn.Click += async (_, _) => await CommitAsync();
         _summary.AddHandler(KeyDownEvent, OnCommitBoxKey, RoutingStrategies.Tunnel);
         _description.AddHandler(KeyDownEvent, OnCommitBoxKey, RoutingStrategies.Tunnel);
-        _commitBox.Child = new StackPanel { Children = { _summary, _description, _commitBtn } };
+        BuildCommitBox();
 
         var left = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,*,Auto"), Background = Palette.Bg1 };
         void Put(Control c, int row) { Grid.SetRow(c, row); left.Children.Add(c); }
@@ -308,19 +318,18 @@ public sealed partial class RepoView : UserControl
         detail.Children.Add(new Panel { Children = { _changesDiff, _conflict } });
         Grid.SetColumn(detail, 2);
         _changesPanel.Children.Add(detail);
+        WireChangeDrag();
         WireDiff();
         WireConflict();
     }
 
-    private static Button LinkButton(string text) => new()
-    {
-        Content = new TextBlock { Text = text, Foreground = Palette.Accent, FontSize = 11.5 },
-        Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4, 2), VerticalAlignment = VerticalAlignment.Center,
-    };
+    private static Button LinkButton(string text) => Palette.LinkButton(text, () => { });
 
     // ---- 行のテンプレート
 
-    internal enum NavKind { Changes, History }
+    internal enum NavKind { Changes, History, Files }
+
+    private NavItem[] NavItems() => new[] { _navChanges, _navHistory, _navFiles };
 
     private sealed class NavItem
     {
@@ -331,10 +340,14 @@ public sealed partial class RepoView : UserControl
 
     private Control NavRow(NavItem n)
     {
-        var text = n.Kind == NavKind.Changes ? Terms.T(L("ローカル変更")) : Terms.T(L("すべてのコミット"));
-        var icon = n.Kind == NavKind.Changes ? "changes" : "history";
+        var (text, icon) = n.Kind switch
+        {
+            NavKind.Changes => (Terms.T(L("ローカル変更")), "changes"),
+            NavKind.Files => (L("ファイル"), "open"),
+            _ => (Terms.T(L("すべてのコミット")), "history"),
+        };
         var row = new DockPanel { Height = 32, Margin = new Thickness(8, 0) };
-        if (n.Kind == NavKind.Changes && n.Count > 0)
+        if (n.Count > 0)
         {
             var badge = new Border
             {
@@ -352,15 +365,17 @@ public sealed partial class RepoView : UserControl
         return row;
     }
 
-    private enum SideKind { Section, Remote, LocalBranch, RemoteBranch, Tag, Stash }
+    private enum SideKind { Section, Remote, LocalBranch, RemoteBranch, Tag, Stash, Submodule, Worktree }
 
-    private sealed record SideItem(SideKind Kind, string Text, int Depth, BranchInfo? Branch = null, int Count = 0, StashInfo? Stash = null);
+    private sealed record SideItem(SideKind Kind, string Text, int Depth, BranchInfo? Branch = null, int Count = 0, StashInfo? Stash = null,
+        WorktreeInfo? Worktree = null, SubmoduleInfo? Submodule = null, bool Pinned = false, string? Key = null);
 
     private Control SideRow(SideItem s)
     {
         if (s.Kind == SideKind.Section)
         {
-            var d = new DockPanel { Height = 26, Margin = new Thickness(8, 6, 8, 0) };
+            var d = new DockPanel { Height = 26, Margin = new Thickness(8, 6, 8, 0), Background = Brushes.Transparent };
+            LazyMenu(d, () => SectionMenu(s.Key));
             var count = Palette.Label(s.Count.ToString(CultureInfo.InvariantCulture), 11.5, Palette.TextDim);
             DockPanel.SetDock(count, Dock.Right);
             d.Children.Add(count);
@@ -368,12 +383,16 @@ public sealed partial class RepoView : UserControl
             return d;
         }
         var b = s.Branch;
-        bool current = b?.IsCurrent == true;
-        var icon = s.Kind switch { SideKind.Remote => "remote", SideKind.Tag => "tag", SideKind.Stash => "stash", _ => "branch" };
+        var elsewhere = s.Kind == SideKind.LocalBranch ? _refs.WorktreeOf(b!.Name) : null;
+        bool current = b?.IsCurrent == true || s.Worktree?.IsCurrent == true;
+        var icon = s.Pinned ? "pin" : s.Kind switch { SideKind.Remote => "remote", SideKind.Worktree => "groups", SideKind.Submodule => "open", SideKind.Tag => "tag", SideKind.Stash => "stash", _ => "branch" };
         var row = new DockPanel { Height = 26, Margin = new Thickness(8 + s.Depth * 16, 0, 8, 0), Background = Brushes.Transparent };
-        if (b != null && s.Kind == SideKind.LocalBranch && (b.Ahead > 0 || b.Behind > 0))
+        var extra = s.Worktree?.Detail ?? s.Submodule?.StateText
+            ?? (b != null && s.Kind == SideKind.LocalBranch ? (elsewhere != null ? L("別のフォルダ") + " " : "") + (b.Ahead > 0 ? $"↑{b.Ahead}" : "") + (b.Behind > 0 ? $" ↓{b.Behind}" : "") : "");
+        if (extra.Length > 0)
         {
-            var ab = Palette.Label((b.Ahead > 0 ? $"↑{b.Ahead}" : "") + (b.Behind > 0 ? $" ↓{b.Behind}" : ""), 11, Palette.TextDim);
+            var ab = Palette.Label(extra, 11, Palette.TextDim);
+            ab.MaxWidth = 110;
             DockPanel.SetDock(ab, Dock.Right);
             row.Children.Add(ab);
         }
@@ -383,7 +402,7 @@ public sealed partial class RepoView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new Border { Width = 18, Child = Icons.Create(icon, 12, current ? Palette.StAdded : Palette.TextDim), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center },
+                new Border { Width = 20, Child = Icons.Create(icon, 12, current ? Palette.StAdded : Palette.TextDim), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center },
                 new TextBlock
                 {
                     Text = s.Text, Foreground = current ? Palette.StAdded : Palette.Text, FontWeight = current ? FontWeight.Bold : FontWeight.Normal,
@@ -391,17 +410,24 @@ public sealed partial class RepoView : UserControl
                 },
             },
         });
-        if (b != null) LazyMenu(row, () => BranchMenu(s));
-        else if (s.Stash is { } stash) LazyMenu(row, () => StashMenu(stash));
-        ToolTip.SetTip(row, b?.Name ?? s.Stash?.Message);
+        LazyMenu(row, () => s switch
+        {
+            { Branch: not null } => BranchMenu(s),
+            { Stash: { } stash } => StashMenu(stash),
+            { Worktree: { } w } => WorktreeMenu(w),
+            { Submodule: { } m } => SubmoduleMenu(m),
+            _ => RemoteMenu(s.Text),
+        });
+        ToolTip.SetTip(row, elsewhere != null ? L($"{b!.Name}\nワークツリー {elsewhere.Name} でチェックアウト中 ({elsewhere.Path})\nダブルクリックでそのワークツリーを開きます")
+            : b?.Name ?? s.Stash?.Message ?? s.Worktree?.Tip ?? s.Submodule?.Tip);
         return row;
     }
 
     private Control CommitRow(CommitInfo c)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,140,142,80"), Height = 24, Background = Brushes.Transparent };
-        var msg = new DockPanel();
-        var graph = new GraphCell { Row = c.Graph, Width = _graphWidth, Height = 24 };
+        var msg = new DockPanel { Margin = new Thickness(Searching ? 10 : 0, 0, 0, 0) };
+        var graph = new GraphCell { Row = c.Graph, Width = _graphWidth, Height = 24, IsVisible = !Searching };   // 絞り込み中は線がつながらないので出さない
         DockPanel.SetDock(graph, Dock.Left);
         msg.Children.Add(graph);
         if (c.HasRefs)
@@ -438,7 +464,10 @@ public sealed partial class RepoView : UserControl
         return grid;
     }
 
-    private static Control FileRow(FileItem f)
+    private FuncDataTemplate<object> FileTemplate() =>
+        new((o, _) => o switch { FileItem f => FileRow(f), FolderRow r => FolderRowView(r), _ => new Panel() }, supportsRecycling: false);
+
+    private Control FileRow(FileItem f)
     {
         var badge = new Border
         {
@@ -457,13 +486,34 @@ public sealed partial class RepoView : UserControl
         }
         else
         {
-            folder.Text = f.Directory;
+            folder.Text = Program.AppSettings.FilePathMode == "tree" ? "" : f.Directory;
             folder.FontSize = 11.5;
             folder.Margin = new Thickness(8, 1, 0, 0);
             text = new StackPanel { Orientation = Orientation.Horizontal, Children = { name, folder } };
         }
         DockPanel.SetDock(badge, Dock.Left);
-        var row = new DockPanel { Height = 26, Margin = new Thickness(10, 0), Background = Brushes.Transparent, Children = { badge, text } };
+        var row = new DockPanel { Height = 26, Margin = new Thickness(10 + f.TreeIndent, 0, 10, 0), Background = Brushes.Transparent, Children = { badge } };
+        void Chip(string chip, string? tip)
+        {
+            var c = new Border
+            {
+                Background = Palette.Bg3, CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 0), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = chip, FontSize = 10.5, Foreground = Palette.TextDim },
+            };
+            if (tip != null) ToolTip.SetTip(c, tip);
+            DockPanel.SetDock(c, Dock.Right);
+            row.Children.Add(c);
+        }
+        if (f.Chip != null) Chip(f.Chip, f.ChipTip);
+        if (f.IsLfs) Chip("LFS", L("Git LFS で管理しているファイル"));
+        if (f.Note != null)
+        {
+            var note = Palette.Label(f.Note, 11.5, Palette.TextDim);
+            note.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(note, Dock.Right);
+            row.Children.Add(note);
+        }
+        row.Children.Add(text);
         ToolTip.SetTip(row, f.ToolTip);
         return row;
     }
@@ -486,7 +536,7 @@ public sealed partial class RepoView : UserControl
     internal void SelectCommit(int index)
     {
         if (index < 0 || index >= _commits.Count) return;
-        _commitList.SelectedIndex = index;
+        _commitList.SelectedItem = _commits[index];
         _commitList.ScrollIntoView(_commits[index]);
     }
 
@@ -539,9 +589,13 @@ public sealed partial class RepoView : UserControl
         {
             _commits = commits;
             _graphWidth = GraphCell.WidthFor(lanes);
-            _commitList.ItemsSource = commits;
-            var idx = selectedSha != null ? commits.FindIndex(c => c.Sha == selectedSha) : -1;
-            if (idx >= 0) _commitList.SelectedIndex = idx;
+            if (Searching) RefreshSearch(selectedSha);
+            else
+            {
+                _commitList.ItemsSource = commits;
+                var idx = selectedSha != null ? commits.FindIndex(c => c.Sha == selectedSha) : -1;
+                if (idx >= 0) _commitList.SelectedIndex = idx;
+            }
         }
 
         _branchText.Text = (refs.CurrentBranch ?? (refs.HeadSha != null ? L("HEAD (切り離し) ") + refs.HeadSha[..8] : Terms.T(L("(コミットなし)"))));
@@ -554,18 +608,27 @@ public sealed partial class RepoView : UserControl
     private void BuildBranches()
     {
         var items = new List<SideItem>();
-        items.Add(new SideItem(SideKind.Section, Terms.T(Pick("ブランチ", "Branches")), 0, Count: _refs.Locals.Count));
-        foreach (var b in _refs.Locals) items.Add(new SideItem(SideKind.LocalBranch, b.Name, 1, b));
-        items.Add(new SideItem(SideKind.Section, Terms.T(L("リモート")), 0, Count: _refs.Remotes.Count));
+        void Section(string text, string key, int count) => items.Add(new SideItem(SideKind.Section, Terms.T(text), 0, Count: count, Key: key));
+        Section(Pick("ブランチ", "Branches"), "branches", _refs.Locals.Count);
+        foreach (var b in PinnedFirst(_refs.Locals)) items.Add(new SideItem(SideKind.LocalBranch, b.Name, 1, b, Pinned: IsPinned(b)));
+        Section(L("リモート"), "remotes", _refs.Remotes.Count);
         foreach (var rn in _refs.RemoteNames)
         {
             items.Add(new SideItem(SideKind.Remote, rn, 1));
-            foreach (var b in _refs.Remotes.Where(b => b.Remote == rn)) items.Add(new SideItem(SideKind.RemoteBranch, b.ShortName, 2, b));
+            foreach (var b in PinnedFirst(_refs.Remotes.Where(b => b.Remote == rn))) items.Add(new SideItem(SideKind.RemoteBranch, b.ShortName, 2, b, Pinned: IsPinned(b)));
         }
-        items.Add(new SideItem(SideKind.Section, Terms.T(Pick("タグ", "Tags")), 0, Count: _refs.Tags.Count));
+        Section(Pick("タグ", "Tags"), "tags", _refs.Tags.Count);
         foreach (var t in _refs.Tags) items.Add(new SideItem(SideKind.Tag, t.Name, 1, t));
-        items.Add(new SideItem(SideKind.Section, Terms.T(Pick("スタッシュ", "Stashes")), 0, Count: _refs.Stashes.Count));
+        Section(Pick("スタッシュ", "Stashes"), "stashes", _refs.Stashes.Count);
         foreach (var s in _refs.Stashes) items.Add(new SideItem(SideKind.Stash, s.Message, 1, Stash: s));
+        // あるときだけ出すもの
+        if (_subs.All.Count > 0) Section(Pick("サブモジュール", "Submodules"), "submodules", _subs.All.Count);
+        foreach (var m in _subs.All) items.Add(new SideItem(SideKind.Submodule, m.Path, 1, Submodule: m));
+        if (_refs.Worktrees.Count > 1)
+        {
+            Section(L("ワークツリー"), "worktrees", _refs.Worktrees.Count);
+            foreach (var w in _refs.Worktrees) items.Add(new SideItem(SideKind.Worktree, w.Name + (w.IsMain ? L(" (メイン)") : ""), 1, Worktree: w));
+        }
         _branches.ItemsSource = items;
     }
 
@@ -574,23 +637,22 @@ public sealed partial class RepoView : UserControl
         var repo = _repo;
         var status = await repo.GetStatusAsync();
         _state = repo.GetState();
-        var keepU = SelectedFiles(_unstagedList).Select(f => f.Path).ToHashSet();
-        var keepS = SelectedFiles(_stagedList).Select(f => f.Path).ToHashSet();
-        _unstaged = status.Where(e => e.HasUnstaged).Select(e => FileItem.FromStatus(e, staged: false)).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
-        _staged = status.Where(e => e.HasStaged).Select(e => FileItem.FromStatus(e, staged: true)).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
-        _syncingSelection = true;
-        _unstagedList.ItemsSource = _unstaged;
-        _stagedList.ItemsSource = _staged;
-        foreach (var f in _unstaged.Where(f => keepU.Contains(f.Path))) _unstagedList.SelectedItems!.Add(f);
-        foreach (var f in _staged.Where(f => keepS.Contains(f.Path))) _stagedList.SelectedItems!.Add(f);
-        _syncingSelection = false;
+        var unstaged = status.Where(e => e.HasUnstaged).Select(e => FileItem.FromStatus(e, staged: false)).ToList();
+        var staged = status.Where(e => e.HasStaged).Select(e => FileItem.FromStatus(e, staged: true)).ToList();
+        // サブモジュールの中の変更と、親の記録との違い・入れ子のリポジトリの行
+        var subs = await _subs.ApplyAsync(status, unstaged, staged);
+        (_unstaged, _staged) = (FileTree.Sort(subs.Unstaged), FileTree.Sort(subs.Staged));
+        if (subs.Changed) BuildBranches();
+        var lfs = await repo.GetLfsPathsAsync(_unstaged.Concat(_staged).Where(f => f.Module == null && f.Special == null).Select(f => f.Path).Distinct());
+        foreach (var f in _unstaged.Concat(_staged)) f.IsLfs = lfs.Contains(f.Path);
+        SetChangeLists();
         _unstagedHeader.Text = Terms.T(L($"未ステージ ({_unstaged.Count})"));
         _stagedHeader.Text = Terms.T(L($"ステージ済み ({_staged.Count})"));
-        _commitBtn.Content = Terms.T(_staged.Count > 0 ? L($"コミット ({_staged.Count})") : L("コミット"));
-        _commitBtn.IsEnabled = _staged.Count > 0;
+        UpdateCommitButton();
+        await FillMergeMessageAsync();
         _navChanges.Count = _unstaged.Count + _staged.Count(s => !_unstaged.Any(u => u.Path == s.Path));
         var sel = _nav.SelectedItem;
-        _nav.ItemsSource = new[] { _navChanges, _navHistory };
+        _nav.ItemsSource = NavItems();
         _nav.SelectedItem = sel;
         await SelectDefaultChangeAsync();
         UpdateBanner();
@@ -624,26 +686,33 @@ public sealed partial class RepoView : UserControl
     private void UpdateToolbar()
     {
         foreach (var b in new[] { _fetchBtn, _pullBtn, _pushBtn, _stashBtn, _branchBtn, _mergeBtn, _refreshBtn }) b.IsEnabled = true;
-        _pullBtn.IsEnabled = _refs.Current?.Upstream != null;
-        _pushBtn.IsEnabled = _refs.Current != null && _refs.RemoteNames.Count > 0;
+        _pullBtn.IsEnabled = _refs.Current != null;
+        _pushBtn.IsEnabled = _refs.Current != null;
         _popBtn.IsEnabled = _refs.Stashes.Any(s => !s.IsBackup);
         _mergeBtn.IsEnabled = _refs.Current != null;
     }
 
     internal void ShowView(NavKind kind)
     {
-        _historyPanel.IsVisible = kind != NavKind.Changes;
+        _historyPanel.IsVisible = kind == NavKind.History;
         _changesPanel.IsVisible = kind == NavKind.Changes;
-        var item = kind == NavKind.Changes ? _navChanges : _navHistory;
+        _files.IsVisible = kind == NavKind.Files;
+        var item = NavItems().First(n => n.Kind == kind);
         if (_nav.SelectedItem != item) _nav.SelectedItem = item;
+        if (kind == NavKind.Files) _ = RefreshFilesAsync();
+        Visit(kind, kind switch { NavKind.History => (_commitList.SelectedItem as CommitInfo)?.Sha, NavKind.Files => _files.SelectedPath, _ => null });
         _ = SelectDefaultChangeAsync();
     }
+
+    private NavKind CurrentView => _files.IsVisible ? NavKind.Files : _changesPanel.IsVisible ? NavKind.Changes : NavKind.History;
 
     // ------------------------------------------------------------------ 履歴・詳細・差分
 
     private async Task OnCommitSelectedAsync()
     {
-        if (_commitList.SelectedItem is CommitInfo c) await LoadDetailAsync(c.Sha);
+        if (_commitList.SelectedItem is not CommitInfo c) return;
+        if (CurrentView == NavKind.History) Visit(NavKind.History, c.Sha);
+        await LoadDetailAsync(c.Sha);
     }
 
     /// <summary>コミット (スタッシュも) の詳細と変更ファイルを出す。</summary>
@@ -664,17 +733,21 @@ public sealed partial class RepoView : UserControl
         _detailParents.Text = string.Join("  ", detail.Parents.Select(p => p.Length > 8 ? p[..8] : p));
         _detailPanel.IsVisible = true;
         _detailFilesHeader.Text = L($"変更されたファイル ({detail.Files.Count})");
-        _commitFiles.ItemsSource = detail.Files;
-        if (detail.Files.Count > 0) _commitFiles.SelectedIndex = 0;
-        else _commitDiff.Clear(L("変更されたファイルはありません"));
+        SetCommitFiles(keepSelection: false);
+        if (detail.Files.Count == 0) _commitDiff.Clear(L("変更されたファイルはありません"));
     }
 
     private async Task OnCommitFileSelectedAsync()
     {
-        if (_detail is not { } detail || _commitFiles.SelectedItem is not FileItem f) return;
+        if (_detail is not { } detail) return;
         var req = ++_diffReq;
+        if (_commitFiles.SelectedItem is FolderRow r) { _commitDiff.Clear(L($"{r.Path}/ ({r.Files.Count} ファイル)")); return; }
+        if (_commitFiles.SelectedItem is not FileItem f) return;
         var bytes = await _repo.GetCommitFileDiffAsync(detail.Sha, detail.Parents.FirstOrDefault(), f);
-        if (req == _diffReq) _commitDiff.Show(f, bytes);
+        if (req != _diffReq) return;
+        var parent = detail.Parents.FirstOrDefault();
+        SetExternalDiff(_commitDiff, f.OrigPath ?? f.Path, parent, f.Path, detail.Sha, parent != null && f.Status != 'A', f.Status != 'D');
+        _commitDiff.Show(f, bytes);
     }
 
     private void OnBranchSelected()
@@ -696,9 +769,9 @@ public sealed partial class RepoView : UserControl
     {
         var idx = _commits.FindIndex(c => c.Sha == sha);
         if (idx < 0) return;
+        if (Searching && !_commitList.Items.Contains(_commits[idx])) _search.Text = "";
         ShowView(NavKind.History);
-        _commitList.SelectedIndex = idx;
-        _commitList.ScrollIntoView(_commits[idx]);
+        SelectCommit(idx);
     }
 
     private async Task OnBranchDoubleTapped()
@@ -708,29 +781,51 @@ public sealed partial class RepoView : UserControl
         if (s.Kind == SideKind.LocalBranch && !s.Branch!.IsCurrent) await CheckoutWithConfirmAsync(s.Branch.Name, s.Branch.Name);
         else if (s.Kind == SideKind.RemoteBranch) await CheckoutRemoteAsync(s.Branch!);
         else if (s.Stash is { IsBackup: false } stash) await ApplyStashAsync(stash, pop: false);
+        else if (s.Worktree is { IsCurrent: false } w) await OpenWorktreeAsync(w);
+        else if (s.Submodule is { HasRepo: true } m) await _window.OpenRepoAsync(_repo.FullPathOf(m.Path));
     }
 
     // ------------------------------------------------------------------ 操作
 
-    private void SetStatus(string text) => _statusText.Text = text;
+    private void SetStatus(string text)
+    {
+        _statusActions.Children.Clear();
+        _statusText.Text = text;
+    }
+
+    /// <summary>お知らせと、次にすることのボタンをステータスバーに出す。</summary>
+    private void ShowNotice(string text, params (string Text, Func<Task> Run)[] actions)
+    {
+        SetStatus(Terms.T(text));
+        if (actions.Length == 0) return;
+        foreach (var (label, run) in actions)
+        {
+            var b = Palette.SmallButton(Terms.T(label), async () => { SetStatus(""); await run(); });
+            b.Margin = new Thickness(8, 0, 0, 0);
+            _statusActions.Children.Add(b);
+        }
+        _statusActions.Children.Add(Palette.LinkButton("×", () => SetStatus(""), L("閉じる")));
+    }
 
     private bool _busy;
 
     /// <summary>
     /// git の操作を実行し、終わったら読み直す (full = false ならステータスだけ)。
-    /// 失敗したらメッセージを出す。コンフリクトで止まったときは、メッセージの代わりに解決の画面を開く。
+    /// 失敗したら、原因の説明と、次にするとよい操作のボタンを出す。コンフリクトで止まったときは、代わりに解決の画面を開く。
     /// </summary>
-    private async Task<bool> RunOp(string name, Func<Task> op, bool full = true)
+    /// <param name="onFail">失敗したときに足すボタン (退避した変更を戻すなど)。</param>
+    internal async Task<bool> RunOp(string name, Func<Task> op, bool full = true, Func<IEnumerable<(string Text, Func<Task> Run)>>? onFail = null)
     {
         if (_busy) return false;
         _busy = true;
         SetStatus(Terms.T(L($"{name}しています…")));
         bool hadConflicts = _unstaged.Any(f => f.IsConflict);
-        string? error = null;
+        string? error = null, output = null;
         try { await op(); SetStatus(Terms.T(L($"✓ {name}しました"))); }
         catch (Exception ex)
         {
-            error = ex.Message;
+            output = (ex as GitException)?.Result.Message ?? "";
+            error = GitErrors.Explain(output) ?? ex.Message;
             var fail = error.Split('\n')[0];
             SetStatus(Terms.T(L($"✗ {name}に失敗しました — {fail}")));
         }
@@ -738,14 +833,30 @@ public sealed partial class RepoView : UserControl
         if (full) await RefreshAllAsync();
         else await RefreshStatusAsync();
         if (error == null) return true;
+        var extra = onFail?.Invoke().ToArray() ?? Array.Empty<(string, Func<Task>)>();
         if (!hadConflicts && _unstaged.Any(f => f.IsConflict))
         {
-            SetStatus(Terms.T(L("変更を取り込んだときにコンフリクトが発生しました。")));
+            ShowNotice(L("変更を取り込んだときにコンフリクトが発生しました。"), extra);
             OpenFirstConflict();
         }
         else if (Program.ScreenshotPath != null) Console.Error.WriteLine(error);   // 撮影中はダイアログを出さない
-        else await Dialog.ShowMessageAsync(_window, Terms.T(name), error);
+        else if (await ResolveKnownFailureAsync(output!)) { }
+        else await ShowFailureAsync(name, error, output!, extra.Concat(SuggestFixes(output!)).ToList());
         return false;
+    }
+
+    private async Task ShowFailureAsync(string name, string error, string output, IReadOnlyList<(string Text, Func<Task> Run)> fixes)
+    {
+        var d = new Dialog(Terms.T(name) + L("に失敗しました"), fixes.Count > 0 ? L("閉じる") : "OK", 600);
+        d.CancelButton.IsVisible = false;
+        d.AddText(Terms.T(error));
+        if (output.Length > 0 && output.Trim() != error.Trim())
+            d.AddBox(new ScrollViewer { MaxHeight = 200, Content = new SelectableTextBlock { Text = output.Trim(), FontFamily = Palette.MonoFont, FontSize = 11.5, Foreground = Palette.TextDim, TextWrapping = TextWrapping.Wrap } });
+        Func<Task>? chosen = null;
+        foreach (var (text, run) in fixes) d.AddFooterButton(Terms.T(text), () => { chosen = run; d.Close(false); }).Classes.Add("accent");
+        if (fixes.Count > 0) d.OkButton.Classes.Remove("accent");
+        await d.ShowAsync(_window);
+        if (chosen != null) await chosen();
     }
 
     /// <summary>進行中の操作 (マージ・リベースなど) を中止する。</summary>
@@ -772,11 +883,7 @@ public sealed partial class RepoView : UserControl
     /// <summary>取り込みのダイアログで選んだ内容を実行する。</summary>
     private async Task ExecuteIntegrateAsync(BranchInfo cur, IntegrateChoice choice, bool pull)
     {
-        if (pull)
-        {
-            await RunOp(L("プル"), () => _repo.PullAsync(choice.Rebase));
-            return;
-        }
+        if (pull) { await PullWithLocalActionAsync(choice.Rebase, choice.Ff, choice.Local, choice.CommitMessage); return; }
         if (choice.Goal == IntegrateGoal.Deliver)
         {
             // 入れる: 相手のブランチに切り替えてから、いまのブランチをマージする
@@ -786,42 +893,10 @@ public sealed partial class RepoView : UserControl
             return;
         }
         if (choice.Rebase) await RunOp(L("リベース"), () => _repo.RebaseAsync(choice.Target));
-        else await RunOp(L("マージ"), () => _repo.MergeAsync(choice.Target, choice.Mode));
-    }
-
-    private async Task PullAsync()
-    {
-        if (_refs.Current is not { Upstream: not null } cur) return;
-        var d = new IntegrateDialog(_repo, _refs, cur, null, rebase: Program.AppSettings.PullRebase, deliver: false, pull: true);
-        var choice = await d.ShowAsync(_window);
-        if (choice == null) return;
-        Program.AppSettings.PullRebase = choice.Rebase;   // 次もこのやり方を選んだ状態で出す
-        Program.AppSettings.Save();
-        await ExecuteIntegrateAsync(cur, choice, pull: true);
-    }
-
-    private async Task PushAsync()
-    {
-        if (_refs.Current is not { } cur) return;
-        // 上流があればそこへ、なければ最初のリモートへ同じ名前で (上流に設定する)
-        var remote = cur.Upstream != null ? cur.Upstream.Split('/')[0] : _refs.RemoteNames.Contains("origin") ? "origin" : _refs.RemoteNames.First();
-        var remoteBranch = cur.Upstream != null && cur.Upstream.StartsWith(remote + "/", StringComparison.Ordinal) ? cur.Upstream[(remote.Length + 1)..] : cur.Name;
-        var d = new Dialog(Terms.T(L("プッシュ")), Terms.T(L("プッシュ")));
-        d.AddText((cur.Upstream != null ? Terms.T(L($"{cur.Ahead} 件のコミットをプッシュします")) + "\n" : "") + $"{cur.Name} → {remote}/{remoteBranch}");
-        if (!await d.ShowAsync(_window)) return;
-        await RunOp(L("プッシュ"), () => _repo.PushAsync(remote, cur.Name, remoteBranch, setUpstream: cur.Upstream == null, force: false, followTags: false));
-    }
-
-    private async Task CommitAsync()
-    {
-        var summary = _summary.Text?.Trim() ?? "";
-        if (summary.Length == 0) { await Dialog.ShowMessageAsync(_window, Terms.T(L("コミット")), Terms.T(L("コミットメッセージ (概要) を入力してください。"))); return; }
-        var desc = _description.Text?.Trim() ?? "";
-        var message = desc.Length > 0 ? summary + "\n\n" + desc : summary;
-        if (await RunOp(L("コミット"), () => _repo.CommitAsync(message, amend: false)))
+        else if (await RunOp(L("マージ"), () => _repo.MergeAsync(choice.Target, choice.Mode)) && choice.Mode == MergeMode.Squash)
         {
-            _summary.Text = "";
-            _description.Text = "";
+            FillMessage($"Merge {choice.Target} (squash)");
+            ShowView(NavKind.Changes);
         }
     }
 }
