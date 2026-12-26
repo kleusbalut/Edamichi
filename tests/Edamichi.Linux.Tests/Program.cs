@@ -41,7 +41,8 @@ Environment.SetEnvironmentVariable("GIT_CONFIG_NOSYSTEM", "1");
 
 int failed = 0;
 using (var session = HeadlessUnitTestSession.StartNew(typeof(TestApp)))
-    await session.Dispatch(async () => { await RunAsync(); return 0; }, CancellationToken.None);
+    // 画面のスレッドの外で待つ: await だと続き (Dispose) が画面のスレッドで動き、自分自身の終了を待って止まることがある (Linux・macOS)
+    await Task.Run(() => session.Dispatch(async () => { await RunAsync(); return 0; }, CancellationToken.None).GetAwaiter().GetResult());
 try
 {
     foreach (var f in Directory.EnumerateFiles(work, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
@@ -75,25 +76,25 @@ async Task RunAsync()
         list.SelectedItems!.Clear();
         foreach (var l in list.Items.OfType<DiffLine>().Where(l => l.Text is "line 2" or "changed 2")) list.SelectedItems.Add(l);
         Shot(w, "changes-lines");
-        Click(Buttons(w, "選択行をステージ").Single());
+        await Press(w, "選択行をステージ");
         await Idle(w);
         var cached = g.Git("diff", "--cached");
         Check(cached.Contains("+changed 2\n") && !cached.Contains("changed 3"), "選んだ行だけをステージ");
 
         // 残りのハンクを破棄: 確認で「キャンセル」なら変えない
         await Until(() => Buttons(w, "ハンクを破棄").Count == 1, "破棄のボタンが出る");
-        Click(Buttons(w, "ハンクを破棄")[0]);
+        await Press(w, "ハンクを破棄");
         (await NextDialog(w)).CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Idle(w);
         Check(g.Read("a.txt").Contains("changed 3"), "確認でキャンセルすると破棄しない");
-        Click(Buttons(w, "ハンクを破棄")[0]);
+        await Press(w, "ハンクを破棄");
         (await NextDialog(w)).Accept();
         await Idle(w);
         Check(!g.Read("a.txt").Contains("changed 3") && g.Read("a.txt").Contains("changed 2"), "ハンクを破棄しても、ステージした変更は残る");
         // ステージ済みのハンクを戻す
         await Until(() => Buttons(w, "ハンクを戻す").Count > 0, "ステージ済みの差分が出る");
         int before = Buttons(w, "ハンクを戻す").Count;
-        Click(Buttons(w, "ハンクを戻す")[0]);
+        await Press(w, "ハンクを戻す");
         await Idle(w);
         Check(before == 2 && !g.Git("diff", "--cached").Contains("changed 2\n") && g.Git("diff", "--cached").Contains("changed 26"), "ステージ済みのハンクを 1 つ戻す");
     });
@@ -135,19 +136,19 @@ async Task RunAsync()
         (await NextDialog(w)).CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Idle(w);
         Check(g.Git("ls-files", "-u").Contains("a.txt"), "印が残ったファイルは、確認でキャンセルするとステージしない");
-        Click(Buttons(w, "両方 (自分 → 相手)")[0]);
+        await Press(w, "両方 (自分 → 相手)");
         await Idle(w);
         Check(g.Read("a.txt") == "top\nours\ntheirs\nbottom\n", "両方を残す");
         Click(Visible<ConflictPanel>(w)!.ResolvedButton);
         await Until(() => w.IsIdle && Texts(w).Any(t => t.StartsWith("⚠", StringComparison.Ordinal) && t.EndsWith("b.txt", StringComparison.Ordinal)), "次のコンフリクトのファイルへ進む");
-        Click(Buttons(w, "ファイル全体を相手の内容に")[0]);
+        await Press(w, "ファイル全体を相手の内容に");
         await Until(() => w.IsIdle && Buttons(w, "ファイルを削除").Count == 1, "変更 / 削除のコンフリクトは、残すか削除するかを選ぶ");
         Shot(w, "conflict-delete");
-        Click(Buttons(w, "ファイルを削除")[0]);
+        await Press(w, "ファイルを削除");
         (await NextDialog(w)).Accept();
         await Idle(w);
         Check(g.Git("ls-files", "-u") == "" && g.Read("b.txt").Trim() == "theirs" && !File.Exists(g.Full("gone.txt")), "すべて解決した");
-        Click(Buttons(w, "マージをコミット").Single());
+        await Press(w, "マージをコミット");
         await Idle(w);
         Check(g.Git("rev-list", "--parents", "-1", "HEAD").Trim().Split(' ').Length == 3 && g.Git("status", "--porcelain") == "", "マージのコミットができる");
         Check(Visible<ConflictPanel>(w) == null, "解決の画面が閉じる");
@@ -164,7 +165,7 @@ async Task RunAsync()
         g.TryGit("rebase", "main");
         await Open(w, g, changes: true);
         Check(Texts(w).Any(t => t.Contains("自分 = ") && t.Contains("付け替え先")) && Texts(w).Any(t => t.Contains("入れ替わります")), "リベースでは「自分」「相手」の意味を説明する");
-        Click(Buttons(w, "中止").Single());
+        await Press(w, "中止");
         (await NextDialog(w)).Accept();
         await Idle(w);
         Check(g.Head() == tip && g.Git("branch", "--show-current").Trim() == "topic", "中止すると元に戻る");
@@ -176,7 +177,7 @@ async Task RunAsync()
         g.Write("a.txt", "1"); g.Commit("1");
         g.Write("a.txt", "2"); g.Write("new.txt", "n");
         await Open(w, g);
-        Click(Buttons(w, "スタッシュ").Single());
+        await Press(w, "スタッシュ");
         var d = await NextDialog(w);
         d.GetVisualDescendants().OfType<TextBox>().First().Text = "作業途中";
         d.Accept();
@@ -201,7 +202,7 @@ async Task RunAsync()
         var g = NewRepo("branches", remote: true);
         g.Write("a.txt", "1"); g.Commit("1"); g.Git("push", "-q", "-u", "origin", "main");
         await Open(w, g);
-        Click(Buttons(w, "ブランチ").First());
+        await Press(w, "ブランチ");
         var d = await NextDialog(w);
         var box = d.GetVisualDescendants().OfType<TextBox>().First();
         box.Text = "bad name"; d.Accept();
@@ -380,6 +381,13 @@ void Shot(TopLevel w, string name)
     if (shots == null) return;
     using var bmp = w.CaptureRenderedFrame();
     bmp?.Save(Path.Combine(shots, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+}
+
+// 表示されたばかりのボタンは、次に画面が組み直されるまで中身がないので、出るまで待ってから押す
+async Task Press(MainWindow w, string text)
+{
+    await Until(() => Buttons(w, text).Count > 0, $"「{text}」のボタンが出る");
+    Click(Buttons(w, text)[0]);
 }
 
 static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
