@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -29,7 +30,7 @@ public static class MacIntegration
         var about = new NativeMenuItem(L("Edamichi について"));
         about.Click += async (_, _) =>
         {
-            if (Window(app) is { OwnedWindows.Count: 0 } w)
+            if (Window(app) is { } w && !HasDialog(w))
                 await Views.Dialog.ShowMessageAsync(w, "Edamichi", $"Edamichi {AppUpdater.CurrentVersion}\n{AppUpdater.RepoUrl}");
         };
         NativeMenu.SetMenu(app, new NativeMenu { about });
@@ -46,12 +47,21 @@ public static class MacIntegration
         };
     }
 
+    /// <summary>ダイアログを開いているか。並べて使うウィンドウ (.gitignore のエディタ) は数えない。</summary>
+    private static bool HasDialog(Window owner) => owner.OwnedWindows.OfType<Views.Dialog>().Any();
+
+    /// <summary>
+    /// git が使う形のパス。Finder やファイルの選択画面は「が」を「か」と濁点に分けた形 (NFD) で返すことがあるが、
+    /// macOS の git は合わせた形 (NFC) で扱う (core.precomposeunicode)。ほかの OS の git は名前をそのまま比べるので、変えない。
+    /// </summary>
+    public static string GitPath(string path, bool mac) => mac ? path.Normalize(NormalizationForm.FormC) : path;
+
     /// <summary>メニューの項目。ダイアログを開いている間は何もしない。</summary>
     public static NativeMenuItem Item(Window owner, string header, Func<Task> action, Key key = Key.None, bool shift = false)
     {
         var item = new NativeMenuItem(header);
         if (key != Key.None) item.Gesture = new KeyGesture(key, shift ? KeyModifiers.Meta | KeyModifiers.Shift : KeyModifiers.Meta);
-        item.Click += async (_, _) => { if (owner.OwnedWindows.Count == 0) await action(); };
+        item.Click += async (_, _) => { if (!HasDialog(owner)) await action(); };
         return item;
     }
 

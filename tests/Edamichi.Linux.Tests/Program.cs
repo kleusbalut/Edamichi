@@ -360,6 +360,45 @@ async Task RunAsync()
         Check(Names(w) == "べつの名前 tab-c" && w.ActiveTab!.Name == "tab-c", "なくなったリポジトリのタブは飛ばし、表示中のタブは変わらない");
     });
 
+    await Case("git を使えないときの起動", async () =>
+    {
+        w = await Restart(w);
+        var (a, b, c) = (Small("nogit-a"), Small("nogit-b"), Small("nogit-c"));
+        await Open(w, a);
+        await Open(w, b);
+        int Saved() => Edamichi.Linux.Program.AppSettings.OpenTabs!.Count(p => p.Length > 0);
+        async Task<Dialog> StartWithoutGit()
+        {
+            GitRunner.GitExe = "git-is-broken";
+            w.Close();
+            Edamichi.Linux.Program.ReloadSettings();
+            w = new MainWindow();
+            w.Show();
+            return await NextDialog(w);
+        }
+        try
+        {
+            var d = await StartWithoutGit();
+            Shot(d, "git-missing");
+            Check(Texts(d).Any(t => t.Contains("前回のタブは残してあります")), "git を使えないことを知らせる");
+            d.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Idle(w);
+            PressKey(w, Key.T, Primary());
+            Edamichi.Linux.Program.ReloadSettings();
+            Check(Saved() == 2, "保存したタブを空で上書きしない");
+            GitRunner.GitExe = "git";
+            await Open(w, c);
+            Check(Names(w) == "nogit-a nogit-b nogit-c" && Saved() == 3, "git が直ってからリポジトリを開くと、前回のタブも戻る: " + Names(w));
+
+            d = await StartWithoutGit();
+            GitRunner.GitExe = "git";
+            d.Accept();
+            await Idle(w);
+            Check(Names(w) == "nogit-a nogit-b nogit-c", "「もう一度試す」で戻る: " + Names(w));
+        }
+        finally { GitRunner.GitExe = "git"; }
+    });
+
     await Case("タブ: 並べ替え・ピン留め・グループ", async () =>
     {
         w = await Restart(w);
@@ -960,6 +999,84 @@ async Task RunAsync()
         ed.Close();
         await Idle(w);
         Check(g.Read(".gitignore") is var text && text.Contains("*.log") && !g.Git("status", "--porcelain").Contains("build"), "適用すると無視される");
+    });
+
+    await Case(".gitignore のエディタを開いたままの操作", async () =>
+    {
+        w = await Restart(w);
+        var g = Small("ignore-open");
+        g.Write(".gitignore", "*.log"); g.Commit("ignore");
+        async Task<GitIgnoreWindow> Edit(string file)
+        {
+            await w.Active!.View!.OpenGitIgnoreEditorAsync(null);
+            var e = w.OwnedWindows.OfType<GitIgnoreWindow>().Single();
+            await Until(() => Texts(e).Contains("*.log"), "パターンが並ぶ");
+            e.AddPaths(new[] { g.Full(file) });
+            return e;
+        }
+        await Open(w, g);
+        // メニューバーの項目 (macOS)
+        int ran = 0;
+        var item = MacIntegration.Item(w, "test", () => { ran++; return Task.CompletedTask; });
+        void Raise() => ((INativeMenuItemExporterEventsImplBridge)item).RaiseClicked();
+        var ed = await Edit("one.txt");
+        Raise();
+        Check(ran == 1, "エディタを開いていても、メニューの項目は動く");
+        var shown = Dialog.ShowMessageAsync(w, "t", "m");
+        var d = await NextDialog(w);
+        Raise();
+        Check(ran == 1, "ダイアログを開いている間は、メニューの項目は動かない");
+        d.Accept();
+        await shown;
+
+        // 更新: 適用を頼む前に、エディタの変更を確かめる
+        var fake = new Edamichi.Updates.FakeUpdateBackend("9.9.9");
+        Edamichi.Updates.AppUpdater.Fake = fake;
+        try
+        {
+            await w.Updates.CheckAsync(manual: true);
+            var install = w.Updates.DownloadAndScheduleAsync(w.ReadyToCloseAsync);
+            (await NextDialogOf(ed)).CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(!await install && !fake.Applied && w.Updates.Progress == -1, "確認でキャンセルすると、更新を頼まず、やり直せる");
+            install = w.Updates.DownloadAndScheduleAsync(w.ReadyToCloseAsync);
+            (await NextDialogOf(ed)).Accept();
+            Check(await install && fake.Applied && g.Read(".gitignore").Contains("/one.txt"), "変更を適用してから、更新を頼む");
+        }
+        finally { Edamichi.Updates.AppUpdater.Fake = null; }
+
+        // 本体を閉じる
+        ed.AddPaths(new[] { g.Full("two.txt") });
+        bool closed = false;
+        w.Closed += (_, _) => closed = true;
+        w.Close();
+        (await NextDialogOf(ed)).CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(100);
+        Check(!closed && ed.IsVisible, "確認でキャンセルすると、本体もエディタも閉じない");
+        w.Close();
+        Click(Buttons(await NextDialogOf(ed), "適用しない")[0]);
+        await Until(() => closed, "本体が閉じる");
+        Check(!g.Read(".gitignore").Contains("two.txt"), "確認に答えると、本体まで閉じる");
+        w = await Restart(w);
+    });
+
+    await Case("ファイル名の濁点 (macOS)", async () =>
+    {
+        const string nfc = "\u304C.txt", nfd = "\u304B\u3099.txt";
+        Check(MacIntegration.GitPath(nfd, mac: true) == nfc && MacIntegration.GitPath(nfd, mac: false) == nfd, "macOS だけ、git が使う形 (NFC) にする");
+        if (!MacIntegration.IsMac) return;
+        w = await Restart(w);
+        var g = Small("nfd");
+        g.Write(nfd, "1");
+        Check(g.Git("-c", "core.quotepath=false", "status", "--porcelain").Contains(nfc), "git は NFC で扱う");
+        await Open(w, g);
+        await w.Active!.View!.OpenGitIgnoreEditorAsync(null);
+        var ed = w.OwnedWindows.OfType<GitIgnoreWindow>().Single();
+        await Until(() => ed.GetVisualDescendants().OfType<ListBox>().Any(l => l.IsEffectivelyEnabled), "エディタが読み込む");
+        ed.AddPaths(new[] { g.Full(nfd) });
+        await ed.ApplyAsync();
+        ed.Close();
+        await Idle(w);
+        Check(!g.Git("-c", "core.quotepath=false", "status", "--porcelain").Contains(nfc), "分かれた形で選んでも、無視される");
     });
 
     await Case("リモートの設定", async () =>

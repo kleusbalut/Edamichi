@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Edamichi.Linux.Views;
 using Edamichi.Updates;
 
 namespace Edamichi.Linux;
@@ -127,7 +128,45 @@ public sealed partial class MainWindow
 
     private async Task InstallUpdateAsync()
     {
-        if (await _updates.DownloadAndScheduleAsync()) await CloseForUpdateAsync();
+        if (await _updates.DownloadAndScheduleAsync(ReadyToCloseAsync)) await CloseForUpdateAsync();
+    }
+
+    private bool _confirmingClose;
+
+    /// <summary>閉じてよいか: 適用していない変更のある .gitignore のエディタを、1 つずつ確かめる。</summary>
+    private async Task<bool> ConfirmEditorsAsync()
+    {
+        if (_confirmingClose) return false;
+        _confirmingClose = true;
+        try
+        {
+            foreach (var editor in OwnedWindows.OfType<GitIgnoreWindow>().ToList())
+                if (!await editor.ConfirmCloseAsync()) return false;
+            return true;
+        }
+        finally { _confirmingClose = false; }
+    }
+
+    private void CloseConfirmed()
+    {
+        foreach (var editor in OwnedWindows.OfType<GitIgnoreWindow>()) editor.AllowClose();
+        Close();
+    }
+
+    /// <summary>エディタの確認で閉じるのが止まったとき: 確認してから、本体も閉じる。</summary>
+    internal async Task CloseAfterConfirmAsync()
+    {
+        if (await ConfirmEditorsAsync()) CloseConfirmed();
+    }
+
+    /// <summary>
+    /// 更新の適用を頼む前に、閉じられる状態にする。頼んだあとは、更新のプログラムが終了を待つのは 60 秒だけなので、
+    /// 確認や git の操作で待たせない。
+    /// </summary>
+    internal async Task<bool> ReadyToCloseAsync()
+    {
+        while (_tabs.Any(t => t.View?.IsBusy == true)) await Task.Delay(50);   // git の操作の途中で終わらない
+        return await ConfirmEditorsAsync();
     }
 
     /// <summary>Edamichi を閉じる (タブの保存などは、ふだんの終了と同じ)。閉じたあと Velopack が入れ替えて起動し直す。テストでは閉じない (偽の更新)。</summary>
@@ -136,6 +175,6 @@ public sealed partial class MainWindow
         if (AppEnv.TestMode) return;
         while (_tabs.Any(t => t.View?.IsBusy == true)) await Task.Delay(50);   // git の操作の途中で終わらない
         await Task.Delay(300);
-        Close();
+        CloseConfirmed();   // エディタの確認は ReadyToCloseAsync で済んでいる
     }
 }
