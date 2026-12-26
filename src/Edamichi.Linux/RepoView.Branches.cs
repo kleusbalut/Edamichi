@@ -44,11 +44,14 @@ public sealed partial class RepoView
         var cur = _refs.CurrentBranch;
         return s.Kind switch
         {
-            SideKind.LocalBranch => Menu(
+            SideKind.LocalBranch => Menu(new Control[]
+            {
                 Item(L("チェックアウト"), () => CheckoutWithConfirmAsync(b.Name, b.Name), !b.IsCurrent),
                 Item(s.Pinned ? L("ピン留めを外す") : L("ピン留め"), () => TogglePinAsync(b)),
                 Item(L("プッシュ…"), () => PushAsync(b.Name)),
                 Item(L("分岐を解決…"), ResolveDivergenceAsync, b.IsCurrent && b.Ahead > 0 && b.Behind > 0),
+            }.Concat(PullItems(b)).Concat(SyncForkItems(ForkBranchOf(b.Upstream))).Concat(new Control[]
+            {
                 new Separator(),
                 Item(L($"'{b.Name}' を '{cur}' にマージ…"), () => IntegrateAsync(b.Name, rebase: false), !b.IsCurrent && cur != null),
                 Item(L($"'{cur}' を '{b.Name}' にリベース…"), () => IntegrateAsync(b.Name, rebase: true), !b.IsCurrent && cur != null),
@@ -58,10 +61,14 @@ public sealed partial class RepoView
                 Item(L("名前を変更…"), () => RenameBranchAsync(b)),
                 Item(L("削除…"), () => DeleteBranchAsync(b), !b.IsCurrent),
                 new Separator(),
-                Item(L("ブランチ名をコピー"), () => CopyAsync(b.Name))),
-            SideKind.RemoteBranch => Menu(
+                Item(L("ブランチ名をコピー"), () => CopyAsync(b.Name)),
+            }).ToArray()),
+            SideKind.RemoteBranch => Menu(new Control[]
+            {
                 Item(L("チェックアウト (ローカルブランチを作成)"), () => CheckoutRemoteAsync(b)),
                 Item(s.Pinned ? L("ピン留めを外す") : L("ピン留め"), () => TogglePinAsync(b)),
+            }.Concat(PrForBranch(b) != null ? PullItems(b) : Array.Empty<Control>()).Concat(SyncForkItems(ForkBranchOf(b.Name))).Concat(new Control[]
+            {
                 new Separator(),
                 Item(L($"'{b.Name}' を '{cur}' にマージ…"), () => IntegrateAsync(b.Name, rebase: false), cur != null),
                 Item(L($"'{cur}' を '{b.Name}' にリベース…"), () => IntegrateAsync(b.Name, rebase: true), cur != null),
@@ -69,7 +76,8 @@ public sealed partial class RepoView
                 Item(L("ここから新しいブランチ…"), () => NewBranchAsync(b.Sha, b.ShortName)),
                 Item(L("リモートから削除…"), () => DeleteRemoteBranchAsync(b)),
                 new Separator(),
-                Item(L("ブランチ名をコピー"), () => CopyAsync(b.Name))),
+                Item(L("ブランチ名をコピー"), () => CopyAsync(b.Name)),
+            }).ToArray()),
             SideKind.Tag => Menu(
                 Item(L("このタグをチェックアウト…"), () => CheckoutDetachedAsync(b.Name)),
                 Item(L("リモートへプッシュ"), () => RunOp(L("タグをプッシュ"), () => _repo.PushTagAsync(DefaultRemote(), b.Name)), _refs.RemoteNames.Count > 0),
@@ -78,6 +86,14 @@ public sealed partial class RepoView
                 Item(L("タグ名をコピー"), () => CopyAsync(b.Name))),
             _ => null,
         };
+    }
+
+    /// <summary>ブランチのプルリクエスト: あれば開く、なければ作る。</summary>
+    private IEnumerable<Control> PullItems(BranchInfo b)
+    {
+        if (_github == null) yield break;
+        if (PrForBranch(b) is { } pr) yield return Item(L($"プルリクエスト {pr.NumberText} を開く"), () => OpenGitHubItemAsync(pr.Number, pull: true));
+        else yield return Item(L("このブランチでプルリクエストを作成…"), () => CreatePullRequestAsync(b.Name));
     }
 
     private ContextMenu StashMenu(StashInfo s) => s.IsBackup

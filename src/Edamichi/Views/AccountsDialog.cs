@@ -131,7 +131,7 @@ public static class AccountsDialog
                     ToolTip = L("リポジトリ用のアカウントを決めていないリポジトリで使います"),
                     Child = new TextBlock { Text = L("既定"), FontSize = 11, Foreground = Brushes.White },
                 });
-            var info = string.Join(L(" ・ "), new[] { SourceText(a.TokenSource), a.Protocol != null ? "git: " + a.Protocol : null }.Where(s => !string.IsNullOrEmpty(s)));
+            var info = string.Join(L(" ・ "), new[] { GhAuth.SourceText(a.TokenSource), a.Protocol != null ? "git: " + a.Protocol : null }.Where(s => !string.IsNullOrEmpty(s)));
             if (info.Length > 0)
                 name.Children.Add(new TextBlock
                 {
@@ -188,16 +188,6 @@ public static class AccountsDialog
         if (TestHook is { } hook) { TestHook = null; hook(d); return; }
         d.ShowDialog();
     }
-
-    /// <summary>トークンの保存場所を分かる言葉に (keyring = Windows の資格情報マネージャー、パス = gh の設定ファイル)。</summary>
-    public static string? SourceText(string? source) => source switch
-    {
-        null or "" => null,
-        "keyring" => L("Windows の資格情報マネージャー"),
-        "GH_TOKEN" or "GITHUB_TOKEN" or "GH_ENTERPRISE_TOKEN" or "GITHUB_ENTERPRISE_TOKEN" => L("環境変数 ") + source,
-        _ when source.Contains('\\') || source.Contains('/') => L("gh の設定ファイル (") + Path.GetFileName(source) + ")",
-        _ => source,
-    };
 
     /// <summary>ログインするホスト (github.com か GitHub Enterprise のホスト名)。</summary>
     private static Task<string?> AskHostAsync(Window owner, string preferHost, List<string> known)

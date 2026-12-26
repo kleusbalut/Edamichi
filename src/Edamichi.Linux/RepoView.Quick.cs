@@ -19,7 +19,18 @@ public sealed partial class RepoView
         yield return Tool(RepoCommand.Merge, L("マージ…"), "merge", "merge");
         yield return MainWindow.Command(L("ローカル変更を表示"), "changes local status", "changes", Do(() => ShowView(NavKind.Changes)), "Ctrl+1");
         yield return MainWindow.Command(L("すべてのコミットを表示"), "history log commits", "history", Do(() => ShowView(NavKind.History)), "Ctrl+2");
-        yield return MainWindow.Command(L("ファイルを表示"), "files browse tree", "open", Do(() => ShowView(NavKind.Files)), "Ctrl+3");
+        yield return MainWindow.Command(L("ファイルを表示"), "files browse tree", "open", Do(() => ShowView(NavKind.Files)), "Ctrl+5");
+        if (_github != null)
+        {
+            yield return MainWindow.Command(L("プルリクエスト一覧"), "pull requests list pr github", "pr", () => ShowGitHubAsync(pulls: true), "Ctrl+3");
+            yield return MainWindow.Command(L("Issue 一覧"), "issues list github", "issue", () => ShowGitHubAsync(pulls: false), "Ctrl+4");
+            yield return MainWindow.Command(L("プルリクエストを作成…"), "create pull request pr new github", "pr", () => CreatePullRequestAsync(null));
+            yield return MainWindow.Command(L("Issue を作成…"), "create issue new github", "issue", CreateIssueAsync);
+            if (IsGitHubFork) yield return MainWindow.Command(L("フォーク元と同期…"), "sync fork upstream github", "fork", () => SyncForkAsync(null));
+            foreach (var pr in _prByBranch.Values)
+                yield return new QuickItem { Group = L("プルリクエスト"), Title = $"{pr.NumberText} {pr.Title}", Glyph = "pr", Desc = pr.Head!.Ref, Keywords = "pr pull request", Run = () => OpenGitHubItemAsync(pr.Number, pull: true) };
+        }
+        yield return MainWindow.Command(L("リポジトリのページをブラウザで開く"), "browser web github open remote", "web", OpenRemoteWebAsync);
         yield return MainWindow.Command(L("コミットを検索"), "search find log", "history", Do(FocusSearch), "Ctrl+F");
         yield return MainWindow.Command(L("分岐を解決…"), "diverge divergence", "merge", ResolveDivergenceAsync);
         yield return MainWindow.Command(L("ワークツリーを追加…"), "worktree add", "groups", () => AddWorktreeAsync(null, null));

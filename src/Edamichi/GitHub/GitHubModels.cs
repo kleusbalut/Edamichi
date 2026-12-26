@@ -12,6 +12,15 @@ public sealed record GitHubRepoRef(string Host, string Owner, string Name)
     public string ApiBase => IsGitHubCom ? "https://api.github.com" : $"https://{Host}/api/v3";
     public string WebUrl => $"https://{Host}/{Owner}/{Name}";
 
+    /// <summary>コミット時点のファイルの URL (削除されたファイルは親コミットの内容)。</summary>
+    public string FileUrl(string sha, string path) => $"{WebUrl}/blob/{sha}/{string.Join("/", path.Split('/').Select(Uri.EscapeDataString))}";
+    /// <summary>アカウントのページ。</summary>
+    public string UserUrl(string login) => $"https://{Host}/{Uri.EscapeDataString(login)}";
+    /// <summary>ラベルのページ (そのラベルの付いた Issue の一覧)。</summary>
+    public string LabelUrl(string name) => $"{WebUrl}/labels/{Uri.EscapeDataString(name)}";
+    /// <summary>ブランチのページ。repoFullName はブランチのあるリポジトリ (fork からのプルリクエストのマージ元など。null ならこのリポジトリ)。</summary>
+    public string BranchUrl(string name, string? repoFullName = null) => $"https://{Host}/{repoFullName ?? FullName}/tree/{string.Join("/", name.Split('/').Select(Uri.EscapeDataString))}";
+
     /// <summary>
     /// remote の URL を解析する。対応: https://host/owner/repo(.git), https://user@host/owner/repo,
     /// git@host:owner/repo.git, ssh://git@host(:port)/owner/repo.git
@@ -113,7 +122,7 @@ public sealed record GhSortOption(string Id, string Label)
 public sealed record GhSort(string Key, bool Desc)
 {
     public static readonly GhSort Default = new("updated", true);
-    public static readonly IReadOnlyList<GhSortOption> Options = new GhSortOption[]
+    public static IReadOnlyList<GhSortOption> Options => new GhSortOption[]
     {
         new("updated-desc", L("更新が新しい順")), new("updated-asc", L("更新が古い順")),
         new("created-desc", L("作成が新しい順")), new("created-asc", L("作成が古い順")),

@@ -15,13 +15,8 @@ namespace Edamichi.Views;
 /// </summary>
 public static class GhLabelColors
 {
-    public static Color Parse(string? hex)
-    {
-        try { return (Color)ColorConverter.ConvertFromString("#" + (hex ?? "888888").TrimStart('#')); }
-        catch { return Color.FromRgb(0x88, 0x88, 0x88); }
-    }
-
-    private static double Luminance(Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+    private static Color Rgb((byte R, byte G, byte B) c) => Color.FromRgb(c.R, c.G, c.B);
+    public static Color Parse(string? hex) => Rgb(GhLabelRgb.Parse(hex));
 
     public static Brush Background(string? hex, bool dark)
     {
@@ -35,15 +30,7 @@ public static class GhLabelColors
         return Freeze(dark ? new SolidColorBrush(Color.FromArgb(0x4D, c.R, c.G, c.B)) : new SolidColorBrush(Color.FromArgb(0, c.R, c.G, c.B)));
     }
 
-    public static Brush Foreground(string? hex, bool dark)
-    {
-        var c = Parse(hex);
-        if (!dark) return Freeze(new SolidColorBrush(Luminance(c) > 0.55 ? Color.FromRgb(0x1F, 0x23, 0x28) : Colors.White));
-        // ダーク: 暗い色は明るくして、背景の上でも読めるようにする
-        double t = Math.Clamp(0.72 - Luminance(c), 0, 0.72);
-        byte Mix(byte v) => (byte)(v + (255 - v) * t);
-        return Freeze(new SolidColorBrush(Color.FromRgb(Mix(c.R), Mix(c.G), Mix(c.B))));
-    }
+    public static Brush Foreground(string? hex, bool dark) => Freeze(new SolidColorBrush(Rgb(GhLabelRgb.Foreground(hex, dark))));
 
     private static Brush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
 

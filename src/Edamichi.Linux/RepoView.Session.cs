@@ -9,7 +9,7 @@ namespace Edamichi.Linux;
 internal enum RepoCommand { Refresh, Fetch, Pull, Push, Stash, Pop, Branch, Merge }
 
 /// <summary>画面を作り直すとき (テーマ・言語の変更) に引き継ぐもの。</summary>
-internal sealed record RepoViewState(RepoView.NavKind View, string? Summary, string? Description, string? Commit, bool Amend);
+internal sealed record RepoViewState(RepoView.NavKind View, string? Summary, string? Description, string? Commit, bool Amend, int? Item = null);
 
 /// <summary>タブとしての動き: 表示されたときの読み直し・自動フェッチ・設定の反映・画面の作り直し。</summary>
 public sealed partial class RepoView
@@ -33,7 +33,7 @@ public sealed partial class RepoView
             RepoCommand.Pop => (_popBtn, PopLatestStashAsync),
             RepoCommand.Branch => (_branchBtn, NewBranchFromSelectionAsync),
             RepoCommand.Merge => (_mergeBtn, () => IntegrateAsync(null, rebase: false)),
-            _ => (_refreshBtn, (Func<Task>)RefreshAllAsync),
+            _ => (_refreshBtn, (Func<Task>)RefreshEverythingAsync),
         };
         // ボタンが使えないときは、メニューからも実行しない
         return button.IsEnabled ? run() : Task.CompletedTask;
@@ -45,6 +45,7 @@ public sealed partial class RepoView
         if (_init == null) { await EnsureInitializedAsync(); return; }
         if (!_init.IsCompleted || _busy) return;
         await RefreshAllAsync();
+        await _githubPanel.OnActivatedAsync();
         // 裏にいた間に自動フェッチの間隔を過ぎていたら、少し待って、まだ見ていればフェッチする
         if (!AutoFetchEnabled || DateTime.Now - _lastFetch <= _autoFetch.Interval) return;
         var req = ++_switchFetchReq;
@@ -116,6 +117,7 @@ public sealed partial class RepoView
         }
         place.IsVisible = true;
         other.IsVisible = false;
+        _githubPanel.SetAutoRefresh(s.AutoFetchMinutes);
         // 行を作り直す (ファイルの表示)
         SetChangeLists();
         SetCommitFiles(keepSelection: true);
@@ -145,7 +147,8 @@ public sealed partial class RepoView
     // ---- 作り直し
 
     internal RepoViewState SaveState() =>
-        new(CurrentView, _summary.Text, _description.Text, (_commitList.SelectedItem as CommitInfo)?.Sha, _amend.IsChecked == true);
+        new(CurrentView, _summary.Text, _description.Text, (_commitList.SelectedItem as CommitInfo)?.Sha, _amend.IsChecked == true,
+            CurrentView is NavKind.Pulls or NavKind.Issues ? _githubPanel.Current?.Number : null);
 
     /// <summary>作り直す前の状態に戻す (書きかけのコミットメッセージも)。読み込んでから呼ぶ。</summary>
     internal async Task RestoreStateAsync(RepoViewState s)
@@ -155,7 +158,8 @@ public sealed partial class RepoView
         await EnsureInitializedAsync();
         if (s.Commit != null) SelectCommit(_commits.FindIndex(c => c.Sha == s.Commit));
         _amend.IsChecked = s.Amend;
-        ShowView(s.View);
+        if (s.Item is { } number) await OpenGitHubItemAsync(number, s.View == NavKind.Pulls);
+        else ShowView(s.View);
     }
 
     /// <summary>タブを閉じるとき。</summary>
@@ -163,6 +167,7 @@ public sealed partial class RepoView
     {
         _disposed = true;
         _autoFetch.Stop();
+        _githubPanel.StopTimers();
     }
 
     /// <summary>撮影用 (--dialog): 取り込みのダイアログを開いて保存する。--run-dialog なら実行した結果の画面を撮るので false を返す。</summary>

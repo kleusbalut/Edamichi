@@ -50,6 +50,9 @@
     <Compile Include="..\Edamichi\RepoInit.cs" Link="RepoInit.cs" />
     <Compile Include="..\Edamichi\RepoFolderTree.cs" Link="RepoFolderTree.cs" />
     <Compile Include="..\Edamichi\QuickSearch.cs" Link="QuickSearch.cs" />
+    <Compile Include="..\Edamichi\Views\TimelineEntry.cs" Link="Views\TimelineEntry.cs" />
+    <Compile Include="..\Edamichi\Views\TimelineEvents.cs" Link="Views\TimelineEvents.cs" />
+    <Compile Include="..\Edamichi\Views\GhLabelRgb.cs" Link="Views\GhLabelRgb.cs" />
     <EmbeddedResource Include="..\Edamichi\Localization\Strings.resx" Link="Localization\Strings.resx" />
     <EmbeddedResource Include="..\Edamichi\Localization\Strings.en.resx" Link="Localization\Strings.en.resx" />
   </ItemGroup>

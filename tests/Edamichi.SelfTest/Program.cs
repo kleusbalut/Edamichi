@@ -449,15 +449,15 @@ try
         }
 
         // コンフリクトの判定 (「コンフリクトを解決」のボタンを出すか)
-        Check(Edamichi.Views.GitHubView.HasConflict(new GhItem { Mergeable = false })
-              && Edamichi.Views.GitHubView.HasConflict(new GhItem { MergeableState = "dirty" })
-              && !Edamichi.Views.GitHubView.HasConflict(new GhItem { Mergeable = true, MergeableState = "clean" })
-              && !Edamichi.Views.GitHubView.HasConflict(new GhItem()),
+        Check(Edamichi.GitHub.PullMerge.HasConflict(new GhItem { Mergeable = false })
+              && Edamichi.GitHub.PullMerge.HasConflict(new GhItem { MergeableState = "dirty" })
+              && !Edamichi.GitHub.PullMerge.HasConflict(new GhItem { Mergeable = true, MergeableState = "clean" })
+              && !Edamichi.GitHub.PullMerge.HasConflict(new GhItem()),
             "PR: コンフリクトありのときだけ「コンフリクトを解決」を出す");
 
         // PR の見出しのチェックのチップは短く: 「チェック完了・9/9」
         {
-            string Chip(string k, int d, int t) => Edamichi.Views.GitHubView.ChecksChipLabel(k, d, t);
+            string Chip(string k, int d, int t) => Edamichi.GitHub.PullMerge.ChecksLabel(k, d, t);
             Check(Chip("ok", 9, 9).EndsWith("9/9", StringComparison.Ordinal) && Chip("fail", 9, 9).EndsWith("9/9", StringComparison.Ordinal) && Chip("running", 4, 9).EndsWith("4/9", StringComparison.Ordinal) && !Chip("ok", 9, 9).Contains(" 9/9")
                   && new[] { Chip("ok", 9, 9), Chip("fail", 9, 9), Chip("running", 9, 9) }.Distinct().Count() == 3,
                 "PR: チェックのチップは「状態・完了数/全体」の短い表記");
@@ -480,11 +480,11 @@ try
             File.WriteAllText(Path.Combine(md, "a.txt"), "3\n");
             await G("commit", "-am", "3");
             var ahead = await G("rev-parse", "HEAD");         // 手元にだけあるコミット
-            Check(await Edamichi.Views.RepoView.IsContainedInAsync(md, head, head)
-                  && await Edamichi.Views.RepoView.IsContainedInAsync(md, older, head)
-                  && !await Edamichi.Views.RepoView.IsContainedInAsync(md, ahead, head)
-                  && !await Edamichi.Views.RepoView.IsContainedInAsync(md, older, null)
-                  && !await Edamichi.Views.RepoView.IsContainedInAsync(md, older, "0123456789abcdef0123456789abcdef01234567"),
+            Check(await GitRepo.IsContainedInAsync(md, head, head)
+                  && await GitRepo.IsContainedInAsync(md, older, head)
+                  && !await GitRepo.IsContainedInAsync(md, ahead, head)
+                  && !await GitRepo.IsContainedInAsync(md, older, null)
+                  && !await GitRepo.IsContainedInAsync(md, older, "0123456789abcdef0123456789abcdef01234567"),
                 "マージ後の手元のブランチ: PR に含まれていれば削除、手元にだけあるコミットや不明な PR なら残す");
             try { Directory.Delete(md, true); } catch { }
         }
@@ -621,9 +621,11 @@ try
             }
         }
 
-        int port = 18000 + Random.Shared.Next(1000);
-        var mock = new MockGitHub(port);
-        mock.Start();
+        var mock = MockGitHub.StartNew();
+        int port = new Uri(mock.Url).Port;
+        var second = MockGitHub.StartNew(port);
+        Check(second.Url != mock.Url, "偽の GitHub: 使用中のポートを避けて始める");
+        second.Stop();
         var repoRef = new GitHubRepoRef("github.com", MockGitHub.Owner, MockGitHub.Name);
         var gh = new GitHubClient(repoRef, "test-token", $"http://localhost:{port}");
         try
@@ -1013,7 +1015,7 @@ try
             Check(legacy.Templates.Single().Name == "旧形式" && none.IsEmpty, "テンプレート: 旧形式の 1 ファイル / テンプレートなし");
 
             // コミットのファイルの GitHub URL
-            Check(Edamichi.Views.RepoView.GitHubFileUrl(repoRef, "abc123", "docs/設計 メモ.md") ==
+            Check(repoRef.FileUrl("abc123", "docs/設計 メモ.md") ==
                   "https://github.com/sample-org/sample-app/blob/abc123/docs/%E8%A8%AD%E8%A8%88%20%E3%83%A1%E3%83%A2.md",
                 "GitHub: ファイルの URL (日本語・空白をエスケープ)");
 

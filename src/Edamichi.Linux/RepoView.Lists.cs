@@ -75,6 +75,7 @@ public sealed partial class RepoView
     {
         if (_commitFiles.SelectedItem is not FileItem f) return null;
         var items = new List<Control> { Item(L("パスをコピー"), () => CopyAsync(f.Path)) };
+        items.AddRange(GitHubFileItems(f));
         items.AddRange(OpenFileItems(f.Path));
         return Menu(items.ToArray());
     }
@@ -197,6 +198,7 @@ public sealed partial class RepoView
             var view = Enum.Parse<NavKind>(e.View);
             ShowView(view);
             if (view == NavKind.History && e.Key != null) SelectCommit(_commits.FindIndex(c => c.Sha == e.Key));
+            else if (view is NavKind.Pulls or NavKind.Issues && e.Key != null) await OpenGitHubItemAsync(int.Parse(e.Key, System.Globalization.CultureInfo.InvariantCulture), view == NavKind.Pulls);
             else if (view == NavKind.Files) { await RefreshFilesAsync(); if (e.Key != null) await _files.SelectAsync(e.Key); }
         }
         finally { _goingBack = false; }
@@ -219,10 +221,11 @@ public sealed partial class RepoView
     {
         _commitDiff.SetSideBySide(side);
         _changesDiff.SetSideBySide(side);
+        _githubPanel.FileDiff.SetSideBySide(side);
     }
 
     /// <summary>表示中の差分で前後のハンクへ移る。</summary>
-    internal void JumpHunk(int direction) => (_changesPanel.IsVisible ? _changesDiff : _commitDiff).JumpHunk(direction);
+    internal void JumpHunk(int direction) => (_githubPanel.IsVisible ? _githubPanel.FileDiff : _changesPanel.IsVisible ? _changesDiff : _commitDiff).JumpHunk(direction);
 
     // ---- ファイルの画面
 

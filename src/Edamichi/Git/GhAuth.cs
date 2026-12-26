@@ -112,6 +112,16 @@ public static class GhAuth
     public static async Task<GitResult> SwitchAsync(string workDir, string host, string user) => await GhCli.RunAsync(workDir, SwitchArgs(host, user));
     public static async Task<GitResult> LogoutAsync(string workDir, string host, string user) => await GhCli.RunAsync(workDir, LogoutArgs(host, user));
 
+    /// <summary>トークンの保存場所を分かる言葉に (keyring = OS の資格情報の保管場所、パス = gh の設定ファイル)。</summary>
+    public static string? SourceText(string? source) => source switch
+    {
+        null or "" => null,
+        "keyring" => OperatingSystem.IsWindows() ? L("Windows の資格情報マネージャー") : OperatingSystem.IsMacOS() ? L("キーチェーン") : L("キーリング"),
+        "GH_TOKEN" or "GITHUB_TOKEN" or "GH_ENTERPRISE_TOKEN" or "GITHUB_ENTERPRISE_TOKEN" => L("環境変数 ") + source,
+        _ when source.Contains('\\') || source.Contains('/') => L("gh の設定ファイル (") + Path.GetFileName(source) + ")",
+        _ => source,
+    };
+
     private static string FirstLine(string s) =>
         s.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
 }

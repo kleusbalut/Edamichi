@@ -4,28 +4,6 @@ using System.Text;
 
 namespace Edamichi.Views;
 
-/// <summary>会話の 1 件 (本文 or コメント)。Html は GitHub の Markdown API で変換済みのもの。</summary>
-public sealed record TimelineEntry(string Author, DateTimeOffset At, string? Html, string? RawText, bool IsBody, bool IsItemAuthor, string? EditCommand)
-{
-    /// <summary>見出しの動作 (既定: 「が作成」「がコメント」)。レビューでは「が承認しました」など。</summary>
-    public string? Action { get; init; }
-    /// <summary>レビューの結果 (ok = 承認 / fail = 変更を要求 / none)。null ならレビューではない。</summary>
-    public string? ReviewKind { get; init; }
-    public string? ReviewLabel { get; init; }
-    /// <summary>行コメントのスレッド (レビュー)。</summary>
-    public IReadOnlyList<ReviewThreadView>? Threads { get; init; }
-    /// <summary>出来事 (ラベル・担当・クローズなど) の 1 行。あればコメントではなく、アイコン付きの 1 行で出す (TimelineEvents)。</summary>
-    public string? EventHtml { get; init; }
-    /// <summary>出来事のアイコンの色 (open / closed / done / merged / draft / commit / "")。</summary>
-    public string? EventKind { get; init; }
-    /// <summary>出来事のアイコン (16x16 の SVG のパス)。</summary>
-    public string? EventIcon { get; init; }
-}
-
-/// <summary>会話タブに出す行コメントのスレッド (差分の抜粋 + コメント)。</summary>
-public sealed record ReviewThreadView(long RootId, string Path, string LineText, bool Outdated, string? DiffHunk, IReadOnlyList<ReviewThreadComment> Comments);
-public sealed record ReviewThreadComment(string Author, DateTimeOffset At, string? Html, string RawText);
-
 /// <summary>
 /// GitHub と同じ見た目で表示するための HTML を組み立てる。
 /// 本文は GitHub の Markdown API (GFM) の出力をそのまま使い、スタイルは GitHub (Primer) に合わせる。

@@ -67,6 +67,17 @@ public static class Palette
 
     public static IBrush BannerWarn => Brush("#4A3A16", "#FFF1CC");
     public static IBrush BannerError => Brush("#4A1F22", "#FDE6E8");
+    // GitHub と同じ状態の色 (Gh…Fg は文字に使う明るめの色)
+    public static IBrush GhOpen => Brush("#238636", "#1F883D");
+    public static IBrush GhMerged => Brush("#8957E5", "#8250DF");
+    public static IBrush GhClosed => Brush("#DA3633", "#CF222E");
+    public static IBrush GhDraft => Brush("#656C76", "#59636E");
+    public static IBrush GhOpenFg => Brush("#3FB950", "#1A7F37");
+    public static IBrush GhDoneFg => Brush("#AB7DF8", "#8250DF");
+
+    /// <summary>プルリクエスト / Issue の状態の色。</summary>
+    public static IBrush GhState(GitHub.GhItem item) => item.ChipKey switch { "merged" or "done" => GhMerged, "closed" => GhClosed, "draft" => GhDraft, _ => GhOpen };
+
     public static IBrush StatusBadgeFg => Brush("#1E1F22", "#FFFFFF");
 
     private static readonly Dictionary<string, IBrush> Cache = new();

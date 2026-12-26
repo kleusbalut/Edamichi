@@ -68,6 +68,10 @@ public sealed partial class MainWindow
         bar.QuickButton.IsVisible = Settings.ShowQuickLaunchBar;
         bar.QuickButton.Click += (_, _) => ToggleQuickLaunch();
         bar.SettingsButton.Click += async (_, _) => await OpenSettingsAsync();
+        bar.BellButton.Click += async (_, _) => await ShowNotificationsAsync();
+        bar.AccountButton.Click += async (_, _) => await ShowAccountMenuAsync();
+        UpdateBell();
+        UpdateAccountButton();
         bar.ClosedGroupsButton.Click += (_, _) => ShowClosedGroups();
     }
 
@@ -83,6 +87,7 @@ public sealed partial class MainWindow
     private void RenderTabs()
     {
         _tabBar.Render(_tabs, _active);
+        UpdateAccountButton();
         _tabBar.ClosedGroupsButton.IsVisible = Settings.ClosedTabGroups.Count > 0;
         var branch = _active?.View?.CurrentBranch;
         Title = _active?.View == null ? "Edamichi" : $"{_active.Name}{(branch != null ? " — " + branch : "")} - Edamichi";

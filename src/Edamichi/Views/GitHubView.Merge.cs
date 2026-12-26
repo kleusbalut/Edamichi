@@ -18,33 +18,6 @@ public partial class GitHubView
 {
     private GhCheckSummary? _checkSummary;
 
-    private static readonly (string Key, string Label, string Card, string Desc, string Gh)[] MergeMethods =
-    {
-        ("merge", L("マージコミットを作成"), L("マージコミット"), L("コミットをそのまま残す"), "--merge"),
-        ("squash", L("スカッシュしてマージ"), L("スカッシュ"), L("1 つのコミットにまとめる"), "--squash"),
-        ("rebase", L("リベースしてマージ"), L("リベース"), L("1 つずつ付け直す"), "--rebase"),
-    };
-
-    /// <summary>選んだ方法で何が起きるか (カードの下の 1 行)。</summary>
-    private static string MergeHint(string key, string head, string @base) => key switch
-    {
-        "merge" => L($"{head} のコミットはそのまま残り、{@base} にマージコミットが 1 つ増えます。"),
-        "squash" => L($"{@base} にコミットが 1 つ増えます。{head} の個々のコミットは {@base} の履歴に残りません。"),
-        _ => L($"{head} のコミットを 1 つずつ {@base} の先頭に付け直します。マージコミットは作りません。"),
-    };
-
-    /// <summary>マージできるかの説明 (GitHub の mergeable_state)。Short = ダイアログのチップ用の短い文。Block = マージできない。</summary>
-    private static (string Text, string Short, string Kind, bool Block) MergeStatus(GhItem pr) => (pr.Draft, pr.Mergeable, pr.MergeableState) switch
-    {
-        (true, _, _) or (_, _, "draft") => (L("下書き (Draft) のため、マージできません。GitHub のページで「Ready for review」にしてください"), L("下書き (Draft) のためマージできません"), "fail", true),
-        (_, false, _) or (_, _, "dirty") => (L("✗ コンフリクトがあります。「コンフリクトを解決」から、手元で取り込み先を取り込んで解決できます"), L("コンフリクトがあります"), "fail", true),
-        (_, _, "blocked") => (L("⚠ ブランチの保護ルールを満たしていません (必要な承認や CI のチェックが足りない可能性があります)。管理者の権限があればマージできることがあります"), L("保護ルール: 管理者としてマージ"), "warn", false),
-        (_, _, "behind") => (L("⚠ 取り込み先より古くなっています。保護ルールで最新化が必要な場合はマージできません"), L("取り込み先より古くなっています"), "warn", false),
-        (_, _, "unstable") => (L("⚠ 失敗した、または実行中の CI のチェックがあります。マージはできます"), L("失敗・実行中のチェックがあります"), "warn", false),
-        (_, true, _) => (L("✓ コンフリクトはなく、マージできます"), L("コンフリクトなし"), "ok", false),
-        _ => (L("マージできるかは GitHub がまだ確認中です。このままマージを試すこともできます"), L("GitHub が確認中"), "warn", false),
-    };
-
     /// <summary>
     /// 会話の最後のマージの欄 (GitHub と同じ): オープンならマージできるか・チェック・レビューと「プルリクエストをマージ」、
     /// マージ済み / クローズならその状態。Issue では出さない。
@@ -54,7 +27,7 @@ public partial class GitHubView
         if (!item.IsPull) { MergeBox.Visibility = Visibility.Collapsed; return; }
         MergeBox.Visibility = Visibility.Visible;
         bool open = item.State == "open";
-        ResolveConflictButton.Visibility = open && !item.IsMerged && HasConflict(item) ? Visibility.Visible : Visibility.Collapsed;
+        ResolveConflictButton.Visibility = open && !item.IsMerged && PullMerge.HasConflict(item) ? Visibility.Visible : Visibility.Collapsed;
         MergeButton.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (item.IsMerged)
         {
@@ -72,21 +45,18 @@ public partial class GitHubView
             MergeBoxDetail.Text = item.ClosedAt is { } c ? L($"{c.LocalDateTime:yyyy/MM/dd HH:mm} にクローズ。「再オープン」でまたマージできるようになります") : "";
             return;
         }
-        var st = MergeStatus(item);
+        var st = PullMerge.Status(item);
         MergeBoxIcon.Background = (Brush)FindResource(st.Kind switch { "ok" => "Gh.Open", "fail" => "Gh.Closed", _ => "Badge.Tag" });
         MergeBoxGlyph.Data = (Geometry)FindResource("Icon.Merge");
         MergeBoxTitle.Text = st.Text.TrimStart('✓', '⚠', '✗', ' ');
         var details = new List<string>();
         if (_checkSummary is { Checks.Count: > 0 } cs) details.Add(L("チェック: ") + cs.Title + L(" ・ ") + cs.Progress);
-        if (ReviewSummaryText() is { } review) details.Add(review);
+        if (PullMerge.ReviewSummary(_reviews, _current) is { } review) details.Add(review);
         MergeBoxDetail.Text = string.Join("\n", details);
         MergeBoxDetail.Visibility = details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         MergeButton.ToolTip = L("プルリクエストを取り込み先にマージします (マージコミット / スカッシュ / リベース)。押すとダイアログで結果を確かめられます\n") + st.Text;
         MergeButton.Opacity = st.Block ? 0.6 : 1;
     }
-
-    /// <summary>GitHub がコンフリクトありと判定しているか (下書きでも、コンフリクトの解決はできる)。</summary>
-    public static bool HasConflict(GhItem pr) => pr.Mergeable == false || pr.MergeableState == "dirty";
 
     private async void OnResolveConflict(object sender, RoutedEventArgs e)
     {
@@ -132,13 +102,13 @@ public partial class GitHubView
             return;
         }
 
-        var status = MergeStatus(pr);
+        var status = PullMerge.Status(pr);
         bool sameRepo = string.Equals(pr.Head?.Repo?.FullName, _svc.Repo.FullName, StringComparison.OrdinalIgnoreCase);
         var head = pr.Head?.Ref ?? "";
         var @base = pr.Base?.Ref ?? "";
         bool[] allowed = { repo.AllowMergeCommit != false, repo.AllowSquashMerge != false, repo.AllowRebaseMerge != false };
         var settings = _host.AppSettings;
-        int initial = Array.FindIndex(MergeMethods, m => m.Key == settings.GitHubMergeMethod);
+        int initial = Array.FindIndex(PullMerge.Methods, m => m.Key == settings.GitHubMergeMethod);
         if (initial < 0 || !allowed[initial]) initial = Array.FindIndex(allowed, a => a);
         if (initial < 0) initial = 0;
 
@@ -166,8 +136,8 @@ public partial class GitHubView
                          : (L($"チェック {cs.Done}/{cs.Checks.Count} 成功"), "ok");
             chips.Children.Add(StatusChip(ct, ck, cs.Title + L(" ・ ") + cs.Progress + L(" (") + cs.Breakdown + L(")")));
         }
-        if (ReviewSummaryText() is { } reviewText)
-            chips.Children.Add(StatusChip(reviewText, ReviewKind(), reviewText));
+        if (PullMerge.ReviewSummary(_reviews, _current) is { } reviewText)
+            chips.Children.Add(StatusChip(reviewText, PullMerge.ReviewKind(_reviews), reviewText));
         d.AddElement(chips);
 
         // マージの方法: 図のカード (許可されていない方法は薄くして選べない)
@@ -183,9 +153,9 @@ public partial class GitHubView
         bool autoDelete = sameRepo && head.Length > 0 && repo.DeleteBranchOnMerge == true;
         int selected = initial;
         var hint = new TextBlock { FontSize = 11.5, Foreground = (Brush)FindResource("TextDim"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 14) };
-        var cardGrid = new UniformGrid { Rows = 1, Columns = MergeMethods.Length };
+        var cardGrid = new UniformGrid { Rows = 1, Columns = PullMerge.Methods.Length };
         var frames = new List<Border>();
-        string GhCommand() => $"gh pr merge {pr.Number} {MergeMethods[selected].Gh}" + (delete is { IsChecked: true } || deleteLocal is { IsChecked: true } ? " --delete-branch" : "");
+        string GhCommand() => $"gh pr merge {pr.Number} {PullMerge.Methods[selected].Gh}" + (delete is { IsChecked: true } || deleteLocal is { IsChecked: true } ? " --delete-branch" : "");
         bool titleEdited = false, settingTitle = false, messageOpen = false;
         void Update()
         {
@@ -197,17 +167,16 @@ public partial class GitHubView
                 frames[i].BorderThickness = new Thickness(on ? 2 : 1);
                 frames[i].Padding = on ? new Thickness(8, 9, 8, 9) : new Thickness(9, 10, 9, 10);
             }
-            var key = MergeMethods[selected].Key;
-            hint.Text = Terms.T(MergeHint(key, head, @base));
-            d.OkButton.Content = Terms.T(MergeMethods[selected].Label);
+            var key = PullMerge.Methods[selected].Key;
+            hint.Text = Terms.T(PullMerge.Hint(key, head, @base));
+            d.OkButton.Content = Terms.T(PullMerge.Methods[selected].Label);
             if (title == null || message == null) return;
             bool rebase = key == "rebase";
             title.IsEnabled = message.IsEnabled = !rebase;
             if (!titleEdited)
             {
                 settingTitle = true;
-                title.Text = rebase ? "" : key == "squash" ? $"{pr.Title} ({pr.NumberText})" : $"Merge pull request {pr.NumberText} from {pr.Head?.Repo?.FullName?.Split('/')[0] ?? _svc.Repo.Owner}/{head}";
-                message.Text = key == "merge" ? pr.Title : "";
+                (title.Text, message.Text) = PullMerge.DefaultMessage(key, pr, _svc.Repo.Owner);
                 settingTitle = false;
             }
             // 説明は空なら「＋ 説明を追加」のリンクだけ (マージコミットは既定で説明が入るので開いておく)
@@ -215,23 +184,23 @@ public partial class GitHubView
             PromptDialog.ShowGroup(messageGroup, showMessage);
             if (addMessage != null) addMessage.Visibility = showMessage || rebase ? Visibility.Collapsed : Visibility.Visible;
         }
-        for (int i = 0; i < MergeMethods.Length; i++)
+        for (int i = 0; i < PullMerge.Methods.Length; i++)
         {
             int index = i;
-            var frame = new Border { CornerRadius = new CornerRadius(8), Child = MergeCard(MergeMethods[i].Key, MergeMethods[i].Card, allowed[i] ? MergeMethods[i].Desc : null) };
+            var frame = new Border { CornerRadius = new CornerRadius(8), Child = MergeCard(PullMerge.Methods[i].Key, PullMerge.Methods[i].Card, allowed[i] ? PullMerge.Methods[i].Desc : null) };
             var card = new Button
             {
                 Content = frame,
                 Cursor = allowed[i] ? Cursors.Hand : Cursors.Arrow,
-                Margin = new Thickness(0, 0, i == MergeMethods.Length - 1 ? 0 : 8, 0),
+                Margin = new Thickness(0, 0, i == PullMerge.Methods.Length - 1 ? 0 : 8, 0),
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) },
-                ToolTip = Terms.T(allowed[i] ? MergeMethods[i].Label + " — " + MergeHint(MergeMethods[i].Key, head, @base) : L("このリポジトリの設定で許可されていません")),
+                ToolTip = Terms.T(allowed[i] ? PullMerge.Methods[i].Label + " — " + PullMerge.Hint(PullMerge.Methods[i].Key, head, @base) : L("このリポジトリの設定で許可されていません")),
                 IsEnabled = allowed[i],
                 Opacity = allowed[i] ? 1 : 0.45,
             };
             ToolTipService.SetShowOnDisabled(card, true);
-            System.Windows.Automation.AutomationProperties.SetName(card, Terms.T(MergeMethods[i].Label));
+            System.Windows.Automation.AutomationProperties.SetName(card, Terms.T(PullMerge.Methods[i].Label));
             card.Click += (_, _) => { selected = index; Update(); };
             frames.Add(frame);
             cardGrid.Children.Add(card);
@@ -323,7 +292,7 @@ public partial class GitHubView
         if (!await ShowDialogAsync(d)) return;
         Func<int> method = () => selected;
 
-        var m = MergeMethods[method()];
+        var m = PullMerge.Methods[method()];
         bool deleteBranch = delete is { IsChecked: true };
         settings.GitHubMergeMethod = m.Key;
         if (delete != null) settings.GitHubDeleteBranchAfterMerge = delete.IsChecked == true;
@@ -424,31 +393,6 @@ public partial class GitHubView
         }
         panel.Children.Add(sub);
         return panel;
-    }
-
-    /// <summary>レビューのチップの色: 変更の要求があれば fail、承認があれば ok、どちらもなければ plain。</summary>
-    private string ReviewKind()
-    {
-        var latest = _reviews.Where(r => r.State is "APPROVED" or "CHANGES_REQUESTED" or "DISMISSED")
-            .GroupBy(r => r.User?.Login ?? "").Select(g => g.OrderBy(r => r.SubmittedAt).Last().State).ToList();
-        return latest.Contains("CHANGES_REQUESTED") ? "fail" : latest.Contains("APPROVED") ? "ok" : "plain";
-    }
-
-    /// <summary>レビューの状況 (人ごとの最新の承認 / 変更の要求)。</summary>
-    private string? ReviewSummaryText()
-    {
-        var latest = _reviews.Where(r => r.State is "APPROVED" or "CHANGES_REQUESTED" or "DISMISSED")
-            .GroupBy(r => r.User?.Login ?? "")
-            .Select(g => g.OrderBy(r => r.SubmittedAt).Last())
-            .ToList();
-        var ok = latest.Where(r => r.State == "APPROVED").Select(r => r.User?.Login).ToList();
-        var ng = latest.Where(r => r.State == "CHANGES_REQUESTED").Select(r => r.User?.Login).ToList();
-        if (ok.Count == 0 && ng.Count == 0) return _current?.RequestedReviewers.Count > 0 ? L("レビュー: まだ承認されていません") : null;
-        return L("レビュー: ") + string.Join(L(" ・ "), new[]
-        {
-            ok.Count > 0 ? L($"承認 {ok.Count} 人 ({string.Join(", ", ok)})") : null,
-            ng.Count > 0 ? L($"変更を要求 {ng.Count} 人 ({string.Join(", ", ng)})") : null,
-        }.Where(s => s != null));
     }
 
     // ---- テスト用

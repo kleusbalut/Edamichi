@@ -35,19 +35,10 @@ public static class TimelineEvents
     /// <summary>ラベル (GitHub と同じ色の札。クリックでそのラベルに絞り込む: edamichi:label:名前)。</summary>
     public static string LabelPill(GhLabel l, bool dark)
     {
-        var c = GhLabelColors.Parse(l.Color);
-        string rgb = $"{c.R},{c.G},{c.B}";
-        string style;
-        if (dark)
-        {
-            var fg = ((System.Windows.Media.SolidColorBrush)GhLabelColors.Foreground(l.Color, true)).Color;
-            style = $"background:rgba({rgb},0.18);border:1px solid rgba({rgb},0.3);color:rgb({fg.R},{fg.G},{fg.B})";
-        }
-        else
-        {
-            var fg = ((System.Windows.Media.SolidColorBrush)GhLabelColors.Foreground(l.Color, false)).Color;
-            style = $"background:rgb({rgb});border:1px solid transparent;color:rgb({fg.R},{fg.G},{fg.B})";
-        }
+        var c = GhLabelRgb.Parse(l.Color);
+        var fg = GhLabelRgb.Foreground(l.Color, dark);
+        var style = (dark ? $"background:rgba({c.R},{c.G},{c.B},0.18);border:1px solid rgba({c.R},{c.G},{c.B},0.3)" : $"background:rgb({c.R},{c.G},{c.B});border:1px solid transparent")
+            + $";color:rgb({fg.R},{fg.G},{fg.B})";
         return L($"<a class=\"label\" href=\"edamichi:label:{Uri.EscapeDataString(l.Name)}\" style=\"{style}\" title=\"ラベル「{Esc(l.Name)}」で絞り込む\">{Esc(l.Name)}</a>");
     }
 

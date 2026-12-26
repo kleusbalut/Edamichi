@@ -6350,4 +6350,55 @@ Double-click to open that worktree</value>
   <data name="対応しているエディタ (Visual Studio Code など) が見つかりませんでした。" xml:space="preserve">
     <value>No supported editor (such as Visual Studio Code) was found.</value>
   </data>
+  <data name="キーチェーン" xml:space="preserve">
+    <value>Keychain</value>
+  </data>
+  <data name="キーリング" xml:space="preserve">
+    <value>keyring</value>
+  </data>
+  <data name="GitHub にログイン…" xml:space="preserve">
+    <value>Log in to GitHub…</value>
+  </data>
+  <data name="{0} は手元の履歴にありません。フェッチすると表示できます" xml:space="preserve">
+    <value>{0} is not in your local history. Fetch to show it</value>
+  </data>
+  <data name="フォーク元と同期…" xml:space="preserve">
+    <value>Sync with parent…</value>
+  </data>
+  <data name=" が {0} に作成" xml:space="preserve">
+    <value> opened on {0}</value>
+  </data>
+  <data name=" ・ {0} にマージ" xml:space="preserve">
+    <value> · merged on {0}</value>
+  </data>
+  <data name=" ・ {0} にクローズ" xml:space="preserve">
+    <value> · closed on {0}</value>
+  </data>
+  <data name="GitHub に近い見た目で表示します" xml:space="preserve">
+    <value>Shows roughly how it will look on GitHub</value>
+  </data>
+  <data name="ヒント" xml:space="preserve">
+    <value>Tip</value>
+  </data>
+  <data name="重要" xml:space="preserve">
+    <value>Important</value>
+  </data>
+  <data name="警告" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="注意" xml:space="preserve">
+    <value>Caution</value>
+  </data>
+  <data name="メモ" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="[画像: {0}]" xml:space="preserve">
+    <value>[Image: {0}]</value>
+  </data>
+  <data name="変更ファイルで開く" xml:space="preserve">
+    <value>Open in changed files</value>
+  </data>
+  <data name="古い差分" xml:space="preserve">
+    <value>Outdated</value>
+  </data>
 </root>

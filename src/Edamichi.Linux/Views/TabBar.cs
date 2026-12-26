@@ -25,6 +25,9 @@ public sealed class TabBar : Border
     public Button ClosedGroupsButton { get; }
     public Button SettingsButton { get; }
     public Button QuickButton { get; }
+    /// <summary>GitHub の通知と、使うアカウント (中身は MainWindow が作る)。</summary>
+    public Button BellButton { get; } = IconButton("bell", "");
+    public Button AccountButton { get; } = IconButton("person", "");
 
     /// <summary>描いてあるタブ。Cell = ラベルとタブ、Chip = グループのラベル (先頭のタブだけ)、Body = タブ。</summary>
     private sealed record Part(RepoTab Tab, Control Cell, Control? Chip, Control Body);
@@ -65,6 +68,9 @@ public sealed class TabBar : Border
         };
         _end.Children.Add(ClosedGroupsButton);
         _end.Children.Add(QuickButton);
+        AccountButton.Padding = new Thickness(5, 4);
+        _end.Children.Add(BellButton);
+        _end.Children.Add(AccountButton);
         _end.Children.Add(SettingsButton);
 
         var strip = new StackPanel { Orientation = Orientation.Horizontal, Children = { _pinned, _left, _scroll, _right, _add } };

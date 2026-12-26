@@ -260,13 +260,10 @@ public partial class GitHubView : UserControl
     /// <summary>今の条件で 1 ページ分を取得する (検索欄に文字があれば GitHub の検索、なければ一覧の API)。</summary>
     private Task<GhPage> FetchPageAsync(GitHubClient client, int page)
     {
-        var q = (_mine + " " + SearchTerms(_query)).Trim();
+        var q = (_mine + " " + GhItemSearch.Terms(_query)).Trim();
         return q.Length > 0 ? client.SearchPageAsync(_pulls, q, _state, _sort, page)
              : _pulls ? client.ListPullsPageAsync(_state, _sort, page) : client.ListIssuesPageAsync(_state, _sort, page);
     }
-
-    /// <summary>検索欄の文字 → GitHub の検索語 (#123 の # は外す。label:bug などの条件はそのまま使える)。</summary>
-    private static string SearchTerms(string q) => q.Length > 1 && q[0] == '#' && q[1..].All(char.IsDigit) ? q[1..] : q;
 
     /// <param name="keepView">更新 (F5・自動): 読み込み中の表示を出さず、スクロール位置を保つ。読み込み済みのページ数分を読み直す。</param>
     private async Task LoadListAsync(int? selectNumber = null, bool keepView = false)
@@ -295,7 +292,7 @@ public partial class GitHubView : UserControl
                 if (!more) break;
             }
             // 番号で検索したとき (#123 / 123): 一覧の条件に合えばその番号のものも出す
-            if (_query.Length > 0 && SearchTerms(_query) is var t && t.All(char.IsDigit) && int.TryParse(t, out var num))
+            if (_query.Length > 0 && GhItemSearch.Terms(_query) is var t && t.All(char.IsDigit) && int.TryParse(t, out var num))
             {
                 try
                 {
@@ -316,7 +313,7 @@ public partial class GitHubView : UserControl
             }
             // 検索: GitHub の検索は本文・タイトル・コメントが対象なので、作成者・ラベル・ブランチ名での一致を読み込み済みの一覧から補う
             if (_query.Length > 0 && _listKey == FilterKey)
-                all.AddRange(_listItems.Where(i => LocalMatch(i, _query)));
+                all.AddRange(_listItems.Where(i => GhItemSearch.Matches(i, _query)));
             var items = Dedupe(all);
             items = _query.Length > 0 || keepView ? _sort.Apply(items) : items;
             _lastLoad = DateTime.Now;
@@ -518,18 +515,6 @@ public partial class GitHubView : UserControl
         await RunSearchAsync();
     }
 
-    /// <summary>読み込み済みの項目が検索欄の文字に合うか (番号・タイトル・作成者・ラベル・ブランチ名。author:名前 は作成者)。</summary>
-    private static bool LocalMatch(GhItem i, string q) =>
-        q.StartsWith("label:", StringComparison.OrdinalIgnoreCase)
-            ? i.Labels.Any(l => string.Equals(l.Name, q[6..].Trim('"'), StringComparison.OrdinalIgnoreCase))
-        : q.StartsWith("author:", StringComparison.OrdinalIgnoreCase) && !q.Contains(' ')
-            ? string.Equals(i.User?.Login, q[7..], StringComparison.OrdinalIgnoreCase)
-            : i.NumberText.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Number.ToString(CultureInfo.InvariantCulture) == q.TrimStart('#') ||
-        i.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-        (i.User?.Login ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) ||
-        i.LabelText.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-        i.BranchText.Contains(q, StringComparison.OrdinalIgnoreCase);
-
     private void SetDrafts(GhItem i)
     {
         if (_svc != null && i.IsPull) i.Drafts = Store.Count(PendingReviewStore.Key(_svc.Repo, i.Number));
@@ -539,7 +524,7 @@ public partial class GitHubView : UserControl
     private void ShowItems()
     {
         var q = SearchBox.Text.Trim();
-        var list = _previewing ? _items.Where(i => LocalMatch(i, q)).ToList() : _items;
+        var list = _previewing ? _items.Where(i => GhItemSearch.Matches(i, q)).ToList() : _items;
         var keep = _current?.Number;
         foreach (var i in list) SetDrafts(i);
         _shown = new System.Collections.ObjectModel.ObservableCollection<GhItem>(list);
@@ -854,74 +839,27 @@ public partial class GitHubView : UserControl
             if (string.IsNullOrWhiteSpace(md)) return null;
             try { return await client.RenderMarkdownAsync(md); } catch (GitHubException) { return null; }
         }
-        var bodyTask = Html(item.Body);
-        var commentTasks = comments.Select(c => Html(c.Body)).ToList();
-        var reviews = _reviews.Where(r => r.State != "PENDING").ToList();
-        var reviewTasks = reviews.Select(r => Html(r.Body)).ToList();
-        var rcTasks = _reviewComments.ToDictionary(c => c.Id, c => Html(c.Body));
-        await Task.WhenAll(commentTasks.Concat(reviewTasks).Concat(rcTasks.Values).Append(bodyTask));
+        var tasks = new Dictionary<object, Task<string?>> { [item] = Html(item.Body) };
+        foreach (var c in comments) tasks[c] = Html(c.Body);
+        foreach (var r in _reviews) tasks[r] = Html(r.Body);
+        foreach (var c in _reviewComments) tasks[c] = Html(c.Body);
+        await Task.WhenAll(tasks.Values);
         if (req != _detailReq) return;
 
-        var others = new List<TimelineEntry>();
-        for (int i = 0; i < comments.Count; i++)
-        {
-            var c = comments[i];
-            bool mine = me != null && c.User?.Login == me;
-            others.Add(new(c.User?.Login ?? "", c.CreatedAt, commentTasks[i].Result, c.Body, IsBody: false,
-                IsItemAuthor: c.User?.Login == item.User?.Login, EditCommand: mine ? $"edit:comment:{c.Id}" : null));
-        }
-
-        // レビュー: 行コメントはスレッド (最初のコメント + 返信) にまとめ、最初のコメントのレビューの下に出す
-        var replies = _reviewComments.Where(c => c.InReplyToId != null).GroupBy(c => c.InReplyToId!.Value).ToDictionary(g => g.Key, g => g.OrderBy(c => c.CreatedAt).ToList());
-        var roots = _reviewComments.Where(c => c.InReplyToId == null).OrderBy(c => c.CreatedAt).ToList();
-        ReviewThreadView Thread(GhReviewComment root) => new(root.Id, root.Path, root.LineText, root.IsOutdated, root.DiffHunk,
-            new[] { root }.Concat(replies.GetValueOrDefault(root.Id) ?? new())
-                .Select(c => new ReviewThreadComment(c.User?.Login ?? "", c.CreatedAt, rcTasks[c.Id].Result, c.Body)).ToList());
-        for (int i = 0; i < reviews.Count; i++)
-        {
-            var r = reviews[i];
-            var threads = roots.Where(c => c.PullRequestReviewId == r.Id).Select(Thread).ToList();
-            // 返信だけのレビュー (本文なし・新しいスレッドなし) は GitHub と同じく出さない
-            if (string.IsNullOrWhiteSpace(r.Body) && threads.Count == 0 && r.State == "COMMENTED") continue;
-            others.Add(new(r.User?.Login ?? "", r.SubmittedAt ?? item.CreatedAt, reviewTasks[i].Result, r.Body, IsBody: false,
-                IsItemAuthor: r.User?.Login == item.User?.Login, EditCommand: null)
-            {
-                Action = r.ActionText,
-                ReviewKind = r.Kind,
-                ReviewLabel = r.State is "APPROVED" or "CHANGES_REQUESTED" ? r.StateText : null,
-                Threads = threads,
-            });
-        }
-        // レビューが見つからない行コメント (古い API など) は単独で出す
-        var reviewIds = reviews.Select(r => r.Id).ToHashSet();
-        foreach (var c in roots.Where(c => c.PullRequestReviewId is not { } id || !reviewIds.Contains(id)))
-            others.Add(new(c.User?.Login ?? "", c.CreatedAt, null, "", IsBody: false, IsItemAuthor: c.User?.Login == item.User?.Login, EditCommand: null)
-            {
-                Action = L("が行にコメントしました"), ReviewKind = "none", Threads = new[] { Thread(c) },
-            });
-
-        // 出来事 (ラベル・担当・クローズなど) もコメントと一緒に時刻の順に並べる (GitHub の会話タブと同じ)
-        others.AddRange(TimelineEvents.Build(_events, item, App.IsDark));
-
-        var entries = new List<TimelineEntry>
-        {
-            new(item.User?.Login ?? "", item.CreatedAt, bodyTask.Result, item.Body, IsBody: true, IsItemAuthor: true, EditCommand: "edit:body"),
-        };
-        entries.AddRange(others.OrderBy(e => e.At));
+        var entries = TimelineBuilder.Build(item, comments, _reviews, _reviewComments, _events, me, o => tasks[o].Result, App.IsDark);
         await Timeline.ShowAsync(MarkdownHtml.Timeline(entries, App.IsDark, L("コメントはまだありません")), keepScroll);
     }
 
     // ---- GitHub のページのアドレス (右クリックの「リンクのアドレスをコピー」「ブラウザで開く」)
 
     /// <summary>アカウントのページ (https://github.com/名前)。</summary>
-    private string? UserUrl(string login) => _svc == null || login.Length == 0 ? null : $"https://{_svc.Repo.Host}/{Uri.EscapeDataString(login)}";
+    private string? UserUrl(string login) => login.Length == 0 ? null : _svc?.Repo.UserUrl(login);
 
     /// <summary>ラベルのページ (そのラベルの付いた Issue の一覧)。</summary>
-    private string? LabelUrl(string name) => _svc == null || name.Length == 0 ? null : $"{_svc.Repo.WebUrl}/labels/{Uri.EscapeDataString(name)}";
+    private string? LabelUrl(string name) => name.Length == 0 ? null : _svc?.Repo.LabelUrl(name);
 
     /// <summary>ブランチのページ。repoFullName はブランチのあるリポジトリ (fork からのプルリクエストのマージ元など。null ならこのリポジトリ)。</summary>
-    private string? BranchUrl(string name, string? repoFullName) =>
-        _svc == null ? null : $"https://{_svc.Repo.Host}/{repoFullName ?? _svc.Repo.FullName}/tree/{string.Join("/", name.Split('/').Select(Uri.EscapeDataString))}";
+    private string? BranchUrl(string name, string? repoFullName) => _svc?.Repo.BranchUrl(name, repoFullName);
 
     /// <summary>会話タブ (WebView2) の edamichi:xxx リンクに対応する GitHub のページ。</summary>
     private string? TimelineLinkUrl(string cmd)
@@ -1002,7 +940,7 @@ public partial class GitHubView : UserControl
             TabChecksText.Text = summary.Checks.Count == 0 ? L("チェック") : L($"チェック ({summary.Done} / {summary.Checks.Count})");
             if (summary.Checks.Count == 0) return;
             ChecksChip.Visibility = Visibility.Visible;
-            ChecksChipText.Text = ChecksChipLabel(summary.Key, summary.Done, summary.Checks.Count);
+            ChecksChipText.Text = PullMerge.ChecksLabel(summary.Key, summary.Done, summary.Checks.Count);
             ChecksChip.ToolTip = summary.Title + "\n" + summary.Progress + L(" (") + summary.Breakdown + L(")")
                 + (_checksRunning ? L("\n実行中は 15 秒ごとに結果を確かめます") : "");
             ChecksChip.Background = summary.Key switch
@@ -1565,10 +1503,6 @@ public partial class GitHubView : UserControl
         _me = null;
         if (_loaded) await RefreshAsync();
     }
-
-    /// <summary>見出しのチェックのチップ: 「チェック完了・9/9」のように短く (詳しくはマウスを合わせると出る)。</summary>
-    public static string ChecksChipLabel(string key, int done, int total) =>
-        (key switch { "fail" => L("チェック失敗"), "running" => L("チェック実行中"), _ => L("チェック完了") }) + (Loc.English ? " · " : "・") + $"{done}/{total}";
 
     /// <summary>詳細の見出しのブランチ名のリンク。クリックで履歴のそのブランチの先頭のコミットへ。</summary>
     private System.Windows.Documents.Hyperlink BranchLink(string name, string? sha)
