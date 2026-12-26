@@ -50,6 +50,13 @@ jobs:
         timeout-minutes: 5
         run: dotnet run --project tests/Edamichi.Linux.Tests -c Release -- artifacts/linux/ui
 
+      # AppImage を作り、古い版から新しい版へ更新できるかを確かめる (配布元は手元のフォルダ)
+      - name: Package and update test (AppImage)
+        timeout-minutes: 6
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          bash tools/ci/update-test.sh 0.0.1 0.0.2
+
       - name: Screenshots
         shell: pwsh
         run: |
@@ -57,7 +64,7 @@ jobs:
           git config --global user.email "ci@example.com"
           $repo = Join-Path $env:RUNNER_TEMP 'sample-app'
           ./tools/make-sample-repo.ps1 -Path $repo | Out-Null
-          $bin = 'src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll'
+          $bin = (Get-ChildItem artifacts/linux-app/*.AppImage).FullName   # 配布するものと同じ形で撮る
           New-Item -ItemType Directory -Force artifacts/linux | Out-Null
           $failed = @()
           $shots = [ordered]@{
@@ -69,7 +76,7 @@ jobs:
           }
           foreach ($name in $shots.Keys) {
             $out = "artifacts/linux/$name.png"
-            timeout 120 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $bin --screenshot $out @($shots[$name]) $repo
+            timeout 120 xvfb-run -a -s "-screen 0 1600x1000x24" $bin --screenshot $out @($shots[$name]) $repo
             if (-not (Test-Path $out)) { $failed += $name }
           }
           if ($failed.Count) { Write-Error ("撮影できなかった画面: " + ($failed -join ', ')); exit 1 }
@@ -79,6 +86,12 @@ jobs:
         with:
           name: linux-screenshots
           path: artifacts/linux
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-app
+          path: artifacts/linux-app/*.AppImage
           retention-days: 14
 
   # macOS 版 (試験的、Apple Silicon): アプリ (.app) を作り、そのアプリで主な画面を撮影する (成果物の macos-app と macos-screenshots に)
@@ -92,8 +105,12 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Package (macOS 版)
-        run: bash tools/pack-mac.sh
+      # アプリを作り、古い版から新しい版へ更新できるかを確かめる (配布元は手元のフォルダ)
+      - name: Package and update test (macOS 版)
+        timeout-minutes: 8
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          bash tools/ci/update-test.sh 0.0.1 "$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)"
 
       - name: UI tests (Avalonia.Headless)
         timeout-minutes: 5

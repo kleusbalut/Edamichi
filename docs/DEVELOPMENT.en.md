@@ -80,6 +80,10 @@ Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.
 - `Edamichi-<version>-win-x64-portable.zip` — portable build
 - `Edamichi-<version>-full.nupkg`, `-delta.nupkg`, `releases.win.json` and so on — read by the in-app updater (Velopack). Don't rename or delete them
 
+- `Edamichi-<version>-linux-x64.AppImage` and `Edamichi-<version>-macos-arm64.zip` — Linux and Mac versions (experimental). Their update files are `*-linux-*.nupkg`, `releases.linux.json`, `*-osx-*.nupkg`, `releases.osx.json` and so on
+
+The Linux and Mac versions are built by a separate job (`unix`, with `tools/pack-linux.sh` and `tools/pack-mac.sh`). Once the Windows release exists, the `attach` job (`tools/release-attach.ps1`) uploads them and adds rows to the download table. If one of them can't be built, the Windows release still goes out.
+
 ### How the downloads work
 
 - **Velopack** (`vpk pack`) builds the update packages, the delta from the previous version, Velopack's Setup.exe and the portable zip. The app uses it at startup (`VelopackApp` in `Program.Main`) and to check for and apply updates (`src/Edamichi.Core/Updates/AppUpdater.cs`). Downloaded updates are never applied automatically at startup
@@ -91,6 +95,12 @@ To build locally, install vpk (`dotnet tool install -g vpk --version 1.2.161`) a
 ```powershell
 .\tools\pack.ps1 -Version 0.5.0                       # builds into artifacts\installer
 .\tools\pack.ps1 -Version 0.5.1 -PreviousFrom artifacts\installer\feed -Out artifacts\v051 -SkipInstaller   # also builds a delta update
+```
+
+```bash
+bash tools/pack-linux.sh 0.5.0             # builds into artifacts/linux-app (also works in Git Bash on Windows)
+bash tools/pack-mac.sh 0.5.0               # builds into artifacts/mac (macOS only; without vpk, the app can't update itself)
+bash tools/ci/update-test.sh 0.5.0 0.5.1   # builds two versions and checks that the old one can update (CI runs this too)
 ```
 
 To try an update locally, start the installed Edamichi with the environment variable `EDAMICHI_UPDATE_SOURCE` set to the new version's `feed` folder. To check without the UI, run `Edamichi.exe --update-selftest <result file> [--apply]` (it only checks, downloads, and schedules the update for after exit).
@@ -319,7 +329,7 @@ dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>
 bash tools/pack-mac.sh   # creates Edamichi.app and a zip in artifacts/mac (.NET runtime included)
 ```
 
-The macos job in CI builds the app with the same script and takes screenshots (artifacts `macos-app` and `macos-screenshots`). It is not attached to Releases yet.
+The macos job in CI builds the app with the same script and takes screenshots and tests an update (artifacts `macos-app` and `macos-screenshots`).
 
 The app is signed ad hoc and not notarized by Apple, so macOS blocks a downloaded copy the first time. Allow it in System Settings → Privacy & Security → Open Anyway (an app you built yourself opens normally).
 

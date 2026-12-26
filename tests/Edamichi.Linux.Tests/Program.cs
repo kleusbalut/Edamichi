@@ -1001,6 +1001,52 @@ async Task RunAsync()
         finally { GhCli.Fake = GhCliFake.RunAsync; }
     });
 
+    await Case("アプリの更新", async () =>
+    {
+        var s = Edamichi.Linux.Program.AppSettings;
+        Edamichi.Updates.AppUpdater.Fake = new Edamichi.Updates.FakeUpdateBackend("9.9.0", "9.8.0");
+        try
+        {
+            w = await Restart(w);
+            await Open(w, Small("update"));
+            var button = w.TabBarForTest.UpdateButton;
+            await Until(() => button.IsVisible, "新しい版があるとボタンが出る");
+            Click(button);
+            await Until(() => MainWindow.LastUpdatePanel is { } p && Buttons(p, "更新して再起動").Count == 1, "内容が出る");
+            await Task.Delay(100);
+            Shot(TopLevel.GetTopLevel(MainWindow.LastUpdatePanel!) ?? w, "update");
+            Click(Buttons(MainWindow.LastUpdatePanel!, "更新して再起動")[0]);
+            await Until(() => Texts(MainWindow.LastUpdatePanel!).Contains("ダウンロードしました。再起動しています…"), "ダウンロードする");
+            Check(((Edamichi.Updates.FakeUpdateBackend)Edamichi.Updates.AppUpdater.Fake!).Applied, "押したときだけ、ダウンロードして適用を頼む");
+            // スキップした版は知らせないが、設定の「今すぐ確認」では出す
+            w = await Restart(w);
+            await Until(() => w.TabBarForTest.UpdateButton.IsVisible, "新しい版");
+            w.Updates.Skip();
+            Check(s.SkippedUpdateVersion == "9.9.0" && !w.TabBarForTest.UpdateButton.IsVisible, "この版はスキップ");
+            w = await Restart(w);
+            await Task.Delay(200);
+            Check(!w.TabBarForTest.UpdateButton.IsVisible, "スキップした版は知らせない");
+            Click(w.TabBarForTest.SettingsButton);
+            var d = await NextDialog(w);
+            Click(Buttons(d, "更新")[0]);
+            await Until(() => Buttons(d, "今すぐ確認").Count == 1, "更新のページ");
+            Click(Buttons(d, "今すぐ確認")[0]);
+            await Until(() => Texts(d).Contains("Edamichi 9.9.0 があります"), "今すぐ確認で見つかる");
+            await Task.Delay(50);
+            Shot(d, "update-settings");
+            CheckBoxOf(d, "新しい版を自動で確認する").IsChecked = false;
+            d.Accept();
+            await Idle(w);
+            Check(!s.CheckForUpdates, "自動の確認をやめる");
+        }
+        finally
+        {
+            Edamichi.Updates.AppUpdater.Fake = null;
+            (s.SkippedUpdateVersion, s.CheckForUpdates) = (null, true);
+        }
+        Check(Edamichi.Updates.AppUpdater.IsTranslocated("/private/var/folders/x/T/AppTranslocation/1-2/d/Edamichi.app/Contents/MacOS/") && !Edamichi.Updates.AppUpdater.IsTranslocated("/Applications/Edamichi.app/Contents/MacOS/"), "Mac の読み取り専用の一時的な場所を見分ける");
+    });
+
     // ---- GitHub (偽の API と偽の gh。架空のリポジトリ sample-org/sample-app)
 
     await Case("プルリクエストの一覧と会話", () => WithGitHub(async gh =>

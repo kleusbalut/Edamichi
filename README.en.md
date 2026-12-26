@@ -113,9 +113,15 @@ When a new version comes out, "Update available" appears in the title bar. Click
 
 Pass a repository folder as an argument to open it (`Edamichi.exe C:\src\my-app`).
 
+### Linux (x64) — experimental
+
+Download `Edamichi-<version>-linux-x64.AppImage` from the Releases page, make it executable with `chmod +x`, and run it. It needs git, plus libicu and fontconfig, which most desktop environments include. As on Windows, you can update from the title bar. It has the same features as the Mac version.
+
 ### Mac (Apple Silicon) — experimental
 
-There is a version for Macs with Apple Silicon. It isn't distributed yet, so build it from source. It covers everyday git work (history, diffs, line staging, conflict resolution, stashes, merge / rebase preview, undoing commits, worktrees, submodules, resolving divergence), and GitHub pull requests, issues, notifications and account switching, with tabs, quick launch and settings. See [macOS version](docs/DEVELOPMENT.en.md#macos-version-experimental-apple-silicon) in the developer guide.
+There is a version for Macs with Apple Silicon. Extract `Edamichi-<version>-macos-arm64.zip` from the Releases page, move `Edamichi.app` to the Applications folder, and open it. It isn't notarized by Apple, so the first time you need to allow it in System Settings → Privacy & Security → Open Anyway. As on Windows, you can update from the title bar.
+
+It covers everyday git work (history, diffs, line staging, conflict resolution, stashes, merge / rebase preview, undoing commits, worktrees, submodules, resolving divergence), and GitHub pull requests, issues, notifications and account switching, with tabs, quick launch and settings. See [macOS version](docs/DEVELOPMENT.en.md#macos-version-experimental-apple-silicon) in the developer guide.
 
 To build from source or run the tests, see the [developer guide](docs/DEVELOPMENT.en.md).
 

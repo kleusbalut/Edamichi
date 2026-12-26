@@ -2,12 +2,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Edamichi.Updates;
 
 namespace Edamichi.Linux.Views;
 
 /// <summary>
 /// 設定画面。左でページを選び、右に中身を出す (Windows 版の設定画面と同じ並び)。
-/// この版で効くものだけを出す。更新などは、その機能を移植するときに足す。
+/// この版で効くものだけを出す。
 /// </summary>
 public sealed class SettingsDialog
 {
@@ -129,6 +130,8 @@ public sealed class SettingsDialog
         var ignore = Window.AddCheckBox(L("ダブルクリックで .gitignore のエディタを開く"), s.OpenGitIgnoreInEditor);
         _apply += () => s.OpenGitIgnoreInEditor = ignore.IsChecked == true;
 
+        Updates(s, owner);
+
         // ---- その他
         Page(L("その他"));
         Heading(L("設定の保存先"));
@@ -139,6 +142,76 @@ public sealed class SettingsDialog
 
         Window.SetTarget(null);
         Select(0);
+    }
+
+    /// <summary>「更新して再起動」を押した: 保存したあと、Edamichi を閉じる。</summary>
+    public bool RestartForUpdate { get; private set; }
+
+    /// <summary>「更新」のページ。「今すぐ確認」の結果はボタンの横に出し、新しい版があればその場で「更新して再起動」できる。</summary>
+    private void Updates(Settings s, MainWindow owner)
+    {
+        // 「更新」の訳はツールバーのボタンと同じ (Refresh) になるので、このページの名前は言語ごとに書く
+        Page(Loc.English ? "Updates" : "更新");
+        Heading(L("いまの版"));
+        Window.AddText($"Edamichi {AppUpdater.CurrentVersion}");
+        if (!AppUpdater.IsAvailable)
+        {
+            Window.AddText(AppUpdater.InstallHint, dim: true);
+            return;
+        }
+        Heading(L("新しい版の確認"));
+        var auto = Window.AddCheckBox(L("新しい版を自動で確認する"), s.CheckForUpdates,
+            L("起動時と 6 時間ごとに GitHub の Release を確認し、新しい版があればタイトルバーに「更新があります」を出します。更新するのは「更新して再起動」を押したときだけです。"));
+        _apply += () => s.CheckForUpdates = auto.IsChecked == true;
+
+        var session = owner.Updates;
+        var now = new Button { Content = L("今すぐ確認"), Margin = new Thickness(0, 0, 12, 0) };
+        var install = new Button { Content = L("更新して再起動"), Classes = { "accent" }, Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
+        ToolTip.SetTip(install, L("設定を保存して Edamichi を閉じ、新しい版に入れ替えて起動し直します。開いているタブは起動し直したあとに開き直します。"));
+        var result = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        DockPanel.SetDock(now, Dock.Left);
+        Window.Add(new DockPanel { Margin = new Thickness(0, 6, 0, 0), Children = { now, result } });
+        Window.Add(install);
+        var notes = Palette.LinkButton(L("変更内容を見る (GitHub の Release)"), () => { if (session.Update is { } u) _ = MainWindow.OpenUrlAsync(Window, u.ReleasePage); });
+        (notes.HorizontalAlignment, notes.Margin, notes.IsVisible) = (HorizontalAlignment.Left, new Thickness(-6, 6, 0, 0), false);
+        Window.Add(notes);
+
+        void Show(string text, IBrush color, bool canInstall = false)
+        {
+            (result.Text, result.Foreground, install.IsVisible, notes.IsVisible) = (text, color, canInstall, session.Update != null);
+        }
+        void ShowState()
+        {
+            now.IsEnabled = session.Progress < 0;
+            if (session.Update is not { } u) return;
+            if (session.Progress >= 100) Show(L("ダウンロードしました。再起動しています…"), Palette.TextDim);
+            else if (session.Progress >= 0) Show(L($"Edamichi {u.Version} をダウンロード中… {session.Progress}%"), Palette.TextDim);
+            else if (session.Error is { } error) Show(error, Palette.StDeleted, canInstall: true);
+            else Show(L($"Edamichi {u.Version} があります"), Palette.Text, canInstall: true);
+        }
+        ShowState();   // タブバーで見つかっていれば、開いたときから出しておく
+        session.Changed += ShowState;
+        Window.Closed += (_, _) => session.Changed -= ShowState;
+        now.Click += async (_, _) =>
+        {
+            now.IsEnabled = false;
+            Show(L("確認しています…"), Palette.TextDim);
+            session.Error = null;
+            var (found, error) = await session.CheckAsync(manual: true);
+            if (error != null) Show(L("確認できませんでした: ") + error, Palette.StDeleted);
+            else if (found == null) Show(L("✓ 最新の版です"), Palette.TextDim);
+            now.IsEnabled = session.Progress < 0;
+        };
+        install.Click += async (_, _) =>
+        {
+            void Stop(object? sender, EventArgs e) => session.CancelDownload();   // 途中で設定を閉じたら、やめる
+            Window.Closed += Stop;
+            bool ready = await session.DownloadAndScheduleAsync();
+            Window.Closed -= Stop;
+            if (!ready || !Window.IsVisible) return;
+            RestartForUpdate = true;
+            Window.Accept();
+        };
     }
 
     /// <summary>登録したフォルダの一覧: 追加・外す・順番の変更 (クローンの保存先は、上から最初に見つかったフォルダ)。</summary>
