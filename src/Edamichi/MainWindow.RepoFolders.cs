@@ -40,53 +40,13 @@ public sealed class RepoFolderNode : INotifyPropertyChanged
     /// <summary>
     /// 登録したフォルダの行を作る。絞り込みなし: フォルダの階層どおりのツリー / 絞り込みあり: 名前に一致したリポジトリだけを平らに並べる。
     /// </summary>
-    public static RepoFolderNode Build(string root, IReadOnlyList<string> repos, string filter)
-    {
-        root = root.TrimEnd('\\', '/');
-        bool rootIsRepo = repos.Count == 1 && string.Equals(repos[0].TrimEnd('\\'), root, StringComparison.OrdinalIgnoreCase);
-        var node = new RepoFolderNode
-        {
-            // 登録したフォルダは同じ名前 (C:\Repos と D:\Repos など) がありうるのでフルパスで出す
-            Name = rootIsRepo && System.IO.Path.GetFileName(root) is { Length: > 0 } n ? n : root,
-            Path = root, IsRoot = true, IsRepo = rootIsRepo,
-            Desc = rootIsRepo ? root : L($"{repos.Count} 件"),
-        };
-        if (rootIsRepo) return node;
-        foreach (var repo in repos)
-        {
-            var rel = System.IO.Path.GetRelativePath(root, repo);
-            var parts = rel.Split('\\', '/');
-            if (filter.Length > 0)
-            {
-                if (!parts[^1].Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
-                node.Children.Add(new RepoFolderNode
-                {
-                    Name = parts[^1], Path = repo, IsRepo = true, Depth = 1,
-                    Desc = parts.Length > 1 ? string.Join('\\', parts[..^1]) : "",
-                });
-                continue;
-            }
-            var parent = node;
-            for (int i = 0; i < parts.Length - 1; i++)
-            {
-                var dir = System.IO.Path.Combine(root, string.Join('\\', parts[..(i + 1)]));
-                var next = parent.Children.FirstOrDefault(c => !c.IsRepo && string.Equals(c.Path, dir, StringComparison.OrdinalIgnoreCase));
-                if (next == null) { next = new RepoFolderNode { Name = parts[i], Path = dir, Depth = i + 1 }; parent.Children.Add(next); }
-                parent = next;
-            }
-            parent.Children.Add(new RepoFolderNode { Name = parts[^1], Path = repo, IsRepo = true, Depth = parts.Length });
-        }
-        Sort(node);
-        return node;
+    public static RepoFolderNode Build(string root, IReadOnlyList<string> repos, string filter) => From(RepoFolderEntry.Build(root, repos, filter));
 
-        // 同じ階層ではフォルダを先に、名前の順
-        static void Sort(RepoFolderNode n)
-        {
-            var sorted = n.Children.OrderBy(c => c.IsRepo).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            n.Children.Clear();
-            n.Children.AddRange(sorted);
-            foreach (var c in n.Children) Sort(c);
-        }
+    private static RepoFolderNode From(RepoFolderEntry e)
+    {
+        var node = new RepoFolderNode { Name = e.Name, Path = e.Path, Desc = e.Desc, IsRepo = e.IsRepo, IsRoot = e.IsRoot, Depth = e.Depth };
+        node.Children.AddRange(e.Children.Select(From));
+        return node;
     }
 }
 

@@ -2,8 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -71,7 +69,8 @@ public sealed partial class MainWindow : Window
         DockPanel.SetDock(_tabBar, Dock.Top);
         root.Children.Add(_tabBar);
         root.Children.Add(_host);
-        Content = root;
+        _quick = new QuickLaunchPanel();
+        Content = new Panel { Children = { root, _quick } };
         if (MacIntegration.IsMac) BuildMacMenu();
     }
 
@@ -105,7 +104,9 @@ public sealed partial class MainWindow : Window
                 {
                     Item(L("新しいタブ"), Do(NewTab), Key.T),
                     Item(Terms.T(L("リポジトリを開く…")), OpenWithPromptAsync, Key.O),
+                    Item(Terms.T(L("リポジトリをクローン…")), CloneAsync),
                     Item(L("タブを閉じる"), CloseActiveOrWindow, Key.W),
+                    Item(L("クイック起動"), Do(ToggleQuickLaunch), Key.P),
                     new NativeMenuItemSeparator(),
                     Item(L("設定…"), OpenSettingsAsync, Key.OemComma),
                 },
@@ -145,10 +146,13 @@ public sealed partial class MainWindow : Window
             CycleTab(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
             return;
         }
+        if (_quick.IsVisible && !(e.Key == Key.P && e.KeyModifiers == KeyModifiers.Control)) return;   // キーはクイック起動の入力欄に渡す
+        if (e.Key == Key.F1) { e.Handled = true; await ShowShortcutsAsync(); return; }
         if (MacIntegration.IsMac) return;
         Func<Task>? run = (e.KeyModifiers, e.Key) switch
         {
             (KeyModifiers.None, Key.F5) or (KeyModifiers.Control, Key.R) => () => Run(RepoCommand.Refresh),
+            (KeyModifiers.Control, Key.P) => () => { ToggleQuickLaunch(); return Task.CompletedTask; },
             (KeyModifiers.Control, Key.T) => () => { NewTab(); return Task.CompletedTask; },
             (KeyModifiers.Control, Key.W) => CloseActiveOrWindow,
             (KeyModifiers.Control, Key.O) => OpenWithPromptAsync,
@@ -165,51 +169,6 @@ public sealed partial class MainWindow : Window
         if (run == null) return;
         e.Handled = true;
         await run();
-    }
-
-    // ------------------------------------------------------------------ 「新しいタブ」の画面
-
-    private void BuildStartPage()
-    {
-        var open = new Button { Content = Terms.T(L("リポジトリを開く")), Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(18, 6) };
-        open.Click += async (_, _) => await OpenWithPromptAsync();
-        var page = new StackPanel
-        {
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 14, Margin = new Thickness(24),
-            Children =
-            {
-                new TextBlock { Text = "Edamichi", FontSize = 22, Foreground = Palette.Text, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
-                new TextBlock { Text = L("フォルダをウィンドウにドラッグ＆ドロップしても開けます"), Foreground = Palette.TextDim, HorizontalAlignment = HorizontalAlignment.Center },
-                open,
-            },
-        };
-        var recent = Settings.RecentRepos.Where(Directory.Exists).Take(10).ToList();
-        if (recent.Count > 0)
-        {
-            var list = new StackPanel { Width = 460, Margin = new Thickness(0, 10, 0, 0) };
-            list.Children.Add(new TextBlock { Text = Terms.T(L("最近使ったリポジトリ")), Foreground = Palette.TextDim, FontSize = 11.5, Margin = new Thickness(10, 0, 0, 4) });
-            foreach (var path in recent)
-            {
-                var row = new Button
-                {
-                    HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent,
-                    BorderThickness = new Thickness(0), Padding = new Thickness(10, 5), Classes = { "recent" },
-                    Content = new StackPanel
-                    {
-                        Children =
-                        {
-                            new TextBlock { Text = Path.GetFileName(path.TrimEnd('/', '\\')), Foreground = Palette.Text },
-                            new TextBlock { Text = path, Foreground = Palette.TextDim, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis },
-                        },
-                    },
-                };
-                row.Click += async (_, _) => await OpenRepoAsync(path);
-                list.Children.Add(row);
-            }
-            page.Children.Add(list);
-        }
-        _startPage.Background = Palette.Bg0;
-        _startPage.Child = new ScrollViewer { Content = page };
     }
 
     // ------------------------------------------------------------------ 起動・開く
@@ -236,24 +195,6 @@ public sealed partial class MainWindow : Window
         else _ = InitializeBackgroundTabsAsync();
     }
 
-    internal async Task OpenWithPromptAsync()
-    {
-        string? path = null;
-        try
-        {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Terms.T(L("リポジトリを開く")), AllowMultiple = false });
-            path = folders.FirstOrDefault()?.TryGetLocalPath();
-        }
-        catch
-        {
-            // フォルダの選択画面を出せない環境 (ポータルや GTK がない) では、パスを入力してもらう
-            var d = new Dialog(Terms.T(L("リポジトリを開く")), L("開く"));
-            var box = d.AddTextBox(L("フォルダを入力してください。"), _active?.View?.Repo.Root ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-            if (await d.ShowAsync(this)) path = box.Text;
-        }
-        if (!string.IsNullOrWhiteSpace(path)) await OpenRepoAsync(path.Trim());
-    }
-
     /// <summary>リポジトリを開く。開いているタブがあればそこへ移り、なければタブを足す (「新しいタブ」を表示中ならそのタブで開く)。</summary>
     internal async Task OpenRepoAsync(string path)
     {
@@ -265,6 +206,7 @@ public sealed partial class MainWindow : Window
             var msg = hasGit ? Terms.T(L($"このフォルダは Git リポジトリではありません:\n{path}"))
                 : MacIntegration.IsMac ? L("git を使えません。ターミナルで xcode-select --install を実行するか、Homebrew (brew install git) でインストールしてから、もう一度開いてください。")
                 : L("git を使えません。git をインストールしてから、もう一度開いてください。");
+            if (hasGit && Program.ScreenshotPath == null && Directory.Exists(path)) { await OfferInitAsync(path); return; }
             if (Program.ScreenshotPath == null) await Dialog.ShowMessageAsync(this, Terms.T(L("リポジトリを開く")), msg);
             else Console.Error.WriteLine(msg);
             return;
@@ -279,7 +221,7 @@ public sealed partial class MainWindow : Window
     {
         var s = Settings;
         var (language, theme, terms) = (Loc.English, s.Theme, s.GitTermsEnglish);
-        var d = new SettingsDialog(s, async () =>
+        var d = new SettingsDialog(s, this, async () =>
         {
             try
             {
@@ -290,6 +232,8 @@ public sealed partial class MainWindow : Window
         });
         if (!await d.ShowAsync(this)) return;
         s.Save();
+        _tabBar.QuickButton.IsVisible = s.ShowQuickLaunchBar;
+        _ = _folders.ScanAsync();
         if ((s.Language == "en") != language || s.Theme != theme || s.GitTermsEnglish != terms) await RebuildAsync();
         else foreach (var t in _tabs) t.View?.ApplySettings();
     }
@@ -354,7 +298,7 @@ public sealed partial class MainWindow : Window
             bool saved = false;
             if (Program.StartDialog == "settings")
             {
-                var d = new SettingsDialog(Settings, () => { });
+                var d = new SettingsDialog(Settings, this, () => { });
                 _ = d.ShowAsync(this);
                 await Settle();
                 Save(d.Window);

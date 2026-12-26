@@ -55,6 +55,9 @@
     <Compile Remove="Terms.cs" />
     <Compile Remove="Settings.cs" />
     <Compile Remove="TabLayout.cs" />
+    <Compile Remove="RepoInit.cs" />
+    <Compile Remove="RepoFolderTree.cs" />
+    <Compile Remove="QuickSearch.cs" />
     <EmbeddedResource Remove="Localization\*.resx" />
   </ItemGroup>
 

@@ -64,6 +64,8 @@ public sealed partial class MainWindow
             }
             SetOrder(TabLayout.NormalizePins(order));
         };
+        bar.QuickButton.IsVisible = Settings.ShowQuickLaunchBar;
+        bar.QuickButton.Click += (_, _) => ToggleQuickLaunch();
         bar.SettingsButton.Click += async (_, _) => await OpenSettingsAsync();
         bar.ClosedGroupsButton.Click += (_, _) => ShowClosedGroups();
     }
@@ -170,7 +172,7 @@ public sealed partial class MainWindow
     {
         foreach (var t in _tabs) if (t.View != null) t.View.IsVisible = t == _active;
         _startPage.IsVisible = _active?.View == null;
-        if (_startPage.IsVisible) BuildStartPage();   // 最近使ったリポジトリを新しくする
+        if (_startPage.IsVisible) RefreshStartPage();
         RenderTabs();
     }
 

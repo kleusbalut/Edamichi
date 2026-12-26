@@ -6222,4 +6222,43 @@ Click to open in the browser</value>
   <data name="閉じたグループを開く" xml:space="preserve">
     <value>Open a closed group</value>
   </data>
+  <data name="フォルダ名を入力してください。" xml:space="preserve">
+    <value>Enter a folder name.</value>
+  </data>
+  <data name="新しいタブ / タブを閉じる" xml:space="preserve">
+    <value>New tab / Close tab</value>
+  </data>
+  <data name="ブランチ・操作・コミットなどを検索 (&gt; でコマンドだけ)" xml:space="preserve">
+    <value>Search branches, actions, commits and more (&gt; for commands only)</value>
+  </data>
+  <data name="リポジトリを絞り込む" xml:space="preserve">
+    <value>Filter repositories</value>
+  </data>
+  <data name="追加…" xml:space="preserve">
+    <value>Add…</value>
+  </data>
+  <data name="Git リポジトリが入っているフォルダを追加します" xml:space="preserve">
+    <value>Add a folder that contains Git repositories</value>
+  </data>
+  <data name="Git リポジトリをまとめて置いているフォルダを追加すると、その中のリポジトリをここから探して開けます。フォルダはいくつでも追加できます。" xml:space="preserve">
+    <value>Add the folders where you keep your Git repositories to find and open them from here. You can add as many folders as you like.</value>
+  </data>
+  <data name="Finder で開く" xml:space="preserve">
+    <value>Open in Finder</value>
+  </data>
+  <data name="ファイルマネージャーで開く" xml:space="preserve">
+    <value>Open in file manager</value>
+  </data>
+  <data name="タブバー" xml:space="preserve">
+    <value>Tab bar</value>
+  </data>
+  <data name="クイック起動のボタンを表示する" xml:space="preserve">
+    <value>Show the quick launch button</value>
+  </data>
+  <data name="Git リポジトリをまとめて置いているフォルダです。新しいタブとクイック起動で、この中のリポジトリを一覧から開けます。" xml:space="preserve">
+    <value>Folders where you keep your Git repositories. The new tab screen and quick launch list the repositories inside them.</value>
+  </data>
+  <data name="クローン時は、上から最初に見つかったフォルダが保存先の初期値になります。" xml:space="preserve">
+    <value>When cloning, the first folder in the list that exists is the default destination.</value>
+  </data>
 </root>

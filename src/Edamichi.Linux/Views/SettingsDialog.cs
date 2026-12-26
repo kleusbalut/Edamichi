@@ -7,7 +7,7 @@ namespace Edamichi.Linux.Views;
 
 /// <summary>
 /// 設定画面。左でページを選び、右に中身を出す (Windows 版の設定画面と同じ並び)。
-/// この版で効くものだけを出す。GitHub・リポジトリのフォルダ・更新などは、その機能を移植するときに足す。
+/// この版で効くものだけを出す。GitHub・更新などは、その機能を移植するときに足す。
 /// </summary>
 public sealed class SettingsDialog
 {
@@ -22,7 +22,7 @@ public sealed class SettingsDialog
         (0, L("オフ")), (1, L("1 分ごと")), (5, L("5 分ごと")), (10, L("10 分ごと")), (30, L("30 分ごと")),
     };
 
-    public SettingsDialog(Settings s, Action openFolder)
+    public SettingsDialog(Settings s, MainWindow owner, Action openFolder)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("170,1,*"), Height = 470 };
         grid.Children.Add(_nav);
@@ -56,6 +56,14 @@ public sealed class SettingsDialog
             (L("差分の下 (既定)"), L("差分を見ながらメッセージを書けます。ファイル一覧を縦に広く使えます")),
             (L("ファイル一覧の下"), L("ステージしたファイルのすぐ下で書けます。差分を縦に広く使えます")),
         }, s.CommitBoxBelowDiff ? 0 : 1, i => s.CommitBoxBelowDiff = i == 0);
+
+        Heading(L("タブバー"));
+        var quick = Window.AddCheckBox(L("クイック起動のボタンを表示する"), s.ShowQuickLaunchBar);
+        _apply += () => s.ShowQuickLaunchBar = quick.IsChecked == true;
+
+        // ---- リポジトリのフォルダ
+        Page(L("リポジトリのフォルダ"));
+        RepoFolders(s, owner);
 
         // ---- フェッチ・プル
         Page(L("フェッチ・プル"));
@@ -95,6 +103,42 @@ public sealed class SettingsDialog
 
         Window.SetTarget(null);
         Select(0);
+    }
+
+    /// <summary>登録したフォルダの一覧: 追加・外す・順番の変更 (クローンの保存先は、上から最初に見つかったフォルダ)。</summary>
+    private void RepoFolders(Settings s, MainWindow owner)
+    {
+        Window.AddText(Terms.T(L("Git リポジトリをまとめて置いているフォルダです。新しいタブとクイック起動で、この中のリポジトリを一覧から開けます。")
+            + L($"フォルダの中は {Git.RepoScanner.DefaultDepth} 階層まで探します。")), dim: true);
+        Window.AddText(Terms.T(L("クローン時は、上から最初に見つかったフォルダが保存先の初期値になります。")), dim: true);
+        var folders = s.RepoFolders.ToList();
+        var list = Window.Add(new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 10) });
+        void Refresh()
+        {
+            list.Children.Clear();
+            if (folders.Count == 0) list.Children.Add(new TextBlock { Text = L("まだありません"), Foreground = Palette.TextDim });
+            for (int i = 0; i < folders.Count; i++)
+            {
+                var (index, folder) = (i, folders[i]);
+                void Move(int to) { folders.RemoveAt(index); folders.Insert(to, folder); Refresh(); }
+                var up = Palette.SmallButton("↑", () => Move(index - 1), L("上へ"));
+                var down = Palette.SmallButton("↓", () => Move(index + 1), L("下へ"));
+                up.IsEnabled = i > 0;
+                down.IsEnabled = i < folders.Count - 1;
+                var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { up, down, Palette.SmallButton(L("外す"), () => { folders.RemoveAt(index); Refresh(); }, L("一覧から外します (フォルダは消えません)")) } };
+                DockPanel.SetDock(buttons, Dock.Right);
+                var name = Palette.Label(folder, 12);
+                name.FontFamily = Palette.MonoFont;
+                list.Children.Add(new Border { Background = Palette.Bg2, CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 5, 4, 5), Child = new DockPanel { Children = { buttons, name } } });
+            }
+        }
+        Refresh();
+        Window.Add(Palette.SmallButton(L("フォルダを追加… (複数選べます)"), async () =>
+        {
+            MainWindow.AddFolders(folders, await owner.PickFoldersAsync(L("Git リポジトリが入っているフォルダを選択 (複数選べます)"), multiple: true, ""));
+            Refresh();
+        }));
+        _apply += () => s.RepoFolders = folders;
     }
 
     /// <summary>「保存」なら、選んだ内容を設定に書き込んで true。</summary>

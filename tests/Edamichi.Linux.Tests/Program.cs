@@ -491,6 +491,113 @@ async Task RunAsync()
         }
     });
 
+    await Case("クイック起動", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("quick");
+        g.Write("a.txt", "1"); g.Commit("最初"); g.Git("branch", "feature/x"); g.Git("branch", "fix"); g.Git("tag", "v1");
+        var other = Small("quick-other");
+        await Open(w, other); await Open(w, g);
+        var quick = w.QuickForTest;
+        PressKey(w, Key.P, Primary());
+        await Until(() => quick.IsVisible, "Ctrl+P で開く");
+        Check(!quick.Rows.Any(r => r.Item?.Group is "コミット" or "タグ"), "入力が空のうちは、コミットとタグを出さない");
+        quick.Query.Text = "feature";
+        await Task.Delay(30);
+        Check(quick.Rows[1].Item is { Group: "ブランチ", Title: "feature/x" }, "ブランチが先頭に出る");
+        Shot(w, "quick");
+        quick.Query.Focus();
+        PressKey(w, Key.Enter, KeyModifiers.None);
+        await Until(() => !quick.IsVisible && w.IsIdle && g.Git("branch", "--show-current").Trim() == "feature/x", "Enter でチェックアウト");
+        await Idle(w);
+        PressKey(w, Key.P, Primary());
+        quick.Query.Text = "> fetch";
+        await Task.Delay(30);
+        Check(quick.Rows.Where(r => !r.IsHeader).All(r => r.Item!.IsCommand) && quick.Rows.Any(r => r.Item?.Title == "フェッチ"), "> でコマンドだけになり、英語でも見つかる");
+        quick.Query.Text = "quick-other";
+        await Task.Delay(30);
+        quick.Query.Focus();
+        PressKey(w, Key.Down, KeyModifiers.None);
+        PressKey(w, Key.Up, KeyModifiers.None);
+        PressKey(w, Key.Enter, KeyModifiers.None);
+        await Until(() => w.ActiveTab!.Name == "quick-other", "開いているタブへ移る");
+        PressKey(w, Key.P, Primary());
+        quick.Query.Focus();
+        PressKey(w, Key.Escape, KeyModifiers.None);
+        Check(!quick.IsVisible, "Esc で閉じる");
+        PressKey(w, Key.F1, KeyModifiers.None);
+        var d = await NextDialog(w);
+        Check(Texts(d).Contains("クイック起動"), "F1 でショートカットの一覧");
+        Shot(d, "shortcuts");
+        d.Accept();
+        await Idle(w);
+    });
+
+    await Case("リポジトリのフォルダ", async () =>
+    {
+        w = await Restart(w);
+        var root = Path.Combine(work, "folders");
+        foreach (var name in new[] { "api", Path.Combine("group", "web"), Path.Combine("group", "worker") }) Small(Path.Combine("folders", name));
+        Edamichi.Linux.Program.AppSettings.RepoFolders = new() { root };
+        w = await Restart(w);
+        var f = w.FoldersForTest;
+        await Until(() => f.Rows.Count() == 5, "登録したフォルダの中を探して、階層のまま出す");
+        Check(string.Join(" ", f.Rows.Skip(1).Select(r => r.Name)) == "group web worker api", "フォルダが先、名前の順");
+        Shot(w, "folders");
+        f.Filter.Text = "wo";
+        await Task.Delay(30);
+        Check(f.Rows.Count(r => r.IsRepo) == 1, "名前で絞り込む");
+        f.Filter.Focus();
+        PressKey(w, Key.Enter, KeyModifiers.None);
+        await Until(() => w.ActiveTab?.Name == "worker", "Enter で開く");
+        await Idle(w);
+        PressKey(w, Key.P, Primary());
+        w.QuickForTest.Query.Text = "web";
+        await Task.Delay(30);
+        Check(w.QuickForTest.Rows.Any(r => r.Item is { Group: "フォルダのリポジトリ", Title: "web" }), "クイック起動にも出る");
+        w.QuickForTest.Close();
+        Click(w.TabBarForTest.SettingsButton);
+        var d = await NextDialog(w);
+        Click(Buttons(d, "リポジトリのフォルダ").First());
+        await Task.Delay(50);
+        Shot(d, "settings-folders");
+        Click(Buttons(d, "外す")[0]);
+        d.Accept();
+        await Idle(w);
+        Check(Edamichi.Linux.Program.AppSettings.RepoFolders.Count == 0 && Directory.Exists(root), "設定で一覧から外しても、フォルダは消えない");
+    });
+
+    await Case("クローンと初期化", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("clone-src", remote: true);
+        g.Write("a.txt", "1"); g.Commit("1"); g.Git("push", "-q", "origin", "main");
+        var dest = Path.Combine(work, "clones");
+        Directory.CreateDirectory(Path.Combine(dest, "full")); File.WriteAllText(Path.Combine(dest, "full", "x"), "");
+        _ = w.CloneAsync();
+        var d = await NextDialog(w);
+        var boxes = d.GetVisualDescendants().OfType<TextBox>().ToList();
+        boxes[0].Text = g.Root + ".git"; boxes[1].Text = dest;
+        await Task.Delay(30);
+        Check(boxes[2].Text == Path.GetFileName(g.Root), "フォルダ名を URL から決める");
+        boxes[2].Text = "full"; d.Accept();
+        Check(d.IsVisible, "空でないフォルダにはクローンしない");
+        Shot(d, "clone");
+        boxes[2].Text = "copy"; d.Accept();
+        await Until(() => w.ActiveTab?.Name == "copy" && w.IsIdle, "クローンして開く");
+        Check(File.Exists(Path.Combine(dest, "copy", "a.txt")), "中身がある");
+
+        var plain = Path.Combine(work, "plain");
+        Directory.CreateDirectory(plain); File.WriteAllText(Path.Combine(plain, "memo.txt"), "x");
+        _ = w.OpenFromOsAsync(plain);
+        d = await NextDialog(w);
+        foreach (var c in d.GetVisualDescendants().OfType<CheckBox>()) c.IsChecked = false;   // テンプレートの取得は通信が要る
+        Shot(d, "init");
+        d.Accept();
+        await Until(() => w.ActiveTab?.Name == "plain" && w.IsIdle, "初期化して開く");
+        Check(Directory.Exists(Path.Combine(plain, ".git")) && File.Exists(Path.Combine(plain, "memo.txt")), "初期化しても、中のファイルはそのまま");
+    });
+
     w.Close();
 }
 

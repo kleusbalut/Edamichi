@@ -41,6 +41,9 @@
     <Compile Include="..\Edamichi\Terms.cs" Link="Terms.cs" />
     <Compile Include="..\Edamichi\Settings.cs" Link="Settings.cs" />
     <Compile Include="..\Edamichi\TabLayout.cs" Link="TabLayout.cs" />
+    <Compile Include="..\Edamichi\RepoInit.cs" Link="RepoInit.cs" />
+    <Compile Include="..\Edamichi\RepoFolderTree.cs" Link="RepoFolderTree.cs" />
+    <Compile Include="..\Edamichi\QuickSearch.cs" Link="QuickSearch.cs" />
     <EmbeddedResource Include="..\Edamichi\Localization\Strings.resx" Link="Localization\Strings.resx" />
     <EmbeddedResource Include="..\Edamichi\Localization\Strings.en.resx" Link="Localization\Strings.en.resx" />
   </ItemGroup>

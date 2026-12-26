@@ -1,0 +1,52 @@
+using Edamichi.Views;
+
+namespace Edamichi.Linux;
+
+/// <summary>クイック起動に出す、このリポジトリの項目 (ブランチ・操作・コミットなど)。</summary>
+public sealed partial class RepoView
+{
+    public IEnumerable<QuickItem> QuickItems()
+    {
+        static Func<Task> Do(Action a) => () => { a(); return Task.CompletedTask; };
+        QuickItem Tool(RepoCommand c, string title, string words, string icon, string key = "") => MainWindow.Command(title, words, icon, () => RunCommandAsync(c), key);
+        yield return Tool(RepoCommand.Fetch, L("フェッチ"), "fetch", "fetch", "Ctrl+Shift+F");
+        yield return Tool(RepoCommand.Pull, L("プル…"), "pull", "pull", "Ctrl+Shift+L");
+        yield return Tool(RepoCommand.Push, L("プッシュ…"), "push", "push", "Ctrl+Shift+P");
+        yield return MainWindow.Command(L("コミット (メッセージを入力)"), "commit", "changes", Do(() => { ShowView(NavKind.Changes); _summary.Focus(); }));
+        yield return Tool(RepoCommand.Stash, L("スタッシュ…"), "stash save", "stash", "Ctrl+Shift+S");
+        yield return Tool(RepoCommand.Pop, L("最新のスタッシュを適用…"), "stash pop apply", "pop");
+        yield return Tool(RepoCommand.Branch, L("ブランチを作成…"), "branch create new", "branch", "Ctrl+Shift+B");
+        yield return Tool(RepoCommand.Merge, L("マージ…"), "merge", "merge");
+        yield return MainWindow.Command(L("ローカル変更を表示"), "changes local status", "changes", Do(() => ShowView(NavKind.Changes)), "Ctrl+1");
+        yield return MainWindow.Command(L("すべてのコミットを表示"), "history log commits", "history", Do(() => ShowView(NavKind.History)), "Ctrl+2");
+        yield return Tool(RepoCommand.Refresh, L("更新"), "refresh reload", "refresh", MacIntegration.IsMac ? "Ctrl+R" : "F5");
+        yield return MainWindow.Command(Views.RepoFoldersPanel.FileManager, "explorer finder folder files", "open", () => _window.RevealAsync(_repo.Root));
+        foreach (var b in _refs.Locals)
+            yield return new QuickItem
+            {
+                Group = L("ブランチ"), Title = b.Name, BranchIcon = true, Desc = Terms.T(b.IsCurrent ? L("現在のブランチ") : L("チェックアウト")),
+                Run = b.IsCurrent ? Do(() => JumpTo(b.Sha)) : () => CheckoutWithConfirmAsync(b.Name, b.Name),
+            };
+        foreach (var b in _refs.Remotes)
+        {
+            var local = _refs.Locals.FirstOrDefault(l => l.Upstream == b.Name);
+            yield return new QuickItem
+            {
+                Group = L("リモートブランチ"), Title = b.Name, Glyph = "remote",
+                Desc = Terms.T(local != null ? L($"'{local.Name}' をチェックアウト") : L("追跡ブランチを作ってチェックアウト")), Run = () => CheckoutRemoteAsync(b),
+            };
+        }
+        if (_refs.CurrentBranch is { } cur)
+            foreach (var name in _refs.Locals.Where(b => !b.IsCurrent).Select(b => b.Name).Concat(_refs.Remotes.Select(b => b.Name)))
+            {
+                yield return new QuickItem { Group = L("操作"), Title = Terms.T(L($"{name} を {cur} にマージ…")), Glyph = "merge", Run = () => IntegrateAsync(name, rebase: false) };
+                yield return new QuickItem { Group = L("操作"), Title = Terms.T(L($"{cur} を {name} にリベース…")), Glyph = "merge", Run = () => IntegrateAsync(name, rebase: true) };
+            }
+        foreach (var s in _refs.Stashes.Where(s => !s.IsBackup))
+            yield return new QuickItem { Group = L("操作"), Title = Terms.T(L($"スタッシュを適用: {s.Message}")), Glyph = "stash", Keywords = "stash", Run = () => ApplyStashAsync(s, pop: false) };
+        foreach (var t in _refs.Tags)
+            yield return new QuickItem { Group = L("タグ"), Title = t.Name, Glyph = "tag", Desc = Terms.T(L("このタグのコミットへ移動")), Run = Do(() => JumpTo(t.Sha)) };
+        foreach (var c in _commits)
+            yield return new QuickItem { Group = L("コミット"), Title = c.Subject, Glyph = "history", Desc = L($"{c.ShortSha} ・ {c.Author}"), Keywords = c.Sha, Run = Do(() => JumpTo(c.Sha)) };
+    }
+}
