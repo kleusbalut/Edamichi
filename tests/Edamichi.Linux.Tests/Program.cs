@@ -1463,6 +1463,7 @@ async Task Idle(MainWindow w)
     await Task.Delay(30);
     await Until(() => w.IsIdle && w.OwnedWindows.Count == 0, "操作が終わる");
     await Task.Delay(60);   // 差分の表示
+    w.UpdateLayout();
 }
 
 async Task Open(MainWindow w, TestRepo g, bool changes = false)
@@ -1526,14 +1527,16 @@ static List<Button> Buttons(Visual root, string text) => root.GetVisualDescendan
 static T? Visible<T>(Visual root) where T : Control => root.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.IsEffectivelyVisible);
 static IEnumerable<ListBox> Lists(Visual root) => root.GetVisualDescendants().OfType<ListBox>();
 static ListBox DiffList(Visual root) => Lists(root).First(l => l.IsEffectivelyVisible && l.Items.OfType<DiffLine>().Any());
+// 一覧の中身が変わっても、行ができるのは次に画面が組み直されるとき。混んでいると遅れるので、探す前に済ませる
+static Visual LaidOut(Visual root) { (root as Avalonia.Layout.Layoutable)?.UpdateLayout(); return root; }
 static Control SideRow(Visual root, string text) => Row(root, text, "SideItem");
 static Control CommitRow(Visual root, string subject) => Row(root, subject, "CommitInfo");
-static Control Row(Visual root, string text, string itemType) => root.GetVisualDescendants().OfType<ListBoxItem>()
+static Control Row(Visual root, string text, string itemType) => LaidOut(root).GetVisualDescendants().OfType<ListBoxItem>()
     .Where(i => i.IsEffectivelyVisible && i.DataContext?.GetType().Name == itemType && Texts(i).Contains(text)).Select(i => (Control)i.Presenter!.Child!).FirstOrDefault()
     ?? throw new InvalidOperationException($"行がない: {text}");
 
 static ListBox ChangeList(Visual root, int index) => Lists(root).Where(l => l.IsEffectivelyVisible && l.SelectionMode == SelectionMode.Multiple && l.ItemTemplate != null && l.FindAncestorOfType<DiffPanel>() == null).ElementAt(index);
-static Control ChangeRow(Visual root, string name) => root.GetVisualDescendants().OfType<ListBoxItem>()
+static Control ChangeRow(Visual root, string name) => LaidOut(root).GetVisualDescendants().OfType<ListBoxItem>()
     .Where(i => i.IsEffectivelyVisible && i.DataContext is FileItem or Edamichi.Views.FolderRow && Texts(i).Contains(name)).Select(i => (Control)i.Presenter!.Child!).FirstOrDefault()
     ?? throw new InvalidOperationException($"ファイルの行がない: {name}");
 
