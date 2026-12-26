@@ -28,11 +28,11 @@ src/Edamichi/             The app (Windows version; WPF / .NET 8)
   Loc.cs / Terms.cs       UI language, and English / Japanese Git terms with explanations (UI text is written in Japanese; T() swaps only the terms. Linked into Edamichi.Core)
   Settings.cs             Settings (settings.json; linked into Edamichi.Core)
   TermsMarkup.cs          {l:T …} / {l:Tip …} for XAML
-src/Edamichi.Core/        Project for the UI-independent code (.NET 8, any OS), shared by the Windows and Linux versions.
+src/Edamichi.Core/        Project for the UI-independent code (.NET 8, any OS), shared by the Windows and Linux / macOS versions.
                           Most sources stay in src/Edamichi and are linked into this project (the Windows project excludes them with Compile Remove)
   Views/IntegrateFrames.cs  The preview model (PFrame etc.)
   AppEnv.cs               Startup flags the core needs (test mode etc.; set by the app)
-src/Edamichi.Linux/       Linux version (experimental; Avalonia / .NET 8). See "Linux version" below
+src/Edamichi.Linux/       Linux and macOS versions (experimental; Avalonia / .NET 8). See "Linux version" and "macOS version" below
 tests/Edamichi.UiTests/   UI tests that start the app and drive it (FlaUI)
 tests/Edamichi.SelfTest/  Headless tests for the git layer, preview calculations and GitHub integration (fake API)
 tools/
@@ -301,6 +301,21 @@ xvfb-run -a dotnet src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll --sc
 ```
 
 Main limitations: the preview shows only the result (no animation), there is no conflict resolution screen, and tabs, GitHub integration, the file browser, stash / worktree / undo, hunk / line staging, the light theme and the settings screen are not available.
+
+## macOS version (experimental, Apple Silicon)
+
+`src/Edamichi.Linux` also runs on Macs with Apple Silicon (macOS 12 or later), with the same features and limitations as the Linux version. Code used only on macOS is in `MacIntegration.cs`: the menu bar (⌘O, ⌘W, ⌘1, ⌘2, ⌘R, ⇧⌘F / L / P), opening folders dropped on the Dock icon, and adding the Homebrew folders to PATH when started from Finder. Settings are stored in `~/Library/Application Support/Edamichi/settings.json`.
+
+You need the .NET 8 SDK (arm64) and git (`xcode-select --install` or `brew install git`).
+
+```bash
+dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>
+bash tools/pack-mac.sh   # creates Edamichi.app and a zip in artifacts/mac (.NET runtime included)
+```
+
+The macos job in CI builds the app with the same script and takes screenshots (artifacts `macos-app` and `macos-screenshots`). It is not attached to Releases yet.
+
+The app is signed ad hoc and not notarized by Apple, so macOS blocks a downloaded copy the first time. Allow it in System Settings → Privacy & Security → Open Anyway (an app you built yourself opens normally).
 
 ## Environment variables
 

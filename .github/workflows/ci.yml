@@ -1,4 +1,4 @@
-# プッシュとプルリクエストで、ビルドとセルフテスト (git 操作層・GitHub 連携は偽の API) を実行する。Linux 版は Ubuntu でビルドして画面を撮影する
+# プッシュとプルリクエストで、ビルドとセルフテスト (git 操作層・GitHub 連携は偽の API) を実行する。Linux 版は Ubuntu、macOS 版は macOS (Apple Silicon) でビルドして画面を撮影する
 name: CI
 
 on:
@@ -75,4 +75,57 @@ jobs:
         with:
           name: linux-screenshots
           path: artifacts/linux
+          retention-days: 14
+
+  # macOS 版 (試験的、Apple Silicon): アプリ (.app) を作り、そのアプリで主な画面を撮影する (成果物の macos-app と macos-screenshots に)
+  macos:
+    runs-on: macos-latest   # arm64
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Package (macOS 版)
+        run: bash tools/pack-mac.sh
+
+      - name: Screenshots
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.com"
+          $repo = Join-Path $env:RUNNER_TEMP 'sample-app'
+          ./tools/make-sample-repo.ps1 -Path $repo | Out-Null
+          $bin = 'artifacts/mac/Edamichi.app/Contents/MacOS/Edamichi'
+          file $bin
+          New-Item -ItemType Directory -Force artifacts/macos | Out-Null
+          $failed = @()
+          $shots = [ordered]@{
+            'history'    = @()
+            'changes'    = @('--view', 'changes')
+            'history-en' = @('--lang', 'en')
+            'merge'      = @('--dialog', 'merge:main')
+            'pull'       = @('--dialog', 'pull')
+          }
+          foreach ($name in $shots.Keys) {
+            $out = "artifacts/macos/$name.png"
+            & $bin --screenshot $out @($shots[$name]) $repo
+            if (-not (Test-Path $out)) { $failed += $name }
+          }
+          if ($failed.Count) { Write-Error ("撮影できなかった画面: " + ($failed -join ', ')); exit 1 }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-screenshots
+          path: artifacts/macos
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-app
+          path: artifacts/mac/*.zip
           retention-days: 14

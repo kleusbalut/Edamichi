@@ -4785,8 +4785,8 @@ Uncommitted changes made after that will be lost.</value>
   <data name="ドラッグでウィンドウを移動 ・ ダブルクリックで最大化 / 元に戻す" xml:space="preserve">
     <value>Drag to move the window · double-click to maximize / restore</value>
   </data>
-  <data name="コンフリクトが {0} ファイルあります。エディタで解決してからステージしてください (Linux 版には解決の画面はありません)。" xml:space="preserve">
-    <value>There are conflicts in {0} files. Resolve them in an editor, then stage them (the Linux version has no conflict resolution screen).</value>
+  <data name="コンフリクトが {0} ファイルあります。エディタで解決してからステージしてください (この版には解決の画面はありません)。" xml:space="preserve">
+    <value>There are conflicts in {0} files. Resolve them in an editor, then stage them (this version has no conflict resolution screen).</value>
   </data>
   <data name="大きなファイルがあります" xml:space="preserve">
     <value>Large files found</value>
@@ -6185,5 +6185,14 @@ Click to open in the browser</value>
   </data>
   <data name="フォーク元 {0} の {1} にないコミットが {2} に {3} 件、{4} にないコミットがフォーク元に {5} 件あります。クリックで取り込みます (Sync fork)" xml:space="preserve">
     <value>{2} has {3} commits that {1} in the upstream repository {0} does not have, and the upstream has {5} commits that {4} does not have. Click to bring them in (Sync fork)</value>
+  </data>
+  <data name="Edamichi について" xml:space="preserve">
+    <value>About Edamichi</value>
+  </data>
+  <data name="git を使えません。ターミナルで xcode-select --install を実行するか、Homebrew (brew install git) でインストールしてから、もう一度開いてください。" xml:space="preserve">
+    <value>Git is not available. Run xcode-select --install in Terminal or install it with Homebrew (brew install git), then open the repository again.</value>
+  </data>
+  <data name="git を使えません。git をインストールしてから、もう一度開いてください。" xml:space="preserve">
+    <value>Git is not available. Install Git, then open the repository again.</value>
   </data>
 </root>

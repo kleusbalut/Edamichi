@@ -8,13 +8,16 @@ namespace Edamichi.Linux;
 
 /// <summary>
 /// 配色と字体。Windows 版のダークテーマ (src/Edamichi/Themes/Colors.Dark.xaml) と同じ色にする。
-/// Linux 版はダークテーマだけ。
+/// Linux 版・macOS 版はダークテーマだけ。
 /// </summary>
 public static class Palette
 {
-    public const string UiFontName = "Noto Sans CJK JP";
-    public static readonly FontFamily UiFont = new("Noto Sans CJK JP, Noto Sans, DejaVu Sans, sans-serif");
-    public static readonly FontFamily MonoFont = new("Noto Sans Mono CJK JP, DejaVu Sans Mono, Liberation Mono, monospace");
+    // macOS の字体は、どの Mac にも標準で入っているもの
+    private static readonly bool Mac = OperatingSystem.IsMacOS();
+    public static readonly string UiFontName = Mac ? "Hiragino Sans" : "Noto Sans CJK JP";
+    public static readonly string[] FallbackFontNames = Mac ? new[] { "Hiragino Sans", "Helvetica Neue" } : new[] { "Noto Sans CJK JP", "DejaVu Sans" };
+    public static readonly FontFamily UiFont = new(Mac ? "Hiragino Sans, Helvetica Neue" : "Noto Sans CJK JP, Noto Sans, DejaVu Sans, sans-serif");
+    public static readonly FontFamily MonoFont = new(Mac ? "Menlo, Hiragino Sans" : "Noto Sans Mono CJK JP, DejaVu Sans Mono, Liberation Mono, monospace");
 
     public static readonly Color CBg0 = Color.Parse("#1E1F22");
     public static readonly Color CAccent = Color.Parse("#3D7EEB");

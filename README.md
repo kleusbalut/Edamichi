@@ -111,6 +111,10 @@
 
 引数にリポジトリのフォルダを渡すと、それを開きます (`Edamichi.exe C:\src\my-app`)。
 
+### Mac (Apple Silicon) — 試験的
+
+Apple Silicon の Mac で動く版があります。まだ配布はしていないので、ソースからビルドします。履歴・差分・コミット・マージ / リベースのプレビューなど基本の機能だけで、GitHub 連携やタブなどはありません。作り方と制限は [開発者向けの説明の「macOS 版」](docs/DEVELOPMENT.md#macos-版-試験的apple-silicon) を見てください。
+
 ソースからのビルド・テストの方法は [開発者向けの説明](docs/DEVELOPMENT.md) を見てください。
 
 ## データとプライバシー

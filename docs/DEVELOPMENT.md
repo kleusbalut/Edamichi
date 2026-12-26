@@ -28,11 +28,11 @@ src/Edamichi/             アプリ本体 (Windows 版。WPF / .NET 8)
   Loc.cs / Terms.cs       画面の言語と、Git 用語の英語/日本語表示と説明 (UI の文言は日本語で書き、T() で用語だけ置換。Edamichi.Core へリンク)
   Settings.cs             設定 (settings.json。Edamichi.Core へリンク)
   TermsMarkup.cs          XAML 用の {l:T …} / {l:Tip …}
-src/Edamichi.Core/        画面に依存しない部分をまとめたプロジェクト (.NET 8、OS 非依存)。Windows 版と Linux 版の両方から使う。
+src/Edamichi.Core/        画面に依存しない部分をまとめたプロジェクト (.NET 8、OS 非依存)。Windows 版と Linux 版・macOS 版の両方から使う。
                           ソースの大半は src/Edamichi に置いたままリンクで取り込む (Windows 版からは Compile Remove で外してある)
   Views/IntegrateFrames.cs  取り込みプレビューの図の中身 (PFrame など)
   AppEnv.cs               テストモードなど、起動のしかたのうち Core から参照するもの (値はアプリが設定する)
-src/Edamichi.Linux/       Linux 版 (試験的。Avalonia / .NET 8)。下の「Linux 版」を参照
+src/Edamichi.Linux/       Linux 版と macOS 版 (試験的。Avalonia / .NET 8)。下の「Linux 版」「macOS 版」を参照
 tests/Edamichi.UiTests/   実際に起動して操作する UI テスト (FlaUI)
 tests/Edamichi.SelfTest/  GUI なしで git 操作層・プレビューの計算・GitHub 連携 (偽の API) を検証
 tools/
@@ -343,6 +343,26 @@ xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --lang en
 - 設定画面がないので、保存するのは「最近使ったリポジトリ」だけ (画面の言語 `Language` と Git 用語の表示 `GitTermsEnglish` は、settings.json を書き換えれば反映される)
 - Linux 版だけの文言のうち、いくつか (コンフリクトの案内など) は英語の訳がない (英語の画面でも日本語のまま)
 - 設定は `~/.config/Edamichi/settings.json` (Windows 版と同じ形式)。配布用のパッケージはまだない
+
+## macOS 版 (試験的、Apple Silicon)
+
+`src/Edamichi.Linux` は macOS (Apple Silicon の Mac、macOS 12 以降) でも動きます。できること・制限は上の Linux 版と同じで、macOS だけの処理は `MacIntegration.cs` にまとめています。
+
+- メニューバー: 開く (⌘O)・閉じる (⌘W)・ローカル変更 (⌘1)・すべてのコミット (⌘2)・更新 (⌘R)・フェッチ / プル / プッシュ (⇧⌘F / L / P)・マージ
+- Dock のアイコンにフォルダをドロップするか、Finder の「このアプリケーションで開く」でリポジトリを開く
+- Finder から起動したときも Homebrew の git・git-lfs などを使えるよう、`/opt/homebrew/bin` などを PATH に足す
+- 設定は `~/Library/Application Support/Edamichi/settings.json`
+
+必要なのは .NET 8 SDK (arm64) と git (`xcode-select --install` か `brew install git`) です。
+
+```bash
+dotnet run --project src/Edamichi.Linux -c Release -- <リポジトリのフォルダ>   # ビルドして起動
+bash tools/pack-mac.sh                                                          # artifacts/mac に Edamichi.app と zip を作る (.NET のランタイム同梱)
+```
+
+CI の macos ジョブも同じスクリプトでアプリを作って画面を撮影します (成果物 `macos-app` と `macos-screenshots`)。Release にはまだ添付していません。
+
+アプリの署名は ad-hoc で、Apple の公証は受けていません。ダウンロードしたアプリは初めて開くときに止められるので、「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で許可します (手元で作ったアプリはそのまま開けます)。
 
 ## 環境変数
 
