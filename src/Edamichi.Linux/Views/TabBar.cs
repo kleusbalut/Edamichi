@@ -24,6 +24,7 @@ public sealed class TabBar : Border
     private readonly Button _add;
     public Button ClosedGroupsButton { get; }
     public Button SettingsButton { get; }
+    public Button QuickButton { get; }
 
     /// <summary>描いてあるタブ。Cell = ラベルとタブ、Chip = グループのラベル (先頭のタブだけ)、Body = タブ。</summary>
     private sealed record Part(RepoTab Tab, Control Cell, Control? Chip, Control Body);
@@ -57,7 +58,13 @@ public sealed class TabBar : Border
         _add.Click += (_, _) => NewTabRequested?.Invoke();
         ClosedGroupsButton = IconButton("groups", L("閉じたグループを開く"));
         SettingsButton = IconButton("settings", L("設定"));
+        QuickButton = new Button
+        {
+            Focusable = false, Padding = new Thickness(10, 3), Margin = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center, Background = Palette.Bg1, BorderBrush = Palette.BorderBrush,
+            Content = new TextBlock { Text = L("クイック起動") + "   " + MainWindow.Shortcut("Ctrl+P"), FontSize = 11.5, Foreground = Palette.TextDim },
+        };
         _end.Children.Add(ClosedGroupsButton);
+        _end.Children.Add(QuickButton);
         _end.Children.Add(SettingsButton);
 
         var strip = new StackPanel { Orientation = Orientation.Horizontal, Children = { _pinned, _left, _scroll, _right, _add } };

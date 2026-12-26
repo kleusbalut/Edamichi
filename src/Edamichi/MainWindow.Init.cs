@@ -1,4 +1,3 @@
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using Edamichi.Dialogs;
@@ -87,35 +86,9 @@ public partial class MainWindow
             }
         }
 
-        var b = branch.Text.Trim();
-        var r = await GitRunner.RunAsync(path, new[] { "init", "-b", b });
-        if (!r.Ok)
-        {
-            // 古い git (2.28 より前) は -b がない
-            r = await GitRunner.RunAsync(path, new[] { "init" });
-            if (r.Ok) await GitRunner.RunAsync(path, new[] { "symbolic-ref", "HEAD", "refs/heads/" + b });
-        }
-        if (!r.Ok)
-        {
-            MessageDialog.Show(this, L("Git リポジトリとして初期化"), L("初期化できませんでした: ") + r.Message);
-            return false;
-        }
-        if (ignoreText != null)
-        {
-            var utf8 = new UTF8Encoding(false);
-            if (hasIgnore)
-            {
-                var old = File.ReadAllText(existingIgnore);
-                File.WriteAllText(existingIgnore, old.TrimEnd('\r', '\n') + "\n\n" + ignoreText, utf8);
-            }
-            else File.WriteAllText(existingIgnore, ignoreText, utf8);
-        }
-        if (commit.IsChecked == true && File.Exists(existingIgnore))
-        {
-            await GitRunner.RunAsync(path, new[] { "add", "--", ".gitignore" });
-            var c = await GitRunner.RunAsync(path, new[] { "commit", "-m", "Add .gitignore", "--", ".gitignore" });
-            if (!c.Ok) MessageDialog.Show(this, L("最初のコミット"), L("初期化はできましたが、.gitignore をコミットできませんでした (名前とメールアドレスの設定 user.name / user.email が必要な場合があります)。"), c.Message);
-        }
+        var (ok, error) = await RepoInit.RunAsync(path, branch.Text.Trim(), ignoreText, commit.IsChecked == true);
+        if (!ok) { MessageDialog.Show(this, L("Git リポジトリとして初期化"), L("初期化できませんでした: ") + error); return false; }
+        if (error != null) MessageDialog.Show(this, L("最初のコミット"), L("初期化はできましたが、.gitignore をコミットできませんでした (名前とメールアドレスの設定 user.name / user.email が必要な場合があります)。"), error);
 
         if (!await OpenRepoAsync(path, showErrors: false))
         {
