@@ -8,7 +8,7 @@ Edamichi のビルド・テスト・スクリーンショットの作り方・�
 
 ## 必要なもの
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Git for Windows](https://git-scm.com/download/win)
 - (アイコンを作り直すときだけ) Python 3 と Pillow (`pip install pillow`)
 
@@ -16,7 +16,7 @@ Edamichi のビルド・テスト・スクリーンショットの作り方・�
 
 ```
 Edamichi.sln              ソリューション (アプリとテスト)
-src/Edamichi/             アプリ本体 (Windows 版。WPF / .NET 8)
+src/Edamichi/             アプリ本体 (Windows 版。WPF / .NET 10)
   Git/                    git CLI ラッパー、ログ・ステータス・差分のパース (Edamichi.Core へリンク)
   GitHub/                 GitHub API・通知・アカウント (Edamichi.Core へリンク)
   Graph/                  コミットグラフのレーン割り当て (GraphBuilder。Edamichi.Core へリンク) と描画 (GraphCell)
@@ -28,11 +28,11 @@ src/Edamichi/             アプリ本体 (Windows 版。WPF / .NET 8)
   Loc.cs / Terms.cs       画面の言語と、Git 用語の英語/日本語表示と説明 (UI の文言は日本語で書き、T() で用語だけ置換。Edamichi.Core へリンク)
   Settings.cs             設定 (settings.json。Edamichi.Core へリンク)
   TermsMarkup.cs          XAML 用の {l:T …} / {l:Tip …}
-src/Edamichi.Core/        画面に依存しない部分をまとめたプロジェクト (.NET 8、OS 非依存)。Windows 版と Linux 版・macOS 版の両方から使う。
+src/Edamichi.Core/        画面に依存しない部分をまとめたプロジェクト (.NET 10、OS 非依存)。Windows 版と Linux 版・macOS 版の両方から使う。
                           ソースの大半は src/Edamichi に置いたままリンクで取り込む (Windows 版からは Compile Remove で外してある)
   Views/IntegrateFrames.cs  取り込みプレビューの図の中身 (PFrame など)
   AppEnv.cs               テストモードなど、起動のしかたのうち Core から参照するもの (値はアプリが設定する)
-src/Edamichi.Linux/       Linux 版と macOS 版 (試験的。Avalonia / .NET 8)。下の「Linux 版」「macOS 版」を参照
+src/Edamichi.Linux/       Linux 版と macOS 版 (試験的。Avalonia / .NET 10)。下の「Linux 版」「macOS 版」を参照
 tests/Edamichi.UiTests/   実際に起動して操作する UI テスト (FlaUI)
 tests/Edamichi.Linux.Tests/  Linux・macOS 版の画面のテスト (Avalonia.Headless。本物の git のリポジトリで操作する)
 tests/Edamichi.SelfTest/  GUI なしで git 操作層・プレビューの計算・GitHub 連携 (偽の API) を検証
@@ -146,7 +146,7 @@ dotnet run --project tests\Edamichi.SelfTest
 `--screenshot` を付けて起動すると、画面外・非アクティブで起動して画面を PNG に保存して終了します。テストモードでは本物の gh を呼びません。
 
 ```powershell
-$E = ".\src\Edamichi\bin\Debug\net8.0-windows\Edamichi.exe"
+$E = ".\src\Edamichi\bin\Debug\net10.0-windows\Edamichi.exe"
 & $E --screenshot out.png <repo>
 & $E --screenshot out.png --view changes <repo>                     # ローカル変更
 & $E --screenshot out.png --view changes --path-mode tree <repo>    # 変更ファイルをツリー表示で (full でルートからのパス)
@@ -225,6 +225,10 @@ dotnet run --project tests\Edamichi.SelfTest -- --serve-mock 18765     # 偽 Git
 
 PR バッジは、PR のブランチ名 (例: feature/login-validation) と同じ名前のローカルブランチに付きます。テスト時の未送信のレビューコメントは `%TEMP%\Edamichi-test` に保存します。
 
+## Mac のランナーが割り当てられなかったとき
+
+GitHub の Mac のランナーが混んでいると、Mac 版のジョブが 15 分待って一度も動かないまま失敗することがあります (`The job was not acquired by Runner …`)。このときだけ、`.github/workflows/retry-macos.yml` がそのジョブを自動でやり直します (3 回まで。CI とリリースが対象)。ビルドやテストの失敗はやり直しません。
+
 ## CI での画面の確認 (デグレード検査)
 
 プルリクエストで画面に関わるファイル (`src/`・`tests/`・`tools/`・`docs/release-notes/`・ソリューション・このワークフロー) を変えたときに、`.github/workflows/ui.yml` が GitHub の Windows ランナー上で実行します。main へのマージでは実行しません (PR で確認済みのため)。Actions の画面から手動でも実行できます。
@@ -239,9 +243,9 @@ PR バッジは、PR のブランチ名 (例: feature/login-validation) と同�
 ```powershell
 dotnet build Edamichi.sln -c Release
 # 撮影中はウィンドウがいくつも開くので、PC を触らないこと (-Lanes 1 で 1 つずつ)
-.\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots
+.\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net10.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net10.0-windows -Out artifacts\screenshots
 # UI テストはマウスとキーボードを実際に使うので、実行中は PC を触らないこと
-dotnet tests\Edamichi.UiTests\bin\Release\net8.0-windows\Edamichi.UiTests.dll --exe src\Edamichi\bin\Release\net8.0-windows\Edamichi.exe
+dotnet tests\Edamichi.UiTests\bin\Release\net10.0-windows\Edamichi.UiTests.dll --exe src\Edamichi\bin\Release\net10.0-windows\Edamichi.exe
 ```
 
 UI テストのためのアプリの仕組み: `--ui-test` (テストモードのまま、ウィンドウを画面に出す)、環境変数 `EDAMICHI_SETTINGS_DIR` (設定と error.log の保存先を切り替える)、ダイアログの OK / キャンセルの AutomationId (`OkButton` / `CancelButton`)。XAML で `x:Name` を付けた部品は、その名前で探せます。
@@ -310,7 +314,7 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 ### 必要なもの
 
-- .NET 8 SDK (AppImage で使うだけなら不要)
+- .NET 10 SDK (AppImage で使うだけなら不要)
 - git (2.38 以降だとコンフリクトの予測も使える)
 - 日本語のフォント (Noto Sans CJK JP があればそれを使う。Ubuntu なら `fonts-noto-cjk`)
 
@@ -328,7 +332,7 @@ dotnet run --project src/Edamichi.Linux -c Release -- <リポジトリのフォ�
 Windows 版と同じく `--screenshot` で、読み込み後の画面を PNG に保存して終了します (テストモード。設定を読み書きしない)。画面のない環境では Xvfb を使います。
 
 ```bash
-B=src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll
+B=src/Edamichi.Linux/bin/Release/net10.0/Edamichi.Linux.dll
 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png <repo>                       # 履歴
 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --view changes <repo>        # ローカル変更
 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet $B --screenshot out.png --select 3 <repo>            # 4 番目のコミットを選んで
@@ -395,7 +399,7 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- --part 1/3        
 - Finder から起動したときも Homebrew の git・git-lfs などを使えるよう、`/opt/homebrew/bin` などを PATH に足す
 - 設定は `~/Library/Application Support/Edamichi/settings.json`
 
-必要なのは .NET 8 SDK (arm64) と git (`xcode-select --install` か `brew install git`) です。
+必要なのは .NET 10 SDK (arm64) と git (`xcode-select --install` か `brew install git`) です。
 
 ```bash
 dotnet run --project src/Edamichi.Linux -c Release -- <リポジトリのフォルダ>   # ビルドして起動

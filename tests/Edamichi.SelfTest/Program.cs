@@ -831,6 +831,23 @@ try
                 $"GitHub: チェックの集計 ({checks.Text})");
             Check(checks.Done == 4 && checks.Progress == "5 件中 4 件完了" && checks.Breakdown == "失敗 1 件、実行中 1 件、成功 3 件",
                 $"GitHub: チェックの何件中何件完了と内訳 (GitHub と同じ数え方) ({checks.Progress} / {checks.Breakdown})");
+            // 成功 (200) なのに JSON でない応答 (空・プロキシのページ) でも、GitHubException にする (ほかの例外だとアプリが落ちる)
+            foreach (var raw in new[] { "", "<html>Sign in</html>" })
+            {
+                mock.RawReply = raw;
+                var calls = new Func<Task>[]
+                {
+                    () => gh.GetChecksAsync(prDetail.Head!.Sha!),
+                    () => new GitHubNotificationClient("github.com", MockGitHub.Me, "test-token", $"http://localhost:{port}").ListAsync(null),
+                };
+                foreach (var (call, i) in calls.Select((c, i) => (c, i)))
+                {
+                    Exception? error = null;
+                    try { await call(); } catch (Exception ex) { error = ex; }
+                    Check(error is GitHubException, $"GitHub: JSON でない応答 ({(raw.Length == 0 ? "空" : "HTML")}、{(i == 0 ? "チェック" : "通知")}) をエラーとして扱う ({error?.GetType().Name})");
+                }
+            }
+            mock.RawReply = null;
             // アプリの更新 (Velopack)。テスト用の差し替えで、確認・ダウンロード・適用の流れと表示用の値
             Edamichi.Updates.AppUpdater.Fake = new Edamichi.Updates.FakeUpdateBackend("0.5.0", "0.4.0");
             var upd = await Edamichi.Updates.AppUpdater.CheckAsync();

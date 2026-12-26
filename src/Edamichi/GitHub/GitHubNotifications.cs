@@ -137,7 +137,7 @@ public sealed class GitHubNotificationClient
         if (res.StatusCode == HttpStatusCode.NotModified) return new ListResult(null, lastModified, poll);
         var text = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode) throw Error(res.StatusCode, text);
-        var list = JsonSerializer.Deserialize<List<GhNotification>>(text, Json) ?? new();
+        var list = GitHubClient.ReadJson(() => JsonSerializer.Deserialize<List<GhNotification>>(text, Json), res.StatusCode, text);
         foreach (var n in list) { n.Host = Host; n.Account = User; }
         return new ListResult(list, lm, poll);
     }

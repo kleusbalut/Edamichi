@@ -93,7 +93,7 @@
 | 必須 | [Git for Windows](https://git-scm.com/download/win) (`winget install --id Git.Git -e`) |
 | 任意 | [GitHub CLI](https://cli.github.com/) — GitHub へのログイン・プルリクエスト / Issue・リポジトリの作成 (`winget install --id GitHub.cli -e`) |
 | 任意 | Microsoft Edge WebView2 ランタイム — プルリクエスト / Issue の本文の表示 (Windows 11 には標準で入っています) |
-| ランタイム | 不要 (.NET 8 のランタイムを同梱) |
+| ランタイム | 不要 (.NET 10 のランタイムを同梱) |
 
 足りないものがあると、起動時にインストールの方法を表示します (設定 →「ツール・その他」→「必要なツールを確認…」からも開けます)。
 

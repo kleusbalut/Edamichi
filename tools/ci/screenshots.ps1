@@ -3,7 +3,7 @@
 #
 # 使い方 (リポジトリのルートで):
 #   dotnet build tests\Edamichi.SelfTest -c Release
-#   .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Out artifacts\screenshots
+#   .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net10.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net10.0-windows -Out artifacts\screenshots
 #
 # 速くするための指定:
 #   -Lanes 4             同時に起動して撮る数 (撮影の列ごとに、サンプルのリポジトリと設定のフォルダを分ける)

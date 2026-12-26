@@ -180,7 +180,7 @@ public sealed class GitHubClient
         }
         var text = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, text, res.Headers), res.StatusCode, text);
-        var doc = JsonDocument.Parse(text);
+        var doc = ReadJson(() => JsonDocument.Parse(text), res.StatusCode, text);
         if (doc.RootElement.TryGetProperty("errors", out var errs) && errs.ValueKind == JsonValueKind.Array && errs.GetArrayLength() > 0)
         {
             var msg = errs[0].TryGetProperty("message", out var m) ? m.GetString() ?? "" : "";
@@ -491,7 +491,17 @@ public sealed class GitHubClient
         var text = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode) throw new GitHubException(Explain(res.StatusCode, text, res.Headers), res.StatusCode, text);
         if (string.IsNullOrWhiteSpace(text) && typeof(T) == typeof(object)) return default!;   // 204 No Content (削除など)
-        return JsonSerializer.Deserialize<T>(text, Json) ?? throw new GitHubException(L("GitHub の応答を読み取れませんでした"), res.StatusCode, text);
+        return ReadJson(() => JsonSerializer.Deserialize<T>(text, Json), res.StatusCode, text);
+    }
+
+    /// <summary>
+    /// 成功の応答の JSON を読む。JSON でなければ (プロキシやサインインのページの HTML、途中で切れて空など) GitHubException にする
+    /// (呼び出し側は GitHubException だけを受けるので、JsonException のままだとアプリが落ちる)。
+    /// </summary>
+    internal static T ReadJson<T>(Func<T?> read, HttpStatusCode status, string text)
+    {
+        try { return read() ?? throw new GitHubException(L("GitHub の応答を読み取れませんでした"), status, text); }
+        catch (JsonException) { throw new GitHubException(L("GitHub の応答を読み取れませんでした"), status, text); }
     }
 
     /// <summary>上限に当たったか (本文の文言、または残り回数のヘッダーが 0)。</summary>

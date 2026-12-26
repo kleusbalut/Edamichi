@@ -233,7 +233,7 @@ CI screenshots every dialog on each change to catch broken layouts.
 3. Take the shots locally (one Japanese and one English):
 
    ```powershell
-   .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net8.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net8.0-windows -Only 'ja-dlg-mydialog','en-dlg-mydialog'
+   .\tools\ci\screenshots.ps1 -Bin src\Edamichi\bin\Release\net10.0-windows -TestBin tests\Edamichi.SelfTest\bin\Release\net10.0-windows -Only 'ja-dlg-mydialog','en-dlg-mydialog'
    ```
 
 When you open a pull request, UI checks post the screenshots in a PR comment (see "スクリーンショット" in [RELEASING.md](RELEASING.md)).
