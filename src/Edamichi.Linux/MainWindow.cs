@@ -16,7 +16,7 @@ using System.Globalization;
 namespace Edamichi.Linux;
 
 /// <summary>
-/// Linux 版のメインウィンドウ (Windows 版の MainWindow + RepoView の、1 つのリポジトリを開く部分に相当)。
+/// Linux 版・macOS 版のメインウィンドウ (Windows 版の MainWindow + RepoView の、1 つのリポジトリを開く部分に相当)。
 /// 上: ツールバー / 左: ローカル変更・すべてのコミット・ブランチ・リモート・タグ / 右: 履歴 (グラフ付き) とコミットの詳細・差分、またはローカル変更と差分。
 /// git の操作・解析は Edamichi.Core (GitRepo・GraphBuilder・DiffParser) を使い、ここは表示と操作の受け付けだけ。
 /// </summary>
@@ -182,15 +182,63 @@ public sealed class MainWindow : Window
         Content = root;
 
         UpdateToolbar();
+        if (OperatingSystem.IsMacOS()) BuildMacMenu();
         // フォルダをウィンドウにドラッグ＆ドロップして開く
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DropEvent, async (_, e) =>
         {
             if (e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath() is { } dropped && Directory.Exists(dropped)) await OpenRepoAsync(dropped);
         });
-        Opened += async (_, _) => await OnStartupAsync();
+        Opened += async (_, _) =>
+        {
+            try { await OnStartupAsync(); }
+            finally { _started.TrySetResult(); }
+        };
         // ほかのツール (ターミナルの git など) で変えたときのために、ウィンドウに戻ったら読み直す
         Activated += async (_, _) => { if (_repo != null && Program.ScreenshotPath == null) await RefreshAllAsync(); };
+    }
+
+    /// <summary>macOS のメニューバー。キーは Windows 版の Ctrl を ⌘ にしたもの。</summary>
+    private void BuildMacMenu()
+    {
+        NativeMenuItem Item(string header, Func<Task> action, Key key = Key.None, bool shift = false) => MacIntegration.Item(this, header, action, key, shift);
+        // ツールバーのボタンが使えないときは、メニューからも実行しない
+        Func<Task> IfEnabled(Button b, Func<Task> action) => () => b.IsEnabled ? action() : Task.CompletedTask;
+        Task View(NavKind kind)
+        {
+            if (_repo != null) ShowView(kind);
+            return Task.CompletedTask;
+        }
+        NativeMenu.SetMenu(this, new NativeMenu
+        {
+            new NativeMenuItem(L("ファイル"))
+            {
+                Menu = new NativeMenu
+                {
+                    Item(Terms.T(L("リポジトリを開く…")), OpenWithPromptAsync, Key.O),
+                    Item(L("閉じる"), () => { Close(); return Task.CompletedTask; }, Key.W),
+                },
+            },
+            new NativeMenuItem(L("表示"))
+            {
+                Menu = new NativeMenu
+                {
+                    Item(L("ローカル変更"), () => View(NavKind.Changes), Key.D1),
+                    Item(Terms.T(L("すべてのコミット")), () => View(NavKind.History), Key.D2),
+                    Item(L("更新"), IfEnabled(_refreshBtn, RefreshAllAsync), Key.R),
+                },
+            },
+            new NativeMenuItem(Terms.T(L("リポジトリ")))
+            {
+                Menu = new NativeMenu
+                {
+                    Item(Terms.T(L("フェッチ")), IfEnabled(_fetchBtn, () => RunOp(L("フェッチ"), () => _repo!.FetchAsync())), Key.F, shift: true),
+                    Item(Terms.T(L("プル")), IfEnabled(_pullBtn, PullAsync), Key.L, shift: true),
+                    Item(Terms.T(L("プッシュ")), IfEnabled(_pushBtn, PushAsync), Key.P, shift: true),
+                    Item(Terms.T(L("マージ")), IfEnabled(_mergeBtn, () => IntegrateAsync(null, rebase: false))),
+                },
+            },
+        });
     }
 
     private static Control Separator() => new Border { Width = 1, Background = Palette.BorderBrush, Margin = new Thickness(8, 14) };
@@ -508,6 +556,15 @@ public sealed class MainWindow : Window
 
     // ------------------------------------------------------------------ 起動・読み込み
 
+    private readonly TaskCompletionSource _started = new();
+
+    /// <summary>OS から渡されたフォルダを開く (macOS の Dock など)。起動の途中なら、終わるのを待ってから。</summary>
+    public async Task OpenFromOsAsync(string path)
+    {
+        await _started.Task;
+        await OpenRepoAsync(path);
+    }
+
     private async Task OnStartupAsync()
     {
         if (Program.StartupRepo != null) await OpenRepoAsync(Program.StartupRepo);
@@ -599,12 +656,17 @@ public sealed class MainWindow : Window
         var repo = await GitRepo.OpenAsync(path);
         if (repo == null)
         {
-            ShowView(null);
-            var msg = Terms.T(L($"このフォルダは Git リポジトリではありません:\n{path}"));
+            ShowView(_repo == null ? null : (_nav.SelectedItem as NavItem)?.Kind);
+            // git がない (macOS では、コマンドラインツールを入れるまで /usr/bin/git が失敗する) のを、リポジトリではないと言わない
+            var hasGit = (await GitRunner.RunAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), new[] { "--version" })).Ok;
+            var msg = hasGit ? Terms.T(L($"このフォルダは Git リポジトリではありません:\n{path}"))
+                : OperatingSystem.IsMacOS() ? L("git を使えません。ターミナルで xcode-select --install を実行するか、Homebrew (brew install git) でインストールしてから、もう一度開いてください。")
+                : L("git を使えません。git をインストールしてから、もう一度開いてください。");
             SetStatus(msg.Replace('\n', ' '));
             if (Program.ScreenshotPath == null) await Dialog.ShowMessageAsync(this, Terms.T(L("リポジトリを開く")), msg);
             return;
         }
+        while (_refreshing) await Task.Delay(30);   // 前のリポジトリを読み込み中だと、下の RefreshAllAsync が何もせずに戻ってしまう
         _repo = repo;
         Title = $"{repo.Name} - Edamichi";
         _repoName.Text = repo.Name;
@@ -714,9 +776,9 @@ public sealed class MainWindow : Window
             RepoState.Reverting => L("リバート中です。"),
             _ => L("変更を取り込んだときにコンフリクトが発生しました。"),
         };
-        // Linux 版にはコンフリクトの解決の画面がないので、エディタなどで解決してステージしてもらう
+        // この版 (Linux・macOS) にはコンフリクトの解決の画面がないので、エディタなどで解決してステージしてもらう
         var next = conflicts > 0
-            ? L($"コンフリクトが {conflicts} ファイルあります。エディタで解決してからステージしてください (Linux 版には解決の画面はありません)。")
+            ? L($"コンフリクトが {conflicts} ファイルあります。エディタで解決してからステージしてください (この版には解決の画面はありません)。")
             : _state == RepoState.Merging ? L("すべてのコンフリクトを解決しました。「マージをコミット」で完了します。")
             : L("すべてのコンフリクトを解決しました。「続行」で次へ進みます。");
         _bannerText.Text = Terms.T(what + " " + next);

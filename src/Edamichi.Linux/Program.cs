@@ -5,7 +5,7 @@ using Avalonia.Media;
 namespace Edamichi.Linux;
 
 /// <summary>
-/// Linux 版 (Avalonia) の入口。
+/// Linux 版・macOS 版 (Avalonia) の入口。
 /// 引数: [リポジトリのフォルダ] [--screenshot out.png] [--view history|changes] [--select n] [--dialog merge:ブランチ|rebase:ブランチ|deliver:ブランチ|pull] [--run-dialog] [--lang ja|en] [--terms ja|en]
 /// --screenshot を付けるとテストモード (設定を読み書きしない・本物の gh を呼ばない) で起動し、読み込み後の画面を PNG に保存して終了する。
 /// </summary>
@@ -31,6 +31,10 @@ public static class Program
     {
         // 差分の文字コード (Shift-JIS など) の判定に使う
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+        // git などを起動する前に
+        if (OperatingSystem.IsMacOS())
+            Environment.SetEnvironmentVariable("PATH", MacIntegration.AddToolPaths(Environment.GetEnvironmentVariable("PATH"), Directory.Exists));
 
         string? lang = null, terms = null;
         for (int i = 0; i < args.Length; i++)
@@ -66,7 +70,7 @@ public static class Program
             {
                 // 日本語を含む文言が多いので、既定の字体は日本語のあるものに (なければ OS の既定)
                 DefaultFamilyName = Palette.UiFontName,
-                FontFallbacks = new[] { new FontFallback { FontFamily = new FontFamily("Noto Sans CJK JP") }, new FontFallback { FontFamily = new FontFamily("DejaVu Sans") } },
+                FontFallbacks = Palette.FallbackFontNames.Select(n => new FontFallback { FontFamily = new FontFamily(n) }).ToArray(),
             })
             .LogToTrace();
 }

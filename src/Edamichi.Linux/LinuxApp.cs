@@ -15,6 +15,8 @@ public sealed class LinuxApp : Application
 {
     public override void Initialize()
     {
+        Name = "Edamichi";   // macOS のメニューバーに出る名前
+        if (OperatingSystem.IsMacOS()) MacIntegration.SetAppMenu(this);
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
         // Fluent の強調色・背景を Windows 版の色に
@@ -59,6 +61,7 @@ public sealed class LinuxApp : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = new MainWindow();
+        if (OperatingSystem.IsMacOS()) MacIntegration.OpenActivatedFolders(this);
         base.OnFrameworkInitializationCompleted();
     }
 }

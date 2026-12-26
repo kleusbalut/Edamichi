@@ -46,11 +46,15 @@ dot(dr, left_end, 74, YELLOW)
 dot(dr, right_end, 62, WHITE)
 dot(dr, right_end, 34, BG)
 
-# 使い方: python tools/icon/make-icon.py src/Edamichi/Assets/Edamichi  (→ .ico / .png / -512.png)
+# 使い方: python tools/icon/make-icon.py src/Edamichi/Assets/Edamichi  (→ .ico / .icns / .png / -512.png)
 out = sys.argv[1]
 big = img
 big.resize((256, 256), Image.LANCZOS).save(out + '.png')
 sizes = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
 big.save(out + '.ico', sizes=sizes)
+# macOS のアイコンは、まわりに余白を取る (1024 の中に 824)
+mac = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+mac.paste(big.resize((824, 824), Image.LANCZOS), (100, 100))
+mac.save(out + '.icns')
 big.resize((512, 512), Image.LANCZOS).save(out + '-512.png')
 print('ok')

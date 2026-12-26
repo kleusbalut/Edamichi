@@ -113,6 +113,10 @@ When a new version comes out, "Update available" appears in the title bar. Click
 
 Pass a repository folder as an argument to open it (`Edamichi.exe C:\src\my-app`).
 
+### Mac (Apple Silicon) — experimental
+
+There is a version for Macs with Apple Silicon. It isn't distributed yet, so build it from source. It covers the basics (history, diffs, commits, merge / rebase preview) and has no GitHub integration or tabs. See [macOS version](docs/DEVELOPMENT.en.md#macos-version-experimental-apple-silicon) in the developer guide.
+
 To build from source or run the tests, see the [developer guide](docs/DEVELOPMENT.en.md).
 
 ## Data and privacy
