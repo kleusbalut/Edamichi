@@ -1759,23 +1759,7 @@ public partial class RepoView : UserControl
         _conflictFile = f;
         ChangesDiff.Visibility = Visibility.Collapsed;
         ConflictPanel.Visibility = Visibility.Visible;
-        ConflictPanel.Show(f, ConflictFile.Load(FullPath(f.Path)), ConflictSidesForState());
-    }
-
-    /// <summary>いまの操作 (マージ / リベース等) で「自分」「相手」が何を指すか。</summary>
-    private ConflictSides ConflictSidesForState()
-    {
-        var cur = _refs.CurrentBranch ?? "HEAD";
-        var incoming = Repo.GetIncomingName();
-        return _state switch
-        {
-            RepoState.Merging => new(L($"現在のブランチ ({cur})"), L($"マージするブランチ ({incoming ?? "MERGE_HEAD"})"), null),
-            RepoState.Rebasing => new(L("リベース先 (付け替え先の最新の内容)"), L($"あなたのコミット ({incoming ?? L("リベース中のブランチ")})"),
-                L("※ リベース中は git の ours / theirs が入れ替わります。ここでは「自分」= 付け替え先、「相手」= いま付け替えている自分のコミットです。")),
-            RepoState.CherryPicking => new(L($"現在のブランチ ({cur})"), L("取り込むコミット (チェリーピック)"), null),
-            RepoState.Reverting => new(L($"現在のブランチ ({cur})"), L("打ち消すための変更 (リバート)"), null),
-            _ => new(L("作業ツリーの内容"), L("取り込んだ変更 (スタッシュなど)"), null),
-        };
+        ConflictPanel.Show(f, ConflictFile.Load(FullPath(f.Path)), ConflictSides.For(_state, _refs, Repo.GetIncomingName()));
     }
 
     private void WireConflictPanel()
@@ -2283,7 +2267,7 @@ public partial class RepoView : UserControl
         d.AddText(L($"ローカルブランチ: {b.Name}") + (b.Upstream == null ? "" : L($"   (追跡先: {b.Upstream})")));
         var count = d.AddText(b.Ahead > 0 ? L($"{b.Ahead} 件のコミットをプッシュします") : isNew ? L("新しいブランチとしてリモートに作成します") : L("プッシュするコミットはありません"), dim: true);
         var remoteBox = d.AddCombo(L("リモート"), _refs.RemoteNames, remote);
-        var remoteBranch = d.AddTextBox(L("リモートのブランチ名"), remoteBranchDefault, null, ValidateRefName);
+        var remoteBranch = d.AddTextBox(L("リモートのブランチ名"), remoteBranchDefault, null, RefName.Validate);
         var upstream = d.AddCheckBox(L("上流ブランチとして追跡する (-u)"), b.Upstream == null);
         var tags = d.AddCheckBox(L("タグもプッシュする (--follow-tags: プッシュするコミットに付いた注釈付きタグ)"), false);
         var force = d.AddCheckBox(L("強制プッシュ (--force-with-lease)"), false);
@@ -2359,7 +2343,7 @@ public partial class RepoView : UserControl
         var label = startLabel ?? (startPoint == "HEAD" ? (_refs.CurrentBranch ?? "HEAD") : startPoint[..Math.Min(8, startPoint.Length)]);
         var d = new PromptDialog(Owner, L("ブランチを作成"), L("作成"));
         d.AddText(L($"起点: {label}"), dim: true);
-        var name = d.AddTextBox(L("ブランチ名"), "", L("例: feature/login"), ValidateRefName);
+        var name = d.AddTextBox(L("ブランチ名"), "", L("例: feature/login"), RefName.Validate);
         var checkout = d.AddCheckBox(L("作成後にチェックアウトする"), true);
         var cmd = d.AddCommandPreview();
         void Upd()
@@ -2380,7 +2364,7 @@ public partial class RepoView : UserControl
     {
         var d = new PromptDialog(Owner, L("タグを作成"), L("作成"));
         d.AddText(L($"コミット: {sha[..8]}"), dim: true);
-        var name = d.AddTextBox(L("タグ名"), "", L("例: v1.0.0"), ValidateRefName);
+        var name = d.AddTextBox(L("タグ名"), "", L("例: v1.0.0"), RefName.Validate);
         var msg = d.AddTextBox(L("メッセージ (指定すると注釈付きタグ)"), "", null, null, multiline: true);
         var push = d.AddCheckBox(L("作成後にリモートへプッシュする"), false);
         push.IsEnabled = _refs.RemoteNames.Count > 0;
@@ -2394,16 +2378,6 @@ public partial class RepoView : UserControl
     {
         if (!PromptDialog.Confirm(Owner, L("タグを削除"), L($"ローカルのタグ '{name}' を削除します。"), L("削除"), danger: true)) return;
         await RunOp(L("タグを削除"), () => Repo.DeleteTagAsync(name));
-    }
-
-    private static string? ValidateRefName(string s)
-    {
-        s = s.Trim();
-        if (s.Length == 0) return L("名前を入力してください。");
-        if (s.Any(char.IsWhiteSpace) || s.IndexOfAny(new[] { '~', '^', ':', '?', '*', '[', '\\' }) >= 0 || s.Contains("..")
-            || s.StartsWith('-') || s.StartsWith('/') || s.EndsWith('/') || s.EndsWith(".lock", StringComparison.Ordinal) || s.EndsWith('.'))
-            return L("名前に使用できない文字が含まれています (空白, ~ ^ : ? * [ \\ .. など)。");
-        return null;
     }
 
     private async void OnMergeButton(object sender, RoutedEventArgs e) => await MergeWithDialogAsync();
@@ -3357,7 +3331,7 @@ public partial class RepoView : UserControl
         }
         var d = new PromptDialog(Owner, L("リモートブランチをチェックアウト"), L("チェックアウト"));
         d.AddText(L($"'{remote.Name}' を追跡するローカルブランチを作成します。"));
-        var name = d.AddTextBox(L("ローカルブランチ名"), remote.ShortName, null, ValidateRefName);
+        var name = d.AddTextBox(L("ローカルブランチ名"), remote.ShortName, null, RefName.Validate);
         if (d.ShowDialog() != true) return;
         var n = name.Text.Trim();
         await CheckoutWithConfirmAsync(n, "-b", n, "--track", remote.Name);
@@ -3366,7 +3340,7 @@ public partial class RepoView : UserControl
     private async Task RenameBranchAsync(BranchInfo b)
     {
         var d = new PromptDialog(Owner, L("ブランチ名を変更"), L("変更"));
-        var name = d.AddTextBox(L("新しい名前"), b.Name, null, ValidateRefName);
+        var name = d.AddTextBox(L("新しい名前"), b.Name, null, RefName.Validate);
         if (d.ShowDialog() != true) return;
         var n = name.Text.Trim();
         if (n != b.Name) await RunOp(L("ブランチ名を変更"), () => Repo.RenameBranchAsync(b.Name, n));

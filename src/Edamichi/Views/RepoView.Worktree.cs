@@ -114,7 +114,7 @@ public partial class RepoView
         string? newStart = startPoint;
         newGroup = d.AddGroup(() =>
         {
-            newName = d.AddTextBox(L("新しいブランチ名"), "", L("例: feature/login"), s => mode() == 1 ? ValidateRefName(s) : null);
+            newName = d.AddTextBox(L("新しいブランチ名"), "", L("例: feature/login"), s => mode() == 1 ? RefName.Validate(s) : null);
         });
         var path = d.AddTextBox(L("作成するフォルダ"), DefaultWorktreePath(branch ?? free.FirstOrDefault() ?? "worktree"), null,
             s => string.IsNullOrWhiteSpace(s) ? L("フォルダを入力してください。")

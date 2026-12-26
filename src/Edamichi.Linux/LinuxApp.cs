@@ -19,6 +19,8 @@ public sealed class LinuxApp : Application
         if (OperatingSystem.IsMacOS()) MacIntegration.SetAppMenu(this);
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
+        // メニューやツールチップ (ウィンドウの外に出るので、ウィンドウの字体を引き継がない) も同じ字体に
+        Resources["ContentControlThemeFontFamily"] = Palette.UiFont;
         // Fluent の強調色・背景を Windows 版の色に
         Resources["SystemAccentColor"] = Palette.CAccent;
         Resources["SystemAccentColorLight1"] = Color.Parse("#5A93EE");
@@ -50,6 +52,15 @@ public sealed class LinuxApp : Application
         Styles.Add(new Style(x => x.OfType<Button>().Class("tool").Class(":disabled"))
         {
             Setters = { new Setter(Visual.OpacityProperty, 0.4) },
+        });
+        // 差分の行: 行に背景の色があるので、選択は上に半透明の色を重ねて示す
+        Styles.Add(new Style(x => x.OfType<Border>().Class("linesel"))
+        {
+            Setters = { new Setter(Visual.IsVisibleProperty, false) },
+        });
+        Styles.Add(new Style(x => x.OfType<ListBoxItem>().Class(":selected").Descendant().OfType<Border>().Class("linesel"))
+        {
+            Setters = { new Setter(Visual.IsVisibleProperty, true) },
         });
         Styles.Add(new Style(x => x.OfType<ListBox>())
         {

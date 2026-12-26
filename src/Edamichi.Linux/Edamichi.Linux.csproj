@@ -30,6 +30,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Edamichi.Linux.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- ウィンドウのアイコン (Windows 版と同じ画像) -->
     <AvaloniaResource Include="..\Edamichi\Assets\Edamichi.png" Link="Assets\Edamichi.png" />
   </ItemGroup>

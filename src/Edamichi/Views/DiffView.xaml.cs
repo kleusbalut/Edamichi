@@ -1,12 +1,9 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Edamichi.Git;
 
 namespace Edamichi.Views;
-
-public enum DiffMode { ReadOnly, Unstaged, Staged }
-public enum HunkAction { Stage, Unstage, Discard }
 
 /// <summary>左右表示の 1 行。左 = 変更前、右 = 変更後。ハンク見出しと注記は全幅。</summary>
 public sealed class SideRow

@@ -46,6 +46,8 @@
     <Compile Remove="GitHub\**\*.cs" />
     <Compile Remove="Graph\GraphBuilder.cs" />
     <Compile Remove="Views\IntegrateScenario.cs" />
+    <Compile Remove="Views\UndoScenario.cs" />
+    <Compile Remove="Views\ConflictRows.cs" />
     <Compile Remove="Views\RelativeTime.cs" />
     <Compile Remove="Views\ViewNavHistory.cs" />
     <Compile Remove="Views\PopupWebHider.cs" />

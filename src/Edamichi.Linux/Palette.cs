@@ -54,6 +54,15 @@ public static class Palette
     public static readonly IBrush BadgeTag = Brush("#7A5A1E");
     public static readonly IBrush BadgeHead = Brush("#8A3B3B");
 
+    public static readonly IBrush ConflictOursBg = Brush("#1D2E45");
+    public static readonly IBrush ConflictOursHead = Brush("#284470");
+    public static readonly IBrush ConflictTheirsBg = Brush("#3B2B14");
+    public static readonly IBrush ConflictTheirsHead = Brush("#5E431A");
+    public static readonly IBrush ConflictBlockBg = Brush("#2A2D33");
+    public static readonly IBrush Danger = Brush("#B3383F");
+    /// <summary>差分の行の選択 (追加・削除の色が見えるように重ねる)。</summary>
+    public static readonly IBrush LineSelect = Brush("#553D7EEB");
+
     public static readonly IBrush BannerWarn = Brush("#4A3A16");
     public static readonly IBrush BannerError = Brush("#4A1F22");
     public static readonly IBrush StatusBadgeFg = Brush("#1E1F22");
@@ -77,6 +86,19 @@ public static class Palette
         Text = text, FontSize = size, Foreground = fg ?? Text, FontWeight = weight,
         VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
     };
+
+    /// <summary>行の中などに置く小さなボタン。</summary>
+    public static Button SmallButton(string text, Action onClick, string? tip = null)
+    {
+        var b = new Button
+        {
+            Content = new TextBlock { Text = text, FontSize = 11.5, FontFamily = UiFont }, Padding = new Thickness(8, 1), MinHeight = 0, Focusable = false,
+            Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+        };
+        b.Click += (_, _) => onClick();
+        if (tip != null) ToolTip.SetTip(b, tip);
+        return b;
+    }
 
     /// <summary>一覧の見出し (「変更されたファイル」など)。</summary>
     public static Border SectionHeader(TextBlock text) => new()

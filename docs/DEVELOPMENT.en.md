@@ -300,7 +300,13 @@ dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>
 xvfb-run -a dotnet src/Edamichi.Linux/bin/Release/net8.0/Edamichi.Linux.dll --screenshot out.png <repo>
 ```
 
-Main limitations: the preview shows only the result (no animation), there is no conflict resolution screen, and tabs, GitHub integration, the file browser, stash / worktree / undo, hunk / line staging, the light theme and the settings screen are not available.
+Main limitations: the preview shows only the result (no animation), and tabs, GitHub integration, the file browser, worktrees, submodules, divergence resolution, amend, side-by-side diffs, the light theme and the settings screen are not available.
+
+UI tests (`tests/Edamichi.Linux.Tests`, Avalonia.Headless) drive the window against real git repositories and run on Linux and macOS in CI:
+
+```bash
+dotnet run --project tests/Edamichi.Linux.Tests -c Release -- artifacts/ui   # the screenshot folder is optional; --part 1/3 runs a third of the tests
+```
 
 ## macOS version (experimental, Apple Silicon)
 
