@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.14.0](https://github.com/kleusbalut/Edamichi/compare/v0.13.0...v0.14.0) (2026-12-26)
+
+
+### 新機能
+
+* Apple Silicon の Mac で動くようにする (試験的) ([#109](https://github.com/kleusbalut/Edamichi/issues/109)) ([db2a3b7](https://github.com/kleusbalut/Edamichi/commit/db2a3b7214c636cac61af7d10d026f9044a3f397))
+* Linux 版と Mac 版を配布し、アプリの中から更新できるようにする ([#115](https://github.com/kleusbalut/Edamichi/issues/115)) ([699e3d8](https://github.com/kleusbalut/Edamichi/commit/699e3d85f85a1b0af10e160fbe28f55991bae1a1))
+* Linux・Mac 版に GitHub 連携を追加する ([#114](https://github.com/kleusbalut/Edamichi/issues/114)) ([3887e65](https://github.com/kleusbalut/Edamichi/commit/3887e65ade68df606983fc155140cd623a2e347b))
+* Linux・Mac 版にクイック起動とリポジトリのフォルダを追加する ([#112](https://github.com/kleusbalut/Edamichi/issues/112)) ([b4ccb22](https://github.com/kleusbalut/Edamichi/commit/b4ccb226093ebdb3d89751cb472dca5cc403bd31))
+* Linux・Mac 版にタブと設定画面を追加する ([#111](https://github.com/kleusbalut/Edamichi/issues/111)) ([fe3e0f0](https://github.com/kleusbalut/Edamichi/commit/fe3e0f005a84654a62d4714654c723371d2ca7d3))
+* Linux・Mac 版に日常の git 操作を移植する ([#110](https://github.com/kleusbalut/Edamichi/issues/110)) ([47efb2e](https://github.com/kleusbalut/Edamichi/commit/47efb2e9f1cb36ba1231682a6861c4878d29ec11))
+* Linux・Mac 版の git の機能を Windows 版にそろえる ([#113](https://github.com/kleusbalut/Edamichi/issues/113)) ([565d0bf](https://github.com/kleusbalut/Edamichi/commit/565d0bf1d4729732fab308c3df7d93d90d1582fe))
+* WSL上のパスをリポジトリとして開けるようにする ([#107](https://github.com/kleusbalut/Edamichi/issues/107)) ([ed7ff55](https://github.com/kleusbalut/Edamichi/commit/ed7ff556ebca498c5b04731827a39414c39e8ee3))
+
+
+### 不具合修正
+
+* タブが消える・更新が止まるなどの不具合を直す ([#116](https://github.com/kleusbalut/Edamichi/issues/116)) ([bfe7cc0](https://github.com/kleusbalut/Edamichi/commit/bfe7cc0e4bcbb6858076bd06665f80ecfca47d7d))
+
 ## [0.13.0](https://github.com/kleusbalut/Edamichi/compare/v0.12.0...v0.13.0) (2026-12-22)
 
 
