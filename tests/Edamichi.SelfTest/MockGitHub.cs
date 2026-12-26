@@ -233,6 +233,21 @@ public sealed class MockGitHub
         return (order == "asc" ? filtered.OrderBy(i => (string)i[key]!) : filtered.OrderByDescending(i => (string)i[key]!)).ToList();
     }
 
+    /// <summary>API の URL (http://localhost:ポート)。</summary>
+    public string Url => _base;
+
+    /// <summary>空いているポートで始める。使用中なら別の番号にする (止めた直後の番号は、macOS ではしばらく使えないことがある)。</summary>
+    public static MockGitHub StartNew(int? firstPort = null)
+    {
+        for (int i = 0; ; i++)
+        {
+            // OS が接続に自動で割り当てる範囲 (Linux は 32768 から) を避ける
+            var server = new MockGitHub(i == 0 && firstPort is { } p ? p : Random.Shared.Next(20000, 30000));
+            try { server.Start(); return server; }
+            catch (Exception ex) when (i < 20 && ex is (HttpListenerException or System.Net.Sockets.SocketException)) { }
+        }
+    }
+
     public MockGitHub(int port)
     {
         _base = $"http://localhost:{port}";
