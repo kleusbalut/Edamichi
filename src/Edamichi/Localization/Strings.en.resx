@@ -1332,6 +1332,9 @@ Double-click to open that worktree</value>
   <data name="いまのブランチは **{0}**。**{1}** に新しいコミットが {2} 件あります" xml:space="preserve">
     <value>You are on **{0}**. **{1}** has {2} new commits</value>
   </data>
+  <data name="いまのブランチが {0} ではなくなったため、最新の内容の取り込みを中止しました (どのブランチも変えていません)。もう一度チェックアウトしてください" xml:space="preserve">
+    <value>Stopped getting the latest version because the current branch is no longer {0} (no branch was changed). Please check out again</value>
+  </data>
   <data name="いまのローカル変更 {0} 件も消える" xml:space="preserve">
     <value>your {0} current local changes are lost too</value>
   </data>
@@ -3925,6 +3928,9 @@ Updated: {1:yyyy/MM/dd HH:mm}</value>
   </data>
   <data name="手元の {0} と {1} は同じ状態です。" xml:space="preserve">
     <value>Local {0} and {1} are the same.</value>
+  </data>
+  <data name="手元の {0} は変えていません。プルリクエストが作り直された (強制プッシュ) か、手元で足したコミットがあるため、最新の内容まで進められませんでした。最新の内容を取り出すには、{1} の名前を変えてから、もう一度チェックアウトしてください" xml:space="preserve">
+    <value>Your local {0} was not changed. It could not be moved forward to the latest version, because the pull request was rewritten (force-pushed) or you added commits locally. To get the latest version, rename {1} and check out again</value>
   </data>
   <data name="手元の {0} を削除" xml:space="preserve">
     <value>Delete local {0}</value>

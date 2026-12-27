@@ -336,7 +336,8 @@ public sealed partial class GitRepo
 
     public async Task<List<CommitInfo>> GetLogAsync(int max, RefsSnapshot refs)
     {
-        var r = await QueryAsync("log", "--exclude=refs/stash", "--all", "--date-order", $"-n{max}",
+        // --decorate=short: log.decorate=full の設定だと、装飾が refs/heads/main の形になって見分けられない
+        var r = await QueryAsync("log", "--decorate=short", "--exclude=refs/stash", "--exclude=refs/edamichi/*", "--all", "--date-order", $"-n{max}",
             "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%D%x1f%s%x1e");
         if (!r.Ok) return new List<CommitInfo>();
 
@@ -391,6 +392,10 @@ public sealed partial class GitRepo
             else if (p.EndsWith("/HEAD", StringComparison.Ordinal))
             {
                 // origin/HEAD は表示しない
+            }
+            else if (p.StartsWith("refs/", StringComparison.Ordinal) && !refs.Locals.Any(l => l.Name == p))
+            {
+                // ブランチでもタグでもない参照 (refs/edamichi/… など) は表示しない
             }
             else if (refs.RemoteNames.Any(rn => p.StartsWith(rn + "/", StringComparison.Ordinal)) && !refs.Locals.Any(l => l.Name == p))
             {
@@ -895,6 +900,28 @@ public sealed partial class GitRepo
     /// <summary>プルリクエストのコミットを取ってくる (refs/pull/番号/head。FETCH_HEAD にだけ入れ、ブランチは作らない)。失敗しても例外にしない。</summary>
     public Task<GitResult> FetchPullHeadQuietAsync(string remote, int number) =>
         GitRunner.RunAsync(Root, WithConfig(new[] { "fetch", "--no-tags", remote, $"+refs/pull/{number}/head" }), env: GitRunner.NonInteractiveEnv);
+
+    /// <summary>フォークのプルリクエストの先端の置き場所。ブランチに直接取ると手元で足したコミットが外れるので、いったんここに取る。</summary>
+    public static string PullRef(int number) => $"refs/edamichi/pr/{number}";
+
+    /// <summary>プルリクエストの先端を <see cref="PullRef"/> に取ってくる。</summary>
+    public Task FetchPullRefAsync(string remote, int number) =>
+        ExecAsync("fetch", remote, $"+refs/pull/{number}/head:{PullRef(number)}");
+
+    /// <summary>チェックアウト中の local を、取ってきたプルリクエストの先端まで進める。進められなければ、local を変えずに理由を例外で知らせる。</summary>
+    public async Task FastForwardToPullRefAsync(int number, string local)
+    {
+        // 切り替えたあとに別のブランチへ移っていると、そのブランチを進めてしまう (--short は、同じ名前のタグがあると heads/… を返すので使わない)
+        if ((await ProbeAsync("symbolic-ref", "-q", "HEAD")).Stdout.Trim() != "refs/heads/" + local)
+            throw new InvalidOperationException(L($"いまのブランチが {local} ではなくなったため、最新の内容の取り込みを中止しました (どのブランチも変えていません)。もう一度チェックアウトしてください"));
+        try { await ExecAsync("merge", "--ff-only", PullRef(number)); }
+        catch (GitException ex) when (ex.Result.Message.Contains("Not possible to fast-forward", StringComparison.OrdinalIgnoreCase))
+        {
+            // git の出力のままでは、追跡先のない local に使えない「分岐を解決」をすすめてしまう
+            throw new GitException(ex.Command, new GitResult(ex.Result.ExitCode, Array.Empty<byte>(),
+                L($"手元の {local} は変えていません。プルリクエストが作り直された (強制プッシュ) か、手元で足したコミットがあるため、最新の内容まで進められませんでした。最新の内容を取り出すには、{local} の名前を変えてから、もう一度チェックアウトしてください")));
+        }
+    }
 
     /// <summary>手元にそのコミット (または参照) があるか。</summary>
     public async Task<bool> HasCommitAsync(string rev) => (await ProbeAsync("rev-parse", "--verify", "--quiet", rev + "^{commit}")).Ok;

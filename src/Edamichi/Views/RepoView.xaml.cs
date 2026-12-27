@@ -2860,13 +2860,17 @@ public partial class RepoView : UserControl
         if (pr.Head == null) return;
         var remote = DefaultRemote();
         bool sameRepo = string.Equals(pr.Head.Repo?.FullName, _github?.Repo.FullName, StringComparison.OrdinalIgnoreCase);
+        var branch = sameRepo ? pr.Head.Ref : $"pr-{pr.Number}";
+        // そのワークツリーを開くだけで、ここのブランチは変わらない (続けて最新にすると、別のブランチを進めてしまう)
+        if (WorktreeOf(branch) is { } wt) { OfferOpenWorktree(branch, wt); return; }
+        bool Exists() => _refs.Locals.Any(l => l.Name == branch);
+        bool ok;
         if (sameRepo)
         {
-            var branch = pr.Head.Ref;
-            if (_refs.Locals.Any(l => l.Name == branch))
-                await CheckoutWithConfirmAsync(branch, branch);
+            if (Exists())
+                ok = await CheckoutWithConfirmAsync(branch, branch);
             else
-                await RunOp(L("チェックアウト"), async () =>
+                ok = await RunOp(L("チェックアウト"), async () =>
                 {
                     await Repo.ExecAsync("fetch", remote, branch);
                     await Repo.CheckoutTrackingAsync($"{remote}/{branch}", branch);
@@ -2874,15 +2878,15 @@ public partial class RepoView : UserControl
         }
         else
         {
-            var local = $"pr-{pr.Number}";
-            await RunOp(L("チェックアウト"), async () =>
-            {
-                await Repo.ExecAsync("fetch", remote, $"+pull/{pr.Number}/head:{local}");
-                await Repo.CheckoutAsync(local);
-            });
+            ok = await RunOp(L("フェッチ"), () => Repo.FetchPullRefAsync(remote, pr.Number))
+                 && (Exists() ? await UpdateForkBranchAsync(pr, branch) : await CheckoutWithConfirmAsync(branch, "-b", branch, GitRepo.PullRef(pr.Number)));
         }
-        if (_refs.CurrentBranch != null) Notify(L($"✓ {pr.NumberText} のブランチ {_refs.CurrentBranch} をチェックアウトしました"));
+        if (ok) Notify(L($"✓ {pr.NumberText} のブランチ {branch} をチェックアウトしました"));
     }
+
+    /// <summary>前に取り出したフォークの PR: 切り替えて、手元で足したコミットがなければ最新にする。</summary>
+    private async Task<bool> UpdateForkBranchAsync(GhItem pr, string local) =>
+        await CheckoutWithConfirmAsync(local, local) && await RunOp(L("プル"), () => Repo.FastForwardToPullRefAsync(pr.Number, local));
 
     /// <summary>テスト用: kind = pulls / issues / history (G1 のバッジ確認)。</summary>
     public async Task OpenGitHubForTestAsync(string kind, int? number, string? tab, string? mine)

@@ -422,8 +422,8 @@ public sealed partial class RepoView
         if (!IsSameRepo(pr))
         {
             var local = $"pr-{pr.Number}";
-            ok = await RunOp(L("フェッチ"), () => _repo.ExecAsync("fetch", remote, $"+refs/pull/{pr.Number}/head:refs/edamichi/pr/{pr.Number}"))
-                 && (_refs.Locals.Any(l => l.Name == local) ? await UpdateForkBranchAsync(pr, local) : await CheckoutWithConfirmAsync(local, "-b", local, $"refs/edamichi/pr/{pr.Number}"));
+            ok = await RunOp(L("フェッチ"), () => _repo.FetchPullRefAsync(remote, pr.Number))
+                 && (_refs.Locals.Any(l => l.Name == local) ? await UpdateForkBranchAsync(pr, local) : await CheckoutWithConfirmAsync(local, "-b", local, GitRepo.PullRef(pr.Number)));
         }
         else if (_refs.Locals.Any(l => l.Name == branch)) ok = await CheckoutWithConfirmAsync(branch, branch);
         else ok = await RunOp(L("フェッチ"), () => _repo.ExecAsync("fetch", remote, $"+refs/heads/{branch}:refs/remotes/{remote}/{branch}"))
@@ -433,7 +433,7 @@ public sealed partial class RepoView
 
     /// <summary>前に取り出したフォークの PR: 切り替えて、手元で足したコミットがなければ最新にする。</summary>
     private async Task<bool> UpdateForkBranchAsync(GhItem pr, string local) =>
-        await CheckoutWithConfirmAsync(local, local) && await RunOp(L("プル"), () => _repo.ExecAsync("merge", "--ff-only", $"refs/edamichi/pr/{pr.Number}"));
+        await CheckoutWithConfirmAsync(local, local) && await RunOp(L("プル"), () => _repo.FastForwardToPullRefAsync(pr.Number, local));
 
     /// <summary>コンフリクトを解決中のプルリクエスト (「マージをコミット」のあとにプッシュを案内する)。</summary>
     private GhItem? _prConflict;
