@@ -358,11 +358,12 @@ try
             catch (GitException ex) { return GitErrors.Explain(ex.Result.Message) ?? ex.Message; }
             catch (InvalidOperationException ex) { return ex.Message; }
         }
-        // 手元は l.txt を追加、リモートは c1.txt を変更して r.txt を追加した分岐で、画面を開いたところ
-        async Task<(string W, GitRepo Repo, DivergencePlan Plan)> Diverged(string name, DivergenceAction action, bool stash = false)
+        // 手元は l.txt を追加、リモートは c1.txt を変更して r.txt を追加した分岐で、画面を開いたところ (conflict = 手元でも c1.txt を変更)
+        async Task<(string W, GitRepo Repo, DivergencePlan Plan)> Diverged(string name, DivergenceAction action, bool stash = false, bool conflict = false)
         {
             var (w, other, r) = await Setup(name);
             await Commit(other, "c1.txt", "remote c1"); await Commit(other, "r.txt", "remote r"); await GitIn(other, "push", "-q");
+            if (conflict) await Commit(w, "c1.txt", "local c1");
             await Commit(w, "l.txt", "local work"); await r.FetchAsync();
             var info = (await r.AnalyzeDivergenceAsync("main", "origin/main", "origin"))!;
             return (w, r, new DivergencePlan(info, preferRebase: false, dirtyFiles: 0) { Action = action, Stash = stash });
@@ -446,6 +447,238 @@ try
             Check(GitErrors.Explain(stopped + "'origin/main'.") == "コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください"
                   && GitErrors.Explain(stopped + "'HEAD'.") == null && GitErrors.Explain(stopped + "'" + new string('a', 40) + "'.") == null,
                 "分岐の実行: スタッシュをすすめるのは reset --keep が止まったときだけ (merge --abort などが同じ文で止まったときは、スタッシュできない)");
+        }
+
+        // ---- 「元に戻す」: コミットしていない変更を残して、「Edamichi 退避」に記録したコミットに戻す
+        // 画面と同じ手順 (戻す → 退避した変更を取り出す)。戻り値は、止まったときの説明
+        Task<string?> Undo(GitRepo r, DivergencePlan plan) => UndoTo(r, plan.BackupSha + "^1", plan.PendingStash);
+        async Task<string?> UndoTo(GitRepo r, string tip, string? pending = null)
+        {
+            string? stashed = null;
+            return await Failure(async () =>
+            {
+                await r.UndoToBackupAsync(tip, await r.GetHeadStatusAsync(), sha => stashed = sha, pending);
+                if (stashed != null) await r.StashPopByShaAsync(stashed);
+            });
+        }
+        const string leftInStash = "同じ名前のファイルがあるため、スタッシュの未追跡のファイルを戻せませんでした。中身はスタッシュに残っています";
+        async Task<int> OtherStashes(GitRepo r) => (await r.GetRefsAsync()).Stashes.Count(s => !s.IsBackup);
+
+        {
+            var (w, r, plan) = await Diverged("undo-edit", DivergenceAction.MatchRemote);
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "unstaged\n");
+            await plan.ExecuteAsync(r);
+            File.WriteAllText(Path.Combine(w, "c3.txt"), "staged\n");
+            await GitIn(w, "add", "c3.txt");
+            File.WriteAllText(Path.Combine(w, "n.txt"), "new\n");
+            var why = await Undo(r, plan);
+            Check(why == null && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha && ReadIn(w, "l.txt") == "local work"
+                  && ReadIn(w, "c2.txt") == "unstaged" && ReadIn(w, "c3.txt") == "staged" && ReadIn(w, "n.txt") == "new" && await OtherStashes(r) == 0,
+                $"元に戻す: コミットしていない変更は、操作の前のものもあとのものも残る ({why})");
+        }
+        // 途中で止まったところから戻し、一時的にスタッシュした変更も戻す
+        foreach (var action in new[] { DivergenceAction.Merge, DivergenceAction.Rebase, DivergenceAction.Replant })
+        {
+            var (w, r, plan) = await Diverged("undo-stop" + action, action, stash: true, conflict: true);
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "mine\n");
+            File.WriteAllText(Path.Combine(w, "n.txt"), "new\n");
+            foreach (var c in plan.Info.LocalCommits) c.Selected = true;
+            bool stopped = await Failure(() => plan.ExecuteAsync(r)) != null && r.GetState() != RepoState.Normal && plan.StillStashed
+                           && (await r.GetHeadStatusAsync()).Branch == "main";   // リベース中は HEAD が切り離されていても、リベースしているブランチ
+            File.WriteAllText(Path.Combine(w, "c1.txt"), "half resolved\n");
+            var why = await Undo(r, plan);
+            Check(stopped && why == null && r.GetState() == RepoState.Normal && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha
+                  && await GitIn(w, "status", "--porcelain") == "" && await OtherStashes(r) == 1, $"元に戻す: コンフリクトの途中から戻せる ({action}: {why})");
+            why = await Failure(() => r.StashPopByShaAsync(plan.PendingStash!));
+            Check(why == null && ReadIn(w, "c2.txt") == "mine" && ReadIn(w, "n.txt") == "new" && await OtherStashes(r) == 0, $"元に戻す: そのあと、一時スタッシュの変更も戻せる ({action}: {why})");
+        }
+        {
+            var (w, r, plan) = await Diverged("undo-merge-dirty", DivergenceAction.Merge, conflict: true);
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "mine\n");
+            bool stopped = await Failure(() => plan.ExecuteAsync(r)) != null && r.GetState() == RepoState.Merging;
+            var why = await Undo(r, plan);
+            Check(stopped && why == null && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha && ReadIn(w, "c1.txt") == "local c1" && ReadIn(w, "c2.txt") == "mine",
+                $"元に戻す: コンフリクトの途中でも、関係のない変更は残る ({why})");
+        }
+        // 一時的にスタッシュした変更を戻すところでコンフリクト (進行中の操作はないが、未解決のファイルがあるのでスタッシュできない)
+        foreach (var edited in new[] { false, true })
+        {
+            var (w, r, plan) = await Diverged("undo-pop" + edited, DivergenceAction.Merge, stash: true);
+            File.WriteAllText(Path.Combine(w, "c1.txt"), "mine\n");
+            File.WriteAllText(Path.Combine(w, "n.txt"), "new\n");
+            bool stopped = await Failure(() => plan.ExecuteAsync(r)) != null && r.GetState() == RepoState.Normal && plan.StillStashed
+                           && (await r.GetStatusAsync()).Any(f => f.IsConflict) && ReadIn(w, "n.txt") == "new";
+            if (edited) File.WriteAllText(Path.Combine(w, "n.txt"), "edited\n");
+            var why = await Undo(r, plan);
+            Check(stopped && why == null && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha && await GitIn(w, "status", "--porcelain") == ""
+                  && await OtherStashes(r) == (edited ? 2 : 1), $"元に戻す: 退避した変更のコンフリクトから戻せる (未追跡のファイルを編集 {edited}: {why})");
+            if (edited) Check(await GitIn(w, "show", "stash@{0}^3:n.txt") == "edited", "元に戻す: 編集した未追跡のファイルは、別のスタッシュに残る");
+            why = await Failure(() => r.StashPopByShaAsync(plan.PendingStash!));
+            Check(why == null && ReadIn(w, "c1.txt") == "mine" && ReadIn(w, "n.txt") == "new" && await OtherStashes(r) == (edited ? 1 : 0), $"元に戻す: そのあと、退避した変更をぶつからずに戻せる ({why})");
+        }
+        {
+            var (w, r, plan) = await Diverged("undo-dropped", DivergenceAction.Merge, stash: true);
+            File.WriteAllText(Path.Combine(w, "c1.txt"), "mine\n");
+            File.WriteAllText(Path.Combine(w, "n.txt"), "new\n");
+            bool stopped = await Failure(() => plan.ExecuteAsync(r)) != null;
+            await GitIn(w, "stash", "drop", "-q", "stash@{0}");
+            var why = await Undo(r, plan);
+            Check(stopped && why == null && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha && ReadIn(w, "n.txt") == "new", $"元に戻す: 一時スタッシュがもうなければ、戻っていた未追跡のファイルは消さない ({why})");
+        }
+        // 中に別のリポジトリがあるフォルダ (サブモジュールなど) を足したコミットへ戻す
+        {
+            var (w, _, r) = await Setup("undo-nested");
+            var mod = Path.Combine(w, "mod");
+            Directory.CreateDirectory(mod);
+            await GitIn(mod, "init", "-q", "-b", "main"); await GitIn(mod, "config", "user.name", "A"); await GitIn(mod, "config", "user.email", "a@example.com");
+            await Commit(mod, "f.txt", "nested");
+            await GitIn(w, "add", "mod"); await GitIn(w, "commit", "-qm", "mod");
+            var tip = await GitIn(w, "rev-parse", "HEAD");
+            await GitIn(w, "reset", "-q", "--keep", "HEAD~1");
+            string? stashed = null;
+            var why = await Failure(async () => await r.UndoToBackupAsync(tip, await r.GetHeadStatusAsync(), sha => stashed = sha));
+            Check(why == null && stashed == null && await GitIn(w, "rev-parse", "HEAD") == tip && ReadIn(w, "mod/f.txt") == "nested" && await GitIn(mod, "log", "--format=%s") == "nested",
+                $"元に戻す: 別のリポジトリのフォルダには触らない ({why})");
+        }
+        // 確認画面を出したあとに状態が変わっていたら、何もせずに中止する
+        foreach (var change in new[] { "branch", "commit", "merge", "conflict" })
+        {
+            var (w, r, plan) = await Diverged("undo-race-" + change, DivergenceAction.MatchRemote);
+            await plan.ExecuteAsync(r);
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "stashed\n");
+            await GitIn(w, "stash", "push", "-q");
+            await Commit(w, "c2.txt", "committed");
+            var seen = await r.GetHeadStatusAsync();
+            if (change == "branch") await GitIn(w, "checkout", "-q", "-b", "feature");
+            else if (change == "commit") await Commit(w, "late.txt", "late");
+            else if (change == "merge") await GitIn(w, "merge", "-q", "--no-commit", "--no-ff", plan.Info.LocalSha);
+            else await GitRunner.RunAsync(w, new[] { "stash", "pop" });   // コンフリクト
+            var before = await GitIn(w, "status", "--porcelain=v2", "--branch");
+            var why = await Failure(() => r.UndoToBackupAsync(plan.BackupSha + "^1", seen, _ => { }));
+            Check(why?.Contains("何もせずに中止しました") == true && await GitIn(w, "status", "--porcelain=v2", "--branch") == before, $"元に戻す: 確認したあとに状態が変わっていたら、何もせずに中止する ({change}: {why})");
+        }
+        // 無視されるファイル (戻すコミットでは追跡している)。関係のない無視ファイル (ビルドの出力など) には触らない
+        {
+            var (w, _, r) = await Setup("undo-ignored");
+            await Commit(w, "settings.local", "old");
+            var tip = await GitIn(w, "rev-parse", "HEAD");
+            await GitIn(w, "rm", "-q", "--cached", "settings.local");
+            await Commit(w, ".gitignore", "settings.local\nbin/");
+            File.WriteAllText(Path.Combine(w, "settings.local"), "mine\n");
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "edit\n");
+            Directory.CreateDirectory(Path.Combine(w, "bin"));
+            File.WriteAllText(Path.Combine(w, "bin", "out.txt"), "build\n");
+            var why = await UndoTo(r, tip);
+            Check(why == leftInStash && await GitIn(w, "rev-parse", "HEAD") == tip && ReadIn(w, "settings.local") == "old" && ReadIn(w, "c2.txt") == "edit" && ReadIn(w, "bin/out.txt") == "build"
+                  && await GitIn(w, "ls-tree", "-r", "--name-only", "stash@{0}^3") == "settings.local" && await GitIn(w, "show", "stash@{0}^3:settings.local") == "mine",
+                $"元に戻す: 上書きされる無視ファイルはスタッシュに残り、ほかの無視ファイルには触らない ({why})");
+        }
+        // 追跡中のファイルとフォルダを、同じ名前で置き換えた (git stash push は、置き換えた側を退避せずに消す)
+        foreach (var toFolder in new[] { true, false })
+        {
+            var (w, _, r) = await Setup("undo-replaced" + toFolder);
+            Directory.CreateDirectory(Path.Combine(w, "d"));
+            await Commit(w, "d/x.txt", "x");
+            var tip = await GitIn(w, "rev-parse", "HEAD");
+            await Commit(w, "late.txt", "late");
+            if (toFolder) { File.Delete(Path.Combine(w, "c2.txt")); Directory.CreateDirectory(Path.Combine(w, "c2.txt")); }
+            else Directory.Delete(Path.Combine(w, "d"), true);
+            var mine = toFolder ? "c2.txt/in.txt" : "d";
+            File.WriteAllText(Path.Combine(w, mine), "mine\n");
+            var why = await UndoTo(r, tip);
+            // フォルダに置き換えたものは git が取り出せないので、スタッシュに残る
+            Check(await GitIn(w, "rev-parse", "HEAD") == tip && (toFolder ? why == leftInStash && await GitIn(w, "show", "stash@{0}^3:" + mine) == "mine" : why == null && ReadIn(w, mine) == "mine"),
+                $"元に戻す: 追跡中のものと置き換えた未追跡のファイルを、黙って消さない ({mine}: {why})");
+        }
+        // submodule.recurse が有効だと、git reset はサブモジュールの中の変更まで消す
+        {
+            var (w, peer, r) = await Setup("undo-recurse");
+            var lib = $"{dir}-undo-recurse-lib"; made.Add(lib);
+            Directory.CreateDirectory(lib);
+            foreach (var a in new[] { new[] { "init", "-q", "-b", "main" }, new[] { "config", "user.name", "A" }, new[] { "config", "user.email", "a@example.com" } }) await GitIn(lib, a);
+            await Commit(lib, "f.txt", "f1");
+            await GitIn(w, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "sub");
+            await GitIn(w, "commit", "-qm", "sub"); await GitIn(w, "push", "-q");
+            await GitIn(peer, "pull", "-q"); await Commit(peer, "r.txt", "remote r"); await GitIn(peer, "push", "-q");
+            var sub = Path.Combine(w, "sub");
+            await GitIn(sub, "config", "user.name", "A"); await GitIn(sub, "config", "user.email", "a@example.com");
+            await Commit(sub, "g.txt", "g"); await Commit(w, "l.txt", "local work"); await r.FetchAsync();
+            await GitIn(w, "config", "submodule.recurse", "true");
+            var plan = new DivergencePlan((await r.AnalyzeDivergenceAsync("main", "origin/main", "origin"))!, preferRebase: false, dirtyFiles: 0) { Action = DivergenceAction.MatchRemote };
+            File.WriteAllText(Path.Combine(sub, "f.txt"), "mine\n");
+            var why = await Failure(() => plan.ExecuteAsync(r));
+            Check(why == null && ReadIn(sub, "f.txt") == "mine" && await GitIn(w, "rev-parse", "HEAD") == plan.Info.UpstreamSha, $"分岐の実行: サブモジュールの中の変更には触らない ({why})");
+            File.WriteAllText(Path.Combine(sub, "f.txt"), "mine\n");
+            why = await Undo(r, plan);
+            Check(why == null && ReadIn(sub, "f.txt") == "mine" && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha, $"元に戻す: サブモジュールの中の変更には触らない ({why})");
+            await Commit(w, "r.txt", "local r"); await Commit(w, "l.txt", "later");
+            foreach (var start in new[] { new[] { "merge", "origin/main" }, new[] { "cherry-pick", "origin/main" }, new[] { "revert", "--no-edit", plan.Info.LocalSha }, new[] { "rebase", "origin/main" } })
+            {
+                await GitRunner.RunAsync(w, start);
+                var state = r.GetState();
+                File.WriteAllText(Path.Combine(sub, "f.txt"), "mine\n");
+                why = await Failure(() => r.AbortAsync(state));
+                Check(state != RepoState.Normal && why == null && r.GetState() == RepoState.Normal && ReadIn(sub, "f.txt") == "mine", $"元に戻す: 途中の操作を中止しても、サブモジュールの中の変更は消えない ({state}: {why})");
+            }
+        }
+        // 番号は取り出す直前に引き直す。間にほかの読み取りを挟むと、その間に積み降ろしされて別のものを指しやすい
+        {
+            var (w, r, _) = await Diverged("pop-by-sha", DivergenceAction.MatchRemote);
+            foreach (var text in new[] { "one", "two" }) { File.WriteAllText(Path.Combine(w, "l.txt"), text + "\n"); await GitIn(w, "stash", "push", "-q", "-m", text); }
+            var one = await GitIn(w, "rev-parse", "stash@{1}");
+            var trace = Path.Combine(w, ".git", "trace.txt");
+            var oldTrace = Environment.GetEnvironmentVariable("GIT_TRACE");
+            Environment.SetEnvironmentVariable("GIT_TRACE", trace);
+            try { await r.StashPopByShaAsync(one); }
+            finally { Environment.SetEnvironmentVariable("GIT_TRACE", oldTrace); }
+            var commands = File.ReadAllText(trace);
+            Check(ReadIn(w, "l.txt") == "one" && (await GitIn(w, "stash", "list", "--format=%s")).EndsWith("two", StringComparison.Ordinal) && commands.Contains("stash pop") && !commands.Contains("for-each-ref"),
+                "スタッシュを SHA で取り出す: 直前に番号を引き直し、選んだものだけを取り出す");
+            Check(await Failure(() => r.StashPopByShaAsync(one)) != null && (await GitIn(w, "stash", "list")).Length > 0, "スタッシュを SHA で取り出す: もうなければ、別のものを取り出さない");
+        }
+        // git stash push が、スタッシュを作ったあとで止まる (使用中のファイルなど。ここでは、作業ツリーに書き戻すフィルタを失敗させる)
+        {
+            var (w, r, plan) = await Diverged("undo-stash-fail", DivergenceAction.MatchRemote);
+            await plan.ExecuteAsync(r);
+            await GitIn(w, "config", "filter.stop.clean", "cat"); await GitIn(w, "config", "filter.stop.smudge", "false"); await GitIn(w, "config", "filter.stop.required", "true");
+            File.WriteAllText(Path.Combine(w, ".git", "info", "attributes"), "c2.txt filter=stop\n");
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "edit\n");
+            File.WriteAllText(Path.Combine(w, "l.txt"), "mine\n");
+            string? stashed = null;
+            var why = await Failure(async () => await r.UndoToBackupAsync(plan.BackupSha + "^1", await r.GetHeadStatusAsync(), sha => stashed = sha));
+            Check(why != null && stashed != null && await GitIn(w, "show", stashed + ":c2.txt") == "edit" && await GitIn(w, "show", stashed + "^3:l.txt") == "mine", $"元に戻す: スタッシュを作ったあとで止まっても、変更がスタッシュにあることが分かる ({why})");
+        }
+        // 戻すコミットのファイルと同じ名前の未追跡のファイル (reset --hard は確認なしに上書きし、フォルダなら中身ごと消す)
+        foreach (var path in new[] { "l.txt", "l.txt/in.txt" })
+        {
+            var (w, r, plan) = await Diverged("undo-untracked" + path.Length, DivergenceAction.MatchRemote);
+            await plan.ExecuteAsync(r);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(w, path))!);
+            File.WriteAllText(Path.Combine(w, path), "mine\n");
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "edit\n");
+            var why = await Undo(r, plan);
+            Check(why == leftInStash
+                  && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha && ReadIn(w, "l.txt") == "local work" && ReadIn(w, "c2.txt") == "edit"
+                  && await GitIn(w, "show", "stash@{0}^3:" + path) == "mine", $"元に戻す: 同じ名前の未追跡のファイルは、スタッシュに残る ({path}: {why})");
+        }
+        // 2 つ目のコミットが未追跡のファイルとぶつかって止まると、CHERRY_PICK_HEAD がないまま sequencer が残る
+        {
+            var (w, r, plan) = await Diverged("undo-sequencer", DivergenceAction.TakeRemoteThenForce);
+            File.WriteAllText(Path.Combine(w, "r.txt"), "mine\n");
+            var sequencer = Path.Combine(w, ".git", "sequencer");
+            bool stopped = await Failure(() => plan.ExecuteAsync(r)) != null && r.GetState() == RepoState.Normal && Directory.Exists(sequencer);
+            var why = await Undo(r, plan);
+            Check(stopped && why == null && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha && ReadIn(w, "r.txt") == "mine" && !Directory.Exists(sequencer),
+                $"元に戻す: チェリーピックの途中の記録を残さない ({why})");
+        }
+        {
+            var (w, r, plan) = await Diverged("undo-fail", DivergenceAction.MatchRemote);
+            await plan.ExecuteAsync(r);
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "edit\n");
+            string? stashed = null;
+            // コミットではないものには戻せないので、退避したあとで止まる
+            var why = await Failure(async () => await r.UndoToBackupAsync(plan.Info.LocalSha + "^{tree}", await r.GetHeadStatusAsync(), sha => stashed = sha));
+            Check(why != null && stashed != null && await Failure(() => r.StashPopByShaAsync(stashed)) == null && ReadIn(w, "c2.txt") == "edit", "元に戻す: 退避したあとに失敗しても、退避した変更が分かる");
         }
 
         // ---- フェッチでタグが拒否される (リモートでタグを付け直した: would clobber existing tag) → リモートのタグで置き換える
@@ -1623,6 +1856,61 @@ Console.WriteLine("\n切り替え・プルの前の退避");
         Check(File.Exists(Path.Combine(tdir, "build-x", "out.bin")), "挙げていない未追跡のファイルは残す");
         await G("stash", "pop", "-q");
         Check(File.ReadAllText(Path.Combine(tdir, "a.txt")) == "a2" && File.Exists(Path.Combine(tdir, "new.txt")), "取り出すと元に戻る");
+
+        // 追跡中のファイルをフォルダに置き換えてあると、git stash push は中のファイルを退避せずに消す
+        await G("checkout", "-q", "--", "a.txt", "s.txt");
+        File.Delete(Path.Combine(tdir, "a.txt"));
+        Directory.CreateDirectory(Path.Combine(tdir, "a.txt"));
+        File.WriteAllText(Path.Combine(tdir, "a.txt", "in.txt"), "in");
+        Check(await repo.StashForSwitchAsync("replaced") && File.ReadAllText(Path.Combine(tdir, "a.txt")) == "a", "ファイルをフォルダに置き換えた変更を退避する");
+        Check((await GitRunner.RunAsync(tdir, new[] { "show", "stash@{0}^3:a.txt/in.txt" })).Stdout == "in" && File.Exists(Path.Combine(tdir, "build-x", "out.bin")) && File.Exists(Path.Combine(tdir, "new.txt")),
+            "置き換えたフォルダの中のファイルもスタッシュに入り、ほかの未追跡のファイルは残る");
+
+        // ステージ済みの置き換え・削除。退避するパスを git に渡すとき、どこにもなくなったパスがあると止まる
+        Directory.CreateDirectory(Path.Combine(tdir, "d"));
+        File.WriteAllText(Path.Combine(tdir, "d", "x.txt"), "x");
+        File.WriteAllText(Path.Combine(tdir, "del.txt"), "del");
+        await G("add", "d", "del.txt"); await G("commit", "-qm", "d");
+        string Files() => string.Join(" ", Directory.EnumerateFiles(tdir, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(tdir, f).Replace('\\', '/'))
+            .Where(f => !f.StartsWith(".git/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(f => f + "=" + File.ReadAllText(Path.Combine(tdir, f))));
+        foreach (var kind in new[] { "フォルダ→ファイル", "ファイル→フォルダ", "削除" })
+        foreach (var blocking in new[] { null, new[] { "new.txt" } })
+        {
+            await G("reset", "-q", "--hard"); await G("stash", "clear");
+            File.WriteAllText(Path.Combine(tdir, "new.txt"), "n");
+            await G("rm", "-q", "del.txt");
+            if (kind == "フォルダ→ファイル") { await G("rm", "-qr", "d"); File.WriteAllText(Path.Combine(tdir, "d"), "file"); await G("add", "d"); }
+            if (kind == "ファイル→フォルダ")
+            {
+                await G("rm", "-q", "a.txt");
+                Directory.CreateDirectory(Path.Combine(tdir, "a.txt"));
+                File.WriteAllText(Path.Combine(tdir, "a.txt", "in.txt"), "in");
+                await G("add", "a.txt"); await G("mv", "s.txt", "moved.txt");
+            }
+            var before = Files();
+            string why = "";
+            try
+            {
+                if (!await repo.StashForSwitchAsync("staged", blocking)) why = "退避していない";
+                else if ((await GitRunner.RunAsync(tdir, new[] { "status", "--porcelain", "-uno" })).Stdout.Length > 0) why = "変更が残っている";
+                await repo.StashPopAsync("stash@{0}");
+            }
+            catch (Exception ex) { why += ex.Message; }
+            Check(why == "" && Files() == before && await repo.StashTopAsync() == null, $"ステージ済みの置き換え・削除も、退避して取り出せる ({kind}、未追跡のファイルも退避 {blocking != null}: {why})");
+        }
+        // 退避できなかったら、ステージが外れるだけで、変更は作業ツリーに残る
+        {
+            await G("reset", "-q", "--hard");
+            await G("rm", "-q", "del.txt");
+            File.WriteAllText(Path.Combine(tdir, "a.txt"), "a3"); await G("add", "a.txt");
+            var before = Files();
+            var stop = Path.Combine(tdir, ".git", "refs", "stash.lock");
+            File.WriteAllText(stop, "");
+            bool failed = false;
+            try { await repo.StashForSwitchAsync("locked", new[] { "new.txt" }); } catch (GitException) { failed = true; }
+            File.Delete(stop);
+            Check(failed && Files() == before, "退避に失敗しても、作業ツリーの変更は残る");
+        }
     }
     finally
     {

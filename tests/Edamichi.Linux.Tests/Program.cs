@@ -781,9 +781,148 @@ async Task RunAsync()
         Check(g.Git("rev-list", "--count", "HEAD..origin/main").Trim() == "0" && g.Read("a.txt").Contains("書きかけ"), "取り込んで、書きかけの変更は残る");
         Shot(w, "divergence-done");
         await Press(w, "元に戻す");
-        (await NextDialog(w)).Accept();
+        d = await NextDialog(w);
+        Check(Texts(d).Any(t => t.Contains("いったんスタッシュしてから戻します")), "コミットしていない変更がどうなるかを知らせる");
+        Shot(d, "divergence-undo");
+        d.Accept();
+        await Until(() => Texts(w).Any(t => t.StartsWith("✓ 退避したときの状態に戻しました", StringComparison.Ordinal)), "戻したことを知らせる");
         await Idle(w);
         Check(g.Head() == before, "実行前の状態に戻せる");
+        Check(g.Read("a.txt").Contains("書きかけ") && g.Git("stash", "list").Trim().Split('\n').Length == 1 && Buttons(w, "退避した変更を戻す").Count == 0, "書きかけの変更は残り、スタッシュは「Edamichi 退避」だけになる");
+
+        // あとから、サイドバーの「Edamichi 退避」で戻す
+        g.Write("d.txt", "あと"); g.Git("add", "d.txt"); g.Git("commit", "-q", "-m", "あとのコミット", "--", "d.txt");
+        await w.Active!.View!.RefreshAllAsync();
+        await MenuClick(SideRow(w, g.Git("stash", "list", "--format=%gs").Trim()), "この状態にブランチを戻す… (main)");
+        (await NextDialog(w)).Accept();
+        await Until(() => Texts(w).Any(t => t.StartsWith("✓ 退避したときの状態に戻しました", StringComparison.Ordinal)), "戻したことを知らせる");
+        await Idle(w);
+        Check(g.Head() == before && g.Read("a.txt").Contains("書きかけ"), "「Edamichi 退避」のメニューから戻しても、書きかけの変更は残る");
+    });
+
+    await Case("分岐の解決 (元に戻すまでの変化)", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("undo-race", remote: true);
+        g.Write("a.txt", "1"); g.Write("b.txt", "1"); g.Commit("1"); g.Git("push", "-q", "-u", "origin", "main");
+        var other = Clone(g, "undo-race-other");
+        other.Write("a.txt", "相手"); other.Commit("相手の変更"); other.Git("push", "-q");
+        g.Write("c.txt", "手元"); g.Commit("手元の変更");
+        g.Git("fetch", "-q");
+        await Open(w, g);
+        var view = w.Active!.View!;
+        var before = g.Head();
+        await MenuClick(SideRow(w, "main"), "分岐を解決…");
+        var d = await NextDialog(w);
+        Radio(d, "4. リモートに合わせる");
+        d.Accept();
+        await Until(() => Buttons(w, "元に戻す").Count > 0 && w.IsIdle, "元に戻すボタンが出る");
+        // お知らせのボタンが残っているうちに、別のブランチに切り替わった
+        g.Git("checkout", "-q", "-b", "feature"); g.Write("f.txt", "f"); g.Commit("feature だけのコミット");
+        var feature = g.Head();
+        await view.RefreshAllAsync();
+        await Press(w, "元に戻す");
+        d = await NextDialog(w);
+        Check(Texts(d).Any(t => t.Contains("main ではないため")), "解決したブランチと違うときは、理由を知らせて中止する");
+        Shot(d, "divergence-undo-other-branch");
+        d.Accept();
+        await Idle(w);
+        Check(g.Head() == feature, "ボタンから、別のブランチを戻さない");
+
+        // メニューからの確認画面を出している間に切り替わった
+        g.Git("checkout", "-q", "main");
+        await view.RefreshAllAsync();
+        var backup = g.Git("stash", "list", "--format=%gs").Trim();
+        await MenuClick(SideRow(w, backup), "この状態にブランチを戻す… (main)");
+        d = await NextDialog(w);
+        g.Git("checkout", "-q", "feature");
+        d.Accept();
+        d = await NextDialog(w, d);
+        Check(Texts(d).Any(t => t.Contains("何もせずに中止しました")), "確認画面を出したあとに切り替わったら、中止して知らせる");
+        d.Close(false);
+        await Idle(w);
+        Check(g.Head() == feature, "確認画面のあとに切り替わったブランチを戻さない");
+
+        // 戻したあとの読み直しの間に別の操作が始まると、退避した変更をすぐには取り出せない
+        g.Git("checkout", "-q", "main"); g.Write("b.txt", "書きかけ");
+        await view.RefreshAllAsync();
+        await MenuClick(SideRow(w, backup), "この状態にブランチを戻す… (main)");
+        (await NextDialog(w)).Accept();
+        bool cutIn = false;
+        for (var sw = Stopwatch.StartNew(); !cutIn && sw.ElapsedMilliseconds < 10000; await Task.Delay(1))
+            if (g.Head() == before) await view.RunOp("割り込み", async () => { cutIn = true; await Task.Delay(1500); });
+        Check(cutIn, "戻したあとの読み直しの間に、別の操作が始まる");
+        await Until(() => Buttons(w, "退避した変更を戻す").Count == 1 && w.IsIdle, "取り出せなかった変更を戻すボタンが出る");
+        Check(g.Head() == before && !g.Read("b.txt").Contains("書きかけ") && Texts(w).Any(t => t.Contains("コミットしていない変更はスタッシュに残っています")), "取り出せなかった変更がスタッシュにあることを知らせる");
+        await Press(w, "退避した変更を戻す");
+        await Idle(w);
+        Check(g.Read("b.txt").Contains("書きかけ") && g.Git("stash", "list", "--format=%gs").Trim() == backup, "ボタンで、退避した変更を戻せる");
+
+        // 取り出しを始めて失敗したときは、その理由だけを知らせる (同じボタンを押しても、また失敗する)
+        g.Git("reset", "-q", "--hard", "origin/main"); g.Write("b.txt", "書きかけ"); g.Write("c.txt", "別のファイル");
+        await view.RefreshAllAsync();
+        await MenuClick(SideRow(w, backup), "この状態にブランチを戻す… (main)");
+        d = await NextDialog(w);
+        d.Accept();
+        d = await NextDialog(w, d);
+        Check(Texts(d).Any(t => t.Contains("中身はスタッシュに残っています")), "取り出せなかった理由を知らせる");
+        d.Close(false);
+        await Idle(w);
+        Check(g.Head() == before && g.Read("b.txt").Contains("書きかけ") && Buttons(w, "退避した変更を戻す").Count == 0 && !Texts(w).Any(t => t.Contains("コミットしていない変更はスタッシュに残っています")),
+            "取り出しに失敗したあとに、事実と違うお知らせやボタンを出さない");
+    });
+
+    await Case("分岐の解決 (コンフリクトから元に戻す)", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("diverge-undo", remote: true);
+        g.Write("a.txt", "1"); g.Write("b.txt", "1"); g.Commit("1"); g.Git("push", "-q", "-u", "origin", "main");
+        var other = Clone(g, "diverge-undo-other");
+        other.Write("a.txt", "相手"); other.Commit("相手の変更"); other.Git("push", "-q");
+        g.Write("a.txt", "手元"); g.Commit("手元の変更");
+        g.Git("fetch", "-q");
+        g.Write("b.txt", "書きかけ"); g.Write("new.txt", "新しい");
+        await Open(w, g);
+        var before = g.Head();
+        // チェリーピックの途中で止まる: 書きかけの変更は、一時的にスタッシュしたまま
+        await MenuClick(SideRow(w, "main"), "分岐を解決…");
+        var d = await NextDialog(w);
+        Radio(d, "3. 選んだコミットだけをリモートの上に載せ直す");
+        d.Accept();
+        await Until(() => Buttons(w, "元に戻す").Count > 0 && w.IsIdle, "止まったら、元に戻すボタンが出る");
+        Check(g.Git("status", "--porcelain").Contains("UU a.txt") && Buttons(w, "退避した変更を戻す").Count == 1, "コンフリクトで止まる");
+        await Press(w, "元に戻す");
+        d = await NextDialog(w);
+        Check(Texts(d).Any(t => t.Contains("途中の操作は中止し")), "途中の操作の編集が失われることを知らせる");
+        Shot(d, "divergence-undo-conflict");
+        d.Accept();
+        await Until(() => Buttons(w, "退避した変更を戻す").Count == 1 && Buttons(w, "元に戻す").Count == 0 && w.IsIdle, "一時スタッシュを戻すボタンが出る");
+        Check(g.Head() == before && g.Git("status", "--porcelain") == "", "チェリーピックを中止して、実行前のコミットに戻す");
+        Shot(w, "divergence-undone");
+        await Press(w, "退避した変更を戻す");
+        await Until(() => File.Exists(g.Full("new.txt")), "スタッシュの変更が戻る");
+        await Idle(w);
+        Check(g.Read("b.txt").Contains("書きかけ") && g.Git("stash", "list").Trim().Split('\n').Length == 1, "一時的にスタッシュした変更も元どおりになる");
+
+        // 退避した変更を戻すところでコンフリクト (進行中の操作はない)
+        g.Git("reset", "-q", "--hard", "HEAD~1"); File.Delete(g.Full("new.txt"));
+        g.Write("c.txt", "手元"); g.Commit("ぶつからない変更");
+        g.Write("a.txt", "書きかけ"); g.Write("new.txt", "新しい");
+        await w.Active!.View!.RefreshAllAsync();
+        before = g.Head();
+        await MenuClick(SideRow(w, "main"), "分岐を解決…");
+        (await NextDialog(w)).Accept();
+        await Until(() => Buttons(w, "元に戻す").Count > 0 && w.IsIdle, "止まったら、元に戻すボタンが出る");
+        await Press(w, "元に戻す");
+        d = await NextDialog(w);
+        Check(Texts(d).Any(t => t.Contains("コンフリクトが残っているため、コミットしていない変更は失われます")), "コンフリクトの途中の変更が失われることを知らせる");
+        d.Accept();
+        await Until(() => Buttons(w, "退避した変更を戻す").Count == 1 && Buttons(w, "元に戻す").Count == 0 && w.IsIdle, "一時スタッシュを戻すボタンが出る");
+        Check(g.Head() == before && g.Git("status", "--porcelain") == "", "実行前のコミットに戻す");
+        await Press(w, "退避した変更を戻す");
+        await Until(() => File.Exists(g.Full("new.txt")), "スタッシュの変更が戻る");
+        await Idle(w);
+        Check(g.Read("a.txt").Contains("書きかけ") && !g.Git("stash", "list").Contains("一時退避"), "退避した変更も元どおりになる");
     });
 
     await Case("分岐の解決 (画面を開いたあとの変化)", async () =>
