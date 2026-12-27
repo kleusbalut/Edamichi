@@ -3502,6 +3502,9 @@ Updated: {1:yyyy/MM/dd HH:mm}</value>
   <data name="分岐の解決の前" xml:space="preserve">
     <value>Before resolving divergence</value>
   </data>
+  <data name="確認したあとにブランチの状態が変わったため、何もせずに中止しました。「分岐を解決」を開き直してください" xml:space="preserve">
+    <value>The branch changed after you checked it, so nothing was done. Open "Resolve divergence" again</value>
+  </data>
   <data name="分岐の解決の前に一時退避" xml:space="preserve">
     <value>Temporary stash before resolving divergence</value>
   </data>
@@ -3935,8 +3938,8 @@ Updated: {1:yyyy/MM/dd HH:mm}</value>
   <data name="手元のコミットをリモートの先頭に付け替えて、履歴を一直線にします。リモートと同じ変更のコミットは自動で取り除かれます。" xml:space="preserve">
     <value>Moves your local commits on top of the remote to keep history in a straight line. Commits with the same changes as the remote are dropped automatically.</value>
   </data>
-  <data name="手元のブランチをリモートと同じ状態にします (git reset --hard)。手元だけのコミットはスタッシュの「Edamichi 退避」に残ります。" xml:space="preserve">
-    <value>Makes your local branch the same as the remote (git reset --hard). Local-only commits are kept in the "Edamichi backup" stash.</value>
+  <data name="手元のブランチをリモートと同じ状態にします (git reset --keep)。手元だけのコミットはスタッシュの「Edamichi 退避」に残ります。作業ツリーの変更は残りますが、ステージは外れます。" xml:space="preserve">
+    <value>Makes your local branch the same as the remote (git reset --keep). Local-only commits are kept in the "Edamichi backup" stash. Changes in the working tree are kept, but they are unstaged.</value>
   </data>
   <data name="打ち消すための変更 (リバート)" xml:space="preserve">
     <value>Changes that cancel it (revert)</value>

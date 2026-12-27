@@ -29,7 +29,7 @@ public sealed partial class RepoView
             yield return (L("分岐を解決…"), ResolveDivergenceAsync);
         }
         if (Has("Not possible to fast-forward") || Has("Diverging branches") || Has("divergent branches")) yield return (L("分岐を解決…"), ResolveDivergenceAsync);
-        if (Has("would be overwritten") || Has("commit your changes or stash them") || Has("commit or stash them")) yield return (L("スタッシュする"), StashAsync);
+        if (Has("would be overwritten") || Has("commit your changes or stash them") || Has("commit or stash them") || DivergencePlan.IsKeepBlocked(output)) yield return (L("スタッシュする"), StashAsync);
         if (Has("has no upstream branch") || Has("no tracking information")) yield return (L("上流を設定してプッシュ"), () => PushAsync(null));
     }
 

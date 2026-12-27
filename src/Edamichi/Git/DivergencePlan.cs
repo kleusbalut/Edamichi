@@ -73,7 +73,7 @@ public sealed class DivergencePlan
             (DivergenceAction.Replant, L("3. 選んだコミットだけをリモートの上に載せ直す"),
                 L("ブランチをリモートと同じ状態にしてから、左で選んだ手元のコミットだけをチェリーピックします。")),
             (DivergenceAction.MatchRemote, L("4. リモートに合わせる"),
-                L("手元のブランチをリモートと同じ状態にします (git reset --hard)。手元だけのコミットはスタッシュの「Edamichi 退避」に残ります。")),
+                L("手元のブランチをリモートと同じ状態にします (git reset --keep)。手元だけのコミットはスタッシュの「Edamichi 退避」に残ります。作業ツリーの変更は残りますが、ステージは外れます。")),
             (DivergenceAction.ForcePush, L("5. 手元の内容でリモートを上書き"),
                 L("リモートのブランチを手元と同じ状態にします (強制プッシュ)。確認した後に誰かがプッシュしていた場合は止まります。")),
             (DivergenceAction.TakeRemoteThenForce, L("6. リモートの新しいコミットを取り込んでから上書き"),
@@ -130,12 +130,12 @@ public sealed class DivergencePlan
                 list.Add(new[] { "rebase", i.Upstream });
                 break;
             case DivergenceAction.Replant:
-                list.Add(new[] { "reset", "--hard", i.Upstream });
+                list.Add(ResetToUpstream);
                 var sel = SelectedLocalOldestFirst;
                 if (sel.Count > 0) list.Add(new[] { "cherry-pick" }.Concat(sel).ToArray());
                 break;
             case DivergenceAction.MatchRemote:
-                list.Add(new[] { "reset", "--hard", i.Upstream });
+                list.Add(ResetToUpstream);
                 break;
             case DivergenceAction.ForcePush:
                 list.Add(GitRepo.ForcePushArgs(i.Remote, i.LocalBranch, i.RemoteBranch, i.UpstreamSha));
@@ -150,6 +150,16 @@ public sealed class DivergencePlan
         return list;
     }
 
+    /// <summary>--no-recurse-submodules: 設定 (submodule.recurse) によっては、サブモジュールの中のコミットしていない変更まで消すため。</summary>
+    private string[] ResetToUpstream => new[] { "reset", "--keep", "--no-recurse-submodules", Info.Upstream };
+
+    /// <summary>
+    /// ブランチを指定した reset --keep が、コミットしていない変更とぶつかって止まった。
+    /// merge --abort なども同じ文で止まるが (HEAD か SHA に戻すので見分けられる)、コンフリクト中はスタッシュできないので、同じ説明は出さない。
+    /// </summary>
+    public static bool IsKeepBlocked(string output) => System.Text.RegularExpressions.Regex.IsMatch(output,
+        @"not uptodate\. Cannot merge[\s\S]*Could not reset index file to revision '(?!HEAD'|[0-9a-f]{40,}')");
+
     // ---- 実行
 
     /// <summary>作った退避 (スタッシュ) の SHA。</summary>
@@ -160,6 +170,10 @@ public sealed class DivergencePlan
 
     public async Task ExecuteAsync(GitRepo repo)
     {
+        // 画面を開いている間に、ターミナルなどで変わることがある。そのまま進めると、別のブランチやコミットを書き換える
+        // (未解決のファイルがあっても、強制プッシュはできる)
+        if ((await repo.GetHeadStatusAsync()) with { HasConflicts = false } != new HeadStatus(Info.LocalBranch, Info.LocalSha, RepoState.Normal, false))
+            throw new InvalidOperationException(Terms.T(L("確認したあとにブランチの状態が変わったため、何もせずに中止しました。「分岐を解決」を開き直してください")));
         if (Backup) BackupSha = await repo.CreateBackupStashAsync(Info.LocalBranch, Info.LocalSha, L("分岐の解決の前"));
         foreach (var c in BuildCommands())
         {
@@ -179,6 +193,7 @@ public sealed class DivergencePlan
                 StillStashed = false;
                 continue;
             }
+            if (c[0] == "reset") await repo.RefreshIndexAsync();
             await repo.ExecAsync(c);
             if (c[0] == "push") Pushed = true;
         }

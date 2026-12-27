@@ -98,10 +98,11 @@ public static class DivergenceAnalyzer
     {
         async Task<GitResult> G(params string[] a) => await GitRunner.RunAsync(root, a);
 
-        var localSha = (await G("rev-parse", "--verify", local)).Stdout.Trim();
+        var head = "refs/heads/" + local;   // 短い名前だと、同じ名前のタグがあるときにタグを指す
+        var localSha = (await G("rev-parse", "--verify", head)).Stdout.Trim();
         var upSha = (await G("rev-parse", "--verify", upstream)).Stdout.Trim();
         if (localSha.Length == 0 || upSha.Length == 0) return null;
-        var mb = await G("merge-base", local, upstream);
+        var mb = await G("merge-base", head, upstream);
         string? mergeBase = mb.Ok ? mb.Stdout.Trim() : null;
         var mbSubject = mergeBase != null ? (await G("log", "-1", "--format=%s", mergeBase)).Stdout.Trim() : "";
 
@@ -116,12 +117,12 @@ public static class DivergenceAnalyzer
             MergeBase = mergeBase,
             MergeBaseSubject = mbSubject,
         };
-        info.LocalCommits.AddRange(await ListAsync(root, $"{upstream}..{local}"));
-        info.RemoteCommits.AddRange(await ListAsync(root, $"{local}..{upstream}"));
+        info.LocalCommits.AddRange(await ListAsync(root, $"{upstream}..{head}"));
+        info.RemoteCommits.AddRange(await ListAsync(root, $"{head}..{upstream}"));
 
         // 同じ変更内容 (patch-id) で対応付け
-        var lp = await PatchIdsAsync(root, $"{upstream}..{local}");
-        var rp = await PatchIdsAsync(root, $"{local}..{upstream}");
+        var lp = await PatchIdsAsync(root, $"{upstream}..{head}");
+        var rp = await PatchIdsAsync(root, $"{head}..{upstream}");
         var rByPatch = rp.GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
         var lByPatch = lp.GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
         foreach (var c in info.LocalCommits)

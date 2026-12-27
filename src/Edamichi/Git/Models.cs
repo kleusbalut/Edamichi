@@ -72,6 +72,9 @@ public sealed class StashInfo
     public bool IsBackup => GitRepo.AllBackupPrefixes.Any(Message.Contains);
 }
 
+/// <summary>いまのブランチ (リベース中は、リベースしているブランチ)・HEAD・途中の操作・未解決のコンフリクトの有無。</summary>
+public sealed record HeadStatus(string? Branch, string? Sha, RepoState State, bool HasConflicts);
+
 public sealed class RefsSnapshot
 {
     public List<BranchInfo> Locals { get; } = new();

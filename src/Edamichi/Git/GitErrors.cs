@@ -26,6 +26,8 @@ public static class GitErrors
             return L("使用中のファイルを消せませんでした。そのファイルを使っているアプリ (実行中の .exe など) を閉じてからやり直してください");
         if (Has("would be overwritten"))
             return L("コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください");
+        if (DivergencePlan.IsKeepBlocked(output))
+            return L("コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください");
         if (Has("cannot pull with rebase") || Has("cannot rebase: You have unstaged changes") || Has("Your index contains uncommitted changes"))
             return L("コミットしていない変更があるため、リベースを始められませんでした。スタッシュかコミットしてください");
         if (Has("has no upstream branch") || Has("no tracking information"))

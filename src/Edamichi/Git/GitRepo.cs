@@ -826,13 +826,20 @@ public sealed partial class GitRepo
                 var m = System.Text.RegularExpressions.Regex.Match(first, @"Merge (?:remote-tracking )?branch(?:es)? '([^']+)'");
                 if (m.Success) return m.Groups[1].Value;
             }
-            foreach (var dir in new[] { "rebase-merge", "rebase-apply" })
-            {
-                var head = System.IO.Path.Combine(GitDir, dir, "head-name");
-                if (File.Exists(head)) return File.ReadAllText(head).Trim().Replace("refs/heads/", "");
-            }
+            return RebasingBranch();
         }
         catch { }
+        return null;
+    }
+
+    /// <summary>リベースしているブランチ (リベース中は HEAD が切り離されている)。</summary>
+    private string? RebasingBranch()
+    {
+        foreach (var dir in new[] { "rebase-merge", "rebase-apply" })
+        {
+            var head = System.IO.Path.Combine(GitDir, dir, "head-name");
+            if (File.Exists(head)) return File.ReadAllText(head).Trim().Replace("refs/heads/", "");
+        }
         return null;
     }
 
@@ -841,6 +848,8 @@ public sealed partial class GitRepo
     public Task RevertAsync(string sha, bool isMerge) =>
         isMerge ? ExecAsync("revert", "--no-edit", "-m", "1", sha) : ExecAsync("revert", "--no-edit", sha);
     public Task ResetAsync(string sha, string mode) => ExecAsync("reset", "--" + mode, sha);
+    /// <summary>インデックスを読み直す。reset --keep は、更新時刻だけ変わったファイルも「変更あり」とみなして止まるため。</summary>
+    public Task RefreshIndexAsync() => ProbeAsync("update-index", "-q", "--refresh");
 
     public Task CreateTagAsync(string name, string sha, string? message) =>
         string.IsNullOrWhiteSpace(message) ? ExecAsync("tag", name, sha) : ExecAsync("tag", "-a", name, "-m", message, sha);
@@ -979,6 +988,13 @@ public sealed partial class GitRepo
         var w = (await ExecAsync("commit-tree", tree, "-p", tipSha, "-p", index, "-m", msg)).Stdout.Trim();
         await ExecAsync("stash", "store", "-m", msg, w);
         return w;
+    }
+
+    /// <summary>いまの状態。確認画面を出したときから変わっていないかを、実行の直前に比べる (分岐の解決・元に戻す)。</summary>
+    public async Task<HeadStatus> GetHeadStatusAsync()
+    {
+        var refs = await GetRefsAsync();
+        return new(refs.CurrentBranch ?? RebasingBranch(), refs.HeadSha, GetState(), (await QueryAsync("ls-files", "--unmerged")).Stdout.Length > 0);
     }
 
     /// <summary>複数のコミットを古い順にチェリーピックする。</summary>

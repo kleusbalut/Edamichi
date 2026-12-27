@@ -3537,7 +3537,7 @@ public partial class RepoView : UserControl
             yield return (L("分岐を解決…"), ResolveDivergenceAsync);
             yield return (L("マージでプル"), () => RunOp(L("プル"), () => Repo.PullAsync(false, PullFastForward.Allow)));
         }
-        if (Has("would be overwritten") || Has("commit your changes or stash them") || Has("commit or stash them"))
+        if (Has("would be overwritten") || Has("commit your changes or stash them") || Has("commit or stash them") || DivergencePlan.IsKeepBlocked(output))
             yield return (L("スタッシュする"), StashAsync);
         if (Has("has no upstream branch") || Has("no tracking information"))
             yield return (L("上流を設定してプッシュ"), () => PushAsync(null));
