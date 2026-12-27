@@ -786,6 +786,44 @@ async Task RunAsync()
         Check(g.Head() == before, "実行前の状態に戻せる");
     });
 
+    await Case("分岐の解決 (画面を開いたあとの変化)", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("diverge-race", remote: true);
+        g.Write("a.txt", "1"); g.Commit("1"); g.Git("push", "-q", "-u", "origin", "main");
+        var other = Clone(g, "diverge-race-other");
+        other.Write("a.txt", "相手"); other.Commit("相手の変更"); other.Git("push", "-q");
+        g.Write("c.txt", "手元"); g.Commit("手元の変更");
+        g.Git("fetch", "-q");
+        await Open(w, g);
+        await MenuClick(SideRow(w, "main"), "分岐を解決…");
+        var d = await NextDialog(w);
+        Radio(d, "4. リモートに合わせる");
+        g.Git("checkout", "-q", "-b", "elsewhere");
+        var before = g.Head();
+        d.Accept();
+        d = await NextDialog(w, d);
+        Check(Texts(d).Any(t => t.Contains("開き直して")) && Buttons(d, "元に戻す").Count == 0, "ブランチが切り替わっていたら、中止して開き直してもらう");
+        Shot(d, "divergence-changed");
+        d.Close(false);
+        await Idle(w);
+        Check(g.Head() == before && g.Git("rev-parse", "main").Trim() == before && g.Git("stash", "list") == "", "どちらのブランチも変えない");
+
+        // 開いたときは変更がなかったので「一時的にスタッシュ」は出ていない
+        g.Git("checkout", "-q", "main");
+        await w.Active!.View!.RefreshAllAsync();
+        await MenuClick(SideRow(w, "main"), "分岐を解決…");
+        d = await NextDialog(w);
+        Radio(d, "4. リモートに合わせる");
+        g.Write("a.txt", "書きかけ");
+        d.Accept();
+        d = await NextDialog(w, d);
+        Check(Texts(d).Any(t => t.Contains("コミットしていない変更が上書きされるため中止しました")), "開いたあとの編集とぶつかるときは止まる");
+        d.Close(false);
+        await Idle(w);
+        Check(g.Read("a.txt").Contains("書きかけ") && g.Head() == before, "編集は残る");
+    });
+
     await Case("原因の分かる失敗の直し方", async () =>
     {
         w = await Restart(w);

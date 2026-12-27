@@ -345,6 +345,109 @@ try
         Check(refs3.Current!.Ahead == 0 && refs3.Current.Behind == 0 && remoteLog.Stdout.Contains("someone pushed later") && remoteLog.Stdout.Contains("c3 (fixed message)"),
             "分岐: 取り込んでから上書き → 他の人のコミットも残る");
 
+        // ---- 分岐の解決の実行 (DivergencePlan)
+        async Task<string> GitIn(string w, params string[] a)
+        {
+            var r = await GitRunner.RunAsync(w, a);
+            return r.Ok ? r.Stdout.Trim() : throw new Exception("git " + string.Join(' ', a) + ": " + r.Stderr);
+        }
+        // 失敗したときに画面に出す説明 (成功したら null)
+        async Task<string?> Failure(Func<Task> op)
+        {
+            try { await op(); return null; }
+            catch (GitException ex) { return GitErrors.Explain(ex.Result.Message) ?? ex.Message; }
+            catch (InvalidOperationException ex) { return ex.Message; }
+        }
+        // 手元は l.txt を追加、リモートは c1.txt を変更して r.txt を追加した分岐で、画面を開いたところ
+        async Task<(string W, GitRepo Repo, DivergencePlan Plan)> Diverged(string name, DivergenceAction action, bool stash = false)
+        {
+            var (w, other, r) = await Setup(name);
+            await Commit(other, "c1.txt", "remote c1"); await Commit(other, "r.txt", "remote r"); await GitIn(other, "push", "-q");
+            await Commit(w, "l.txt", "local work"); await r.FetchAsync();
+            var info = (await r.AnalyzeDivergenceAsync("main", "origin/main", "origin"))!;
+            return (w, r, new DivergencePlan(info, preferRebase: false, dirtyFiles: 0) { Action = action, Stash = stash });
+        }
+        string ReadIn(string w, string file) => File.Exists(Path.Combine(w, file)) ? File.ReadAllText(Path.Combine(w, file)).Trim() : "(なし)";
+
+        // 画面を開いたあとに状態が変わっていたら、何もせずに中止する
+        {
+            var (w, r, plan) = await Diverged("exec-branch", DivergenceAction.MatchRemote);
+            await GitIn(w, "checkout", "-q", "-b", "elsewhere", "HEAD~1");
+            var head = await GitIn(w, "rev-parse", "HEAD");
+            var why = await Failure(() => plan.ExecuteAsync(r));
+            Check(why?.Contains("開き直して") == true && await GitIn(w, "rev-parse", "HEAD") == head && await GitIn(w, "rev-parse", "main") == plan.Info.LocalSha
+                  && await r.StashTopAsync() == null && plan.BackupSha == null, $"分岐の実行: ブランチが切り替わっていたら、何もせずに中止する ({why})");
+        }
+        {
+            var (w, r, plan) = await Diverged("exec-commit", DivergenceAction.MatchRemote);
+            await Commit(w, "late.txt", "late");
+            var head = await GitIn(w, "rev-parse", "HEAD");
+            var why = await Failure(() => plan.ExecuteAsync(r));
+            Check(why?.Contains("開き直して") == true && await GitIn(w, "rev-parse", "HEAD") == head && await r.StashTopAsync() == null, "分岐の実行: コミットが増えていたら、何もせずに中止する");
+        }
+        {
+            var (w, r, plan) = await Diverged("exec-merging", DivergenceAction.MatchRemote, stash: true);
+            await GitIn(w, "merge", "-q", "--no-commit", "--no-ff", "origin/main");
+            var why = await Failure(() => plan.ExecuteAsync(r));
+            Check(why?.Contains("開き直して") == true && r.GetState() == RepoState.Merging && await r.StashTopAsync() == null, "分岐の実行: マージが始まっていたら、何もせずに中止する");
+        }
+
+        // 画面を開いたあとの編集・スタッシュしないことにした変更は、消さない
+        foreach (var staged in new[] { false, true })
+        {
+            var (w, r, plan) = await Diverged("exec-edit" + staged, DivergenceAction.MatchRemote);
+            File.WriteAllText(Path.Combine(w, "c1.txt"), "mine\n");
+            if (staged) await GitIn(w, "add", "c1.txt");
+            var why = await Failure(() => plan.ExecuteAsync(r));
+            Check(why == "コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください"
+                  && ReadIn(w, "c1.txt") == "mine" && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha, $"分岐の実行: 変更がリモートの内容とぶつかるときは止まり、変更は残る (ステージ {staged}: {why})");
+        }
+        {
+            var (w, r, plan) = await Diverged("exec-untracked", DivergenceAction.MatchRemote);
+            File.WriteAllText(Path.Combine(w, "r.txt"), "mine\n");
+            Check(await Failure(() => plan.ExecuteAsync(r)) != null && ReadIn(w, "r.txt") == "mine" && await GitIn(w, "rev-parse", "HEAD") == plan.Info.LocalSha,
+                "分岐の実行: 同じ名前の未追跡のファイルがあるときも止まる");
+        }
+        foreach (var action in new[] { DivergenceAction.MatchRemote, DivergenceAction.Replant })
+        {
+            var (w, r, plan) = await Diverged("exec-keep" + action, action);
+            File.WriteAllText(Path.Combine(w, "c2.txt"), "unstaged\n");
+            File.WriteAllText(Path.Combine(w, "c3.txt"), "staged\n");
+            File.WriteAllText(Path.Combine(w, "n.txt"), "new\n");
+            await GitIn(w, "add", "c3.txt", "n.txt");
+            var why = await Failure(() => plan.ExecuteAsync(r));
+            Check(why == null && await GitIn(w, "rev-list", "--count", "HEAD..origin/main") == "0" && ReadIn(w, "l.txt") == (action == DivergenceAction.Replant ? "local work" : "(なし)")
+                  && ReadIn(w, "c2.txt") == "unstaged" && ReadIn(w, "c3.txt") == "staged" && ReadIn(w, "n.txt") == "new", $"分岐の実行: ぶつからない変更は、ステージ済みでも残る ({action}: {why})");
+        }
+        {
+            var (w, r, plan) = await Diverged("exec-touch", DivergenceAction.MatchRemote);
+            File.SetLastWriteTimeUtc(Path.Combine(w, "c1.txt"), new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            var why = await Failure(() => plan.ExecuteAsync(r));
+            Check(why == null && ReadIn(w, "c1.txt") == "remote c1", $"分岐の実行: 更新時刻だけ変わったファイルでは止まらない ({why})");
+        }
+        {
+            var (w, r, plan) = await Diverged("exec-unmerged", DivergenceAction.ForcePush);
+            var blob = await GitIn(w, "rev-parse", "HEAD:l.txt");
+            await GitRunner.RunAsync(w, new[] { "update-index", "--index-info" }, System.Text.Encoding.UTF8.GetBytes($"0 {new string('0', 40)}\tl.txt\n100644 {blob} 2\tl.txt\n100644 {blob} 3\tl.txt\n"));
+            bool unmerged = (await r.GetHeadStatusAsync()).HasConflicts;
+            var why = await Failure(() => plan.ExecuteAsync(r));
+            Check(unmerged && why == null && plan.Pushed, $"分岐の実行: 未解決のファイルがあっても、強制プッシュはできる ({why})");
+        }
+        {
+            var (w, r, _) = await Diverged("exec-tag", DivergenceAction.Merge);
+            await GitIn(w, "tag", "main", "HEAD~1");
+            var info = (await r.AnalyzeDivergenceAsync("main", "origin/main", "origin"))!;
+            var why = await Failure(() => new DivergencePlan(info, preferRebase: false, dirtyFiles: 0) { Action = DivergenceAction.Merge }.ExecuteAsync(r));
+            Check(info.LocalCommits.Count == 1 && info.RemoteCommits.Count == 2 && info.LocalUnique == 1 && why == null && await GitIn(w, "rev-list", "--count", "HEAD..origin/main") == "0",
+                $"分岐の実行: ブランチと同じ名前のタグがあっても、ブランチのほうを調べて実行する (手元 {info.LocalCommits.Count} 件: {why})");
+        }
+        {
+            const string stopped = "error: Entry 'a.txt' not uptodate. Cannot merge.\nfatal: Could not reset index file to revision ";
+            Check(GitErrors.Explain(stopped + "'origin/main'.") == "コミットしていない変更が上書きされるため中止しました。スタッシュかコミットしてください"
+                  && GitErrors.Explain(stopped + "'HEAD'.") == null && GitErrors.Explain(stopped + "'" + new string('a', 40) + "'.") == null,
+                "分岐の実行: スタッシュをすすめるのは reset --keep が止まったときだけ (merge --abort などが同じ文で止まったときは、スタッシュできない)");
+        }
+
         // ---- フェッチでタグが拒否される (リモートでタグを付け直した: would clobber existing tag) → リモートのタグで置き換える
         {
             var (ta, tb, _) = await Setup("tag");
