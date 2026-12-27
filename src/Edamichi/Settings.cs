@@ -10,7 +10,7 @@ public sealed class Settings
     public static string Dir { get; } = PrepareDir();
 
     /// <summary>
-    /// 設定フォルダ (%APPDATA%\Edamichi)。旧名 (Sprig) の設定フォルダがあり、新しいフォルダがまだないときは中身をコピーして引き継ぐ。
+    /// 設定フォルダ (Windows は %APPDATA%\Edamichi、Mac は ~/Library/Application Support/Edamichi、Linux は ~/.config/Edamichi)。旧名 (Sprig) の設定フォルダがあり、新しいフォルダがまだないときは中身をコピーして引き継ぐ。
     /// </summary>
     private static string PrepareDir()
     {
@@ -39,7 +39,7 @@ public sealed class Settings
     private static string FilePath => Path.Combine(Dir, "settings.json");
 
     public List<string> OpenRepos { get; set; } = new();
-    /// <summary>Windows のタブ順。空文字は新しいタブ。旧設定では OpenRepos を使う。</summary>
+    /// <summary>タブの並び順。空文字は新しいタブ。旧設定では OpenRepos を使う。</summary>
     public List<string>? OpenTabs { get; set; }
     /// <summary>タブのグループ (名前・色・折りたたみ・入っているリポジトリ)。</summary>
     public List<TabGroupSetting> TabGroups { get; set; } = new();

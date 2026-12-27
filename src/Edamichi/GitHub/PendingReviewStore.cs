@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Edamichi.GitHub;
 
 /// <summary>
-/// まだ送信していないレビューの行コメントを設定フォルダ (%APPDATA%\Edamichi\pending-reviews.json) に保存する。
+/// まだ送信していないレビューの行コメントを設定フォルダ (Settings.Dir) の pending-reviews.json に保存する。
 /// Edamichi を閉じても残り、次に同じプルリクエストを開いたときに続きから書ける。
 /// キーは「ホスト/オーナー/リポジトリ#番号」。
 /// </summary>
