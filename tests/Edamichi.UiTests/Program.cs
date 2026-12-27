@@ -6,6 +6,7 @@
 //   - 画面の英語表示 (--lang en) で操作する。失敗したときは作業フォルダの failures にスクリーンショットを残す
 //   - 実行中はマウスとキーボードを使うので、触らないこと
 using System.Diagnostics;
+using System.IO;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
@@ -66,6 +67,37 @@ await Test("取り込み: ダイアログを開くと分析の結果が出る", 
         "分析の結果 (… changed files) が表示されない");
     Click(d, "CancelButton");
 });
+
+var forkGitHub = MockGitHub.StartNew();
+forkGitHub.MakeFork(12);
+await Test("フォークの PR: もう一度チェックアウトしても、手元で足したコミットが残る",
+    new[] { MakeForkPullRepo("mike", 12), "--github-api", forkGitHub.Url, "--github-repo", $"{MockGitHub.Owner}/{MockGitHub.Name}" }, async (app, main) =>
+{
+    var dir = Path.Combine(work, "mike");
+    string Head() => File.ReadAllText(Path.Combine(dir, ".git", "HEAD")).Trim();
+    string PullBranch() => File.ReadAllText(Path.Combine(dir, ".git", "refs", "heads", "pr-12")).Trim();
+    bool Shown(string id) => main.FindFirstDescendant(cf.ByAutomationId(id)) is { IsOffscreen: false };
+
+    await WaitUntil(() => Shown("NavPulls"), "プルリクエストの項目が出ない");
+    Click(main, "NavPulls");
+    var list = await WaitElement(main, cf.ByAutomationId("ItemsList"));
+    (await WaitElement(list, cf.ByName("feature/login-validation → main"))).Click();
+    await WaitUntil(() => Shown("CheckoutButton"), "プルリクエストの内容が出ない");
+    Click(main, "CheckoutButton");
+    // 知らせが出るのは、チェックアウトと画面の更新がすべて終わったあと
+    await WaitUntil(() => SafeName(main.FindFirstDescendant(cf.ByAutomationId("StatusText"))!) == "✓ Checked out branch pr-12 of #12", "チェックアウトが終わらない");
+    if (Head() != "ref: refs/heads/pr-12") throw new Exception($"pr-12 に切り替わっていない ({Head()})");
+
+    File.WriteAllText(Path.Combine(dir, "local.txt"), "local\n");
+    Git(dir, "add", "-A");
+    Git(dir, "commit", "-q", "-m", "Local commit");
+    var local = PullBranch();
+    Git(dir, "checkout", "-q", "main");
+    Click(main, "CheckoutButton");
+    await WaitUntil(() => Head() == "ref: refs/heads/pr-12", "もう一度チェックアウトできない");
+    if (PullBranch() != local) throw new Exception("手元で足したコミットがブランチから外れた");
+});
+forkGitHub.Stop();
 
 await Test("タブ: Ctrl + クリックで 2 つ選んで閉じる (確認あり)", new[] { repoA, repoB, repoC }, async (app, main) =>
 {
@@ -529,6 +561,20 @@ string MakeRepo(string name, bool feature)
         Git(dir, "commit", "-q", "-m", "Add feature");
         Git(dir, "push", "-q", "-u", "origin", "feature");
     }
+    return dir;
+}
+
+// フォークからのプルリクエストの先端 (refs/pull/番号/head) が origin にあるリポジトリ。
+string MakeForkPullRepo(string name, int number)
+{
+    var dir = MakeRepo(name, feature: false);
+    Git(dir, "checkout", "-q", "-b", "fork");
+    File.WriteAllText(Path.Combine(dir, "fork.txt"), "fork\n");
+    Git(dir, "add", "-A");
+    Git(dir, "commit", "-q", "-m", "Commit on fork");
+    Git(dir, "push", "-q", "origin", $"HEAD:refs/pull/{number}/head");
+    Git(dir, "checkout", "-q", "main");
+    Git(dir, "branch", "-q", "-D", "fork");
     return dir;
 }
 

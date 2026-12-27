@@ -235,6 +235,10 @@ public sealed class MockGitHub
         return (order == "asc" ? filtered.OrderBy(i => (string)i[key]!) : filtered.OrderByDescending(i => (string)i[key]!)).ToList();
     }
 
+    /// <summary>テスト用: プルリクエストを、フォークから出したものにする。</summary>
+    public void MakeFork(int number) =>
+        _items.First(i => (int)i["number"]! == number)["head"]!["repo"]!["full_name"] = $"hanako/{Name}";
+
     /// <summary>API の URL (http://localhost:ポート)。</summary>
     public string Url => _base;
 

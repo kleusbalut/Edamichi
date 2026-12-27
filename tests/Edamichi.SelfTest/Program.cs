@@ -1228,6 +1228,15 @@ try
     await Git("remote", "add", "origin", bare);
     await Git("push", "-q", "-u", "origin", "main");
     await GitRunner.RunAsync(dir, new[] { "clone", "-q", bare, other });
+
+    // log.decorate=full だと、git は装飾を refs/heads/main の形で返す
+    await Git("tag", "badge"); await Git("config", "log.decorate", "full");
+    var headRefs = (await repo.GetLogAsync(10, await repo.GetRefsAsync())).Single(c => c.IsHead).Refs;
+    Check(headRefs.Any(r => r is { Name: "main", Kind: RefKind.LocalBranch, IsCurrent: true }) && headRefs.Any(r => r is { Name: "origin/main", Kind: RefKind.RemoteBranch })
+          && headRefs.Any(r => r is { Name: "badge", Kind: RefKind.Tag }),
+        $"履歴のバッジ: log.decorate=full でもブランチ・リモート・タグを出す ({string.Join(", ", headRefs.Select(r => r.Name))})");
+    await Git("config", "--unset", "log.decorate"); await Git("tag", "-d", "badge");
+
     async Task OtherCommit(string msg)
     {
         File.AppendAllText(Path.Combine(other, "remote.txt"), msg + "\n");
@@ -1431,6 +1440,119 @@ Console.WriteLine("\nプル: コミットしていない変更");
         {
             foreach (var f in Directory.EnumerateFiles(pd, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
             Directory.Delete(pd, true);
+        }
+        catch { }
+    }
+}
+
+// ---- フォークのプルリクエストのチェックアウト (RepoView.CheckoutPullRequestAsync と同じ順に実行する)
+Console.WriteLine("\nフォークのプルリクエスト");
+{
+    var fd = Path.Combine(Path.GetTempPath(), "edamichi-selftest-forkpr-" + Guid.NewGuid().ToString("N")[..8]);
+    var origin = Path.Combine(fd, "origin.git");
+    var author = Path.Combine(fd, "author");
+    var mine = Path.Combine(fd, "mine");
+    Directory.CreateDirectory(fd);
+    try
+    {
+        async Task<string> G(string cwd, params string[] a) { var r = await GitRunner.RunAsync(cwd, a); return r.Ok ? r.Stdout.Trim() : throw new Exception(string.Join(" ", a) + ": " + r.Stderr); }
+        async Task<string> Commit(string cwd, string file, string msg)
+        {
+            File.WriteAllText(Path.Combine(cwd, file), msg + "\n");
+            await G(cwd, "add", "-A"); await G(cwd, "commit", "-qm", msg);
+            return await G(cwd, "rev-parse", "HEAD");
+        }
+        await G(fd, "init", "-q", "--bare", "-b", "main", origin);
+        await G(fd, "clone", "-q", origin, author);
+        await G(author, "config", "user.name", "A"); await G(author, "config", "user.email", "a@example.com");
+        await Commit(author, "a.txt", "base");
+        await G(author, "push", "-q", "origin", "HEAD:refs/heads/main");
+        await G(fd, "clone", "-q", origin, mine);
+        await G(mine, "config", "user.name", "T"); await G(mine, "config", "user.email", "t@example.com");
+        await G(mine, "config", "log.initialDecorationSet", "all");   // git 2.39 より前と同じく、refs/ の下をすべて装飾に出す
+        var repo = (await GitRepo.OpenAsync(mine))!;
+
+        async Task<string> PushPull(string file, string msg)
+        {
+            var sha = await Commit(author, file, msg);
+            await G(author, "push", "-q", "--force", "origin", "HEAD:refs/pull/21/head");
+            return sha;
+        }
+        async Task Checkout()
+        {
+            await repo.FetchPullRefAsync("origin", 21);
+            if ((await repo.GetRefsAsync()).Locals.Any(l => l.Name == "pr-21"))
+            {
+                await repo.CheckoutAsync("pr-21");
+                await repo.FastForwardToPullRefAsync(21, "pr-21");
+            }
+            else await repo.ExecAsync("checkout", "-b", "pr-21", GitRepo.PullRef(21));
+        }
+        async Task<bool> At(string sha) { var r = await repo.GetRefsAsync(); return r.CurrentBranch == "pr-21" && r.HeadSha == sha; }
+
+        await G(author, "checkout", "-q", "-b", "topic");
+        var first = await PushPull("p.txt", "PR 1");
+        await Checkout();
+        Check(await At(first), "フォークの PR: 初回は pr-番号 を作って切り替える");
+        var log = await repo.GetLogAsync(10, await repo.GetRefsAsync());
+        Check(log[0].Sha == first && log[0].Refs.Select(r => r.Name).SequenceEqual(new[] { "pr-21" }),
+            "フォークの PR: 取ってきた先端の置き場所は、ブランチのバッジにしない (" + string.Join(", ", log[0].Refs.Select(r => r.Name)) + ")");
+
+        await Checkout();
+        Check(await At(first), "フォークの PR: pr-番号 にいるときにもう一度チェックアウトしても止まらない");
+        var second = await PushPull("p.txt", "PR 2");
+        await Checkout();
+        Check(await At(second), "フォークの PR: pr-番号 にいても、PR に足されたコミットを取り込む");
+        await repo.CheckoutAsync("main");
+        var third = await PushPull("p.txt", "PR 3");
+        await Checkout();
+        Check(await At(third), "フォークの PR: 手元のコミットがなければ、切り替えて最新にする");
+
+        // 切り替えたあと、取り込む前にほかのブランチへ移っていたら、そのブランチを PR の先端まで進めない
+        async Task<string> Branches() => string.Join(" ", (await repo.GetRefsAsync()).Locals.Select(l => l.Name + "=" + l.Sha));
+        async Task<string?> FastForwardError()
+        {
+            try { await repo.FastForwardToPullRefAsync(21, "pr-21"); return null; }
+            catch (Exception ex) { return ex.Message; }
+        }
+        await repo.CheckoutAsync("main");
+        var branches = await Branches();
+        var elsewhere = await FastForwardError();
+        Check(elsewhere?.Contains("いまのブランチが pr-21 ではなくなった", StringComparison.Ordinal) == true && await Branches() == branches,
+            $"フォークの PR: ほかのブランチにいるときは取り込まず、どのブランチも動かさない ({elsewhere})");
+        await G(mine, "checkout", "-q", "--detach", "main");
+        var detachedAt = await G(mine, "rev-parse", "HEAD");
+        elsewhere = await FastForwardError();
+        Check(elsewhere != null && await G(mine, "rev-parse", "HEAD") == detachedAt && await Branches() == branches, "フォークの PR: 切り離した HEAD でも取り込まない");
+        await repo.CheckoutAsync("pr-21");
+        await G(mine, "tag", "pr-21");
+        elsewhere = await FastForwardError();
+        Check(elsewhere == null, $"フォークの PR: 同じ名前のタグがあっても、pr-番号 にいれば取り込む ({elsewhere})");
+        await G(mine, "tag", "-d", "pr-21");
+
+        var local = await Commit(mine, "local.txt", "手元のコミット");
+        await repo.CheckoutAsync("main");
+        await Checkout();
+        Check(await At(local), "フォークの PR: 手元で足したコミットは、もう一度チェックアウトしても残る");
+
+        await G(author, "reset", "-q", "--hard", "origin/main");
+        var rewritten = await PushPull("p.txt", "PR 作り直し");
+        await repo.CheckoutAsync("main");
+        string? stopped = null;
+        try { await Checkout(); }
+        catch (GitException ex) { stopped = GitErrors.Explain(ex.Result.Message) ?? ex.Message; }
+        Check(await At(local), "フォークの PR: 強制プッシュされても、手元の pr-番号 は変えない");
+        Check(stopped?.Contains("手元の pr-21 は変えていません", StringComparison.Ordinal) == true, $"フォークの PR: 強制プッシュで最新にできなかった理由を説明する ({stopped})");
+        log = await repo.GetLogAsync(20, await repo.GetRefsAsync());
+        Check(log.Any(c => c.Sha == local) && !log.Any(c => c.Sha == rewritten), "フォークの PR: 取ってきただけのコミットは履歴に出さない");
+    }
+    catch (Exception ex) { Console.WriteLine("  FAIL 例外: " + ex.Message); failures++; }
+    finally
+    {
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(fd, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+            Directory.Delete(fd, true);
         }
         catch { }
     }

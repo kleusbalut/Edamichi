@@ -1363,6 +1363,62 @@ async Task RunAsync()
         MainWindow.UrlOpened = null;
     }));
 
+    await Case("フォークの PR のブランチの取り出し", () => WithGitHub(async gh =>
+    {
+        gh.MakeFork(12);
+        w = await Restart(w);
+        var g = GitHubRepoDir("gh-fork-pr");
+        g.Git("config", "log.initialDecorationSet", "all");   // git 2.39 より前と同じく、refs/ の下をすべて装飾に出す
+        // PR の先端 (refs/pull/12/head) を、main から作り直して強制プッシュする
+        string PushPull(string message)
+        {
+            var sha = g.Git("commit-tree", "main^{tree}", "-p", "main", "-m", message).Trim();
+            g.Git("push", "-q", "-f", "origin", sha + ":refs/pull/12/head");
+            return sha;
+        }
+        bool Done() => Texts(w).Any(t => t.Contains("をチェックアウトしました"));
+        bool On(string sha) => g.Git("branch", "--show-current").Trim() == "pr-12" && g.Head() == sha;
+        async Task Checkout()
+        {
+            PressKey(w, Key.D3, Primary());
+            await Until(() => GhRows(w).Contains(12), "一覧が出る");
+            ClickAt(w, GhRow(w, 12));
+            await Press(w, "ブランチをチェックアウト");
+        }
+
+        var first = PushPull("フォークのコミット");
+        await Open(w, g);
+        await Checkout();
+        await Until(Done, "取り出す");
+        await Idle(w);
+        Check(On(first), "pr-番号 のブランチを作って切り替える");
+        PressKey(w, Key.D2, Primary());
+        await Idle(w);
+        var badges = Texts(CommitRow(w, "フォークのコミット")).ToList();
+        Check(badges.Contains("✓ pr-12") && !badges.Any(t => t.StartsWith("refs/", StringComparison.Ordinal)), "取ってきた先端の置き場所は、ブランチとして出さない");
+
+        g.Write("local.txt", "1"); g.Commit("手元のコミット");
+        var local = g.Head();
+        g.Git("checkout", "-q", "main");
+        await w.ActiveTab!.View!.RefreshAllAsync();
+        await Checkout();
+        await Until(() => w.IsIdle && On(local) && Done(), "もう一度取り出す");
+        await Idle(w);
+        Check(On(local), "手元で足したコミットは残る");
+
+        PushPull("作り直したコミット");
+        await Checkout();
+        var d = await NextDialog(w);
+        Check(Texts(d).Any(t => t.Contains("手元の pr-12 は変えていません")) && Buttons(d, "分岐を解決…").Count == 0, "強制プッシュされていたら、最新にできない理由を説明する");
+        Shot(d, "gh-fork-pr-rewritten");
+        d.Accept();
+        await Idle(w);
+        Check(On(local) && !Done(), "手元のブランチは変えず、成功とは出さない");
+        PressKey(w, Key.D2, Primary());
+        await Idle(w);
+        Check(!Texts(w).Contains("作り直したコミット"), "取ってきただけのコミットは履歴に出さない");
+    }));
+
     await Case("GitHub のアカウントとコミットの作成者", () => WithGitHub(async gh =>
     {
         w = await Restart(w);
