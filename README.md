@@ -164,6 +164,14 @@ Apple Silicon の Mac で動く版があります。リリースのページの 
 | Ctrl+Enter | コミット・コメントの送信 (設定で Enter に変更可、改行は Shift+Enter)。ダイアログではどの欄でも OK |
 | F1 | ショートカット一覧 |
 
+表は Windows 版のキーです。Linux 版・Mac 版では次のところが違います (F1 の一覧には、その OS のキーが出ます)。
+
+- Mac では Ctrl の代わりに ⌘ を使います (タブ切替は Ctrl+Tab のまま、更新は ⌘R)
+- 差分のハンクの移動は F7 / Shift+F7 です
+- レイアウト切替 (Ctrl+L) とサイドバーの折りたたみ (Ctrl+B) はありません
+- コミット検索の入力欄の Enter は、次 / 前への移動ではなく、コミットの一覧に移ります
+- ダイアログの Ctrl+Enter が使えるのは、本文やコメントなど Markdown の入力欄だけです
+
 ## 開発に参加する
 
 ビルド・テスト・スクリーンショットの作り方・フォルダ構成は [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)、画面づくりの決まりは [docs/DESIGN.md](docs/DESIGN.md) にまとめています。不具合の報告や要望は [Issues](https://github.com/kleusbalut/Edamichi/issues) へどうぞ。

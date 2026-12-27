@@ -392,6 +392,8 @@ dotnet run --project tests/Edamichi.Linux.Tests -c Release -- --part 1/3        
 - プルリクエスト / Issue の本文は、画像をリンクで表示する (WebView2 を使わず、Markdig で読んで部品で表示する)
 - 履歴の 3 カラムのレイアウト、サイドバーの折りたたみ・フォルダ分け・絞り込みはない
 - ファイルの画面は、画像のほかはテキストで表示する (Markdown・HTML・SVG の表示は WebView2 を使う Windows 版だけ)
+- リポジトリのファイルの変更を監視しない (ウィンドウに戻ったときに読み直す)
+- ターミナルで開く機能はない
 - 設定画面に出すのは、この版で効くものだけ
 - 設定は `~/.config/Edamichi/settings.json` (Windows 版と同じ形式)。配布は x64 の AppImage だけ。実行には libicu と fontconfig が要る (多くのデスクトップ環境には入っている)
 

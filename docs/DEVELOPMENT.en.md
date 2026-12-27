@@ -319,7 +319,7 @@ dotnet run --project src/Edamichi.Linux -c Release -- <repository folder>
 xvfb-run -a dotnet src/Edamichi.Linux/bin/Release/net10.0/Edamichi.Linux.dll --screenshot out.png <repo>
 ```
 
-It also covers worktrees, submodules, divergence resolution, amend, side-by-side diffs, the file view, the .gitignore editor and remote management. Main limitations: there is no GitHub integration, no three-column layout, no collapsing or filtering in the sidebar, and the file view shows Markdown, HTML and SVG as text.
+It also covers worktrees, submodules, divergence resolution, amend, side-by-side diffs, the file view, the .gitignore editor, remote management, and GitHub pull requests, issues, notifications and accounts. Main limitations: images in pull request / issue bodies are shown as links, there is no three-column layout, no collapsing, folder grouping or filtering in the sidebar, no way to open a terminal, file changes are not watched (the repository is reloaded when you return to the window), and the file view shows Markdown, HTML and SVG as text.
 
 UI tests (`tests/Edamichi.Linux.Tests`, Avalonia.Headless) drive the window against real git repositories and run on Linux and macOS in CI:
 

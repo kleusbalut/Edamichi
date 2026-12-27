@@ -166,6 +166,14 @@ The full list of features by screen is in [Features (docs/FEATURES.en.md)](docs/
 | Ctrl+Enter | Commit or send a comment (can be changed to Enter; Shift+Enter for a new line). In dialogs it confirms from any field |
 | F1 | List of shortcuts |
 
+The table shows the keys of the Windows version. The Linux and Mac versions differ as follows (the F1 list shows the keys for your OS):
+
+- On a Mac, use ⌘ instead of Ctrl (switching tabs is still Ctrl+Tab, and refresh is ⌘R)
+- Next / previous hunk in a diff is F7 / Shift+F7
+- There is no layout toggle (Ctrl+L) or sidebar collapsing (Ctrl+B)
+- Enter in the commit search box moves to the commit list instead of the next / previous match
+- In dialogs, Ctrl+Enter works only in Markdown fields such as descriptions and comments
+
 ## Contributing
 
 Building, testing, recreating screenshots and the folder layout are described in [docs/DEVELOPMENT.en.md](docs/DEVELOPMENT.en.md), and the UI design rules in [docs/DESIGN.en.md](docs/DESIGN.en.md). Bug reports and feature requests are welcome in [Issues](https://github.com/kleusbalut/Edamichi/issues).
