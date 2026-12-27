@@ -2,12 +2,12 @@
 
 <h1 align="center">Edamichi</h1>
 
-<p align="center">マージ・リベースの結果を、操作する前に確かめられる Windows 用の軽量な Git クライアント。<br>軽くて素早く、迷わず使えるようにしました。</p>
+<p align="center">マージ・リベースの結果を、操作する前に確かめられる軽量な Git クライアント。<br>軽くて素早く、迷わず使えるようにしました。Windows・Mac・Linux で動きます (Mac 版と Linux 版は試験的)。</p>
 
 <p align="center">
   <a href="https://github.com/kleusbalut/Edamichi/releases"><img src="https://img.shields.io/github/v/release/kleusbalut/Edamichi?label=release" alt="release"></a>
   <a href="https://github.com/kleusbalut/Edamichi/actions/workflows/ci.yml"><img src="https://github.com/kleusbalut/Edamichi/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-blue" alt="Windows">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" alt="Windows | macOS | Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
   <a href="https://ko-fi.com/kleusbalut"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi"></a>
 </p>
@@ -72,8 +72,8 @@
 - **分岐の解決** — 「fast-forward できない」「プッシュが拒否された」の原因 (歴史の書き換えか) を判定して、おすすめの対応を提示
 - **コンフリクトの解決** — ブロックごとに自分 / 相手 / 両方を選ぶ。「自分」「相手」が何を指すかを日本語で表示
 - **画面は日本語 / 英語**。日本語の画面では Git 用語を英語 / カタカナで切り替え、用語にマウスを合わせると簡単な説明
-- **ダーク / ライト** のテーマ、レイアウト (上下分割 / 3 カラム)
-- 必要なツール (git・gh・WebView2) がないときは、インストールの方法を案内
+- **ダーク / ライト** のテーマ、レイアウト (上下分割 / 3 カラム。3 カラムは Windows 版だけ)
+- 必要なツール (git・gh・WebView2) を起動時に確認し、なければインストールの方法を案内 (Windows 版)
 
 ![タブのグループ](docs/screenshots/tab-groups.png)
 
@@ -87,24 +87,30 @@
 
 ## 動作環境
 
-| | |
-|---|---|
-| OS | Windows 10 / 11 (x64) |
-| 必須 | [Git for Windows](https://git-scm.com/download/win) (`winget install --id Git.Git -e`) |
-| 任意 | [GitHub CLI](https://cli.github.com/) — GitHub へのログイン・プルリクエスト / Issue・リポジトリの作成 (`winget install --id GitHub.cli -e`) |
-| 任意 | Microsoft Edge WebView2 ランタイム — プルリクエスト / Issue の本文の表示 (Windows 11 には標準で入っています) |
-| ランタイム | 不要 (.NET 10 のランタイムを同梱) |
+| | Windows | Mac (試験的) | Linux (試験的) |
+|---|---|---|---|
+| OS | Windows 10 / 11 (x64) | macOS 12 以降 (Apple Silicon) | x64 |
+| 必須 | [Git for Windows](https://git-scm.com/download/win) (`winget install --id Git.Git -e`) | git (`xcode-select --install` か `brew install git`) | git・libicu・fontconfig (libicu と fontconfig は、多くのデスクトップ環境に入っています) |
+| 任意 | [GitHub CLI](https://cli.github.com/) (`winget install --id GitHub.cli -e`)<br>Microsoft Edge WebView2 ランタイム (Windows 11 には標準で入っています) | [GitHub CLI](https://cli.github.com/) (`brew install gh`) | [GitHub CLI](https://cli.github.com/) |
 
-足りないものがあると、起動時にインストールの方法を表示します (設定 →「ツール・その他」→「必要なツールを確認…」からも開けます)。
+- GitHub CLI は、GitHub へのログイン・プルリクエスト / Issue・リポジトリの作成に使います
+- WebView2 は、Windows 版でプルリクエスト / Issue の本文を表示するのに使います
+- .NET のランタイムは不要です (.NET 10 のランタイムを同梱)
+
+Windows 版では、足りないものがあると、起動時にインストールの方法を表示します (設定 →「ツール・その他」→「必要なツールを確認…」からも開けます)。
 
 ## インストール
 
-[Releases](https://github.com/kleusbalut/Edamichi/releases) から次のどちらかをダウンロードします。
+[Releases](https://github.com/kleusbalut/Edamichi/releases) から、使う OS のものをダウンロードします。
+
+新しい版が出ると、どの OS でもタイトルバーに「更新があります」と表示されます。押すと変更内容を確認でき、「更新して再起動」で更新します (自動では更新しません。設定 →「更新」で、確認をやめることや今すぐ確認することもできます)。
+
+### Windows
+
+次のどちらかを使います。
 
 - `Edamichi-<版>-Setup.exe` — インストーラー。インストール先を選べます (既定は `%LOCALAPPDATA%\Programs\Edamichi`。管理者の権限は不要)。アンインストールは Windows の「アプリ」→「インストールされているアプリ」の Edamichi から
 - `Edamichi-<版>-win-x64-portable.zip` — ポータブル版。好きな場所に展開して `Edamichi.exe` を起動します
-
-新しい版が出ると、タイトルバーに「更新があります」と表示されます。押すと変更内容を確認でき、「更新して再起動」で更新します (自動では更新しません。設定 →「更新」で、確認をやめることや今すぐ確認することもできます)。
 
 > [!NOTE]
 > コード署名のないリリースでは、初めて起動するときに Windows の SmartScreen が「Windows によって PC が保護されました」と表示することがあります。「詳細情報」→「実行」で起動できます。心配なときは、ダウンロードしたページ (このリポジトリの Releases) と、ソースからのビルドで確かめてください。
@@ -113,11 +119,11 @@
 
 ### Linux (x64) — 試験的
 
-リリースのページの `Edamichi-<版>-linux-x64.AppImage` をダウンロードし、`chmod +x` で実行の権限を付けて起動します。git と、多くのデスクトップ環境に入っている libicu・fontconfig が要ります。新しい版は、Windows 版と同じくタイトルバーから更新できます。使える機能は Mac 版と同じです。
+リリースのページの `Edamichi-<版>-linux-x64.AppImage` をダウンロードし、`chmod +x` で実行の権限を付けて起動します。使える機能は Mac 版と同じです。
 
 ### Mac (Apple Silicon) — 試験的
 
-Apple Silicon の Mac で動く版があります。リリースのページの `Edamichi-<版>-macos-arm64.zip` を展開し、`Edamichi.app` を「アプリケーション」フォルダに移してから開きます。Apple の公証を受けていないので、初回だけ「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で許可してください。新しい版は、Windows 版と同じくタイトルバーから更新できます。
+Apple Silicon の Mac で動く版があります。リリースのページの `Edamichi-<版>-macos-arm64.zip` を展開し、`Edamichi.app` を「アプリケーション」フォルダに移してから開きます。Apple の公証を受けていないので、初回だけ「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で許可してください。
 
 履歴・差分・行単位のステージ・コンフリクトの解決・スタッシュ・マージ / リベースのプレビュー・コミットの取り消し・ワークツリー・サブモジュール・分岐の解決など、Windows 版の git の機能のほとんどを使え、GitHub のプルリクエスト / Issue・通知・アカウントの切り替え、リポジトリごとのタブ・クイック起動・設定画面もあります。作り方と制限は [開発者向けの説明の「macOS 版」](docs/DEVELOPMENT.md#macos-版-試験的apple-silicon) を見てください。
 
@@ -125,9 +131,13 @@ Apple Silicon の Mac で動く版があります。リリースのページの 
 
 ## データとプライバシー
 
-- 設定は `%APPDATA%\Edamichi\settings.json` (開いているタブ・最近のリポジトリ・ウィンドウの位置・表示の設定)、未送信のレビューコメントは `%APPDATA%\Edamichi\pending-reviews.json`、WebView2 の作業用フォルダは `%LOCALAPPDATA%\Edamichi\WebView2` に保存します
-- GitHub のトークンは保存しません (使うたびに gh から受け取り、メモリにだけ置きます)。git の認証は Git Credential Manager がそのまま使われます
-- 通信先は、操作したリモート (git) と GitHub (API・アバター画像・gitignore のテンプレート) です。プルリクエスト / Issue の本文に外部の画像が含まれていれば、その表示のために取得します。Edamichi 自体は利用状況を送信しません (テレメトリなし)
+- 設定 (開いているタブ・最近のリポジトリ・ウィンドウの位置・表示の設定) は `settings.json`、未送信のレビューコメントは `pending-reviews.json` として、次のフォルダに保存します
+  - Windows: `%APPDATA%\Edamichi`
+  - Mac: `~/Library/Application Support/Edamichi`
+  - Linux: `~/.config/Edamichi`
+- Windows 版は、WebView2 の作業用フォルダを `%LOCALAPPDATA%\Edamichi\WebView2` に作ります
+- GitHub のトークンは保存しません (使うたびに gh から受け取り、メモリにだけ置きます)。git の認証は、git に設定してある資格情報ヘルパー (Git for Windows なら Git Credential Manager) がそのまま使われます
+- 通信先は、操作したリモート (git) と GitHub (API・アバター画像・gitignore のテンプレート) です。プルリクエスト / Issue の本文に外部の画像が含まれていれば、Windows 版はその表示のために取得します (Linux 版・Mac 版はリンクで表示)。Edamichi 自体は利用状況を送信しません (テレメトリなし)
 - リモートの URL にパスワードやトークンが含まれていても、画面には伏せて表示します
 
 ## 機能一覧
