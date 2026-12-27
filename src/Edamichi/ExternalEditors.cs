@@ -50,7 +50,7 @@ public static class ExternalEditors
         if (!OperatingSystem.IsWindows())
         {
             // code コマンド。Finder から起動した Mac のアプリの PATH には /usr/local/bin などがないので、決まった場所も見る
-            foreach (var dir in (Env("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries).Concat(new[] { "/usr/local/bin", "/opt/homebrew/bin", "/snap/bin", "/usr/bin" }))
+            foreach (var dir in Git.ToolPath.Folders(Env("PATH")).Concat(new[] { "/usr/local/bin", "/opt/homebrew/bin", "/snap/bin", "/usr/bin" }))
                 yield return Path.Combine(dir, "code");
             foreach (var apps in new[] { "/Applications", Path.Combine(Env("HOME") ?? "/", "Applications") })
                 yield return Path.Combine(apps, "Visual Studio Code.app/Contents/Resources/app/bin/code");
@@ -60,10 +60,9 @@ public static class ExternalEditors
         if (Env("ProgramFiles") is { } pf) yield return Path.Combine(pf, "Microsoft VS Code", "Code.exe");
         if (Env("ProgramFiles(x86)") is { } pf86) yield return Path.Combine(pf86, "Microsoft VS Code", "Code.exe");
         // PATH の code コマンド (…\Microsoft VS Code\bin\code.cmd) から、隣の Code.exe を探す
-        foreach (var dir in (Env("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var dir in Git.ToolPath.Folders(Env("PATH")))
         {
-            string cmd;
-            try { cmd = Path.Combine(dir.Trim(), "code.cmd"); } catch { continue; }
+            var cmd = Path.Combine(dir, "code.cmd");
             if (File.Exists(cmd) && Path.GetDirectoryName(Path.GetDirectoryName(cmd)) is { } home)
                 yield return Path.Combine(home, "Code.exe");
         }

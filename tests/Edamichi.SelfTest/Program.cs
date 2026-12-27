@@ -2675,7 +2675,7 @@ Console.WriteLine("\nWSL の中のパス");
     var psi = GitRunner.CreateStartInfo(wslRepo, new[] { "worktree", "add", @"\\wsl.localhost\ubuntu\home\me\wt", "main" }, env: GitRunner.NonInteractiveEnv);
     var a = psi.ArgumentList.ToList();
     int g = a.IndexOf("git");
-    Check(psi.FileName == "wsl.exe" && a.Take(6).SequenceEqual(new[] { "-d", "Ubuntu", "--cd", "/", "--exec", "env" })
+    Check(psi.FileName == Path.Combine(Environment.SystemDirectory, "wsl.exe") && a.Take(6).SequenceEqual(new[] { "-d", "Ubuntu", "--cd", "/", "--exec", "env" })
         && a.Skip(g).SequenceEqual(new[] { "git", "-C", "/home/me/my app", "-c", "core.quotepath=false", "-c", "color.ui=false", "worktree", "add", "/home/me/wt", "main" }),
         "WSL の中のフォルダでは、WSL の中の git を動かす (パスは Linux の形で渡す)");
     Check(a.Take(g).Contains("GIT_TERMINAL_PROMPT=0") && a.Take(g).Contains("GIT_EDITOR=true") && a.Take(g).Contains("LANGUAGE=en") && a.Take(g).Contains("GCM_INTERACTIVE=never")

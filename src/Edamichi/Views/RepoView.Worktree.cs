@@ -60,7 +60,7 @@ public partial class RepoView
         if (n.Worktree is { } w)
         {
             Add(menu, w.IsCurrent ? L("いま開いています") : L("タブで開く"), () => OpenWorktree(w), !w.IsCurrent && !w.IsPrunable);
-            Add(menu, L("エクスプローラーで開く"), () => { try { Process.Start("explorer.exe", w.Path); } catch { } }, !w.IsPrunable);
+            Add(menu, L("エクスプローラーで開く"), () => { try { Process.Start(ToolPath.Explorer, w.Path); } catch { } }, !w.IsPrunable);
             if (w.Head != null) Add(menu, L("チェックアウト中のコミットを表示"), () => JumpTo(w.Head));
             menu.Items.Add(new Separator());
             if (w.IsLocked) Add(menu, L("ロックを解除"), () => RunOp(L("ワークツリーのロックを解除"), () => Repo.UnlockWorktreeAsync(w.Path)));

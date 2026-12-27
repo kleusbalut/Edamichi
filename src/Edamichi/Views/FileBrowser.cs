@@ -390,7 +390,7 @@ public sealed class FileBrowser : UserControl
 
     private void RevealInExplorer(string path)
     {
-        try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{FullPath(path)}\""); } catch { }
+        try { System.Diagnostics.Process.Start(ToolPath.Explorer, $"/select,\"{FullPath(path)}\""); } catch { }
     }
 
     private void OpenWithDefault(string path)

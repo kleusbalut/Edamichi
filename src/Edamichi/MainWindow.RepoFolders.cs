@@ -352,7 +352,7 @@ public partial class MainWindow
             menu.Items.Add(mi);
         }
         if (n.IsRepo) Item(L("リポジトリを開く"), () => _ = OpenRepoAsync(n.Path));
-        Item(L("エクスプローラーで開く"), () => { try { System.Diagnostics.Process.Start("explorer.exe", n.Path); } catch { } });
+        Item(L("エクスプローラーで開く"), () => { try { System.Diagnostics.Process.Start(ToolPath.Explorer, n.Path); } catch { } });
         Item(L("パスをコピー"), () => Views.CopyMenu.Copy(n.Path));
         if (n.IsRoot)
         {
