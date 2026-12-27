@@ -103,6 +103,48 @@ async Task RunAsync()
         await Press(w, "ハンクを戻す");
         await Idle(w);
         Check(before == 2 && !g.Git("diff", "--cached").Contains("changed 2\n") && g.Git("diff", "--cached").Contains("changed 26"), "ステージ済みのハンクを 1 つ戻す");
+
+        // 同じ並びが繰り返すファイル: 先頭に足したあとでも、押したハンクの場所だけが変わる (ほかの値 n は、ずれた場所にも当たる値)
+        static string[] Blocks(params (int Id, int Value)[] blocks) => blocks.SelectMany(b => new[] { $"--- {b.Id}", "a", "b", "c", $"value {b.Value}", "d", "e", "f" }).ToArray();
+        foreach (var (button, n) in new[] { ("ハンクをステージ", 1), ("ハンクを破棄", 0) })
+        {
+            var r = NewRepo("hunks-repeat-" + n);
+            r.Write("a.txt", Blocks((1, n), (2, n), (3, 1), (4, n), (5, n))); r.Commit("1");
+            r.Write("a.txt", Blocks((9, 1), (1, n), (2, n), (3, 0), (4, n), (5, n)));
+            await Open(w, r, changes: true);
+            await Until(() => Buttons(w, button).Count == 2, "ハンクが 2 つ出る");
+            Click(Buttons(w, button)[1]);
+            if (n == 0) (await NextDialog(w)).Accept();
+            await Idle(w);
+            var values = string.Concat((n == 0 ? r.Read("a.txt") : r.Git("show", ":a.txt")).Split('\n').Where(l => l.StartsWith("value", StringComparison.Ordinal)).Select(l => l[^1]));
+            Check(values == (n == 0 ? "100100" : "11011"), $"{button}: 同じ並びの別の場所は変わらない ({values})");
+        }
+
+        // 破棄の確認を開いている間に、別のファイルを選んでも、押したときのファイルを破棄する。外でファイルが変わったら、何もせずに止めて出し直す
+        var stale = NewRepo("hunks-stale");
+        stale.Write("a.txt", Blocks((1, 0), (2, 0), (3, 1), (4, 0))); stale.Write("b.txt", "1"); stale.Commit("1");
+        stale.Write("a.txt", Blocks((9, 1), (1, 0), (2, 0), (3, 0), (4, 0))); stale.Write("b.txt", "2");
+        await Open(w, stale, changes: true);
+        await Until(() => Buttons(w, "ハンクを破棄").Count == 2, "ハンクが 2 つ出る");
+        Click(Buttons(w, "ハンクを破棄")[0]);
+        var confirm = await NextDialog(w);
+        ChangeList(w, 0).SelectedIndex = 1;
+        await Until(() => Buttons(w, "ハンクを破棄").Count == 1, "b.txt の差分に変わる");
+        confirm.Accept();
+        await Idle(w);
+        Check(stale.Read("a.txt") == string.Join("\n", Blocks((1, 0), (2, 0), (3, 0), (4, 0))) + "\n" && stale.Read("b.txt") == "2\n", "確認の間に選択が変わっても、押したときのハンクを破棄する");
+        ChangeList(w, 0).SelectedIndex = 0;
+        await Until(() => DiffList(w).Items.OfType<DiffLine>().Any(l => l.Text == "value 1") && Buttons(w, "ハンクを破棄").Count == 1, "a.txt の差分に戻る");
+        Click(Buttons(w, "ハンクを破棄")[0]);
+        confirm = await NextDialog(w);
+        stale.Write("a.txt", Blocks((8, 0), (1, 0), (2, 0), (3, 0), (4, 0)));
+        var outside = stale.Read("a.txt");
+        confirm.Accept();
+        var stopped = await NextDialog(w, confirm);
+        Check(Texts(stopped).Any(t => t.Contains("何もせずに中止しました")) && stale.Read("a.txt") == outside, "差分を出したあとに変わっていたら、何もせずに止める");
+        stopped.Accept();
+        await Idle(w);
+        Check(DiffList(w).Items.OfType<DiffLine>().Any(l => l.Text == "--- 8"), "止めたあとは、新しい差分が出る");
     });
 
     await Case("ファイルの破棄 (複数選択・新規ファイル)", async () =>
@@ -694,6 +736,13 @@ async Task RunAsync()
         await Open(w, g, changes: true);
         Check(Texts(w).Contains("mods/lib") && Texts(w).Contains("Git リポジトリ"), "サイドバーと変更の一覧に出る");
         Shot(w, "submodule");
+        await Until(() => Buttons(w, "ハンクをステージ").Count == 1, "中のファイルの差分が出る");
+        await Press(w, "ハンクをステージ");
+        await Idle(w);
+        Check(inner.Git("status", "--porcelain").Trim() == "M  a.txt", "中のファイルのハンクは、サブモジュールでステージする");
+        inner.Git("reset", "-q");
+        await w.ActiveTab!.View!.RefreshAllAsync();
+        await Idle(w);
         await Press(w, "すべてステージ ↓");
         await Idle(w);
         Check(inner.Git("diff", "--cached", "--name-only").Trim() == "a.txt" && !g.Git("diff", "--cached", "--name-only").Contains("nested"), "中の変更はサブモジュールでステージし、入れ子のリポジトリは含めない");

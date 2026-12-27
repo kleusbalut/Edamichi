@@ -112,6 +112,216 @@ try
     await Git("reset", "-q", "--", "lines.txt");
     await Git("checkout", "--", "lines.txt");
 
+    // ---- 同じ並びが繰り返すファイル (Unity のシーンなど): 一部のハンク・行だけを当てても、同じ並びの別の場所を書き換えない
+    {
+        var rdir = dir + "-repeat";
+        Directory.CreateDirectory(rdir);
+        async Task<string> G(params string[] a)
+        {
+            var r = await GitRunner.RunAsync(rdir, a);
+            if (!r.Ok) throw new Exception("git " + string.Join(' ', a) + ": " + r.Stderr);
+            return r.Stdout;
+        }
+        await G("init", "-q", "-b", "main");
+        await G("config", "user.name", "T"); await G("config", "user.email", "t@example.com"); await G("config", "core.autocrlf", "false");
+        var rpath = Path.Combine(rdir, "s.txt");
+        await G("commit", "-q", "--allow-empty", "-m", "base");
+        var rrepo = (await GitRepo.OpenAsync(rdir))!;
+
+        var changes = "";   // 最後の差分の、ハンクごとの +追加 -削除 の行数
+        // before → after の変更のうち、hunk 番目のハンク (lines があれば、それに合う行) だけを当てて、変わった側の中身を返す
+        async Task<string> Apply(HunkAction action, string before, string after, int hunk, Func<DiffLine, bool>? lines = null)
+        {
+            File.WriteAllText(rpath, before);
+            await G("add", "s.txt"); await G("commit", "-q", "--allow-empty", "-m", "before");
+            File.WriteAllText(rpath, after);
+            if (action == HunkAction.Unstage) await G("add", "s.txt");
+            var d = DiffParser.Parse(await rrepo.GetWorkingDiffAsync(new FileItem { Path = "s.txt", Status = 'M', Staged = action == HunkAction.Unstage })).Single();
+            changes = string.Join(' ', d.Lines.Where(l => l.HunkIndex >= 0).GroupBy(l => l.HunkIndex, (_, ls) => (Add: ls.Count(l => l.Kind == DiffLineKind.Add), Del: ls.Count(l => l.Kind == DiffLineKind.Delete))).Select(c => $"+{c.Add}-{c.Del}"));
+            bool reverse = action != HunkAction.Stage;
+            var patch = lines == null ? d.BuildHunkPatch(hunk, reverse) : d.BuildLinesPatch(d.Lines.Where(lines), reverse)!;
+            try { await rrepo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse, recount: lines != null); }
+            catch (GitException ex) { return ex.Message; }
+            return action == HunkAction.Discard ? File.ReadAllText(rpath) : await G("show", ":s.txt");
+        }
+        // 10 行ずつの同じ形のブロック。違うのは番号と値だけ
+        static string Scene(string name, params (int Id, int Value)[] blocks) => "%YAML 1.1\n" + string.Concat(blocks.Select(b =>
+            $"--- !u!23 &{b.Id}\n{name}\n  m_Enabled: 1\n  m_CastShadows: 1\n  m_ReceiveShadows: 1\n  m_LightProbeUsage: {b.Value}\n  m_ReflectionProbeUsage: 1\n  m_RayTracingMode: 2\n  m_RenderingLayerMask: 1\n  m_Priority: 0\n"));
+        static string Values(string text) => string.Concat(text.Split('\n').Where(l => l.StartsWith("  m_LightProbeUsage: ", StringComparison.Ordinal)).Select(l => l[^1]));
+
+        foreach (var action in new[] { HunkAction.Stage, HunkAction.Unstage, HunkAction.Discard })
+        {
+            const string Mesh = "MeshRenderer:";
+            // ほかのブロックの値 n は、ずれた場所にも当たる値にする (ステージでは変更前、解除・破棄では変更後と同じ)
+            int n = action == HunkAction.Stage ? 1 : 0;
+            // ハンク 0: 先頭にブロック 100 / 1: ブロック 3 の値 / 2: ブロック 101 / 3: ブロック 8 の値
+            var before = Scene(Mesh, (1, n), (2, n), (3, 1), (4, n), (5, n), (6, n), (7, n), (8, 1), (9, n));
+            var after = Scene(Mesh, (100, 1), (1, n), (2, n), (3, 0), (4, n), (5, n), (101, 1), (6, n), (7, n), (8, 0), (9, n));
+
+            var text = await Apply(action, before, after, 1);
+            Check(changes == "+10-0 +1-1 +10-0 +1-1", $"繰り返しの多いファイル: 想定どおりのハンクに分かれる ({action}, {changes})");
+            var expected = action == HunkAction.Stage
+                ? Scene(Mesh, (1, n), (2, n), (3, 0), (4, n), (5, n), (6, n), (7, n), (8, 1), (9, n))
+                : Scene(Mesh, (100, 1), (1, n), (2, n), (3, 1), (4, n), (5, n), (101, 1), (6, n), (7, n), (8, 0), (9, n));
+            Check(text == expected, $"繰り返しの多いファイル: ハンク ({action}, {Values(text)})");
+            text = await Apply(action, before, after, 0, l => l.HunkIndex == 1);
+            Check(text == expected, $"繰り返しの多いファイル: 1 つのハンクの行 ({action}, {Values(text)})");
+
+            text = await Apply(action, before, after, 0, l => l.HunkIndex >= 1);
+            expected = action == HunkAction.Stage
+                ? Scene(Mesh, (1, n), (2, n), (3, 0), (4, n), (5, n), (101, 1), (6, n), (7, n), (8, 0), (9, n))
+                : Scene(Mesh, (100, 1), (1, n), (2, n), (3, 1), (4, n), (5, n), (6, n), (7, n), (8, 1), (9, n));
+            Check(text == expected, $"繰り返しの多いファイル: 複数のハンクの行 ({action}, {Values(text)})");
+
+            // 前のハンクを一部の行だけ入れたときは、入れた行の分だけずれる
+            text = await Apply(action, before, after, 0, l => l.HunkIndex == 3 || l.Text == "--- !u!23 &101");
+            var values = action == HunkAction.Stage ? "111111101" : "10000010010";
+            Check(Values(text) == values && text.Contains("&101\n") == (action == HunkAction.Stage), $"繰り返しの多いファイル: 前のハンクは 1 行だけ ({action}, {Values(text)})");
+
+            // 先頭への挿入だけのハンク
+            text = await Apply(action, before, after, 0);
+            expected = action == HunkAction.Stage
+                ? Scene(Mesh, (100, 1), (1, n), (2, n), (3, 1), (4, n), (5, n), (6, n), (7, n), (8, 1), (9, n))
+                : Scene(Mesh, (1, n), (2, n), (3, 0), (4, n), (5, n), (101, 1), (6, n), (7, n), (8, 0), (9, n));
+            Check(text == expected, $"先頭への挿入だけのハンク ({action}, {Values(text)})");
+
+            // 見出しの関数名の「->」を行番号と取り違えない
+            const string Func = "def f(a=-5) -> int:";
+            text = await Apply(action, Scene(Func, (1, n), (2, n), (3, 1), (4, n)), Scene(Func, (1, n), (2, n), (3, 0), (4, n)), 0, l => l.IsChange);
+            expected = Scene(Func, (1, n), (2, n), (3, action == HunkAction.Stage ? 0 : 1), (4, n));
+            Check(text == expected, $"関数名に -> があるハンクの行 ({action}, {Values(text)})");
+
+            // 末尾に改行がない
+            text = await Apply(action, before + "tail 1", after + "tail 2", 4);
+            Check(text == (action == HunkAction.Stage ? before + "tail 2" : after + "tail 1"), $"末尾に改行のないファイル: 最後のハンク ({action}, {Values(text)})");
+            text = await Apply(action, before + "tail 1", after + "tail 2", 0, l => l.HunkIndex is 1 or 4);
+            Check(Values(text) == (action == HunkAction.Stage ? "110111111" : "10010010000") && text.EndsWith(action == HunkAction.Stage ? "0\ntail 2" : "0\ntail 1", StringComparison.Ordinal),
+                $"末尾に改行のないファイル: 離れたハンクの行 ({action}, {Values(text)})");
+
+            // 追跡中の空のファイル (開始行が 0 になる)
+            text = await Apply(action, "", "a\nb\nc\n", 0);
+            Check(text == (action == HunkAction.Stage ? "a\nb\nc\n" : ""), $"空のファイルへの追加: ハンク ({action})");
+            text = await Apply(action, "", "a\nb\nc\n", 0, l => l.Text == "b");
+            Check(text == (action == HunkAction.Stage ? "b\n" : "a\nc\n"), $"空のファイルへの追加: 行 ({action})");
+            text = await Apply(action, "a\nb\nc\n", "", 0);
+            Check(text == (action == HunkAction.Stage ? "" : "a\nb\nc\n"), $"空にしたファイル: ハンク ({action})");
+            text = await Apply(action, "a\nb\nc\n", "", 0, l => l.Text == "b");
+            Check(text == (action == HunkAction.Stage ? "a\nc\n" : "b\n"), $"空にしたファイル: 行 ({action})");
+        }
+
+        // 新規・削除のファイルのハンク (反対側は /dev/null)
+        await G("add", "s.txt"); await G("commit", "-q", "--allow-empty", "-m", "clean");
+        File.WriteAllText(Path.Combine(rdir, "new.txt"), "a\nb\n");
+        await G("add", "new.txt");
+        var added = DiffParser.Parse(await rrepo.GetWorkingDiffAsync(new FileItem { Path = "new.txt", Status = 'A', Staged = true })).Single();
+        await rrepo.ApplyPatchAsync(added.BuildHunkPatch(0, reverse: true), cached: true, reverse: true);
+        Check((await G("status", "--porcelain")).Trim() == "?? new.txt", "新規ファイルのハンクのステージ解除");
+        await G("add", "new.txt"); await G("commit", "-qm", "new");
+        File.Delete(Path.Combine(rdir, "new.txt"));
+        var gone = DiffParser.Parse(await rrepo.GetWorkingDiffAsync(new FileItem { Path = "new.txt", Status = 'D' })).Single();
+        await rrepo.ApplyPatchAsync(gone.BuildHunkPatch(0, reverse: false), cached: true, reverse: false);
+        Check((await G("status", "--porcelain")).Trim() == "D  new.txt", "削除したファイルのハンクのステージ");
+        await G("reset", "-q");
+        await rrepo.ApplyPatchAsync(gone.BuildHunkPatch(0, reverse: true), cached: false, reverse: true);
+        Check(File.Exists(Path.Combine(rdir, "new.txt")) && (await G("status", "--porcelain")).Length == 0, "削除したファイルのハンクの破棄");
+
+        // 差分を表示したあとに変わっていたら、何も当てずに止める
+        {
+            var item = new FileItem { Path = "s.txt", Status = 'M' };
+            var stagedItem = new FileItem { Path = "s.txt", Status = 'M', Staged = true };
+            async Task<(byte[] Bytes, FileDiff Diff)> Shown(FileItem f) { var b = await rrepo.GetWorkingDiffAsync(f); return (b, DiffParser.Parse(b).Single()); }
+            async Task<string> Try(Func<Task> apply)
+            {
+                try { await apply(); return "ok"; }
+                catch (InvalidOperationException) { return "stopped"; }
+                catch (GitException ex) { return ex.Message; }
+            }
+            Task<string> ApplyHunk(FileItem f, (byte[] Bytes, FileDiff Diff) shown, int hunk, HunkAction action) =>
+                Try(() => rrepo.ApplyShownDiffAsync(f, shown.Bytes, shown.Diff.BuildHunkPatch(hunk, action != HunkAction.Stage), action));
+            Task<string> ApplyLines(FileItem f, (byte[] Bytes, FileDiff Diff) shown, int hunk, HunkAction action) =>
+                Try(() => rrepo.ApplyShownDiffAsync(f, shown.Bytes, shown.Diff.BuildLinesPatch(shown.Diff.Lines.Where(l => l.HunkIndex == hunk), action != HunkAction.Stage)!, action, recount: true));
+            const string Mesh = "MeshRenderer:";
+            async Task Prepare(int n)
+            {
+                File.WriteAllText(rpath, Scene(Mesh, (1, n), (2, n), (3, 1), (4, n), (5, n)));
+                await G("add", "-A"); await G("commit", "-q", "--allow-empty", "-m", "before");
+                File.WriteAllText(rpath, Scene(Mesh, (100, 1), (1, n), (2, n), (3, 0), (4, n), (5, n)));
+            }
+
+            // 先頭のハンクをステージすると、その下は 10 行ずれる
+            await Prepare(1);
+            var shown = await Shown(item);
+            Check(await ApplyHunk(item, shown, 0, HunkAction.Stage) == "ok" && Values(await G("show", ":s.txt")) == "111111", "表示中の差分: 変わっていなければ当てる (ハンク)");
+            var result = await ApplyHunk(item, shown, 1, HunkAction.Stage) + " " + await ApplyLines(item, shown, 1, HunkAction.Stage);
+            Check(result == "stopped stopped" && Values(await G("show", ":s.txt")) == "111111", $"古い差分のステージ: 止めて、インデックスを変えない ({result}, {Values(await G("show", ":s.txt"))})");
+            shown = await Shown(item);
+            Check(await ApplyLines(item, shown, 0, HunkAction.Stage) == "ok" && Values(await G("show", ":s.txt")) == "111011", "表示中の差分: 取り直せば当てられる (行)");
+
+            await Prepare(0);
+            await G("add", "s.txt");
+            shown = await Shown(stagedItem);
+            File.WriteAllText(rpath, Scene(Mesh, (101, 0), (100, 1), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)));
+            await G("add", "s.txt");
+            result = await ApplyHunk(stagedItem, shown, 1, HunkAction.Unstage) + " " + await ApplyLines(stagedItem, shown, 1, HunkAction.Unstage);
+            Check(result == "stopped stopped" && Values(await G("show", ":s.txt")) == "0100000", $"古い差分のステージ解除: 止めて、インデックスを変えない ({result}, {Values(await G("show", ":s.txt"))})");
+
+            await Prepare(0);
+            shown = await Shown(item);
+            File.WriteAllText(rpath, Scene(Mesh, (101, 0), (100, 1), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)));
+            var changed = File.ReadAllBytes(rpath);
+            result = await ApplyHunk(item, shown, 1, HunkAction.Discard) + " " + await ApplyLines(item, shown, 1, HunkAction.Discard);
+            Check(result == "stopped stopped" && File.ReadAllBytes(rpath).SequenceEqual(changed), $"古い差分の破棄: 止めて、ファイルを 1 バイトも変えない ({result}, {Values(File.ReadAllText(rpath))})");
+
+            // 中身が同じなら必ず通る: 更新時刻だけの変更、短い SHA の桁数の変化 (フェッチでオブジェクトが増えると伸びる)
+            shown = await Shown(item);
+            File.SetLastWriteTimeUtc(rpath, DateTime.UtcNow.AddMinutes(5));
+            await G("config", "core.abbrev", "20");
+            result = await ApplyHunk(item, shown, 1, HunkAction.Discard);
+            await G("config", "--unset", "core.abbrev");
+            Check(result == "ok" && Values(File.ReadAllText(rpath)) == "0100100", $"中身が同じなら通る: 更新時刻・SHA の桁数 ({result})");
+
+            // 未追跡のファイル・名前の変更
+            File.WriteAllText(Path.Combine(rdir, "untracked.txt"), "a\n");
+            var untracked = new FileItem { Path = "untracked.txt", Status = '?' };
+            result = await ApplyHunk(untracked, await Shown(untracked), 0, HunkAction.Stage);
+            Check(result == "ok" && await G("show", ":untracked.txt") == "a\n", $"中身が同じなら通る: 未追跡のファイル ({result})");
+            await Prepare(0);
+            await G("add", "-A");
+            await G("mv", "s.txt", "moved.txt");
+            var moved = new FileItem { Path = "moved.txt", OrigPath = "s.txt", Status = 'R', Staged = true };
+            result = await ApplyHunk(moved, await Shown(moved), 1, HunkAction.Unstage);
+            Check(result == "ok", $"中身が同じなら通る: 名前の変更 ({result})");
+            await G("reset", "-q", "--hard");
+
+            // 利用者の diff の設定で、パッチの形が変わらない
+            Directory.CreateDirectory(Path.Combine(rdir, "dir"));
+            var blank = "a\n\nb\n\nc\n";
+            File.WriteAllText(rpath, blank); File.WriteAllText(Path.Combine(rdir, "dir", "s.txt"), blank);
+            await G("add", "-A"); await G("commit", "-qm", "settings");
+            var nested = new FileItem { Path = "dir/s.txt", Status = 'M' };
+            foreach (var setting in new[] { "diff.noprefix", "diff.mnemonicPrefix", "diff.suppressBlankEmpty" })
+            {
+                await G("config", setting, "true");
+                foreach (var action in new[] { HunkAction.Stage, HunkAction.Discard })
+                {
+                    File.WriteAllText(Path.Combine(rdir, "dir", "s.txt"), blank.Replace("b", "B"));
+                    result = await ApplyHunk(nested, await Shown(nested), 0, action);
+                    var state = (await G("status", "--porcelain")).Trim();
+                    Check(result == "ok" && state == (action == HunkAction.Stage ? "M  dir/s.txt" : ""), $"{setting}=true: 正しいファイルに当てる ({action}, {result.Trim()}, {state})");
+                    await G("reset", "-q", "--hard");
+                }
+                await G("config", "--unset", setting);
+            }
+        }
+
+        // 行番号の表示も、見出しの範囲だけから読む (行数の省略・マージの差分の見出しも)
+        static (int?, int?) First(string header) => DiffParser.Parse(Encoding.UTF8.GetBytes($"diff --git a/f b/f\n{header}\n x\n")).Single().Lines.Where(l => l.Kind == DiffLineKind.Context).Select(l => (l.OldNo, l.NewNo)).Single();
+        Check(First("@@ -100,7 +120,8 @@ def f(a: int = -5, b=+3) -> int:") == (100, 120), "行番号: 関数名の - と + を読まない");
+        Check(First("@@ -5 +6 @@") == (5, 6), "行番号: 行数の省略");
+        Check(First("@@@ -10,2 -20,2 +30,4 @@@ f -> x") == (20, 30), "行番号: マージの差分");
+        try { foreach (var f in Directory.EnumerateFiles(rdir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(rdir, true); } catch { }
+    }
+
     // ---- ワイルドカードに見える名前 / 末尾に改行のないファイルの行単位の操作 / # で始まるメッセージ
     {
         var ldir = dir + "-literal";
