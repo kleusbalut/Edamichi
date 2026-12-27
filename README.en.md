@@ -99,7 +99,7 @@ Lists, search, bodies rendered like on GitHub, comments, reviews (queue line com
 - WebView2 is used by the Windows version to render PR / issue bodies
 - You don't need to install .NET (the .NET 10 runtime is included)
 
-If something is missing, the Windows version shows how to install it at startup (also available from Settings → ツール・その他 → 必要なツールを確認…).
+If something is missing, the Windows version shows how to install it at startup (also available from Settings → Tools and more → Check required tools…).
 
 ## Installation
 
