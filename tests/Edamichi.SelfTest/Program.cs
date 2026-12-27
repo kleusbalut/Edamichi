@@ -2496,6 +2496,122 @@ Console.WriteLine("\nサブモジュールと入れ子のリポジトリ");
     }
     catch (Exception ex) { Console.WriteLine("  FAIL 例外: " + ex.Message); failures++; }
     finally { try { Directory.Delete(sdir, true); } catch { } }
+
+    // 中のフォルダが bare リポジトリの形をしていても、そこをリポジトリとして使わない (設定にコマンドを書けるため)
+    var bdir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-bare-" + Guid.NewGuid().ToString("N")[..8]);
+    var app = Path.Combine(bdir, "app");
+    Directory.CreateDirectory(app);
+    try
+    {
+        async Task<string> G(string dir, params string[] a) { var r = await GitRunner.RunAsync(dir, a); return r.Ok ? r.Stdout.Trim() : throw new Exception(string.Join(" ", a) + ": " + r.Stderr); }
+        async Task<GitRepo> Open(string dir) => await GitRepo.OpenAsync(dir) ?? throw new Exception("開けない: " + dir);
+        await G(app, "init", "-q", "-b", "main");
+        await G(app, "config", "user.name", "T"); await G(app, "config", "user.email", "t@example.com");
+        var docs = Path.Combine(app, "docs");
+        var conf = Path.Combine(docs, "config");
+        var ran = Path.Combine(bdir, "ran");
+        await G(app, "init", "-q", "--bare", docs);
+        foreach (var (key, value) in new[] { ("core.bare", "false"), ("core.worktree", "."), ("core.fsmonitor", $"touch '{ran.Replace('\\', '/')}';:") })
+            await G(app, "config", "-f", conf, key, value);
+        foreach (var d in new[] { "objects", "refs" }) File.WriteAllText(Path.Combine(docs, d, ".keep"), "");
+        File.WriteAllText(Path.Combine(docs, ".gitignore"), "*.log\n");
+        File.WriteAllText(Path.Combine(docs, "tracked.log"), "t");
+        await G(app, "add", "-A"); await G(app, "add", "-f", "docs/tracked.log"); await G(app, "commit", "-qm", "init");
+
+        // 普通のリポジトリ・そのサブモジュール・bare リポジトリのワークツリーに、同じ形のフォルダがある
+        var origin = Path.Combine(bdir, "origin.git");
+        await G(bdir, "init", "-q", "--bare", "-b", "main", origin);
+        await G(app, "push", "-q", origin, "main");
+        await G(app, "-c", "protocol.file.allow=always", "submodule", "add", "-q", origin, "lib");
+        var hub = Path.Combine(bdir, "hub");
+        Directory.CreateDirectory(hub);
+        await G(hub, "clone", "-q", "--bare", origin, ".bare");
+        File.WriteAllText(Path.Combine(hub, ".git"), "gitdir: ./.bare\n");
+        await G(hub, "worktree", "add", "-q", "main");
+        var tree = await Open(Path.Combine(hub, "main"));
+        var at = new List<(string Name, GitRepo Repo, string Dir)>
+        {
+            ("ルートの下", await Open(app), docs), ("サブモジュールの中", await Open(app), Path.Combine(app, "lib", "docs")),
+            ("サブモジュールを開いて", await Open(Path.Combine(app, "lib")), Path.Combine(app, "lib", "docs")), ("ワークツリー", tree, Path.Combine(tree.Root, "docs")),
+        };
+        if (!OperatingSystem.IsWindows())   // Windows ではリンクを作るのに権限が要る
+        {
+            Directory.CreateSymbolicLink(Path.Combine(bdir, "link"), app);
+            at.Add(("リンクを通ったパス", await Open(Path.Combine(bdir, "link")), Path.Combine(bdir, "link", "docs")));
+        }
+        foreach (var (name, r, d) in at)
+        {
+            r.ConfigArgs = new[] { "-c", "safe.bareRepository=all" };   // この設定がない git (2.38 より前) と同じ状態で確かめる
+            File.WriteAllText(Path.Combine(d, "x.log"), "x");
+            File.WriteAllText((await r.GitPathAsync("info/exclude"))!, "*.tmp\n");
+            File.WriteAllText(Path.Combine(app, ".git", "modules", "lib", "info", "exclude"), "*.tmp\n");
+            var m = await r.MatchPatternAsync(d, "*.log");
+            Check(!File.Exists(ran) && m.Untracked.SequenceEqual(new[] { "x.log" }) && m.Tracked.SequenceEqual(new[] { "tracked.log" }),
+                $"bare リポジトリの形のフォルダでも、中の設定のコマンドを動かさずに、パターンに一致するものを調べる ({name}: {string.Join(" ", m.Untracked)} / {string.Join(" ", m.Tracked)})");
+            File.Delete(ran);
+            var ignored = await r.CheckIgnoredAsync(d, new[] { "x.log", "a.txt", "b.tmp" });
+            Check(!File.Exists(ran) && ignored.SetEquals(new[] { "x.log", "b.tmp" }), $"無視されるファイルを調べるときも同じ ({name}: {string.Join(" ", ignored)})");
+            File.Delete(ran);
+        }
+        foreach (var outside in new[] { ".", ".." })
+        {
+            await G(app, "config", "-f", conf, "core.worktree", outside);
+            var direct = await GitRepo.OpenAsync(docs);
+            if (direct != null) { await direct.GetStatusAsync(); await direct.MatchPatternAsync(docs, "*.log"); }
+            Check(!File.Exists(ran) && (direct == null || direct.Root == at[0].Repo.Root), $"そのフォルダを直接開いても、中の設定のコマンドを動かさない (core.worktree = {outside})");
+            File.Delete(ran);
+        }
+
+        // ほかの利用者が置いた .git は、git が使うのを断る。その確認を飛ばさない (共有のフォルダに置かれた設定のコマンドを動かさない)
+        {
+            var planted = Path.Combine(app, "shared");
+            await G(app, "init", "-q", planted);
+            await G(planted, "config", "core.fsmonitor", $"touch '{ran.Replace('\\', '/')}';:");
+            File.WriteAllText(Path.Combine(planted, "x.log"), "x");
+            var mine = await Open(app);
+            var others = new Dictionary<string, string> { ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1", ["GIT_CONFIG_NOSYSTEM"] = "1", ["GIT_CONFIG_GLOBAL"] = Path.Combine(bdir, "no-config") };   // 所有者が違うことにする
+            var old = others.Keys.ToDictionary(k => k, Environment.GetEnvironmentVariable);
+            foreach (var (k, v) in others) Environment.SetEnvironmentVariable(k, v);
+            try
+            {
+                var refused = !(await GitRunner.RunAsync(planted, new[] { "status" })).Ok;
+                var m = await mine.MatchPatternAsync(planted, "*.log");
+                var ignored = await mine.CheckIgnoredAsync(planted, new[] { "x.log" });
+                Check(refused && !File.Exists(ran) && m.Untracked.Count == 0 && ignored.Count == 0, "ほかの利用者が置いたリポジトリの設定のコマンドを動かさない");
+            }
+            finally { foreach (var (k, v) in old) Environment.SetEnvironmentVariable(k, v); }
+            File.Delete(ran);
+        }
+
+        // bare リポジトリや、.git が別の場所にある普通の使い方は、これまでどおり動く
+        var apart = Path.Combine(bdir, "apart");
+        await G(bdir, "init", "-q", apart);
+        Directory.CreateDirectory(Path.Combine(apart, "files"));
+        await G(apart, "config", "core.worktree", "../files");
+        Check((await Open(apart)).Root == (await Open(Path.Combine(apart, "files"))).Root && Path.GetFileName((await Open(apart)).Root) == "files", "core.worktree で、中のフォルダを作業フォルダにしたリポジトリを開ける");
+        await G(tree.Root, "config", "user.name", "T"); await G(tree.Root, "config", "user.email", "t@example.com");
+        await G(tree.Root, "worktree", "add", "-q", Path.Combine(origin, "in-bare"), "-b", "in-bare");
+        await G(bdir, "init", "-q", "--separate-git-dir", Path.Combine(bdir, "separate-git"), Path.Combine(bdir, "separate"));
+        Directory.CreateDirectory(Path.Combine(app, "src"));
+        Check(tree.IsLinkedWorktree && (await Open(Path.Combine(origin, "in-bare"))).IsLinkedWorktree && !(await Open(Path.Combine(bdir, "separate"))).IsLinkedWorktree
+            && (await Open(Path.Combine(app, "src"))).Root == at[0].Repo.Root, "ワークツリー・--separate-git-dir・サブフォルダから開ける");
+        var hook = Path.Combine(hub, ".bare", "hooks", "pre-commit");
+        File.WriteAllText(hook, $"#!/bin/sh\nunset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE\ngit -C '{origin.Replace('\\', '/')}' rev-parse HEAD\n");
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        tree.ConfigArgs = Array.Empty<string>();
+        File.WriteAllText(Path.Combine(tree.Root, "a.txt"), "a");
+        await tree.StageAllAsync();
+        await tree.CommitAsync("from worktree", amend: false);
+        await G(tree.Root, "push", "-q", "origin", "main");
+        await G(app, "fetch", "-q", origin, "main");
+        Check(await G(app, "log", "-1", "--format=%s", "FETCH_HEAD") == "from worktree", "フックの中で bare リポジトリを使ってもコミットでき、手元の bare のリモートへプッシュ・フェッチできる");
+        Check(await GitRepo.OpenAsync(origin) == null && GitRepo.CanOfferInit(await GitRunner.RunAsync(origin, new[] { "-c", "safe.bareRepository=explicit", "rev-parse", "--absolute-git-dir" }))
+            && GitRepo.CanOfferInit(await GitRunner.RunAsync(bdir, new[] { "rev-parse", "--absolute-git-dir" }))
+            && !GitRepo.CanOfferInit(new GitResult(128, Array.Empty<byte>(), "fatal: detected dubious ownership in repository at '/srv/app'")),
+            "bare リポジトリそのものは、リポジトリではないフォルダと同じ案内にする (所有者が違うなどのときは、その理由を出す)");
+    }
+    catch (Exception ex) { Console.WriteLine("  FAIL 例外: " + ex.Message); failures++; }
+    finally { try { Directory.Delete(bdir, true); } catch { } }
 }
 
 // ---- 変更ファイルの並び順 (フォルダが先) とツリー・リモートの URL
@@ -2721,6 +2837,8 @@ Console.WriteLine("\nWSL の中のパス");
         try
         {
             Check(await GitRepo.OpenAsync(app) == null && await GitRepo.WslOpenErrorAsync(app) == null, "[WSL] リポジトリではないフォルダは、初期化を提案できる");
+            await W("init", "-q", "--bare", "-b", "main", top + @"\bare.git");
+            Check(await GitRepo.OpenAsync(top + @"\bare.git") == null && await GitRepo.WslOpenErrorAsync(top + @"\bare.git") == null, "[WSL] bare リポジトリも、エラーではなく同じ案内にする");
             await W("init", "-q", "-b", "main");
             await W("config", "user.name", "Test");
             await W("config", "user.email", "test@example.com");
@@ -2732,6 +2850,7 @@ Console.WriteLine("\nWSL の中のパス");
             await repo.CommitAsync("#1 日本語 \"引用\" $HOME\n\n本文", amend: false);
             Check((await W("log", "-1", "--format=%B")).Stdout.Trim() == "#1 日本語 \"引用\" $HOME\n\n本文", "[WSL] コミットのメッセージがそのまま入る");
             Check((await W("ls-files", "-s")).Stdout is var ls && ls.Contains("100755") && ls.Contains("120000"), "[WSL] 実行権限とシンボリックリンクを登録できる");
+            Check((await repo.MatchPatternAsync(app, "run.*")).Tracked.SequenceEqual(new[] { "run.sh" }), "[WSL] .gitignore のパターンに一致するものを調べる");
             await repo.CreateBranchAsync("other", "main", checkout: true);
             await Sh("printf '#!/bin/sh\\necho v2\\n' > run.sh");
             await repo.StageAllAsync();
