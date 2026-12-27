@@ -335,11 +335,14 @@ jobs:
             if ($body) {
               $current = (gh release view '${{ github.ref_name }}' --json body --jq '.body') -join "`n"
               if ($LASTEXITCODE) { throw 'Release の本文を読めませんでした' }
-              # ジョブをやり直したときに二重に足さない
-              if (-not $current.Contains($body.Trim())) {
+              # ジョブをやり直したときに二重に足さない。attach が表に行を足し、ビルドし直すとサイズも変わるので、
+              # 本文の一致ではなくインストーラへのリンクで見分ける
+              if (-not $current.Contains("]($dlBase/$setup)")) {
                 $full = (@($body.Trim(), $current.Trim()) | Where-Object { $_ }) -join "`n`n"
                 [IO.File]::WriteAllText("$PWD/artifacts/release-body/full.md", $full + "`n", [Text.UTF8Encoding]::new($false))
                 $edit += @('--notes-file', 'artifacts/release-body/full.md')
+              } else {
+                Write-Warning 'Release の本文にはダウンロードの欄がすでにあるので、本文は更新しません (紹介文・画面の変更・サイズは前回のまま)'
               }
             }
             gh release edit '${{ github.ref_name }}' @edit
