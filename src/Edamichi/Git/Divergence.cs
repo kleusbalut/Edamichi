@@ -173,8 +173,8 @@ public static class DivergenceAnalyzer
                 Sha = f[0],
                 Subject = f[1],
                 Author = f[2],
-                AuthorDate = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[3], CultureInfo.InvariantCulture)),
-                CommitDate = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[4], CultureInfo.InvariantCulture)),
+                AuthorDate = GitRepo.ParseUnixTime(f[3]),
+                CommitDate = GitRepo.ParseUnixTime(f[4]),
                 IsMerge = f[5].Trim().Contains(' '),
             });
         }

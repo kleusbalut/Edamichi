@@ -359,7 +359,7 @@ public sealed partial class GitRepo
                 Parents = f[1].Length == 0 ? Array.Empty<string>() : f[1].Split(' '),
                 Author = f[2],
                 AuthorEmail = f[3],
-                Date = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[4], CultureInfo.InvariantCulture)),
+                Date = ParseUnixTime(f[4]),
                 Refs = ParseDecorations(f[5], refs),
                 Subject = f[6],
             };
@@ -368,6 +368,15 @@ public sealed partial class GitRepo
         }
         return list;
     }
+
+    /// <summary>
+    /// git の Unix 時刻 (%at・%ct) を日時にする。範囲の外は端の値、数字でなければ 1970-01-01。
+    /// コミットにはどんな値でも記録でき、git はそのまま出すので、例外にするとそのリポジトリを開けなくなる。
+    /// </summary>
+    public static DateTimeOffset ParseUnixTime(string seconds) =>
+        double.TryParse(seconds, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var s)   // long に収まらない桁数でも読める
+            ? DateTimeOffset.FromUnixTimeSeconds((long)Math.Clamp(s, DateTimeOffset.MinValue.ToUnixTimeSeconds(), DateTimeOffset.MaxValue.ToUnixTimeSeconds()))
+            : DateTimeOffset.UnixEpoch;
 
     private static List<RefBadge> ParseDecorations(string d, RefsSnapshot refs)
     {
@@ -421,9 +430,9 @@ public sealed partial class GitRepo
             Parents = parents,
             Author = f[2],
             AuthorEmail = f[3],
-            AuthorDate = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[4], CultureInfo.InvariantCulture)),
+            AuthorDate = ParseUnixTime(f[4]),
             Committer = f[5],
-            CommitDate = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[6], CultureInfo.InvariantCulture)),
+            CommitDate = ParseUnixTime(f[6]),
             Message = f[7].TrimEnd(),
             Files = files,
         };
