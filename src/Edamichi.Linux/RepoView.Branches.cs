@@ -188,7 +188,7 @@ public sealed partial class RepoView
 
     /// <summary>スタッシュのいまの名前 (stash@{n})。もうなければ例外。</summary>
     private async Task<string> StashNameAsync(StashInfo s) =>
-        (await _repo.GetRefsAsync()).Stashes.FirstOrDefault(x => x.Sha == s.Sha)?.Name ?? throw new InvalidOperationException(Terms.T(L("スタッシュはありません。")));
+        await _repo.StashNameAsync(s);
 
     /// <summary>「Edamichi 退避」に記録した状態に、いまのブランチを戻す。</summary>
     private async Task UndoToBackupAsync(StashInfo s)

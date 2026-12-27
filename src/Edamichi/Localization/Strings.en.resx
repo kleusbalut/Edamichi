@@ -2136,6 +2136,9 @@ If you stage it now, the markers will be committed with the file. Continue?</val
   <data name="スタッシュはありません。" xml:space="preserve">
     <value>No stashes.</value>
   </data>
+  <data name="選んだスタッシュは、もうありません (ほかで取り出したか、削除されました)" xml:space="preserve">
+    <value>The selected stash no longer exists (it was popped or deleted elsewhere)</value>
+  </data>
   <data name="スタッシュをポップ" xml:space="preserve">
     <value>Pop stash</value>
   </data>

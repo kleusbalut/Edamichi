@@ -1080,6 +1080,20 @@ public sealed partial class GitRepo
         return list.Distinct().ToList();
     }
 
+    /// <summary>
+    /// 一覧で選んだスタッシュの、いまの名前 (stash@{n})。もうなければ例外。
+    /// 番号は、ほかで積み降ろしすると別のものを指すので、取り出す・削除する直前に SHA から引き直す。
+    /// </summary>
+    public async Task<string> StashNameAsync(StashInfo s)
+    {
+        // GetRefsAsync は全ブランチの ↑↓ も数えるので遅く、待つ間に番号がずれやすい
+        var args = new[] { "stash", "list", "--format=%gd%x1f%H" };
+        var r = await QueryAsync(args);
+        if (!r.Ok) throw new GitException(GitRunner.Display(args), r);
+        return r.Stdout.Split('\n').Select(l => l.Split(US)).FirstOrDefault(f => f.Length == 2 && f[1] == s.Sha)?[0]
+               ?? throw new InvalidOperationException(L("選んだスタッシュは、もうありません (ほかで取り出したか、削除されました)"));
+    }
+
     public Task StashPopAsync(string name) => ExecAsync("stash", "pop", name);
     public Task StashApplyAsync(string name) => ExecAsync("stash", "apply", name);
     public Task StashDropAsync(string name) => ExecAsync("stash", "drop", name);

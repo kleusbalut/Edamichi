@@ -2318,14 +2318,14 @@ public partial class RepoView : UserControl
         d.AddText($"{s.Name}: {s.Message}");
         var drop = d.AddCheckBox(L("適用後にスタッシュを削除する"), pop);
         if (d.ShowDialog() != true) return;
-        if (drop.IsChecked == true) await RunOp(L("スタッシュをポップ"), () => Repo.StashPopAsync(s.Name));
-        else await RunOp(L("スタッシュを適用"), () => Repo.StashApplyAsync(s.Name));
+        if (drop.IsChecked == true) await RunOp(L("スタッシュをポップ"), async () => await Repo.StashPopAsync(await Repo.StashNameAsync(s)));
+        else await RunOp(L("スタッシュを適用"), async () => await Repo.StashApplyAsync(await Repo.StashNameAsync(s)));
     }
 
     private async Task DropStashAsync(StashInfo s)
     {
         if (!PromptDialog.Confirm(Owner, L("スタッシュを削除"), L($"{s.Name}: {s.Message}\n\nこのスタッシュを削除します。元に戻せません。"), L("削除"), danger: true)) return;
-        await RunOp(L("スタッシュを削除"), () => Repo.StashDropAsync(s.Name));
+        await RunOp(L("スタッシュを削除"), async () => await Repo.StashDropAsync(await Repo.StashNameAsync(s)));
     }
 
     public Task NewBranchFromSelectionAsync()
