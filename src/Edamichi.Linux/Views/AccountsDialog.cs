@@ -27,7 +27,7 @@ public static class AccountsDialog
         Button add = new() { Content = L("＋ アカウントを追加 (ブラウザでログイン)…") }, reload = new() { Content = L("再読み込み") };
         d.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 10), Children = { add, reload } });
         if (Environment.GetEnvironmentVariable("EDAMICHI_GITHUB_TOKEN") is { Length: > 0 })
-            d.AddText(Terms.T(L("※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、Edamichi のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。")), dim: true);
+            d.AddText(Terms.T(L("※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、github.com (と環境変数 GH_HOST のホスト) のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。")), dim: true);
         var hosts = new List<string>();
 
         async Task LoadAsync(string? done = null)

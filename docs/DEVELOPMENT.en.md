@@ -346,7 +346,7 @@ The app is signed ad hoc and not notarized by Apple, so macOS blocks a downloade
 
 | Name | Meaning |
 |---|---|
-| `EDAMICHI_GITHUB_TOKEN` | Pass a GitHub token directly (takes precedence over gh and Git Credential Manager) |
+| `EDAMICHI_GITHUB_TOKEN` | Pass a GitHub token directly (takes precedence over gh and Git Credential Manager). Used only for github.com and the host set in the `GH_HOST` environment variable. For pull requests / issues, the gh variables `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` are used only for the same hosts |
 | `EDAMICHI_TEST=1` | Test mode (never calls the real gh) |
 | `EDAMICHI_SETTINGS_DIR` | Where settings and error.log are saved (for tests; keeps your real settings untouched) |
 | `EDAMICHI_LOC_MISSING` | On exit, write the text that had no English translation to this file |

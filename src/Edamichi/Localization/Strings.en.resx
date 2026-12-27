@@ -1074,8 +1074,8 @@ Double-click to open that worktree</value>
   <data name="※ リベース中は git の ours / theirs が入れ替わります。ここでは「自分」= 付け替え先、「相手」= いま付け替えている自分のコミットです。" xml:space="preserve">
     <value>* During a rebase, git's ours / theirs are swapped. Here "ours" = the branch you are moving onto, "theirs" = your commit being moved.</value>
   </data>
-  <data name="※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、Edamichi のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。" xml:space="preserve">
-    <value>* The environment variable EDAMICHI_GITHUB_TOKEN is set, so Edamichi uses that token for pull requests / issues (the default here is not applied).</value>
+  <data name="※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、github.com (と環境変数 GH_HOST のホスト) のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。" xml:space="preserve">
+    <value>* The environment variable EDAMICHI_GITHUB_TOKEN is set, so that token is used for pull requests / issues on github.com (and on the host in the environment variable GH_HOST). The default here is not applied to them.</value>
   </data>
   <data name="↻ もう一度" xml:space="preserve">
     <value>↻ Replay</value>

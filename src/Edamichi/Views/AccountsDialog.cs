@@ -48,7 +48,7 @@ public static class AccountsDialog
         buttons.Children.Add(reload);
         d.AddElement(buttons);
         if (Environment.GetEnvironmentVariable("EDAMICHI_GITHUB_TOKEN") is { Length: > 0 })
-            d.AddText(L("※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、Edamichi のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。"), dim: true);
+            d.AddText(L("※ 環境変数 EDAMICHI_GITHUB_TOKEN が設定されているため、github.com (と環境変数 GH_HOST のホスト) のプルリクエスト / Issue はそのトークンを使います (ここでの既定は反映されません)。"), dim: true);
 
         var hosts = new List<string>();
 
