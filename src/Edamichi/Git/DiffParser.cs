@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Edamichi.Git;
 
@@ -61,6 +62,21 @@ public sealed class DiffHunk
     public List<byte[]> Raw { get; } = new();
 }
 
+/// <summary>ハンクの見出し「@@ -a,b +c,d @@ 関数名」の範囲。</summary>
+internal readonly record struct HunkRange(int OldStart, int OldCount, int NewStart, int NewCount)
+{
+    public static HunkRange Parse(DiffHunk hunk) => Parse(Encoding.ASCII.GetString(hunk.Raw[0]));
+
+    /// <summary>関数名には「-> int」のように - や + で始まる語も入るので、範囲の部分だけを読む。省略された行数は 1。</summary>
+    public static HunkRange Parse(string header)
+    {
+        // マージの差分 (@@@ -a,b -c,d +e,f @@@) は、最後の親を変更前とする
+        var m = Regex.Match(header, @"^@@+(?: -([0-9]+)(?:,([0-9]+))?)+ \+([0-9]+)(?:,([0-9]+))? @@");
+        int Number(int group) => int.TryParse(m.Groups[group].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 1;
+        return new HunkRange(Number(1), Number(2), Number(3), Number(4));
+    }
+}
+
 public sealed class FileDiff
 {
     public List<byte[]> Header { get; } = new();
@@ -88,6 +104,7 @@ public sealed class FileDiff
         using var ms = new MemoryStream();
         foreach (var h in Header) { ms.Write(h); ms.WriteByte((byte)'\n'); }
         bool any = false;
+        int shift = 0;
         foreach (var hunk in Hunks)
         {
             if (!sel.Any(s => s.HunkIndex == hunk.Index)) continue;
@@ -148,9 +165,8 @@ public sealed class FileDiff
                 else if ((t != '+' && laterOld) || (t != '-' && laterNew)) body.Add(line);   // もう最後の行ではない: 目印を外す
                 else { body.Add(line); body.Add(marker!); }
             }
-            ParseStarts(Encoding.ASCII.GetString(hunk.Raw[0]), out var oldStart, out var newStart);
-            var header = $"@@ -{oldStart},{oldCount} +{newStart},{newCount} @@";
-            ms.Write(Encoding.ASCII.GetBytes(header)); ms.WriteByte((byte)'\n');
+            ms.Write(HunkHeader(HunkRange.Parse(hunk), reverse, shift, oldCount, newCount)); ms.WriteByte((byte)'\n');
+            shift += newCount - oldCount;
             foreach (var l in body) { ms.Write(l); ms.WriteByte((byte)'\n'); }
             any = true;
         }
@@ -164,14 +180,19 @@ public sealed class FileDiff
         return r;
     }
 
-    private static void ParseStarts(string header, out int oldStart, out int newStart)
+    /// <summary>
+    /// 一部のハンクだけを入れたパッチの見出し。
+    /// git apply は当てたあとの側の開始行から場所を探すので、元の差分のままだと、入れなかったハンクの増減だけずれて、同じ並びの別の場所に当たることがある。
+    /// 当てる側 (順方向は変更前、逆方向は変更後) の位置を基準に、反対側は shift (このパッチに入れた前のハンクの増減) だけずらす。
+    /// </summary>
+    private static byte[] HunkHeader(HunkRange range, bool reverse, int shift, int oldCount, int newCount)
     {
-        oldStart = newStart = 1;
-        foreach (var p in header.Split(' '))
-        {
-            if (p.StartsWith('-') && p.Length > 1) oldStart = int.TryParse(p[1..].Split(',')[0], out var o) ? o : 1;
-            else if (p.StartsWith('+') && p.Length > 1) newStart = int.TryParse(p[1..].Split(',')[0], out var n) ? n : 1;
-        }
+        // 行数が 0 の側の開始行は、ハンクの直前の行を指す (空のファイルは 0)
+        static int Before(int start, int count) => count == 0 ? start : start - 1;
+        static int Start(int before, int count) => count == 0 ? before : before + 1;
+        int oldBefore = reverse ? Before(range.NewStart, range.NewCount) - shift : Before(range.OldStart, range.OldCount);
+        int newBefore = oldBefore + shift;
+        return Encoding.ASCII.GetBytes($"@@ -{Start(oldBefore, oldCount)},{oldCount} +{Start(newBefore, newCount)},{newCount} @@");
     }
 
     private static bool StartsWithAscii(byte[] raw, string ascii)
@@ -181,12 +202,15 @@ public sealed class FileDiff
         return true;
     }
 
-    /// <summary>指定ハンクだけを含むパッチ (git apply 用) を作る。</summary>
-    public byte[] BuildHunkPatch(int hunkIndex)
+    /// <summary>指定ハンクだけを含むパッチ (git apply 用) を作る。reverse は BuildLinesPatch と同じ。</summary>
+    public byte[] BuildHunkPatch(int hunkIndex, bool reverse)
     {
         using var ms = new MemoryStream();
         foreach (var h in Header) { ms.Write(h); ms.WriteByte((byte)'\n'); }
-        foreach (var l in Hunks[hunkIndex].Raw) { ms.Write(l); ms.WriteByte((byte)'\n'); }
+        var hunk = Hunks[hunkIndex];
+        var range = HunkRange.Parse(hunk);
+        ms.Write(HunkHeader(range, reverse, 0, range.OldCount, range.NewCount)); ms.WriteByte((byte)'\n');
+        foreach (var l in hunk.Raw.Skip(1)) { ms.Write(l); ms.WriteByte((byte)'\n'); }
         return ms.ToArray();
     }
 }
@@ -227,7 +251,8 @@ public static class DiffParser
                 cur.Hunks.Add(hunk);
                 hunk.Raw.Add(raw);
                 var text = Decode(raw);
-                ParseHunkHeader(text, out oldNo, out newNo);
+                var range = HunkRange.Parse(text);
+                (oldNo, newNo) = (range.OldStart, range.NewStart);
                 cur.Lines.Add(new DiffLine { Kind = DiffLineKind.Hunk, Text = text, HunkIndex = hunk.Index });
                 continue;
             }
@@ -280,25 +305,6 @@ public static class DiffParser
             }
         }
         return files;
-    }
-
-    private static void ParseHunkHeader(string text, out int oldStart, out int newStart)
-    {
-        oldStart = newStart = 1;
-        // @@ -a,b +c,d @@
-        var parts = text.Split(' ');
-        foreach (var p in parts)
-        {
-            if (p.StartsWith('-') && p.Length > 1) oldStart = ParseStart(p[1..]);
-            else if (p.StartsWith('+') && p.Length > 1) newStart = ParseStart(p[1..]);
-        }
-    }
-
-    private static int ParseStart(string s)
-    {
-        var comma = s.IndexOf(',');
-        var n = comma >= 0 ? s[..comma] : s;
-        return int.TryParse(n, out var v) ? v : 1;
     }
 
     private static IEnumerable<byte[]> SplitLines(byte[] data)

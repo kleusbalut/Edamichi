@@ -18,8 +18,8 @@ public partial class RepoView
     /// <summary>サブモジュールの一覧と、その中の変更の取り込み (Core)。コマンドの表示は親と同じステータスバーに出す。</summary>
     private SubmoduleChanges SubmodulesOf => _subs ??= new SubmoduleChanges(Repo, WireRepoEvents);
     private IReadOnlyList<SubmoduleInfo> _submodules => SubmodulesOf.All;
-    /// <summary>いま差分を表示しているファイルのリポジトリ (ハンク・行の操作の対象)。</summary>
-    private GitRepo? _diffRepo;
+    /// <summary>いま表示している差分の、リポジトリ (サブモジュールの中のファイルなら、サブモジュール)・ファイル・中身 (ハンク・行の操作の対象)。</summary>
+    private (GitRepo Repo, FileItem File, byte[] Bytes)? _shownDiff;
 
     /// <summary>テスト用: サブモジュール (と入れ子のリポジトリ) の一覧。</summary>
     public IReadOnlyList<SubmoduleInfo> SubmodulesForTest => _submodules;

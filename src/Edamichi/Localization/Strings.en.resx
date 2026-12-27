@@ -3857,6 +3857,9 @@ Updated: {1:yyyy/MM/dd HH:mm}</value>
   <data name="差分を統合表示にする" xml:space="preserve">
     <value>Show diffs unified</value>
   </data>
+  <data name="差分を表示したあとに変更されたため、何もせずに中止しました。新しい差分を確かめてから、やり直してください" xml:space="preserve">
+    <value>The file changed after this diff was shown, so nothing was done. Check the updated diff and try again</value>
+  </data>
   <data name="差分を表示できません (バイナリ、または大きすぎるファイルです)" xml:space="preserve">
     <value>Cannot show the diff (binary or too large)</value>
   </data>

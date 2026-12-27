@@ -1726,7 +1726,7 @@ public partial class RepoView : UserControl
         var (repo, df) = await RepoForAsync(f);
         var bytes = await repo.GetWorkingDiffAsync(df);
         if (req != _changeDiffReq) return;
-        _diffRepo = repo;
+        _shownDiff = (repo, df, bytes);
         // プレビューは作業フォルダのファイル (削除したファイルはなし)
         ChangesDiff.SetPreviewSource(f.Status == 'D' ? null : df.Path, async p => (await repo.ReadFileAsync(null, p, 32 * 1024 * 1024))?.Bytes);
         // 外部のエディタでの差分: ステージ済みは HEAD ↔ インデックス、未ステージはインデックス ↔ 作業フォルダ
@@ -2009,26 +2009,26 @@ public partial class RepoView : UserControl
 
     private async void OnHunkRequested(FileDiff diff, int hunk, HunkAction action)
     {
+        if (_shownDiff is not { } shown) return;   // 確認を待つ間に表示が変わっても、押したときの差分を使う
         if (action == HunkAction.Discard &&
             !PromptDialog.Confirm(Owner, L("ハンクを破棄"), L("このハンクの変更を作業ツリーから破棄します。元に戻せません。"), L("破棄する"), danger: true))
             return;
-        var patch = diff.BuildHunkPatch(hunk);
+        var patch = diff.BuildHunkPatch(hunk, reverse: action != HunkAction.Stage);
         var label = action switch { HunkAction.Stage => L("ハンクをステージ"), HunkAction.Unstage => L("ハンクのステージを解除"), _ => L("ハンクを破棄") };
-        var repo = _diffRepo ?? Repo;
-        await RunOp(label, () => repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage), full: false);
+        await RunOp(label, () => shown.Repo.ApplyShownDiffAsync(shown.File, shown.Bytes, patch, action), full: false);
     }
 
     /// <summary>選択行だけをステージ / ステージ解除 / 破棄する。</summary>
     private async void OnLinesRequested(FileDiff diff, IReadOnlyList<DiffLine> lines, HunkAction action)
     {
+        if (_shownDiff is not { } shown) return;
         if (action == HunkAction.Discard &&
             !PromptDialog.Confirm(Owner, L("選択行を破棄"), L($"選択した {lines.Count} 行の変更を作業ツリーから取り消します。元に戻せません。"), L("破棄する"), danger: true))
             return;
         var patch = diff.BuildLinesPatch(lines, reverse: action != HunkAction.Stage);
         if (patch == null) return;
         var label = action switch { HunkAction.Stage => L("選択行をステージ"), HunkAction.Unstage => L("選択行のステージを解除"), _ => L("選択行を破棄") };
-        var repo = _diffRepo ?? Repo;
-        await RunOp(label, () => repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage, recount: true), full: false);
+        await RunOp(label, () => shown.Repo.ApplyShownDiffAsync(shown.File, shown.Bytes, patch, action, recount: true), full: false);
     }
 
     /// <summary>差分の 統合 / 左右 はアプリ全体で共通 (保存し、もう一方の差分にも反映)。</summary>

@@ -697,6 +697,17 @@ public sealed partial class GitRepo
         return ExecWithInputAsync(patch, args.ToArray());
     }
 
+    /// <summary>
+    /// 表示中の差分 shown (file の GetWorkingDiffAsync の結果) から作ったパッチを当てる。
+    /// 表示したあとに中身が変わっていると、行番号がずれて同じ並びの別の場所に当たることがあるので、何もせずに止める。
+    /// </summary>
+    public async Task ApplyShownDiffAsync(FileItem file, byte[] shown, byte[] patch, HunkAction action, bool recount = false)
+    {
+        if (!(await GetWorkingDiffAsync(file)).AsSpan().SequenceEqual(shown))
+            throw new InvalidOperationException(L("差分を表示したあとに変更されたため、何もせずに中止しました。新しい差分を確かめてから、やり直してください"));
+        await ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage, recount);
+    }
+
     /// <param name="author">このコミットだけ別のアカウントの名前とメールで作る (null = いつもの設定)。アメンドでは作成者もそれに変える</param>
     public async Task CommitAsync(string message, bool amend, CommitIdentity? author = null)
     {

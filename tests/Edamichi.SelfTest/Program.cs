@@ -58,17 +58,17 @@ try
     var file = new FileItem { Path = "a.txt", Status = 'M' };
     var diff = DiffParser.Parse(await repo.GetWorkingDiffAsync(file)).Single();
     Check(diff.Hunks.Count == 2, $"2 つのハンクに分かれる ({diff.Hunks.Count})");
-    await repo.ApplyPatchAsync(diff.BuildHunkPatch(1), cached: true, reverse: false);
+    await repo.ApplyPatchAsync(diff.BuildHunkPatch(1, reverse: false), cached: true, reverse: false);
     var cached = await Git("diff", "--cached");
     Check(cached.Contains("line 28 CHANGED") && !cached.Contains("line 2 CHANGED"), "2 番目のハンクだけステージされる");
 
     var stagedFile = new FileItem { Path = "a.txt", Status = 'M', Staged = true };
     var sdiff = DiffParser.Parse(await repo.GetWorkingDiffAsync(stagedFile)).Single();
-    await repo.ApplyPatchAsync(sdiff.BuildHunkPatch(0), cached: true, reverse: true);
+    await repo.ApplyPatchAsync(sdiff.BuildHunkPatch(0, reverse: true), cached: true, reverse: true);
     Check((await Git("diff", "--cached")).Length == 0, "ハンクのステージ解除");
 
     var udiff = DiffParser.Parse(await repo.GetWorkingDiffAsync(file)).Single();
-    await repo.ApplyPatchAsync(udiff.BuildHunkPatch(0), cached: false, reverse: true);
+    await repo.ApplyPatchAsync(udiff.BuildHunkPatch(0, reverse: true), cached: false, reverse: true);
     var work = File.ReadAllText(Path.Combine(dir, "a.txt"));
     Check(!work.Contains("line 2 CHANGED") && work.Contains("line 28 CHANGED"), "ハンクの破棄 (1 番目のみ)");
 

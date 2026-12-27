@@ -13,8 +13,8 @@ public sealed partial class RepoView
 {
     private bool _syncingSelection;
     private int _changeReq;
-    /// <summary>表示中の差分のリポジトリ (サブモジュールの中のファイルなら、サブモジュールのリポジトリ)。</summary>
-    private GitRepo? _diffRepo;
+    /// <summary>表示中の差分の、リポジトリ (サブモジュールの中のファイルなら、サブモジュール)・ファイル・中身 (ハンク・行の操作の対象)。</summary>
+    private (GitRepo Repo, FileItem File, byte[] Bytes)? _shownDiff;
     private FileItem? _conflictFile;
 
     private int ChangeCount => _unstaged.Concat(_staged).Select(f => f.Path).Distinct().Count();
@@ -160,7 +160,7 @@ public sealed partial class RepoView
         var (r, inner) = await _subs.RepoForAsync(f);
         var bytes = await r.GetWorkingDiffAsync(inner);
         if (req != _changeReq) return;
-        _diffRepo = r;
+        _shownDiff = (r, inner, bytes);
         // 外部のエディタ: 未ステージ = インデックスと作業フォルダ、ステージ済み = HEAD とインデックス
         if (r != _repo) _changesDiff.SetExternal(null, null);
         else if (f.Staged) SetExternalDiff(_changesDiff, f.OrigPath ?? f.Path, "HEAD", f.Path, "", f.Status != 'A', f.Status != 'D');
@@ -270,20 +270,20 @@ public sealed partial class RepoView
 
     private async Task ApplyHunkAsync(FileDiff diff, int hunk, HunkAction action)
     {
+        if (_shownDiff is not { } shown) return;   // 確認を待つ間に表示が変わっても、押したときの差分を使う
         if (action == HunkAction.Discard && !await Dialog.ConfirmAsync(_window, L("ハンクを破棄"), L("このハンクの変更を作業ツリーから破棄します。元に戻せません。"), L("破棄する"), danger: true)) return;
-        var repo = _diffRepo ?? _repo;
         var label = action switch { HunkAction.Stage => L("ハンクをステージ"), HunkAction.Unstage => L("ハンクのステージを解除"), _ => L("ハンクを破棄") };
-        await RunOp(label, () => repo.ApplyPatchAsync(diff.BuildHunkPatch(hunk), cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage), full: false);
+        await RunOp(label, () => shown.Repo.ApplyShownDiffAsync(shown.File, shown.Bytes, diff.BuildHunkPatch(hunk, reverse: action != HunkAction.Stage), action), full: false);
     }
 
     private async Task ApplyLinesAsync(FileDiff diff, IReadOnlyList<DiffLine> lines, HunkAction action)
     {
+        if (_shownDiff is not { } shown) return;
         if (action == HunkAction.Discard &&
             !await Dialog.ConfirmAsync(_window, L("選択行を破棄"), L($"選択した {lines.Count} 行の変更を作業ツリーから取り消します。元に戻せません。"), L("破棄する"), danger: true)) return;
         if (diff.BuildLinesPatch(lines, reverse: action != HunkAction.Stage) is not { } patch) return;
-        var repo = _diffRepo ?? _repo;
         var label = action switch { HunkAction.Stage => L("選択行をステージ"), HunkAction.Unstage => L("選択行のステージを解除"), _ => L("選択行を破棄") };
-        await RunOp(label, () => repo.ApplyPatchAsync(patch, cached: action != HunkAction.Discard, reverse: action != HunkAction.Stage, recount: true), full: false);
+        await RunOp(label, () => shown.Repo.ApplyShownDiffAsync(shown.File, shown.Bytes, patch, action, recount: true), full: false);
     }
 
     // ---- コンフリクトの解決
