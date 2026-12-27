@@ -5950,8 +5950,8 @@ The switch / pull was not done.
 The stashed contents remain under "Stashes" in the sidebar. Some of your files may already have been stashed and removed from the folder.
 Close the app using the files, then check the stash contents and restore them.</value>
   </data>
-  <data name="使用中のファイルを消せませんでした。そのファイルを使っているアプリ (実行中の .exe など) を閉じてからやり直してください" xml:space="preserve">
-    <value>Could not remove files that are in use. Close the app using them (such as a running .exe) and try again</value>
+  <data name="使用中のファイルを消せませんでした。そのファイルを使っているアプリを閉じてからやり直してください" xml:space="preserve">
+    <value>Could not remove files that are in use. Close the app using them and try again</value>
   </data>
   <data name="容量の上限を超えるファイル" xml:space="preserve">
     <value>Files over the size limit</value>
