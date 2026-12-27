@@ -230,11 +230,13 @@ public sealed class Dialog : Window
     }
 
     /// <summary>お知らせ (閉じるだけ)。</summary>
-    public static async Task ShowMessageAsync(Window owner, string title, string message)
+    public static async Task ShowMessageAsync(Window owner, string title, string message, string? details = null)
     {
-        var d = new Dialog(title, "OK", 520);
+        var d = new Dialog(title, "OK", details != null ? 640 : 520);
         d.CancelButton.IsVisible = false;
         d.AddText(message);
+        if (details != null)
+            d.AddBox(new ScrollViewer { MaxHeight = 200, Content = new SelectableTextBlock { Text = details, FontFamily = Palette.MonoFont, FontSize = 11.5, Foreground = Palette.TextDim, TextWrapping = TextWrapping.Wrap } });
         await d.ShowAsync(owner);
     }
 }

@@ -35,6 +35,8 @@ public sealed partial class MainWindow
     private bool _restoring;
     /// <summary>git を使えず、前回のタブをまだ戻せていない。保存したタブはそのまま残し、git を使えるようになったら戻す。</summary>
     private bool _tabsPending;
+    /// <summary>前回のタブを戻す途中でエラーになった。もう一度試しても同じなので、起動し直すまで戻さない (リポジトリを開くたびにエラーになってしまう)。</summary>
+    private bool _restoreFailed;
 
     // Linux のパスは大文字と小文字を区別する
     private static readonly StringComparison PathComparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
@@ -532,6 +534,11 @@ public sealed partial class MainWindow
             _active = restored.ElementAtOrDefault(s.ActiveIndex) ?? _tabs.FirstOrDefault(t => t.Group?.Collapsed != true) ?? _tabs.FirstOrDefault();
             if (_active?.Group is { } g) g.Collapsed = false;
         }
+        catch
+        {
+            _tabsPending = _restoreFailed = true;   // 保存したタブを、空のタブで上書きしない
+            throw;
+        }
         finally { _restoring = false; }
         ShowActive();
         if ((!startup || Program.StartupRepos.Count == 0) && _active?.View is { } v) await v.EnsureInitializedAsync();
@@ -543,7 +550,7 @@ public sealed partial class MainWindow
     private Task RestorePendingTabsAsync()
     {
         if (_retryRestore is { IsCompleted: false }) return _retryRestore;
-        return _tabsPending ? _retryRestore = Retry() : Task.CompletedTask;
+        return _tabsPending && !_restoreFailed ? _retryRestore = Retry() : Task.CompletedTask;
 
         async Task Retry()
         {

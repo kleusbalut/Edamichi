@@ -7,6 +7,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using Edamichi.Linux.Views;
 
 namespace Edamichi.Linux;
 
@@ -77,9 +79,46 @@ public sealed class LinuxApp : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        Dispatcher.UIThread.UnhandledException += OnUnhandled;
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = new MainWindow();
         if (OperatingSystem.IsMacOS()) MacIntegration.OpenActivatedFolders(this);
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>テスト用: 予期しないエラーを知らせるダイアログの親 (画面のないテストには ApplicationLifetime がない)。</summary>
+    internal static Window? ErrorOwner { get; set; }
+    /// <summary>エラーのダイアログを閉じてから、同じエラーを知らせない時間 (テストで変える)。</summary>
+    internal static TimeSpan ErrorQuietTime { get; set; } = TimeSpan.FromSeconds(30);
+    private bool _showingError;
+    /// <summary>知らせたエラー (型とスタック) と、次に知らせてよい時刻。</summary>
+    private readonly Dictionary<string, DateTime> _quietUntil = new();
+
+    /// <summary>予期しないエラー: 記録して知らせ、アプリは続ける (Windows 版の App.OnUnhandled に相当)。自動テストでは、見逃さないように隠さない。</summary>
+    private async void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        if (AppEnv.TestMode) return;
+        e.Handled = true;
+        var error = e.Exception;
+        // Avalonia は一度見た例外に印 (ただの object のキー) を付け、同じものが 2 回目に届くと、ここを呼ばずに落とす (1 つの Task を 2 か所で待っていると起きる)
+        foreach (var mark in error.Data.Keys.Cast<object>().Where(k => k.GetType() == typeof(object)).ToList()) error.Data.Remove(mark);
+        Console.Error.WriteLine(error);
+        // 閉じたばかりのエラーは、知らせず記録もしない: 閉じるとウィンドウに戻って読み直すので、それが失敗し続けると終わらない
+        var key = error.GetType() + "\n" + error.StackTrace;
+        if (_quietUntil.TryGetValue(key, out var until) && DateTime.UtcNow < until) return;
+        try
+        {
+            Directory.CreateDirectory(Settings.Dir);
+            File.AppendAllText(Path.Combine(Settings.Dir, "error.log"), DateTime.Now + " " + error + "\n");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Console.Error.WriteLine(ex); }
+
+        var owner = ErrorOwner ?? (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (_showingError || owner is not { IsVisible: true }) return;
+        _showingError = true;
+        _quietUntil[key] = DateTime.MaxValue;   // 表示している間
+        try { await Dialog.ShowMessageAsync(owner, L("予期しないエラー"), error.Message, error.ToString()); }
+        catch (Exception ex) { Console.Error.WriteLine(ex); }   // 投げ直すと、またここに来て終わらなくなる
+        finally { _showingError = false; _quietUntil[key] = DateTime.UtcNow + ErrorQuietTime; }
     }
 }

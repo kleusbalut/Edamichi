@@ -545,7 +545,16 @@ public sealed partial class RepoView : UserControl
     private Task? _init;
 
     /// <summary>まだなら、最初の読み込みをする (復元したタブは、表示したときか裏で順番に読み込む)。</summary>
-    public Task EnsureInitializedAsync() => _init ??= InitializeAsync();
+    public async Task EnsureInitializedAsync()
+    {
+        var init = _init ??= InitializeAsync();
+        try { await init; }
+        catch
+        {
+            if (_init == init) _init = null;   // 次に表示したときに読み直す
+            throw;
+        }
+    }
 
     private async Task InitializeAsync()
     {
