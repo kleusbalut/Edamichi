@@ -49,7 +49,7 @@ $body = $body -replace "`r`n", "`n"
 # ダウンロードの表のポータブル版の行の下に足す。ジョブをやり直したときに二重に足さない
 $rows = @($rows | Where-Object { -not $body.Contains(($_ -split '\]\(')[1].Split(')')[0]) })
 if ($rows) {
-    $portable = [regex]::Match($body, '(?m)^\| ポータブル版 / Portable \|.*$')
+    $portable = [regex]::Match($body, '(?m)^\| Windows \(x64\) ポータブル版 / Windows \(x64\) portable \|.*$')
     if (-not $portable.Success) { throw 'Release の本文にダウンロードの表がありません' }
     $body = $body.Insert($portable.Index + $portable.Length, "`n" + ($rows -join "`n"))
     # 表の下の注意書き (> [!NOTE] …) の最後に続ける

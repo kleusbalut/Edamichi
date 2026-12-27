@@ -6,7 +6,7 @@
 #   Edamichi-<版>-linux-x64.AppImage・Edamichi-<版>-macos-arm64.zip と、その更新用の *-linux-*.nupkg・releases.linux.json・*-osx-*.nupkg・releases.osx.json など
 #                                         … Linux 版・Mac 版 (試験的)。別のジョブ (unix) で作り、Windows 版の Release ができてから添付する (attach)。
 #                                           作れなくても Windows 版のリリースは止まらない (その版では Linux・Mac 版を添付しないだけ)
-# Release の本文の一番上に、インストーラとポータブル版へのリンク (ダウンロードの欄) を置く (Assets はファイル名の順に並び、並べ替えられないため)
+# Release の本文の一番上に、配布物へのリンク (ダウンロードの欄。Linux 版・Mac 版の行は attach で足す) を置く (Assets はファイル名の順に並び、並べ替えられないため)
 #
 # コード署名 (SignPath Foundation): リポジトリの変数 SIGNPATH_ORGANIZATION_ID を設定すると、インストーラとポータブル版を
 # SignPath で署名してから添付する (リリースのたびに SignPath で承認が要る。承認を待つのは最大 1 時間)。
@@ -302,12 +302,12 @@ jobs:
           $dl = @(
             '## ダウンロード / Download', '',
             '| 種類 / Type | ファイル / File | サイズ / Size |', '|---|---|---|',
-            "| インストーラ (おすすめ) / Installer (recommended) | [$setup]($dlBase/$setup) | $setupSize |",
-            "| ポータブル版 / Portable | [$portable]($dlBase/$portable) | $portableSize |", '',
+            "| Windows (x64) インストーラ (おすすめ) / Windows (x64) installer (recommended) | [$setup]($dlBase/$setup) | $setupSize |",
+            "| Windows (x64) ポータブル版 / Windows (x64) portable | [$portable]($dlBase/$portable) | $portableSize |", '',
             '> [!NOTE]',
-            '> Windows の SmartScreen で「Windows によって PC が保護されました」と表示されることがあります。「詳細情報」→「実行」を選ぶと起動できます。',
+            '> Windows: SmartScreen で「Windows によって PC が保護されました」と表示されることがあります。「詳細情報」→「実行」を選ぶと起動できます。',
             '>',
-            '> Windows SmartScreen may show "Windows protected your PC". Click "More info" → "Run anyway" to launch it.'
+            '> Windows: SmartScreen may show "Windows protected your PC". Click "More info" → "Run anyway" to launch it.'
           ) -join "`n"
           $body = "$dl`n`n" + $body.Trim()
           if ($body) {
