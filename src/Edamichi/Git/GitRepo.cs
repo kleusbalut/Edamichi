@@ -80,11 +80,16 @@ public sealed partial class GitRepo
     {
         path = WslPath.ResolveDrive(path);
         if (!await Task.Run(() => Directory.Exists(path))) return null;   // WSL が止まっていると起動を待つので、UI のスレッドで調べない
-        var r = await GitRunner.RunAsync(path, new[] { "rev-parse", "--show-toplevel", "--absolute-git-dir" });
+        // safe.bareRepository: 中のフォルダが bare リポジトリの形をしていても、そこをリポジトリとして開かない (その設定に書かれたコマンドが動くため)
+        var r = await GitRunner.RunAsync(path, new[] { "-c", "safe.bareRepository=explicit", "rev-parse", "--show-toplevel", "--absolute-git-dir" });
         if (!r.Ok) return null;
         var lines = r.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (lines.Length < 2) return null;
-        return new GitRepo(WslPath.FromGit(lines[0], path), WslPath.FromGit(lines[1], path));
+        var root = WslPath.FromGit(lines[0], path);
+        // この設定のない git (2.38 より前) では、見つけた場所の名前が .git でなく、ルートにも .git がなければ、そういうフォルダとみなす
+        // (.git という名前のものは、クローンでは届かない。場所を GIT_DIR で渡されているときは、なくてよい)
+        if (Environment.GetEnvironmentVariable("GIT_DIR") == null && System.IO.Path.GetFileName(lines[1]) != ".git" && !await Task.Run(() => System.IO.Path.Exists(System.IO.Path.Combine(root, ".git")))) return null;
+        return new GitRepo(root, WslPath.FromGit(lines[1], path));
     }
 
     /// <summary>
@@ -95,12 +100,20 @@ public sealed partial class GitRepo
     {
         path = WslPath.ResolveDrive(path);
         if (WslPath.Parse(path) is not { } wsl) return null;
-        var r = await GitRunner.RunAsync(path, new[] { "rev-parse", "--absolute-git-dir" });
-        if (r.Ok || r.Stderr.Contains("not a git repository (or any", StringComparison.Ordinal)) return null;
+        var r = await GitRunner.RunAsync(path, new[] { "-c", "safe.bareRepository=explicit", "rev-parse", "--absolute-git-dir" });
+        if (CanOfferInit(r)) return null;
         return r.ExitCode == WslGit.NotInstalled
             ? L($"WSL ({wsl.Distro}) の中に git がありません。WSL の中のリポジトリは WSL の git で扱うので、WSL の中にインストールしてください (Ubuntu なら sudo apt install git)。")
             : r.Message;
     }
+
+    /// <summary>
+    /// 開けなかったフォルダが、リポジトリではない (か、作業フォルダのない bare リポジトリ) だけか。初期化を提案してよい。
+    /// r は rev-parse --absolute-git-dir の結果。
+    /// </summary>
+    public static bool CanOfferInit(GitResult r) =>
+        r.Ok || r.Stderr.Contains("not a git repository (or any", StringComparison.Ordinal)
+        || r.Stderr.Contains("cannot use bare repository", StringComparison.Ordinal);
 
     // ------------------------------------------------------------------ 実行
 
@@ -656,6 +669,21 @@ public sealed partial class GitRepo
     }
 
     /// <summary>
+    /// dir で動かす git に、リポジトリの場所を渡す引数 (いちばん近い .git。サブモジュールの中ならサブモジュールのもの)。
+    /// git に探させると、途中に bare リポジトリの形をしたフォルダがあるときに、それを使ってしまう (<see cref="OpenAsync"/> と同じ理由)。
+    /// 場所を渡すと git は所有者を確かめないので、ルート以外は先に開いてみて、開けなければ null (ほかの利用者が置いたものなど)。
+    /// </summary>
+    private async Task<string[]?> RepositoryArgsAsync(string dir)
+    {
+        for (var d = dir; d != null; d = d == Root ? null : System.IO.Path.GetDirectoryName(d))
+        {
+            var git = System.IO.Path.Combine(d, ".git");
+            if (System.IO.Path.Exists(git)) return d != Root && await OpenAsync(d) == null ? null : new[] { "--git-dir", git, "--work-tree", d };
+        }
+        return new[] { "--git-dir", GitDir, "--work-tree", Root };
+    }
+
+    /// <summary>
     /// baseDir (フルパス) から見たパターン 1 つに一致するもの。
     /// Untracked: 無視される未追跡のファイル・フォルダ (無視されたフォルダは "dir/" の 1 件にまとめる)。Tracked: 一致するが追跡中のファイル。
     /// パスは baseDir からの相対パス。
@@ -663,8 +691,9 @@ public sealed partial class GitRepo
     public async Task<(List<string> Untracked, List<string> Tracked)> MatchPatternAsync(string baseDir, string pattern)
     {
         var dir = Directory.Exists(baseDir) ? baseDir : Root;
-        var u = await GitRunner.RunAsync(dir, WithConfig(new[] { "ls-files", "-z", "-o", "-i", "--directory", "--exclude=" + pattern }));
-        var t = await GitRunner.RunAsync(dir, WithConfig(new[] { "ls-files", "-z", "-c", "-i", "--exclude=" + pattern }));
+        if (await RepositoryArgsAsync(dir) is not { } at) return (new(), new());
+        var u = await GitRunner.RunAsync(dir, WithConfig(Concat(at, new[] { "ls-files", "-z", "-o", "-i", "--directory", "--exclude=" + pattern })));
+        var t = await GitRunner.RunAsync(dir, WithConfig(Concat(at, new[] { "ls-files", "-z", "-c", "-i", "--exclude=" + pattern })));
         static List<string> Split(GitResult r) => r.Ok ? r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToList() : new List<string>();
         return (Split(u), Split(t));
     }
@@ -676,7 +705,9 @@ public sealed partial class GitRepo
         var set = new HashSet<string>(StringComparer.Ordinal);
         if (list.Count == 0) return set;
         var input = System.Text.Encoding.UTF8.GetBytes(string.Join("\0", list) + "\0");
-        var r = await GitRunner.RunAsync(Directory.Exists(baseDir) ? baseDir : Root, WithConfig(new[] { "check-ignore", "-z", "--stdin" }), input);
+        var dir = Directory.Exists(baseDir) ? baseDir : Root;
+        if (await RepositoryArgsAsync(dir) is not { } at) return set;
+        var r = await GitRunner.RunAsync(dir, WithConfig(Concat(at, new[] { "check-ignore", "-z", "--stdin" })), input);
         if (r.ExitCode is 0 or 1)
             foreach (var p in r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries)) set.Add(p);
         return set;
