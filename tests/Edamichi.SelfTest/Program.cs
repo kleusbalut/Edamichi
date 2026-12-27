@@ -1162,6 +1162,56 @@ try
     Edamichi.Terms.English = true;
     Check(Edamichi.Views.RelativeTime.Format(DateTimeOffset.Now.AddDays(-3)) == "3 日前", "相対日時");
 
+    // ---- 日時がおかしいコミット: 範囲の外の値・数字でない値でも、履歴を読める
+    {
+        DateTimeOffset epoch = DateTimeOffset.UnixEpoch, last = DateTimeOffset.FromUnixTimeSeconds(253402300799), first = DateTimeOffset.MinValue;
+        foreach (var (text, expected) in new[]
+        {
+            ("1767225600", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)), ("0", epoch), ("-1", epoch.AddSeconds(-1)),
+            ("253402300799", last), ("253402300800", last), ("99999999999999", last), (new string('9', 400), last),
+            ("-62135596800", first), ("-62135596801", first), ("-" + new string('9', 400), first), ("", epoch), ("abc", epoch),
+        })
+        {
+            string got;
+            try { got = GitRepo.ParseUnixTime(text) == expected ? "" : GitRepo.ParseUnixTime(text).ToString("u", CultureInfo.InvariantCulture); } catch (Exception ex) { got = ex.GetType().Name; }
+            Check(got == "", $"Unix 時刻の変換: 「{(text.Length > 20 ? text[..5] + "…" : text)}」 {got}");
+        }
+        Check(Edamichi.Views.RelativeTime.Format(last) == "これから" && Edamichi.Views.RelativeTime.Format(first).EndsWith("年前", StringComparison.Ordinal), "相対日時: 端の値");
+
+        var tdir = dir + "-time";
+        Directory.CreateDirectory(tdir);
+        async Task<string> G(string? stdin, params string[] a)
+        {
+            var r = await GitRunner.RunAsync(tdir, a, stdin == null ? null : Encoding.UTF8.GetBytes(stdin));
+            if (!r.Ok) throw new Exception("git " + string.Join(' ', a) + ": " + r.Stderr);
+            return r.Stdout.Trim();
+        }
+        await G(null, "init", "-q", "-b", "main");
+        await G(null, "config", "user.name", "T"); await G(null, "config", "user.email", "t@example.com");
+        await G(null, "commit", "-q", "--allow-empty", "-m", "base");
+        var tree = await G(null, "rev-parse", "HEAD^{tree}");
+        // git commit では作れない値もあるので、コミットのオブジェクトを直接書く
+        async Task<string> Add(string parent, string time) =>
+            await G($"tree {tree}\nparent {parent}\nauthor T <t@example.com> {time}\ncommitter T <t@example.com> {time}\n\n日時: {time}\n", "hash-object", "-t", "commit", "-w", "--stdin", "--literally");
+        var tbase = await G(null, "rev-parse", "HEAD");
+        var tip = tbase;
+        foreach (var time in new[] { "99999999999999 +0000", "99999999999999999999999999 +0000", "-5 +0000", "" }) tip = await Add(tip, time);
+        await G(null, "update-ref", "refs/heads/main", tip);
+        await G(null, "update-ref", "refs/remotes/origin/main", await Add(tbase, "99999999999999 +0900"));
+        var trepo = (await GitRepo.OpenAsync(tdir))!;
+        var tlog = new List<CommitInfo>();
+        string terror = "";
+        try { tlog = await trepo.GetLogAsync(100, await trepo.GetRefsAsync()); } catch (Exception ex) { terror = ex.GetType().Name; }
+        Check(tlog.Count == 6 && tlog.All(c => c.DateText.Length == 16) && tlog.Count(c => c.DateText.StartsWith("9999/", StringComparison.Ordinal)) >= 2, $"日時がおかしいコミット: 履歴 ({tlog.Count} 件 {terror})");
+        int details = 0;
+        try { foreach (var sha in (await G(null, "rev-list", "--all")).Split('\n')) if (await trepo.GetCommitDetailAsync(sha) is { } d && d.Sha == sha) details++; } catch (Exception ex) { terror = ex.GetType().Name; }
+        Check(details == 6, $"日時がおかしいコミット: 詳細 ({details} 件 {terror})");
+        DivergenceInfo? tdiv = null;
+        try { tdiv = await trepo.AnalyzeDivergenceAsync("main", "origin/main", "origin"); } catch (Exception ex) { terror = ex.GetType().Name; }
+        Check(tdiv is { IsDiverged: true } && tdiv.LocalCommits.Count == 4 && tdiv.RemoteCommits.Count == 1 && tdiv.LocalCommits.All(c => c.DateText.Length == 11), $"日時がおかしいコミット: 分岐の分析 ({terror})");
+        try { foreach (var f in Directory.EnumerateFiles(tdir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(tdir, true); } catch { }
+    }
+
     // ---- 日本語コミット
     await repo.StageAllAsync();
     await repo.CommitAsync("日本語のコミットメッセージ\n\n本文です。", amend: false);

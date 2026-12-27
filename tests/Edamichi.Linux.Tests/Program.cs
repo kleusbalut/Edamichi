@@ -11,6 +11,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Edamichi;
 using Edamichi.Git;
@@ -358,6 +359,161 @@ async Task RunAsync()
         Directory.Move(a.Root, a.Root + "-moved");
         w = await Restart(w, keep: true);
         Check(Names(w) == "べつの名前 tab-c" && w.ActiveTab!.Name == "tab-c", "なくなったリポジトリのタブは飛ばし、表示中のタブは変わらない");
+    });
+
+    await Case("日時がおかしいコミット", async () =>
+    {
+        w = await Restart(w);
+        var g = Small("bad-date");
+        g.Write("b.txt", "2"); g.Git("add", "-A");
+        g.Git("commit", "-q", "--date=@99999999999999 +0000", "-m", "日時が範囲の外");
+        await Open(w, g);
+        Check(Texts(w).Contains("日時が範囲の外") && Texts(w).Contains("bad-date のコミット"), "履歴に、ほかのコミットと一緒に出る");
+        ClickAt(w, CommitRow(w, "日時が範囲の外"));
+        await Idle(w);
+        Check(Texts(w).Any(t => t.StartsWith("9999/12/31 ", StringComparison.Ordinal) && t.Length == 19) && Texts(w).Contains("変更されたファイル (1)"), "詳細が出る");
+        Shot(w, "bad-date");
+        w = await Restart(w, keep: true);
+        Check(Names(w) == "bad-date" && Texts(w).Contains("日時が範囲の外"), "起動し直しても、前回のタブで開ける");
+    });
+
+    await Case("予期しないエラー", async () =>
+    {
+        w = await Restart(w);
+        await Open(w, Small("unexpected"));
+        // アプリのハンドラーのあとに呼ばれる。アプリが処理済みにしたかを数えて、テストは続ける
+        int seen = 0, handled = 0;
+        void Observe(object sender, DispatcherUnhandledExceptionEventArgs e) { seen++; if (e.Handled) handled++; e.Handled = true; }
+        async Task<bool> Throw(Action fail, int times = 1)
+        {
+            (seen, handled) = (0, 0);
+            for (int i = 0; i < times; i++) Dispatcher.UIThread.Post(fail);
+            await Until(() => seen >= times, "例外が届く");
+            await Task.Delay(50);
+            return handled == seen;
+        }
+        async Task CloseError() { (await NextDialog(w)).Accept(); await Idle(w); }
+        // 閉じるとウィンドウに戻って読み直すので、その失敗で出たものも閉じる。閉じた数を返す
+        async Task<int> CloseErrors()
+        {
+            int n = 0;
+            for (; n < 6 && w.OwnedWindows.Count > 0; n++)
+            {
+                (await NextDialog(w)).Accept();
+                await Task.Delay(100);
+                await Until(() => w.IsIdle, "読み直しが終わる");
+                await Task.Delay(50);
+            }
+            return n;
+        }
+        // 投げる場所が違えば、別のエラー
+        Action a = () => throw new InvalidOperationException("エラー A"), b = () => throw new InvalidOperationException("エラー B"), c = () => throw new InvalidOperationException("エラー C");
+        var log = Path.Combine(Settings.Dir, "error.log");
+        int Logged(string message) => File.Exists(log) ? File.ReadAllText(log).Split("InvalidOperationException: " + message).Length - 1 : 0;
+        Dispatcher.UIThread.UnhandledException += Observe;
+        LinuxApp.ErrorOwner = w;
+        try
+        {
+            Check(!await Throw(a) && w.OwnedWindows.Count == 0 && Logged("エラー A") == 0, "自動テストでは隠さない");
+            AppEnv.TestMode = false;
+            Check(await Throw(a) && w.OwnedWindows.Count == 1, "ふだんは、止まらずにダイアログで知らせる");
+            var d = await NextDialog(w);
+            Shot(d, "unexpected-error");
+            Check(await Throw(b) && w.OwnedWindows.Count == 1 && Texts(d).Contains("予期しないエラー") && Texts(d).Contains("エラー A"), "続けて別のエラーが起きても、ダイアログは 1 つだけ");
+            await CloseError();
+            Check(await Throw(a, times: 3) && w.OwnedWindows.Count == 0 && Logged("エラー A") == 1, "閉じた直後の同じエラーは、知らせず、記録も増やさない");
+            Check(await Throw(b) && w.OwnedWindows.Count == 1, "まだ知らせていないエラーは、閉じた直後でも知らせる");
+            await CloseError();
+            Check(await Throw(a) && await Throw(b) && await Throw(a) && w.OwnedWindows.Count == 0, "2 種類のエラーが交互に起き続けても、閉じるたびに出ない");
+            var quiet = LinuxApp.ErrorQuietTime;
+            LinuxApp.ErrorQuietTime = TimeSpan.Zero;
+            Action again = () => throw new InvalidOperationException("エラー D");
+            Check(await Throw(again) && w.OwnedWindows.Count == 1, "時間がたったあとのエラーを知らせる");
+            await CloseError();
+            Check(await Throw(again) && w.OwnedWindows.Count == 1 && Logged("エラー D") == 2, "時間がたてば、同じエラーでもまた知らせる");
+            LinuxApp.ErrorQuietTime = quiet;
+            await CloseError();
+            LinuxApp.ErrorOwner = null;
+            Check(await Throw(c) && w.OwnedWindows.Count == 0 && Logged("エラー C") == 1, "ウィンドウがなければ記録だけ");
+            LinuxApp.ErrorOwner = w;
+
+            var same = new InvalidOperationException("同じオブジェクト") { Data = { ["note"] = "残す" } };
+            Check(await Throw(() => throw same, times: 2) && same.Data.Contains("note"), "同じ例外のオブジェクトが 2 回届いても止まらない");
+            await CloseError();
+
+            // 読み直しが毎回失敗する。待っていた側が違えばスタックも違うので、最初の操作と、閉じて戻ったときの読み直しの 2 回まで
+            var view = w.ActiveTab!.View!;
+            void Broken() => throw new InvalidOperationException("読み直せない");
+            view.HeaderChanged += Broken;
+            Check(await Throw(async () => await view.RefreshAllAsync()) && w.OwnedWindows.Count == 1, "読み直しの失敗を知らせる");
+            int closed = await CloseErrors();
+            Check(closed is 1 or 2 && Logged("読み直せない") == closed, $"閉じたあとの読み直しが失敗し続けても、ダイアログと記録を繰り返さない ({closed} 回)");
+            Check(await Throw(async () => await view.RefreshAllAsync(), times: 2) && await CloseErrors() is 1 or 2, "1 つの読み直しを 2 か所で待っていても止まらない");
+            view.HeaderChanged -= Broken;
+            // もう投げられた失敗が、ハンドラーを戻したあとに届かないように
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.SystemIdle);
+        }
+        finally
+        {
+            AppEnv.TestMode = true;
+            LinuxApp.ErrorOwner = null;
+            Dispatcher.UIThread.UnhandledException -= Observe;
+        }
+        await Open(w, Small("unexpected-after"));
+        Check(Texts(w).Contains("unexpected-after のコミット"), "そのあとも操作を続けられる");
+
+        // 最初の読み込みに失敗したタブは、次に表示したときに読み直す
+        var first = new RepoView(w, w.ActiveTab!.View!.Repo);
+        int failures = 1;
+        first.HeaderChanged += () => { if (failures-- > 0) throw new InvalidOperationException("最初だけ失敗"); };
+        async Task<bool> Loads() { try { await first.EnsureInitializedAsync(); return true; } catch (InvalidOperationException) { return false; } }
+        Check(!await Loads() && await Loads(), "最初の読み込みに失敗しても、次は読み直せる");
+        first.Dispose();
+    });
+
+    await Case("前回のタブを戻す途中のエラー", async () =>
+    {
+        w = await Restart(w);
+        await Open(w, Small("broken-a"));
+        await Open(w, Small("broken-b"));
+        string Saved()
+        {
+            Edamichi.Linux.Program.ReloadSettings();
+            return string.Join(" ", Edamichi.Linux.Program.AppSettings.OpenTabs!.Select(Path.GetFileName));
+        }
+        void SetGroups(List<TabGroupSetting>? groups)
+        {
+            Edamichi.Linux.Program.ReloadSettings();
+            Edamichi.Linux.Program.AppSettings.TabGroups = groups!;
+            Edamichi.Linux.Program.AppSettings.Save();
+        }
+        int errors = 0;
+        void Observe(object sender, DispatcherUnhandledExceptionEventArgs e) { errors++; e.Handled = true; }
+        Dispatcher.UIThread.UnhandledException += Observe;
+        try
+        {
+            w.Close();
+            SetGroups(null);   // 壊れた設定ファイル
+            w = new MainWindow();
+            w.Show();
+            await Until(() => errors > 0, "戻す途中でエラーになる");
+            await Idle(w);
+            await Open(w, Small("broken-c"));
+            await Open(w, Small("broken-d"));
+            Check(Names(w) == "broken-c broken-d" && errors == 1, $"ほかのリポジトリは開けて、エラーを繰り返さない ({Names(w)}, {errors} 回)");
+            w.Close();
+            Check(Saved() == "broken-a broken-b", $"閉じても、保存したタブを上書きしない ({Saved()})");
+            SetGroups(new());
+            w = new MainWindow();
+            w.Show();
+            await Idle(w);
+            Check(Names(w) == "broken-a broken-b" && errors == 1, $"設定が直れば、前回のタブが戻る ({Names(w)})");
+        }
+        finally
+        {
+            Edamichi.Linux.Program.AppSettings.TabGroups ??= new();
+            Dispatcher.UIThread.UnhandledException -= Observe;
+        }
     });
 
     await Case("git を使えないときの起動", async () =>
