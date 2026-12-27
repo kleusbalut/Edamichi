@@ -19,15 +19,13 @@ $kinds = @(
        Note = @('> Mac: 取り出した Edamichi.app を「アプリケーション」フォルダに移してから開きます。初回は止められるので、「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で許可します。', '>',
                 '> Mac: move Edamichi.app to the Applications folder, then open it. macOS blocks it the first time; allow it in System Settings → Privacy & Security → Open Anyway.') }
 )
-$rows = @(); $notes = @(); $packages = @(); $index = @()
+$rows = @(); $packages = @(); $index = @()
 foreach ($k in $kinds) {
     $folder = Join-Path $Dir $k.Folder
     $app = Get-ChildItem $folder -Filter $k.Filter -File -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $app) { Write-Warning "$($k.Folder) の配布物がありません (この版では添付しません)"; continue }
     $url = "https://github.com/$Repo/releases/download/$Tag/$($app.Name)"
-    $rows += "| $($k.Label) | [$($app.Name)]($url) | $('{0:N1} MB' -f ($app.Length / 1MB)) |"
-    if ($notes) { $notes += '>' }
-    $notes += $k.Note
+    $rows += [pscustomobject]@{ Url = $url; Line = "| $($k.Label) | [$($app.Name)]($url) | $('{0:N1} MB' -f ($app.Length / 1MB)) |"; Note = $k.Note -join "`n" }
     $feed = @(Get-ChildItem (Join-Path $folder 'feed') -File)
     $packages += $app.FullName
     $packages += $feed | Where-Object Extension -eq '.nupkg' | ForEach-Object FullName
@@ -47,14 +45,14 @@ if (-not $BodyIn) {
 $body = $body -replace "`r`n", "`n"
 
 # ダウンロードの表のポータブル版の行の下に足す。ジョブをやり直したときに二重に足さない
-$rows = @($rows | Where-Object { -not $body.Contains(($_ -split '\]\(')[1].Split(')')[0]) })
+$rows = @($rows | Where-Object { -not $body.Contains($_.Url) })
 if ($rows) {
     $portable = [regex]::Match($body, '(?m)^\| ポータブル版 / Portable \|.*$')
     if (-not $portable.Success) { throw 'Release の本文にダウンロードの表がありません' }
-    $body = $body.Insert($portable.Index + $portable.Length, "`n" + ($rows -join "`n"))
+    $body = $body.Insert($portable.Index + $portable.Length, "`n" + ($rows.Line -join "`n"))
     # 表の下の注意書き (> [!NOTE] …) の最後に続ける
     $note = [regex]::Match($body, '(?m)^> \[!NOTE\]\n(?:>.*(?:\n|$))+')
-    if ($note.Success) { $body = $body.Insert($note.Index + $note.Value.TrimEnd("`n").Length, "`n>`n" + ($notes -join "`n")) }
+    if ($note.Success) { $body = $body.Insert($note.Index + $note.Value.TrimEnd("`n").Length, "`n>`n" + ($rows.Note -join "`n>`n")) }
 }
 $file = if ($BodyOut) { $BodyOut } else { Join-Path ([IO.Path]::GetTempPath()) 'release-body.md' }
 [IO.File]::WriteAllText($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($file), $body.Trim() + "`n", [Text.UTF8Encoding]::new($false))
