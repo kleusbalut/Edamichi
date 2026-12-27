@@ -44,6 +44,8 @@ if ($PreviousFrom) {
         $tokenArgs = if ($Token) { @('--token', $Token) } else { @() }
         & $Vpk download github --repoUrl $PreviousFrom --channel win -o $releases @tokenArgs
         if ($LASTEXITCODE) { Write-Warning '前の版を取得できませんでした (最初のリリースなど)。差分なしで作ります'; $global:LASTEXITCODE = 0 }
+        # リリースのジョブをやり直したときは、いまの版が取れる。残っていると vpk pack が「同じ版がある」と止まる
+        Remove-Item (Join-Path $releases "*-$Version-*.nupkg")
     }
 }
 
