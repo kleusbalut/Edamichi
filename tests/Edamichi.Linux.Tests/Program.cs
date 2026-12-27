@@ -752,6 +752,9 @@ async Task RunAsync()
         Check(d.IsVisible, "メッセージがなければコミットしない");
         Radio(d, "スタッシュしてからプルする");
         d.Accept();
+        // ダイアログが閉じたあとの続きは画面のスレッドに予約されるので、それが動いたところで見る (git の速さには左右されない)
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+        Check(Texts(w).Contains("スタッシュしています…"), "確定した直後から操作中になる (スタッシュの前の調べものの間も)");
         await Idle(w);
         Check(g.Git("log", "-1", "--format=%s").Trim() == "相手" && g.Git("stash", "list").Contains("プル前の変更") && Buttons(w, "変更を戻す").Count == 1, "スタッシュしてからプルする");
     });

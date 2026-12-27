@@ -48,8 +48,8 @@ public sealed partial class RepoView
         {
             // 退避するのは追跡中のファイルの変更と、取り込むファイルと同じ名前の未追跡のファイルだけ (ビルドの出力などは巻き込まない)
             bool stashed = false;
-            var untracked = await _repo.UntrackedIncomingAsync();
-            if (!await RunOp(L("スタッシュ"), async () => stashed = await _repo.StashForSwitchAsync(L($"Edamichi: {_refs.CurrentBranch ?? "HEAD"} のプル前の変更"), untracked), full: false)) return false;
+            // 調べるところから RunOp の中で行う: 外で待つと、その間は「操作中」にならず、別の操作を始められてしまう
+            if (!await RunOp(L("スタッシュ"), async () => stashed = await _repo.StashForSwitchAsync(L($"Edamichi: {_refs.CurrentBranch ?? "HEAD"} のプル前の変更"), await _repo.UntrackedIncomingAsync()), full: false)) return false;
             // 途中で止まっても (コンフリクトなど)、退避した変更はスタッシュに残っている
             if (!await RunOp(L("プル"), () => _repo.PullAsync(rebase, ff), onFail: () => stashed ? new[] { (L("退避した変更を戻す"), (Func<Task>)PopLatestStashAsync) } : Array.Empty<(string, Func<Task>)>())) return false;
             if (!stashed) return true;

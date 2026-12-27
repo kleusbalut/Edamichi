@@ -80,7 +80,7 @@ public partial class RepoView
         }
         var from = _refs.CurrentBranch ?? "HEAD";
         // 退避するのは追跡中のファイルの変更と、切り替えを止めている未追跡のファイルだけ (ビルドの出力などは巻き込まない)
-        var stashed = await StashBeforeAsync(L($"Edamichi: {from} から {target} への切り替え前の変更"), GitRepo.UntrackedBlockingFiles(output));
+        var stashed = await StashBeforeAsync(L($"Edamichi: {from} から {target} への切り替え前の変更"), () => Task.FromResult<IReadOnlyCollection<string>?>(GitRepo.UntrackedBlockingFiles(output)));
         if (stashed == null) return false;
         if (!await RunOp(L("チェックアウト"), () => Repo.ExecAsync(new[] { "checkout" }.Concat(args).ToArray()))) return false;
         if (stashed == false) return true;
@@ -94,12 +94,20 @@ public partial class RepoView
     /// 戻り値: 作った = true / 退避するものがなかった = false / 失敗した = null。
     /// 失敗してもスタッシュができていたら (使用中のファイルを消せずに途中で止まったなど)、その状態と戻し方を知らせる。
     /// </summary>
-    private async Task<bool?> StashBeforeAsync(string message, IReadOnlyCollection<string>? untracked)
+    private async Task<bool?> StashBeforeAsync(string message, Func<Task<IReadOnlyCollection<string>?>> untracked)
     {
-        var before = await Repo.StashTopAsync();
-        bool created = false;
-        if (await RunOp(L("スタッシュ"), async () => created = await Repo.StashForSwitchAsync(message, untracked), full: false))
+        string? before = null;
+        bool created = false, started = false;
+        // 調べるところから RunOp の中で行う: 外で待つと、その間は「操作中」にならず、別の操作を始められてしまう
+        if (await RunOp(L("スタッシュ"), async () =>
+            {
+                before = await Repo.StashTopAsync();
+                var files = await untracked();
+                started = true;
+                created = await Repo.StashForSwitchAsync(message, files);
+            }, full: false))
             return created;
+        if (!started) return null;   // ほかの操作の途中など、退避を始めていない
         var after = await Repo.StashTopAsync();
         if (after != null && after != before)
         {
