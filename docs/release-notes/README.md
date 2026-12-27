@@ -13,7 +13,7 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。
 
 タグ (`v*`) をプッシュすると (Release Please がリリース PR のマージで作るタグも)、[release.yml](../../.github/workflows/release.yml) が次のことをします。
 
-1. 配布物 (インストーラー・ポータブル版・更新用のパッケージ) を作る (`tools/pack.ps1`)
+1. 配布物 (Windows 版のインストーラー・ポータブル版と、更新用のパッケージ) を作る (`tools/pack.ps1`)。Linux 版と Mac 版は別のジョブで作り、Release ができたあとに添付する
 2. 紹介文を集めて 1 つにする ([tools/release-notes-collect.ps1](../../tools/release-notes-collect.ps1))
 3. 紹介文があれば、そのビルドでスクリーンショットを撮る ([tools/ci/screenshots.ps1](../../tools/ci/screenshots.ps1))
 4. 紹介文で使っている画像だけを `screenshots` ブランチの `release-<タグ>/` に置き、本文の画像をそのアドレスに置き換える (Release には添付しない)

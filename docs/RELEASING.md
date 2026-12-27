@@ -6,7 +6,7 @@ Edamichi の版の付け方・リリースの流れ・PR のタイトルとス�
 
 - 版は [Semantic Versioning](https://semver.org/lang/ja/) (`X.Y.Z`) で付けます。いまの版は `Directory.Build.props` の `Version` と `.release-please-manifest.json` にあります (どちらも Release Please が書き換えるので、手で変えない)。
 - タグは `vX.Y.Z` (例: `v0.6.0`) です。
-- 配布物 (インストーラー・ポータブル版・アプリ内の更新用のパッケージ) は、これまでどおり [release.yml](../.github/workflows/release.yml) がタグの push で作って Release に添付します。
+- 配布物 (Windows 版のインストーラー・ポータブル版、Linux 版、Mac 版、アプリ内の更新用のパッケージ) は、これまでどおり [release.yml](../.github/workflows/release.yml) がタグの push で作って Release に添付します。
 
 ## 流れ
 
@@ -14,7 +14,7 @@ Edamichi の版の付け方・リリースの流れ・PR のタイトルとス�
 2. main に入るたびに [Release Please](https://github.com/googleapis/release-please) ([release-please.yml](../.github/workflows/release-please.yml)) が、次の版と変更履歴を計算して **リリース PR** (タイトルは `chore(main): release …`) を作り、その後も更新し続けます。リリース PR では `CHANGELOG.md`・`version.txt`・`Directory.Build.props` の版・`.release-please-manifest.json` が書き換わります。
 3. 変更がたまってリリースしたくなったら、リリース PR をマージします (紹介文は、それぞれの PR で `docs/release-notes/next/` に入れておく)。
 4. Release Please がタグ `vX.Y.Z` と GitHub Release (下書きでない公開。本文は変更履歴) を作ります。
-5. タグの push で release.yml が動き、配布物を Release に添付し、本文の画像を `screenshots` ブランチの `release-<タグ>/` に置いて、本文の先頭にダウンロードの欄 (インストーラとポータブル版へのリンク)・紹介文・「画面の変更」を足します (Release Please の変更履歴はその下に残ります)。
+5. タグの push で release.yml が動き、配布物を Release に添付し、本文の画像を `screenshots` ブランチの `release-<タグ>/` に置いて、本文の先頭にダウンロードの欄 (Windows 版・Linux 版・Mac 版へのリンク)・紹介文・「画面の変更」を足します (Release Please の変更履歴はその下に残ります)。
 
 Release は 4 の時点で公開され、配布物は 5 が終わるまで (署名の承認を待つと最大 1 時間ほど) 付きません。
 
@@ -101,7 +101,7 @@ GitHub の仕様で、ワークフローの `GITHUB_TOKEN` で作ったタグや
 
 **トークンがないとき** (`GITHUB_TOKEN` で動いたとき) も、リリース PR・タグ・GitHub Release は Release Please が作ります。ただし:
 
-- タグの push で起動する release.yml が動かないので、Release に配布物 (インストーラー・ポータブル版・アプリ内の更新用のファイル) が添付されません。release.yml はタグの push でだけ動くワークフローなので、Actions の画面から手で実行することもできません。アプリ内の更新からも、その版は見えません。
+- タグの push で起動する release.yml が動かないので、Release に配布物 (Windows 版・Linux 版・Mac 版と、アプリ内の更新用のファイル) が添付されません。release.yml はタグの push でだけ動くワークフローなので、Actions の画面から手で実行することもできません。アプリ内の更新からも、その版は見えません。
 - リリース PR で CI (マージに必須のチェック `build`) が動かないので、リリース PR は管理者が保護ルールを越えてマージすることになります。
 
 このため、トークンを設定してから運用してください。

@@ -9,8 +9,10 @@ Edamichi のビルド・テスト・スクリーンショットの作り方・�
 ## 必要なもの
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Git for Windows](https://git-scm.com/download/win)
+- git (Windows は [Git for Windows](https://git-scm.com/download/win)、Mac は `xcode-select --install` か `brew install git`)
 - (アイコンを作り直すときだけ) Python 3 と Pillow (`pip install pillow`)
+
+Windows 版 (WPF) のビルドとテストには Windows が必要です。Linux 版・Mac 版のビルドと起動は、下の [Linux 版](#linux-版-試験的)・[macOS 版](#macos-版-試験的apple-silicon) を見てください。
 
 ## フォルダ構成
 
@@ -75,10 +77,10 @@ dotnet run --project src\Edamichi             # 起動 (引数にリポジトリ
 
 版の付け方・リリースの流れ (Release Please)・PR のタイトルとスクリーンショットの決まりは [RELEASING.md](RELEASING.md) にあります。
 
-`v0.2.0` のようなタグをプッシュすると、GitHub Actions (`.github/workflows/release.yml`) が `tools\pack.ps1` で配布物を作って Release に添付します。
+`v0.2.0` のようなタグをプッシュすると、GitHub Actions (`.github/workflows/release.yml`) が Windows 版・Linux 版・Mac 版の配布物を作って Release に添付します。Windows 版は `tools\pack.ps1` で作ります。
 
-- `Edamichi-<版>-Setup.exe` — インストーラー (Inno Setup のウィザードでインストール先を選び、中の Velopack の Setup.exe で入れる)
-- `Edamichi-<版>-win-x64-portable.zip` — ポータブル版
+- `Edamichi-<版>-Setup.exe` — Windows 版のインストーラー (Inno Setup のウィザードでインストール先を選び、中の Velopack の Setup.exe で入れる)
+- `Edamichi-<版>-win-x64-portable.zip` — Windows 版のポータブル版
 - `Edamichi-<版>-full.nupkg`・`-delta.nupkg`・`releases.win.json` など — アプリ内の更新 (Velopack) が読むファイル。名前を変えたり消したりしないこと
 
 - `Edamichi-<版>-linux-x64.AppImage`・`Edamichi-<版>-macos-arm64.zip` — Linux 版と Mac 版 (試験的)。更新用のファイルは `*-linux-*.nupkg`・`releases.linux.json` と `*-osx-*.nupkg`・`releases.osx.json` など
@@ -291,12 +293,15 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 | 場所 | 内容 |
 |---|---|
-| `%APPDATA%\Edamichi\settings.json` | 開いているタブ・最近のリポジトリ・リポジトリのフォルダ (と前回見つけたリポジトリ)・ウィンドウの位置・表示の設定 |
-| `%APPDATA%\Edamichi\pending-reviews.json` | 未送信のレビューコメント |
-| `%APPDATA%\Edamichi\error.log` | 予期しないエラーの記録 |
-| `%LOCALAPPDATA%\Edamichi\WebView2` / `avatars` | WebView2 の作業用フォルダ / アバター画像のキャッシュ |
+| `<設定フォルダ>/settings.json` | 開いているタブ・最近のリポジトリ・リポジトリのフォルダ (と前回見つけたリポジトリ)・ウィンドウの位置・表示の設定 |
+| `<設定フォルダ>/pending-reviews.json` | 未送信のレビューコメント |
+| `<設定フォルダ>/error.log` | 予期しないエラーの記録 (Windows 版だけ) |
+| `%LOCALAPPDATA%\Edamichi\WebView2` | WebView2 の作業用フォルダ (Windows 版だけ) |
+| `avatars` (Windows では `%LOCALAPPDATA%\Edamichi\avatars`) | アバター画像のキャッシュ。場所は .NET の `LocalApplicationData` の下の `Edamichi` |
 
-旧名 (Sprig) の `%APPDATA%\Sprig` があり、`%APPDATA%\Edamichi` がまだないときは、起動時に中身をコピーして引き継ぎます。
+設定フォルダは、Windows が `%APPDATA%\Edamichi`、Mac が `~/Library/Application Support/Edamichi`、Linux が `~/.config/Edamichi` です。
+
+旧名 (Sprig) の設定フォルダ (Windows では `%APPDATA%\Sprig`) があり、Edamichi の設定フォルダがまだないときは、起動時に中身をコピーして引き継ぎます。
 
 ## 画面の言語 (日本語 / 英語)
 
@@ -304,7 +309,7 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 - 補間文字列は、穴を `{0}` `{1}` … にした形が鍵になります (例: `L($"{n} 件のコミット")` → 鍵 `"{0} 件のコミット"`)。訳でも同じ番号で値を埋めます (語順を変えてよい)
 - XAML は `Text="{l:T '日本語'}"`。同じ日本語でも場所によって訳を変えたいときは `{l:T ブランチ, En='Branches'}` / `Pick("ブランチ", "Branches")`
-- 言語は起動時に決まります (初回は Windows の表示言語が日本語なら日本語、それ以外は英語。設定 → 表示 → 言語で変更し、再起動で反映)
+- 言語は起動時に決まります (初回は OS の表示言語が日本語なら日本語、それ以外は英語。設定 → 表示 → 言語で変更。Windows 版は再起動で反映、Linux 版・Mac 版はすぐに反映)
 - 文言を追加・変更したら `Strings.en.resx` にも訳を追加します (Visual Studio の resx エディタなどで編集できます)。セルフテストの「英語の画面 (訳)」が、訳のない文言と `{0}` の食い違いを見つけます
 - 実際の画面で訳がなかった文言は、環境変数 `EDAMICHI_LOC_MISSING` にファイル名を入れて起動すると、終了時に書き出します
 

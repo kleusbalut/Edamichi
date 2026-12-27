@@ -2,6 +2,8 @@
 
 <a href="FEATURES.md">日本語</a> | <b>English</b>  ·  [Back to README](../README.en.md)
 
+This list describes the Windows version. Most features are also available in the Linux and Mac versions (experimental); for the differences, see [Linux version](DEVELOPMENT.en.md#linux-version-experimental) in the developer guide.
+
 | Area | Features |
 |---|---|
 | History (all commits) | Graph with colored lanes for every branch, branch / tag badges, commit search (Ctrl+F filters the list, × / Esc clears), commit details, changed files and diff (click an author to filter by them; click «<…>» to reveal the email). Absolute dates in the list; click the date in the details to toggle relative / absolute |
@@ -33,7 +35,7 @@
 | Quick launch | Ctrl+P. Search and run branch switching, remote branches, merge / rebase, commands, commits, tags, tabs, recent repositories and repositories in your repository folders from one box. Start with `>` for commands only. The box in the title bar can be hidden in settings (Ctrl+P still works) |
 | External editor | If VS Code is installed, the file context menu offers "Open in VS Code" and "Open in VS Code (folder)". Choose it in Settings → Tools and more → Diff editor to get a "Show diff in VS Code" button next to Unified / Split |
 | Errors | Failures are shown in red in the status bar. Common ones are explained in plain words with details and a fix button (e.g. push rejected → pull; changes would be overwritten → stash) |
-| Tool check | At startup, checks for git, the GitHub CLI (gh) and the WebView2 runtime, and shows an install guide (winget commands, download pages) for anything missing |
+| Tool check (Windows only) | At startup, checks for git, the GitHub CLI (gh) and the WebView2 runtime, and shows an install guide (winget commands, download pages) for anything missing |
 | Other | Icons on right-click menu items, stash, merge / rebase in progress banners (continue / abort), clone, open in Explorer / terminal / browser, open folders by drag and drop, automatic detection of file changes, restore the previous tabs, collapsible sidebar (Ctrl+B) |
 
 Japanese file names, Japanese commit messages and diffs of Shift-JIS files are supported.

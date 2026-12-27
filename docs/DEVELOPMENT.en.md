@@ -9,8 +9,10 @@ Before adding or changing a screen or dialog, read the [UI design guide (DESIGN.
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Git for Windows](https://git-scm.com/download/win)
+- git ([Git for Windows](https://git-scm.com/download/win) on Windows; `xcode-select --install` or `brew install git` on a Mac)
 - (Only to regenerate the icon) Python 3 with Pillow (`pip install pillow`)
+
+Building and testing the Windows version (WPF) requires Windows. To build and run the Linux and Mac versions, see [Linux version](#linux-version-experimental) and [macOS version](#macos-version-experimental-apple-silicon) below.
 
 ## Layout
 
@@ -74,10 +76,10 @@ The settings are in `Directory.Build.props`.
 
 ## Releases
 
-Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.yml`) build the downloads with `tools\pack.ps1` and attach them to a release.
+Pushing a tag such as `v0.2.0` makes GitHub Actions (`.github/workflows/release.yml`) build the Windows, Linux and Mac downloads and attach them to a release. The Windows downloads are built with `tools\pack.ps1`.
 
-- `Edamichi-<version>-Setup.exe` — installer (an Inno Setup wizard picks the install folder, then runs Velopack's Setup.exe inside it)
-- `Edamichi-<version>-win-x64-portable.zip` — portable build
+- `Edamichi-<version>-Setup.exe` — Windows installer (an Inno Setup wizard picks the install folder, then runs Velopack's Setup.exe inside it)
+- `Edamichi-<version>-win-x64-portable.zip` — Windows portable build
 - `Edamichi-<version>-full.nupkg`, `-delta.nupkg`, `releases.win.json` and so on — read by the in-app updater (Velopack). Don't rename or delete them
 
 - `Edamichi-<version>-linux-x64.AppImage` and `Edamichi-<version>-macos-arm64.zip` — Linux and Mac versions (experimental). Their update files are `*-linux-*.nupkg`, `releases.linux.json`, `*-osx-*.nupkg`, `releases.osx.json` and so on
@@ -286,12 +288,15 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 
 | Location | Contents |
 |---|---|
-| `%APPDATA%\Edamichi\settings.json` | Open tabs, recent repositories, repository folders (and the repositories found last time), window position, display options |
-| `%APPDATA%\Edamichi\pending-reviews.json` | Unsent review comments |
-| `%APPDATA%\Edamichi\error.log` | Unexpected errors |
-| `%LOCALAPPDATA%\Edamichi\WebView2` / `avatars` | WebView2 working folder / avatar cache |
+| `<settings folder>/settings.json` | Open tabs, recent repositories, repository folders (and the repositories found last time), window position, display options |
+| `<settings folder>/pending-reviews.json` | Unsent review comments |
+| `<settings folder>/error.log` | Unexpected errors (Windows version only) |
+| `%LOCALAPPDATA%\Edamichi\WebView2` | WebView2 working folder (Windows version only) |
+| `avatars` (`%LOCALAPPDATA%\Edamichi\avatars` on Windows) | Avatar cache, in `Edamichi` under .NET's `LocalApplicationData` |
 
-If `%APPDATA%\Sprig` (the app's former name) exists and `%APPDATA%\Edamichi` does not, its contents are copied over at start-up.
+The settings folder is `%APPDATA%\Edamichi` on Windows, `~/Library/Application Support/Edamichi` on a Mac and `~/.config/Edamichi` on Linux.
+
+If the settings folder of the app's former name, Sprig (`%APPDATA%\Sprig` on Windows), exists and the Edamichi one does not, its contents are copied over at start-up.
 
 ## UI language (Japanese / English)
 
@@ -299,7 +304,7 @@ UI text is written in Japanese and wrapped in `L("…")` / `L($"…{x}…")` (`s
 
 - For interpolated strings, the key is the text with the holes turned into `{0}` `{1}` … (e.g. `L($"{n} 件のコミット")` → key `"{0} 件のコミット"`). The translation uses the same numbers to fill in the values (the order may change)
 - In XAML, use `Text="{l:T '日本語'}"`. When the same Japanese text needs different English in different places, use `{l:T ブランチ, En='Branches'}` / `Pick("ブランチ", "Branches")`
-- The language is decided at startup (on first launch: Japanese if Windows is set to Japanese, English otherwise; change it in Settings → Appearance → Language, takes effect after a restart)
+- The language is decided at startup (on first launch: Japanese if the OS is set to Japanese, English otherwise; change it in Settings → Appearance → Language, which takes effect after a restart on Windows and immediately on Linux and Mac)
 - When you add or change text, add the translation to `Strings.en.resx` too (you can edit it with the resx editor in Visual Studio, for example). The self test section "英語の画面 (訳)" finds text without a translation and mismatched `{0}` placeholders
 - To list the text that had no translation in the running app, start it with the environment variable `EDAMICHI_LOC_MISSING` set to a file name; the list is written on exit
 
