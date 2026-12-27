@@ -855,14 +855,19 @@ public sealed partial class GitRepo
         string.IsNullOrWhiteSpace(message) ? ExecAsync("tag", name, sha) : ExecAsync("tag", "-a", name, "-m", message, sha);
     public Task DeleteTagAsync(string name) => ExecAsync("tag", "-d", name);
 
-    public Task AbortAsync(RepoState state) => state switch
+    public Task AbortAsync(RepoState state)
     {
-        RepoState.Merging => ExecAsync("merge", "--abort"),
-        RepoState.Rebasing => ExecAsync("rebase", "--abort"),
-        RepoState.CherryPicking => ExecAsync("cherry-pick", "--abort"),
-        RepoState.Reverting => ExecAsync("revert", "--abort"),
-        _ => Task.CompletedTask,
-    };
+        // submodule.recurse が有効だと、サブモジュールの中のコミットしていない変更まで消す (rebase は消さない)
+        Task Abort(string command) => ExecAsync("-c", "submodule.recurse=false", command, "--abort");
+        return state switch
+        {
+            RepoState.Merging => Abort("merge"),
+            RepoState.Rebasing => ExecAsync("rebase", "--abort"),
+            RepoState.CherryPicking => Abort("cherry-pick"),
+            RepoState.Reverting => Abort("revert"),
+            _ => Task.CompletedTask,
+        };
+    }
 
     public Task ContinueAsync(RepoState state) => state switch
     {
@@ -997,6 +1002,97 @@ public sealed partial class GitRepo
         return new(refs.CurrentBranch ?? RebasingBranch(), refs.HeadSha, GetState(), (await QueryAsync("ls-files", "--unmerged")).Stdout.Length > 0);
     }
 
+    /// <summary>
+    /// 「Edamichi 退避」に記録したコミット tip に、いまのブランチを戻す。途中の操作は中止する。
+    /// コミットしていない変更は先にスタッシュするので、戻ったら呼び出し側で取り出す (StashPopByShaAsync)。
+    /// 未解決のコンフリクトがあるとスタッシュできないので、そのときの変更は捨てる。
+    /// </summary>
+    /// <param name="seen">確認画面に出した状態。いまと違えば、何もせずに中止する。</param>
+    /// <param name="stashed">スタッシュしたら、その SHA を渡す (そのあとで失敗しても、変更の場所が分かるように)。</param>
+    /// <param name="pending">分岐の解決で一時的にスタッシュし、まだ戻していない変更の SHA。</param>
+    public async Task UndoToBackupAsync(string tip, HeadStatus seen, Action<string> stashed, string? pending = null)
+    {
+        if (await GetHeadStatusAsync() != seen)
+            throw new InvalidOperationException(Terms.T(L("確認したあとにブランチの状態が変わったため、何もせずに中止しました。スタッシュの「Edamichi 退避」を右クリックして、もう一度戻してください")));
+        if (seen.State != RepoState.Normal) await AbortAsync(seen.State);
+        // コミットしていない変更とぶつかって止まると、CHERRY_PICK_HEAD がないまま記録だけが残り、次のチェリーピックを始められない
+        else if (Directory.Exists(System.IO.Path.Combine(GitDir, "sequencer"))) await ExecAsync("cherry-pick", "--quit");
+
+        bool conflicts = (await ExecAsync("ls-files", "--unmerged")).Stdout.Length > 0;
+        if (!conflicts)
+        {
+            var before = await StashTopAsync();
+            try { await StashForSwitchAsync(L("Edamichi: 元に戻す前の変更"), await UntrackedLostByResetAsync(tip)); }
+            finally { if (await StashTopAsync() is { } sha && sha != before) stashed(sha); }   // 作ったあとで止まることもある (使用中のファイルなど)
+        }
+        // submodule.recurse が有効だと、サブモジュールの中のコミットしていない変更まで消す
+        await ExecAsync("reset", "--hard", "--no-recurse-submodules", tip);
+        if (conflicts && pending != null) await ClearRestoredUntrackedAsync(pending);
+    }
+
+    /// <summary>スタッシュを取り出す。stash@{n} の番号は、ほかで積み降ろしすると別のものを指すので、SHA で指定する。</summary>
+    public async Task StashPopByShaAsync(string sha)
+    {
+        // GetRefsAsync は全ブランチの ↑↓ も数えるので遅く、待つ間に番号がずれやすい
+        var args = new[] { "stash", "list", "--format=%gd%x1f%H" };
+        var r = await QueryAsync(args);
+        if (!r.Ok) throw new GitException(GitRunner.Display(args), r);
+        await StashPopAsync(r.Stdout.Split('\n').Select(l => l.Split(US)).FirstOrDefault(f => f.Length == 2 && f[1] == sha)?[0]
+            ?? throw new InvalidOperationException(Terms.T(L("スタッシュはありません。"))));
+    }
+
+    /// <summary>
+    /// 未追跡のファイル (無視されるものも) のうち、reset --hard で rev に合わせると失われるもの。git は rev にだけあるファイルを書くとき、
+    /// 同じ名前のファイルを確認なしに上書きし、同じ名前のフォルダは中身ごと消す。
+    /// </summary>
+    private async Task<List<string>> UntrackedLostByResetAsync(string rev)
+    {
+        var files = (await ExecAsync("diff", "--name-only", "-z", "--no-renames", "--diff-filter=A", "HEAD", rev)).Stdout
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);   // 大文字と小文字を区別しないディスクもある
+        if (files.Count == 0) return new();
+        var folders = files.SelectMany(ParentsOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // 末尾が / のものは別のリポジトリのフォルダ (サブモジュールなど) で、git は消さない
+        return (await UntrackedFilesAsync()).Where(p => !p.EndsWith('/') && (files.Contains(p) || folders.Contains(p) || ParentsOf(p).Any(files.Contains))).ToList();
+    }
+
+    /// <summary>
+    /// 追跡中のファイルをフォルダに、またはフォルダをファイルに置き換えた変更の、置き換えた側の未追跡のファイル
+    /// (無視されるものも)。git stash push は、これを退避せずに消す。
+    /// </summary>
+    private async Task<List<string>> ReplacingPathsAsync()
+    {
+        var r = await QueryAsync("diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", "HEAD");
+        var gone = r.Ok ? r.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+        var replaced = gone.Where(p => Directory.Exists(FullPathOf(p))).Concat(gone.SelectMany(ParentsOf).Distinct().Where(p => File.Exists(FullPathOf(p)))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (replaced.Count == 0) return new();
+        return (await UntrackedFilesAsync()).Where(p => replaced.Contains(p) || ParentsOf(p).Any(replaced.Contains)).ToList();
+    }
+
+    /// <summary>上のフォルダを、近い順に (a/b/c → a/b, a)。</summary>
+    private static IEnumerable<string> ParentsOf(string path)
+    {
+        for (int i = path.LastIndexOf('/'); i > 0; i = path.LastIndexOf('/', i - 1)) yield return path[..i];
+    }
+
+    /// <summary>
+    /// 戻しかけて止まったスタッシュの未追跡のファイルを片付ける (reset --hard では消えず、残っていると次に戻すときに git が止まる)。
+    /// 書き換えてあれば、別のスタッシュとして残す。
+    /// </summary>
+    private async Task ClearRestoredUntrackedAsync(string stash)
+    {
+        if ((await GetRefsAsync()).Stashes.All(s => s.Sha != stash)) return;   // もうなければ、作業ツリーのファイルが最後の 1 つ
+        var tree = await ProbeAsync("rev-parse", "-q", "--verify", stash + "^3^{tree}");
+        if (!tree.Ok) return;   // 未追跡のファイルは入っていない
+        var inStash = (await ExecAsync("ls-tree", "-r", "--name-only", "-z", stash + "^3")).Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        var left = (await UntrackedFilesAsync()).Where(inStash.Contains).ToList();
+        if (left.Count == 0 || !await StashForSwitchAsync(L("Edamichi: 元に戻す前の変更"), left)) return;
+        if ((await ExecAsync("rev-parse", "stash@{0}^3^{tree}")).Stdout.Trim() == tree.Stdout.Trim()) await StashDropAsync("stash@{0}");
+    }
+
+    /// <summary>未追跡のファイル (無視されるものも)。</summary>
+    private async Task<string[]> UntrackedFilesAsync() =>
+        (await ExecAsync("ls-files", "--others", "-z")).Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
     /// <summary>複数のコミットを古い順にチェリーピックする。</summary>
     public Task CherryPickManyAsync(IReadOnlyList<string> shasOldestFirst) =>
         ExecAsync(new[] { "cherry-pick" }.Concat(shasOldestFirst).ToArray());
@@ -1028,7 +1124,7 @@ public sealed partial class GitRepo
 
     /// <summary>
     /// 切り替え・プルの前の退避。追跡中のファイルの変更だけを退避し、未追跡のファイルは untracked に挙げたもの
-    /// (切り替えを止めているもの) だけを退避する。ビルドの出力など大量の未追跡のファイルを巻き込まないため
+    /// (切り替えを止めているもの) と、追跡中のものを置き換えたものだけを退避する。ビルドの出力など大量の未追跡のファイルを巻き込まないため
     /// (使用中で消せないファイルがあると、git stash -u は途中で止まって半端な状態になる)。
     /// 戻り値: スタッシュを作ったか (退避するものがなければ false)。失敗したら GitException。
     /// </summary>
@@ -1037,14 +1133,22 @@ public sealed partial class GitRepo
         var before = await StashTopAsync();
         var args = new List<string> { "stash", "push" };
         byte[]? stdin = null;
-        if (untracked is { Count: > 0 })
+        var others = await ReplacingPathsAsync();
+        if (untracked != null) others.AddRange(untracked);
+        if (others.Count > 0)
         {
+            static byte[] Pathspecs(IEnumerable<string> paths) => System.Text.Encoding.UTF8.GetBytes(string.Join("\0", paths.Distinct().Select(x => ":(literal)" + x)));
             var paths = await TrackedChangedPathsAsync();
-            paths.AddRange(untracked);
-            args.Add("-u");
+            // ステージ済みの削除は、渡しても一致するものがなく git が止まるので、ステージを外す。
+            // 同じ名前のフォルダに置き換えてあれば中のファイルと一致し、外すと逆に取り出せなくなる
+            var folders = paths.SelectMany(ParentsOf).ToHashSet(StringComparer.Ordinal);
+            var deleted = (await QueryAsync("diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=D")).Stdout
+                .Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(p => !folders.Contains(p)).ToList();
+            if (deleted.Count > 0) await ExecWithInputAsync(Pathspecs(deleted), "reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul");
+            args.Add("-a");   // -u だと、無視されるファイルを渡したときに止まる。退避するのは渡したパスだけ
             args.Add("--pathspec-from-file=-");
             args.Add("--pathspec-file-nul");
-            stdin = System.Text.Encoding.UTF8.GetBytes(string.Join("\0", paths.Distinct().Select(x => ":(literal)" + x)));
+            stdin = Pathspecs(paths.Concat(others));
         }
         args.Add("-m"); args.Add(message);
         var r = await RunCoreAsync(args.ToArray(), stdin, quiet: false);

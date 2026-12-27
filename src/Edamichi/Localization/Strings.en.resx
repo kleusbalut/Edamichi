@@ -1269,6 +1269,9 @@ Double-click to open that worktree</value>
   <data name="✓ 退避したときの状態に戻しました (スタッシュの「Edamichi 退避」はそのまま残しています)" xml:space="preserve">
     <value>✓ Returned to the backed-up state (the "Edamichi backup" stash is kept)</value>
   </data>
+  <data name="⚠ 退避したときの状態に戻しましたが、コミットしていない変更はスタッシュに残っています" xml:space="preserve">
+    <value>⚠ Returned to the backed-up state, but your uncommitted changes are still in the stash</value>
+  </data>
   <data name="✗ {0}に失敗しました — {1}" xml:space="preserve">
     <value>✗ {0} failed — {1}</value>
   </data>
@@ -4215,9 +4218,23 @@ GitHub search qualifiers like label:bug or author:taro also work</value>
   <data name="現在のブランチ ({0})" xml:space="preserve">
     <value>Current branch ({0})</value>
   </data>
-  <data name="現在のブランチ ({0}) を、退避したときの状態に戻します。&#10;この操作のあとに行った、コミットしていない変更は失われます。" xml:space="preserve">
-    <value>Returns the current branch ({0}) to the state when it was backed up.
-Uncommitted changes made after that will be lost.</value>
+  <data name="現在のブランチ ({0}) を、退避したときの状態に戻します。そのあとのコミットは、ブランチから外れます。" xml:space="preserve">
+    <value>Returns the current branch ({0}) to the state when it was backed up. Commits made after that are removed from the branch.</value>
+  </data>
+  <data name="途中の操作は中止し、そこで行った編集は失われます。スタッシュは残ります。" xml:space="preserve">
+    <value>The operation in progress is aborted, and edits made during it are lost. Stashes are kept.</value>
+  </data>
+  <data name="コンフリクトが残っているため、コミットしていない変更は失われます。スタッシュは残ります。" xml:space="preserve">
+    <value>Uncommitted changes are lost because there are unresolved conflicts. Stashes are kept.</value>
+  </data>
+  <data name="コミットしていない変更は、いったんスタッシュしてから戻します (ステージは外れます)。" xml:space="preserve">
+    <value>Uncommitted changes are stashed first and then restored (they are unstaged).</value>
+  </data>
+  <data name="開いているブランチが {0} ではないため、何もせずに中止しました。{1} に切り替えてから、スタッシュの「Edamichi 退避」を右クリックして戻してください。" xml:space="preserve">
+    <value>Nothing was done because the current branch is not {0}. Switch to {1}, then right-click the "Edamichi backup" stash to go back.</value>
+  </data>
+  <data name="確認したあとにブランチの状態が変わったため、何もせずに中止しました。スタッシュの「Edamichi 退避」を右クリックして、もう一度戻してください" xml:space="preserve">
+    <value>The branch changed after you checked it, so nothing was done. Right-click the "Edamichi backup" stash and try again</value>
   </data>
   <data name="現在のブランチに追跡先 (上流ブランチ) が設定されていません。" xml:space="preserve">
     <value>The current branch has no upstream branch set.</value>
@@ -4576,6 +4593,12 @@ Uncommitted changes made after that will be lost.</value>
   </data>
   <data name="退避した変更を戻す" xml:space="preserve">
     <value>Restore backed-up changes</value>
+  </data>
+  <data name="元に戻す前に退避 (スタッシュ) した、コミットしていない変更を戻します" xml:space="preserve">
+    <value>Restores the uncommitted changes that were stashed before undoing</value>
+  </data>
+  <data name="Edamichi: 元に戻す前の変更" xml:space="preserve">
+    <value>Edamichi: changes before undoing</value>
   </data>
   <data name="退避なしで実行" xml:space="preserve">
     <value>Run without backup</value>
@@ -5417,6 +5440,9 @@ While checks are running, results are checked every 15 seconds</value>
   </data>
   <data name="コミットしていない変更があるため、リベースを始められませんでした。スタッシュかコミットしてください" xml:space="preserve">
     <value>Could not start the rebase because you have uncommitted changes. Stash or commit them</value>
+  </data>
+  <data name="同じ名前のファイルがあるため、スタッシュの未追跡のファイルを戻せませんでした。中身はスタッシュに残っています" xml:space="preserve">
+    <value>Could not restore the untracked files in the stash because files with the same names exist. Their contents are still in the stash</value>
   </data>
   <data name="&lt;a class=&quot;label&quot; href=&quot;edamichi:label:{0}&quot; style=&quot;{1}&quot; title=&quot;ラベル「{2}」で絞り込む&quot;&gt;{3}&lt;/a&gt;" xml:space="preserve">
     <value>&lt;a class="label" href="edamichi:label:{0}" style="{1}" title="Filter by the label &amp;quot;{2}&amp;quot;"&gt;{3}&lt;/a&gt;</value>

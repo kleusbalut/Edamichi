@@ -161,7 +161,7 @@ public sealed partial class RepoView
         // 失敗しても成功しても、プッシュしていなければ実行前の状態に戻せる
         IEnumerable<(string, Func<Task>)> Undo()
         {
-            if (plan.BackupSha is { } sha && !plan.Pushed) yield return (L("元に戻す"), () => UndoToBackupAsync(sha));
+            if (plan.BackupSha is { } sha && !plan.Pushed) yield return (L("元に戻す"), () => UndoToBackupAsync(sha, plan));
         }
         IEnumerable<(string, Func<Task>)> OnFail() =>
             (plan.StillStashed ? new[] { (L("退避した変更を戻す"), (Func<Task>)PopLatestStashAsync) } : Array.Empty<(string, Func<Task>)>()).Concat(Undo());
@@ -171,8 +171,8 @@ public sealed partial class RepoView
     }
 
     /// <summary>退避した状態 (スタッシュの「Edamichi 退避」) の SHA から戻す。</summary>
-    private async Task UndoToBackupAsync(string stashSha)
+    private async Task UndoToBackupAsync(string stashSha, DivergencePlan plan)
     {
-        if (_refs.Stashes.FirstOrDefault(s => s.Sha == stashSha) is { BaseSha: not null } s) await UndoToBackupAsync(s);
+        if (_refs.Stashes.FirstOrDefault(s => s.Sha == stashSha) is { BaseSha: not null } s) await UndoToBackupAsync(s, plan);
     }
 }

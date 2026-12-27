@@ -191,16 +191,33 @@ public sealed partial class RepoView
         (await _repo.GetRefsAsync()).Stashes.FirstOrDefault(x => x.Sha == s.Sha)?.Name ?? throw new InvalidOperationException(Terms.T(L("スタッシュはありません。")));
 
     /// <summary>「Edamichi 退避」に記録した状態に、いまのブランチを戻す。</summary>
-    private async Task UndoToBackupAsync(StashInfo s)
+    /// <param name="plan">分岐の解決のお知らせから戻すとき、その解決。</param>
+    private async Task UndoToBackupAsync(StashInfo s, DivergencePlan? plan = null)
     {
-        if (!await Dialog.ConfirmAsync(_window, L("元に戻す"),
-                L($"現在のブランチ ({_refs.CurrentBranch ?? "HEAD"}) を、退避したときの状態に戻します。\nこの操作のあとに行った、コミットしていない変更は失われます。"), L("元に戻す"), danger: true)) return;
-        var st = _state;
-        await RunOp(L("元に戻す"), async () =>
+        var now = await _repo.GetHeadStatusAsync();
+        if (plan != null && now.Branch != plan.Info.LocalBranch)
         {
-            if (st != RepoState.Normal) await _repo.AbortAsync(st);
-            await _repo.ResetAsync(s.BaseSha!, "hard");
-        });
+            await Dialog.ShowMessageAsync(_window, Terms.T(L("元に戻す")), Terms.T(plan.UndoElsewhereText));
+            return;
+        }
+        if (!await Dialog.ConfirmAsync(_window, L("元に戻す"), DivergencePlan.UndoText(now), L("元に戻す"), danger: true)) return;
+        bool popping = false;
+        Task<bool> Pop(string sha) => RunOp(L("スタッシュをポップ"), () => { popping = true; return _repo.StashPopByShaAsync(sha); });
+        (string, Func<Task>)[] PopButton(string? sha) =>
+            _refs.Stashes.Any(x => x.Sha == sha) ? new[] { (L("退避した変更を戻す"), (Func<Task>)(() => Pop(sha!))) } : Array.Empty<(string, Func<Task>)>();
+        string? stashed = null;
+        if (!await RunOp(L("元に戻す"), () => _repo.UndoToBackupAsync(s.BaseSha!, now, sha => stashed = sha, plan?.PendingStash), onFail: () => PopButton(stashed))) return;
+        if (stashed != null && !await Pop(stashed))
+        {
+            if (popping) return;   // 失敗した理由は、もう知らせている
+            // 読み直しの間に別の操作が始まると、取り出しを始められない。その操作の結果に上書きされないように、終わってから知らせる
+            while (_busy) await Task.Delay(50);
+            await RefreshAllAsync();
+            if (PopButton(stashed) is { Length: > 0 } retry)
+                ShowNotice(L("⚠ 退避したときの状態に戻しましたが、コミットしていない変更はスタッシュに残っています"), retry);
+            return;
+        }
+        ShowNotice(L("✓ 退避したときの状態に戻しました (スタッシュの「Edamichi 退避」はそのまま残しています)"), PopButton(plan?.PendingStash));
     }
 
     // ---- ブランチ・タグ

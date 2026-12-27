@@ -164,8 +164,9 @@ public sealed class DivergencePlan
 
     /// <summary>作った退避 (スタッシュ) の SHA。</summary>
     public string? BackupSha { get; private set; }
-    /// <summary>一時的にスタッシュした変更を、まだ戻していない (途中で止まった)。</summary>
-    public bool StillStashed { get; private set; }
+    /// <summary>一時的にスタッシュして、まだ戻していない変更 (途中で止まった) の SHA。</summary>
+    public string? PendingStash { get; private set; }
+    public bool StillStashed => PendingStash != null;
     public bool Pushed { get; private set; }
 
     public async Task ExecuteAsync(GitRepo repo)
@@ -183,14 +184,15 @@ public sealed class DivergencePlan
                 // そのまま pop すると、前からあった別のスタッシュや直前の「Edamichi 退避」を取り出して消してしまう
                 var before = await repo.StashTopAsync();
                 await repo.ExecAsync(c);
-                StillStashed = await repo.StashTopAsync() != before;
+                var top = await repo.StashTopAsync();
+                PendingStash = top != before ? top : null;
                 continue;
             }
             if (c[0] == "stash" && c[1] == "pop")
             {
-                if (!StillStashed) continue;
-                await repo.ExecAsync(c);
-                StillStashed = false;
+                if (PendingStash is not { } mine) continue;
+                await repo.StashPopByShaAsync(mine);
+                PendingStash = null;
                 continue;
             }
             if (c[0] == "reset") await repo.RefreshIndexAsync();
@@ -198,6 +200,17 @@ public sealed class DivergencePlan
             if (c[0] == "push") Pushed = true;
         }
     }
+
+    /// <summary>「元に戻す」(GitRepo.UndoToBackupAsync) の確認の文。いまの状態によって、残るものと失われるものが違う。</summary>
+    public static string UndoText(HeadStatus now) =>
+        L($"現在のブランチ ({now.Branch ?? "HEAD"}) を、退避したときの状態に戻します。そのあとのコミットは、ブランチから外れます。") + "\n" +
+        (now.State != RepoState.Normal ? L("途中の操作は中止し、そこで行った編集は失われます。スタッシュは残ります。")
+         : now.HasConflicts ? L("コンフリクトが残っているため、コミットしていない変更は失われます。スタッシュは残ります。")
+         : L("コミットしていない変更は、いったんスタッシュしてから戻します (ステージは外れます)。"));
+
+    /// <summary>お知らせの「元に戻す」を押したときに、解決したブランチを開いていない。</summary>
+    public string UndoElsewhereText =>
+        L($"開いているブランチが {Info.LocalBranch} ではないため、何もせずに中止しました。{Info.LocalBranch} に切り替えてから、スタッシュの「Edamichi 退避」を右クリックして戻してください。");
 
     /// <summary>終わったときのお知らせ。</summary>
     public string DoneText => Action switch

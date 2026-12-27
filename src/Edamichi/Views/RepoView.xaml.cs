@@ -3167,7 +3167,7 @@ public partial class RepoView : UserControl
 
         var undo = new List<(string, Func<Task>)>();
         if (backup != null && !pushed)
-            undo.Add((L("元に戻す"), () => UndoToBackupAsync(backup)));
+            undo.Add((L("元に戻す"), () => UndoToBackupAsync(backup, plan)));
 
         if (ok)
         {
@@ -3183,7 +3183,7 @@ public partial class RepoView : UserControl
             // 途中で止まった: 状況に応じて「コンフリクトを解決 / 退避した変更を戻す / 元に戻す」を足す
             if (stashed) AddStatusAction(L("退避した変更を戻す"), async () => { ClearError(); await PopLatestStashAsync(); }, primary: true,
                 tip: L("実行前に一時退避 (スタッシュ) した、コミットしていない変更を戻します"));
-            if (backup != null && !pushed) AddStatusAction(L("元に戻す"), async () => { ClearError(); await UndoToBackupAsync(backup); }, primary: true,
+            if (backup != null && !pushed) AddStatusAction(L("元に戻す"), async () => { ClearError(); await UndoToBackupAsync(backup, plan); }, primary: true,
                 tip: L("途中の操作を中止して、実行前の状態 (スタッシュの「Edamichi 退避」) に戻します"));
         }
     }
@@ -3192,19 +3192,36 @@ public partial class RepoView : UserControl
     /// 「Edamichi 退避」(スタッシュ) に記録した状態に、現在のブランチを戻す。
     /// 退避コミットの 1 番目の親 (^1) が記録したブランチの先端。途中のマージ・リベース・チェリーピックは中止する。
     /// </summary>
-    private async Task UndoToBackupAsync(string backupStashSha)
+    /// <param name="plan">分岐の解決のお知らせから戻すとき、その解決。</param>
+    private async Task UndoToBackupAsync(string backupStashSha, DivergencePlan? plan = null)
     {
-        var tip = backupStashSha + "^1";
-        if (!PromptDialog.Confirm(Owner, L("元に戻す"),
-                L($"現在のブランチ ({_refs.CurrentBranch ?? "HEAD"}) を、退避したときの状態に戻します。\nこの操作のあとに行った、コミットしていない変更は失われます。"), L("元に戻す"), danger: true))
-            return;
-        var st = Repo.GetState();
-        await RunOp(L("元に戻す"), async () =>
+        var now = await Repo.GetHeadStatusAsync();
+        if (plan != null && now.Branch != plan.Info.LocalBranch) { MessageDialog.Show(Owner, L("元に戻す"), plan.UndoElsewhereText); return; }
+        if (!PromptDialog.Confirm(Owner, L("元に戻す"), DivergencePlan.UndoText(now), L("元に戻す"), danger: true)) return;
+        bool popping = false;
+        Task<bool> Pop(string sha) => RunOp(L("スタッシュをポップ"), () => { popping = true; return Repo.StashPopByShaAsync(sha); });
+        void AddPopButton(string sha) => AddStatusAction(L("退避した変更を戻す"), async () => { ClearError(); await Pop(sha); }, primary: true,
+            tip: L("元に戻す前に退避 (スタッシュ) した、コミットしていない変更を戻します"));
+        string? stashed = null;
+        if (!await RunOp(L("元に戻す"), () => Repo.UndoToBackupAsync(backupStashSha + "^1", now, sha => stashed = sha, plan?.PendingStash)))
         {
-            if (st != RepoState.Normal) await Repo.AbortAsync(st);
-            await Repo.ExecAsync("reset", "--hard", tip);
-        });
-        if (Repo.GetState() == RepoState.Normal) ShowNotice(L("✓ 退避したときの状態に戻しました (スタッシュの「Edamichi 退避」はそのまま残しています)"), new());
+            if (stashed != null) AddPopButton(stashed);
+            return;
+        }
+        if (stashed != null && !await Pop(stashed))
+        {
+            if (popping) return;   // 失敗した理由は、もう知らせている
+            // 読み直しの間に別の操作が始まると、取り出しを始められない。その操作の結果に上書きされないように、終わってから知らせる
+            while (_busy) await Task.Delay(50);
+            await RefreshAllAsync();
+            if (_refs.Stashes.All(s => s.Sha != stashed)) return;
+            ShowNotice(L("⚠ 退避したときの状態に戻しましたが、コミットしていない変更はスタッシュに残っています"), new());
+            AddPopButton(stashed);
+            return;
+        }
+        var actions = new List<(string, Func<Task>)>();
+        if (plan?.PendingStash is { } pending && _refs.Stashes.Any(s => s.Sha == pending)) actions.Add((L("退避した変更を戻す"), () => Pop(pending)));
+        ShowNotice(L("✓ 退避したときの状態に戻しました (スタッシュの「Edamichi 退避」はそのまま残しています)"), actions);
     }
 
     /// <summary>ステータスバーにお知らせ (成功・案内) とボタンを出す。次の操作で消える。</summary>
