@@ -201,6 +201,19 @@ async Task RunAsync()
         (await NextDialog(w)).Accept();
         await Idle(w);
         Check(g.Git("stash", "list") == "", "スタッシュを削除");
+        // 選んだものがほかで削除されていたら、残っているスタッシュに触らずに知らせる
+        g.Git("stash", "push", "-q", "-m", "消えるもの");
+        await w.ActiveTab!.View!.RefreshAllAsync();
+        row = SideRow(w, "On main: 消えるもの");
+        g.Write("a.txt", "4"); g.Git("stash", "push", "-q", "-m", "残るもの"); g.Git("stash", "drop", "-q", "stash@{1}");
+        await MenuClick(row, "削除…");
+        d = await NextDialog(w);
+        d.Accept();
+        d = await NextDialog(w, d);
+        Check(Texts(d).Any(t => t.StartsWith("選んだスタッシュは、もうありません", StringComparison.Ordinal)), "選んだスタッシュがもうないことを知らせる");
+        d.Accept();
+        await Idle(w);
+        Check(g.Git("stash", "list").Contains("残るもの"), "ほかのスタッシュは削除しない");
     });
 
     await Case("ブランチとタグ", async () =>

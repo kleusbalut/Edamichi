@@ -1211,6 +1211,24 @@ try
     Check((await repo.GetStatusAsync()).Count == 0, "スタッシュ後は変更なし");
     await repo.StashPopAsync(refs.Stashes[0].Name);
     Check((await repo.GetStatusAsync()).Any(s => s.Path == "a.txt"), "スタッシュのポップ");
+    // 一覧を読んだあとに、ほかでスタッシュが積まれて番号がずれたとき
+    await repo.StashAsync("選んだもの", includeUntracked: true);
+    var chosen = (await repo.GetRefsAsync()).Stashes[0];
+    File.AppendAllText(Path.Combine(dir, "a.txt"), "stash later\n");
+    await repo.StashAsync("あとから", includeUntracked: true);
+    await Git("config", "log.date", "iso");   // reflog の表示が日付になりうる設定でも、番号で返る
+    Check(await repo.StashNameAsync(chosen) == "stash@{1}", "スタッシュ: 番号がずれても、選んだもののいまの番号を引き直す");
+    await Git("config", "--unset", "log.date");
+    await repo.StashDropAsync(await repo.StashNameAsync(chosen));
+    refs = await repo.GetRefsAsync();
+    Check(refs.Stashes.Count == 1 && refs.Stashes[0].Message.Contains("あとから"), "スタッシュ: 番号がずれても、選んだものだけを削除する");
+    string? stashGone = null;
+    try { await repo.StashDropAsync(await repo.StashNameAsync(chosen)); }
+    catch (InvalidOperationException ex) { stashGone = ex.Message; }
+    refs = await repo.GetRefsAsync();
+    Check(stashGone?.StartsWith("選んだスタッシュは、もうありません", StringComparison.Ordinal) == true && refs.Stashes.Count == 1,
+        $"スタッシュ: 選んだものがもうなければ中止し、ほかのスタッシュに触らない ({stashGone})");
+    if (refs.Stashes.Count > 0) await repo.StashPopAsync(refs.Stashes[0].Name);
 
     // ---- 破棄 / リセット
     await repo.DiscardAsync(new[] { new FileItem { Path = "a.txt", Status = 'M' } });

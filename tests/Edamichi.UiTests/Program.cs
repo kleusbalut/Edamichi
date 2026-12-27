@@ -258,6 +258,21 @@ await Test("コンフリクト: 中止すると解決の画面が閉じる", Mak
     await WaitUntil(() => main.FindFirstDescendant(resolve) is not { IsOffscreen: false }, "中止したあとも解決の画面が残っている");
 });
 
+await Test("スタッシュ: 削除の確認中にほかで積まれても、選んだものを削除する", MakeStashRepo("lima"), async (app, main) =>
+{
+    (await WaitElement(main, cf.ByName("On main: chosen"))).RightClick();
+    (await WaitElement(automation.GetDesktop(), cf.ByControlType(ControlType.MenuItem).And(cf.ByName("Delete…")))).Click();
+    var confirm = await WaitWindow(app, "Delete stash");
+    var dir = Path.Combine(work, "lima");
+    File.WriteAllText(Path.Combine(dir, "README.md"), "later\n");
+    Git(dir, "stash", "push", "-q", "-m", "later");
+    Click(confirm, "OkButton");
+    // 積んであるスタッシュの一覧 (git stash list の元)
+    string Stashes() => File.ReadAllText(Path.Combine(dir, ".git", "logs", "refs", "stash"));
+    await WaitUntil(() => !Stashes().Contains("On main: chosen"), "選んだスタッシュが削除されない");
+    if (!Stashes().Contains("On main: later")) throw new Exception("あとから積まれたスタッシュが削除された");
+});
+
 await Test("タイトルバー: 空き領域のダブルクリックで新しいタブを開かない", repoA, async (app, main) =>
 {
     var tabs = await WaitTabs(main, 1);
@@ -546,6 +561,15 @@ string MakeConflictRepo(string name)
     File.WriteAllText(Path.Combine(dir, "a.txt"), "ours\n");
     Git(dir, "commit", "-q", "-am", "Change on main");
     RunGit(dir, true, new[] { "cherry-pick", "other" });   // ここでコンフリクトして止まる
+    return dir;
+}
+
+// スタッシュが 1 つあるリポジトリ。
+string MakeStashRepo(string name)
+{
+    var dir = MakeRepo(name, feature: false);
+    File.WriteAllText(Path.Combine(dir, "README.md"), "chosen\n");
+    Git(dir, "stash", "push", "-q", "-m", "chosen");
     return dir;
 }
 
