@@ -533,26 +533,28 @@ public sealed partial class GitRepo
         return list;
     }
 
+    /// <summary>作業中のファイルの差分。ハンク・行の操作では、パッチとしてそのまま当てる。</summary>
     public async Task<byte[]> GetWorkingDiffAsync(FileItem file)
     {
+        // 利用者の設定 (diff.noprefix・diff.suppressBlankEmpty など) で形が変わると、別のファイルに当たったり、当てられなかったりする。
+        // --full-index: 短い SHA の桁数はオブジェクトが増えると変わり、中身が同じでも「変わった」ことになる
+        Task<GitResult> Diff(IEnumerable<string> args) => ProbeAsync(
+            new[] { "-c", "diff.suppressBlankEmpty=false", "diff", "--src-prefix=a/", "--dst-prefix=b/", "--full-index", "--no-color", "--no-ext-diff" }.Concat(args).ToArray());
         GitResult r;
         if (file.Untracked)
         {
             // 未追跡のファイル: 空のファイルとの差分。--no-index は差分があると終了コード 1 を返す (diff コマンドと同じ) ので失敗ではない。
             // core.autocrlf のときの「LF will be replaced by CRLF」も警告なので、差分が取れていれば表示する
-            r = await ProbeAsync("diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", file.Path);
+            r = await Diff(new[] { "--no-index", "--", "/dev/null", file.Path });
             if (r.ExitCode > 1) CommandFinished?.Invoke(GitRunner.Display(new[] { "diff", "--no-index", "--", "/dev/null", file.Path }), r);
-        }
-        else if (file.Staged)
-        {
-            var args = new List<string> { "diff", "--cached", "--no-color", "--no-ext-diff", "-M", "-U3", "--" };
-            if (file.OrigPath != null) args.Add(Lit(file.OrigPath));
-            args.Add(Lit(file.Path));
-            r = await QueryAsync(args.ToArray());
         }
         else
         {
-            r = await QueryAsync("diff", "--no-color", "--no-ext-diff", "-U3", "--", Lit(file.Path));
+            var args = file.Staged ? new List<string> { "--cached", "-M", "-U3", "--" } : new List<string> { "-U3", "--" };
+            if (file.Staged && file.OrigPath != null) args.Add(Lit(file.OrigPath));
+            args.Add(Lit(file.Path));
+            r = await Diff(args);
+            if (!r.Ok) CommandFinished?.Invoke(GitRunner.Display(args.Prepend("diff").ToArray()), r);
         }
         return r.StdoutBytes;
     }
