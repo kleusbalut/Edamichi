@@ -163,8 +163,9 @@ public sealed partial class RepoView
         {
             if (plan.BackupSha is { } sha && !plan.Pushed) yield return (L("元に戻す"), () => UndoToBackupAsync(sha, plan));
         }
+        // いちばん新しいスタッシュとは限らない (止まったあとに、ほかで積まれることがある) ので、SHA で指定する
         IEnumerable<(string, Func<Task>)> OnFail() =>
-            (plan.StillStashed ? new[] { (L("退避した変更を戻す"), (Func<Task>)PopLatestStashAsync) } : Array.Empty<(string, Func<Task>)>()).Concat(Undo());
+            (plan.PendingStash is { } pending ? new[] { (L("退避した変更を戻す"), (Func<Task>)(() => RunOp(L("スタッシュをポップ"), () => _repo.StashPopByShaAsync(pending)))) } : Array.Empty<(string, Func<Task>)>()).Concat(Undo());
         if (!await RunOp(L("分岐の解決"), () => plan.ExecuteAsync(_repo), onFail: OnFail)) return;
         bool canPush = plan.Action is DivergenceAction.Merge or DivergenceAction.Rebase || plan.Action == DivergenceAction.Replant && plan.SelectedLocalOldestFirst.Count > 0;
         ShowNotice("✓ " + plan.DoneText, (canPush ? new[] { (L("プッシュ"), (Func<Task>)(() => PushAsync(null))) } : Array.Empty<(string, Func<Task>)>()).Concat(Undo()).ToArray());

@@ -3163,7 +3163,7 @@ public partial class RepoView : UserControl
         var action = plan.Action;
         bool ok = await RunOp(L("分岐の解決"), () => plan.ExecuteAsync(Repo));
         string? backup = plan.BackupSha;
-        bool stashed = plan.StillStashed, pushed = plan.Pushed;
+        bool pushed = plan.Pushed;
 
         var undo = new List<(string, Func<Task>)>();
         if (backup != null && !pushed)
@@ -3181,7 +3181,8 @@ public partial class RepoView : UserControl
         else
         {
             // 途中で止まった: 状況に応じて「コンフリクトを解決 / 退避した変更を戻す / 元に戻す」を足す
-            if (stashed) AddStatusAction(L("退避した変更を戻す"), async () => { ClearError(); await PopLatestStashAsync(); }, primary: true,
+            // いちばん新しいスタッシュとは限らない (止まったあとに、ほかで積まれることがある) ので、SHA で指定する
+            if (plan.PendingStash is { } pending) AddStatusAction(L("退避した変更を戻す"), async () => { ClearError(); await RunOp(L("スタッシュをポップ"), () => Repo.StashPopByShaAsync(pending)); }, primary: true,
                 tip: L("実行前に一時退避 (スタッシュ) した、コミットしていない変更を戻します"));
             if (backup != null && !pushed) AddStatusAction(L("元に戻す"), async () => { ClearError(); await UndoToBackupAsync(backup, plan); }, primary: true,
                 tip: L("途中の操作を中止して、実行前の状態 (スタッシュの「Edamichi 退避」) に戻します"));

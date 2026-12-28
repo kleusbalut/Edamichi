@@ -925,6 +925,32 @@ async Task RunAsync()
         Check(g.Read("a.txt").Contains("書きかけ") && !g.Git("stash", "list").Contains("一時退避"), "退避した変更も元どおりになる");
     });
 
+    await Case("分岐の解決 (止まったあとに、ほかで積まれたスタッシュ)", async () =>
+    {
+        w = await Restart(w);
+        var g = NewRepo("diverge-pop", remote: true);
+        g.Write("a.txt", "1"); g.Write("b.txt", "1"); g.Commit("1"); g.Git("push", "-q", "-u", "origin", "main");
+        var other = Clone(g, "diverge-pop-other");
+        other.Write("a.txt", "相手"); other.Commit("相手の変更"); other.Git("push", "-q");
+        g.Write("a.txt", "手元"); g.Commit("手元の変更");
+        g.Git("fetch", "-q");
+        g.Write("b.txt", "書きかけ");
+        await Open(w, g);
+        await MenuClick(SideRow(w, "main"), "分岐を解決…");
+        var d = await NextDialog(w);
+        Radio(d, "3. 選んだコミットだけをリモートの上に載せ直す");
+        d.Accept();
+        await Until(() => Buttons(w, "退避した変更を戻す").Count == 1 && w.IsIdle, "コンフリクトで止まり、退避した変更を戻すボタンが出る");
+        g.Git("cherry-pick", "--abort");
+        g.Write("b.txt", "別の変更"); g.Git("stash", "push", "-q", "-m", "あとから積んだもの");
+        await w.Active!.View!.RefreshAllAsync();
+        await Press(w, "退避した変更を戻す");
+        await Until(() => g.Read("b.txt").Contains("書きかけ"), "一時的にスタッシュした変更が戻る");
+        await Idle(w);
+        var left = g.Git("stash", "list");
+        Check(left.Contains("あとから積んだもの") && !left.Contains("一時退避"), "あとから積んだスタッシュは取り出さない");
+    });
+
     await Case("分岐の解決 (画面を開いたあとの変化)", async () =>
     {
         w = await Restart(w);
