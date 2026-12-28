@@ -678,7 +678,7 @@ public sealed partial class GitRepo
         for (var d = dir; d != null; d = d == Root ? null : System.IO.Path.GetDirectoryName(d))
         {
             var git = System.IO.Path.Combine(d, ".git");
-            if (System.IO.Path.Exists(git)) return d != Root && await OpenAsync(d) == null ? null : new[] { "--git-dir", git, "--work-tree", d };
+            if (System.IO.Path.Exists(git)) return d != Root && await OpenAsync(d) == null ? null : new[] { "--git-dir", OperatingSystem.IsWindows() && !WslPath.IsWsl(git) ? git.Replace('\\', '/') : git, "--work-tree", d };
         }
         return new[] { "--git-dir", GitDir, "--work-tree", Root };
     }
