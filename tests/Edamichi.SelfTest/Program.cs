@@ -2411,6 +2411,14 @@ Console.WriteLine("\nプッシュが容量の上限で拒否されたとき");
 
 // ---- サブモジュールと入れ子のリポジトリ
 Console.WriteLine("\nサブモジュールと入れ子のリポジトリ");
+// git では記録できない名前を、インデックスに直接書く (from は、同じ長さの仮の名前)
+static void RenameInIndex(string repoDir, string from, string to)
+{
+    var file = Path.Combine(repoDir, ".git", "index");
+    var bytes = File.ReadAllBytes(file);
+    Encoding.UTF8.GetBytes(to).CopyTo(bytes, bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(from)));
+    File.WriteAllBytes(file, bytes);
+}
 {
     var mods = GitRepo.ParseGitModules("submodule.FlipImage.path\nFlipImage\0submodule.FlipImage.url\nhttps://github.com/u/FlipImage\0submodule.a.b.path\nlibs/a.b\0");
     Check(mods["FlipImage"] == ("FlipImage", "https://github.com/u/FlipImage") && mods["a.b"].Path == "libs/a.b" && mods["a.b"].Url == null,
@@ -2493,6 +2501,35 @@ Console.WriteLine("\nサブモジュールと入れ子のリポジトリ");
         await repo.RegisterSubmoduleAsync("raw", "https://example.com/raw.git");
         var fixedSub = (await repo.GetSubmodulesAsync(await repo.GetStatusAsync())).Single(s => s.Path == "raw");
         Check(fixedSub.IsRegistered && fixedSub.Url == "https://example.com/raw.git", "登録が不完全なサブモジュールを .gitmodules に登録して直す");
+
+        // 記録の名前がリポジトリの外を指していても、外のフォルダには触らない
+        var other = Path.Combine(sdir, "other");
+        await InitAsync(other);
+        await G(other, "commit", "-q", "--allow-empty", "-m", "other");
+        var away = new List<string> { "../other", "lib/../../other", other, "//edamichi.invalid/share/x", "..", "" };
+        if (OperatingSystem.IsWindows()) away.Add(@"\\edamichi.invalid\share\x");
+        foreach (var path in away)
+            Check(!repo.IsRepoDir(path) && repo.FullPathOf(path) == null, $"サブモジュール: リポジトリの外は調べない ({(path == other ? "絶対パス" : path)})");
+        var names = new List<string> { "lib", "libs/日本語 サブ" };
+        if (!OperatingSystem.IsWindows()) names.Add(@"libs/a\b");   // Windows の外では、\ は名前に使える
+        foreach (var name in names)
+        {
+            await InitAsync(Path.Combine(outer, name));
+            Check(repo.IsRepoDir(name) && repo.IsRepoDir(name + "/") && repo.FullPathOf(name + "/") == Path.Combine(repo.Root, name.Replace('/', Path.DirectorySeparatorChar)),
+                $"サブモジュール: リポジトリの中のフォルダの場所 ({name})");
+        }
+        var crafted = Path.Combine(sdir, "crafted");
+        await InitAsync(crafted);
+        var sha = (await GitRunner.RunAsync(other, new[] { "rev-parse", "HEAD" })).Stdout.Trim();
+        foreach (var target in new[] { "../other", other })
+        {
+            var temp = new string(target == other ? 'Y' : 'Z', Encoding.UTF8.GetByteCount(target));
+            await G(crafted, "update-index", "--add", "--cacheinfo", $"160000,{sha},{temp}");
+            RenameInIndex(crafted, temp, target);
+            var found = await (await GitRepo.OpenAsync(crafted))!.GetSubmodulesAsync(Array.Empty<StatusEntry>());
+            Check(found is [{ HasRepo: false, InnerHead: null } only] && only.Path == target, $"サブモジュールの一覧: 外を指す記録は、中身がないものとして扱う ({(target == other ? "絶対パス" : target)})");
+            File.Delete(Path.Combine(crafted, ".git", "index"));
+        }
     }
     catch (Exception ex) { Console.WriteLine("  FAIL 例外: " + ex.Message); failures++; }
     finally { try { Directory.Delete(sdir, true); } catch { } }
@@ -2805,6 +2842,188 @@ Console.WriteLine("\nファイルブラウザ");
     try { Directory.Delete(fdir, true); } catch { }
 }
 
+Console.WriteLine("\nファイルの中身: リポジトリの外は読まない");
+{
+    var top = Path.Combine(Path.GetTempPath(), "edamichi-read-" + Guid.NewGuid().ToString("N")[..8]);
+    var inside = new[] { "a.txt", "docs/b.txt", "日本語/メモ.txt", "a..b.txt", "..c.txt" };
+    foreach (var f in inside.Select(p => "repo/" + p).Concat(new[] { "x.txt", "repo-evil/x.txt" }))
+    {
+        var full = Path.Combine(top, f);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, f);
+    }
+    var root = Path.Combine(top, "repo");
+    await GitRunner.RunAsync(root, new[] { "init", "-q" });
+    await GitRunner.RunAsync(root, new[] { "add", "-A" });
+    await GitRunner.RunAsync(root, new[] { "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "c1" });
+    var repo = (await GitRepo.OpenAsync(root))!;
+    async Task<string?> Read(string? rev, string path) => await repo.ReadFileAsync(rev, path) is { } f ? Encoding.UTF8.GetString(f.Bytes) : null;
+
+    foreach (var p in inside)
+        Check(await Read(null, p) == "repo/" + p && await Read("HEAD", p) == "repo/" + p, $"リポジトリの中のファイルは読める ({p})");
+    var outside = Path.Combine(top, "x.txt");
+    foreach (var (path, what) in new[]
+    {
+        (outside, "絶対パス"), ("/" + outside.Replace('\\', '/'), "// で始まる絶対パス"),
+        ("//edamichi.invalid/share/x.txt", "共有フォルダ //"), (@"\\edamichi.invalid\share\x.txt", @"共有フォルダ \\"),
+        ("../x.txt", "親のフォルダ"), ("docs/../../x.txt", "途中の .."), ("../repo-evil/x.txt", "名前の先頭が同じ隣のフォルダ"),
+    })
+        Check(await Read(null, path) == null, $"リポジトリの外は読まない ({what})");
+    var drive = OperatingSystem.IsWindows() ? @"C:\" : "/";
+    Check(GitRepo.PathInside(drive, "docs/a.txt") == Path.Combine(drive, "docs", "a.txt"), "ドライブの直下のリポジトリでも読める");
+    if (OperatingSystem.IsWindows())
+    {
+        const string share = @"\\wsl.localhost\Ubuntu\home\me\app";
+        Check(GitRepo.PathInside(share, "docs/a.txt") == share + @"\docs\a.txt" && GitRepo.PathInside(share, "../app2/a.txt") == null
+              && GitRepo.PathInside(share, "//edamichi.invalid/share/x.txt") == null, "共有フォルダ (WSL) の中のリポジトリでも、中のファイルだけを読む");
+        Check(new[] { @"C:x.txt", @"\x.txt", @"D:\x.txt", @"\\edamichi.invalid\share\x.txt", @"\\?\UNC\edamichi.invalid\share\x.txt", @"..\x.txt" }.All(p => GitRepo.PathInside(@"C:\repo", p) == null)
+              && GitRepo.PathInside(@"C:\repo", "a.txt") == @"C:\repo\a.txt", "Windows の形の外のパスも読まない");
+    }
+
+    // リンクは、リンク先もリポジトリの中のときだけ読む
+    var links = new List<FileSystemInfo>();
+    try
+    {
+        void Link(string path, string target, bool isDir = false)
+        {
+            var full = Path.Combine(root, path);
+            links.Add(isDir ? Directory.CreateSymbolicLink(full, target) : File.CreateSymbolicLink(full, target));
+        }
+        Link("in.txt", "docs/b.txt");
+        Link("docs/up.txt", "../a.txt");
+        Link("in-abs.txt", Path.Combine(repo.Root, "a.txt"));
+        Link("in-dir", "docs", isDir: true);
+        Link("in-chain.txt", "in-dir/up.txt");
+        Link("out.txt", "../x.txt");
+        Link("out-abs.txt", outside);
+        Link("out-share.txt", "//edamichi.invalid/share/x.txt");
+        Link("out-dir", "..", isDir: true);
+        Link("out-dir-abs", Path.Combine(top, "repo-evil"), isDir: true);
+        Link("out-chain.txt", "docs/../out-dir/x.txt");
+        Link("here", ".", isDir: true);
+        Link("loop1", "loop2");
+        Link("loop2", "loop1");
+        foreach (var (path, want) in new[] { ("in.txt", "docs/b.txt"), ("docs/up.txt", "a.txt"), ("in-abs.txt", "a.txt"), ("in-dir/b.txt", "docs/b.txt"), ("in-chain.txt", "a.txt"), ("here/here/a.txt", "a.txt") })
+            Check(await Read(null, path) == "repo/" + want, $"リポジトリの中を指すリンクは読める ({path})");
+        foreach (var path in new[] { "out.txt", "out-abs.txt", "out-share.txt", "out-dir/x.txt", "out-dir-abs/x.txt", "out-dir/repo-evil/x.txt", "out-chain.txt", "in-dir/../../x.txt", "here/../x.txt", "loop1", "loop1/a.txt" })
+            Check(await Read(null, path) == null, $"リポジトリの外を指すリンク・循環するリンクは読まない ({path})");
+
+        var alias = Path.Combine(top, "alias");
+        links.Add(Directory.CreateSymbolicLink(alias, root));
+        Check(await (await GitRepo.OpenAsync(alias))!.ReadFileAsync(null, "docs/b.txt") != null, "リポジトリのフォルダ自身がリンクでも読める");
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Console.WriteLine("  SKIP リンクを作れない環境"); }
+    finally { foreach (var l in links) l.Delete(); }
+
+    // ファイルの一覧: 外を指す名前は、外に同じファイルがあっても除く
+    {
+        var blob = (await GitRunner.RunAsync(root, new[] { "rev-parse", "HEAD:a.txt" })).Stdout.Trim();
+        foreach (var (target, temp) in new[] { ("../x.txt", 'Y'), (outside, 'Z') })
+        {
+            var name = new string(temp, Encoding.UTF8.GetByteCount(target));
+            await GitRunner.RunAsync(root, new[] { "update-index", "--add", "--cacheinfo", $"100644,{blob},{name}" });
+            RenameInIndex(root, name, target);
+        }
+        var raw = (await GitRunner.RunAsync(root, new[] { "ls-files", "-z" })).Stdout.Split('\0');
+        var want = inside.ToList();
+        if (!OperatingSystem.IsWindows()) { File.WriteAllText(Path.Combine(root, @"docs/a\b.txt"), ""); want.Add(@"docs/a\b.txt"); }
+        var files = await repo.ListFilesAsync(null);
+        Check(raw.Contains("../x.txt") && raw.Contains(outside) && files.Order(StringComparer.Ordinal).SequenceEqual(want.Order(StringComparer.Ordinal)),
+            $"ファイルの一覧: リポジトリの外を指す名前は除く ({files.Count} 件)");
+
+        var ignore = Path.Combine(top, "repo-evil", ".gitignore");
+        File.WriteAllText(ignore, "");
+        File.WriteAllText(Path.Combine(root, "docs", ".gitignore"), "");
+        var ignoreName = new string('W', ignore.Length - "/.gitignore".Length) + "/.gitignore";
+        await GitRunner.RunAsync(root, new[] { "update-index", "--add", "--cacheinfo", $"100644,{blob},{ignoreName}" });
+        RenameInIndex(root, ignoreName, ignore.Replace('\\', '/'));
+        var rawIgnores = (await GitRunner.RunAsync(root, new[] { "ls-files", "-z", "--", ":(glob)**/.gitignore" })).Stdout.Split('\0');
+        var ignores = await repo.ListGitIgnoreFilesAsync();
+        Check(rawIgnores.Contains(ignore.Replace('\\', '/')) && ignores.SequenceEqual(new[] { "docs/.gitignore" }), $".gitignore の一覧: リポジトリの外を指す名前は除く ({ignores.Count} 件)");
+    }
+
+    // コミットの差分: 名前が外を指していても、git にディスクを調べさせない (調べると「リポジトリの外」として失敗する)
+    {
+        File.WriteAllText(Path.Combine(root, "a.txt"), "changed\n");
+        await GitRunner.RunAsync(root, new[] { "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "c2", "a.txt" });
+        var failed = new List<string>();
+        void OnFinished(string command, GitResult r) { if (!r.Ok) failed.Add(r.Stderr); }
+        repo.CommandFinished += OnFinished;
+        foreach (var p in new[] { outside, "//edamichi.invalid/share/x.txt" })
+            await repo.GetCommitFileDiffAsync("HEAD", "HEAD^", new FileItem { Path = p, Status = 'D' });
+        await repo.UnpushedCommitsTouchingAsync("HEAD", outside);
+        repo.CommandFinished -= OnFinished;
+        Check(failed.Count == 0, $"コミットの差分: リポジトリの外を指す名前を、ディスクで調べない ({string.Join(" / ", failed)})");
+
+        async Task<string> Diff() => Encoding.UTF8.GetString(await repo.GetCommitFileDiffAsync("HEAD", "HEAD^", new FileItem { Path = "a.txt", Status = 'M' }));
+        Check((await Diff()).Contains("+changed"), "コミットの差分: 中のファイルの差分は出る");
+        if ((await GitRunner.RunAsync(root, new[] { "--attr-source=HEAD", "rev-parse", "HEAD" })).Ok)   // git 2.41 から
+        {
+            async Task<string> Commit(string message, params string[] files)
+            {
+                await GitRunner.RunAsync(root, new[] { "add", "-f", "--" }.Concat(files).ToArray());
+                await GitRunner.RunAsync(root, new[] { "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", message, "--" }.Concat(files).ToArray());
+                return (await GitRunner.RunAsync(root, new[] { "rev-parse", "HEAD" })).Stdout.Trim();
+            }
+            var attributes = Path.Combine(root, ".gitattributes");
+            File.WriteAllText(attributes, "*.txt binary\n");
+            Check(!(await Diff()).Contains("+changed"), "コミットの差分: ふつうの名前のファイルは、あとから足した作業フォルダの .gitattributes にも従う");
+            if (!OperatingSystem.IsWindows())   // Windows では、\ の入った名前のファイルを作れない
+            {
+                const string share = @"\\edamichi.invalid\share\x.txt";
+                File.WriteAllText(Path.Combine(root, share), "in share\n");
+                var added = await Commit("c3", share);
+                var diff = Encoding.UTF8.GetString(await repo.GetCommitFileDiffAsync(added, added + "^", new FileItem { Path = share, Status = 'A' }));
+                Check(diff.Contains("+in share"), "コミットの差分: 名前が共有フォルダの形なら、作業フォルダの .gitattributes を探さない");
+                // Windows では、クローンの取り出しに失敗すると、この名前のファイルがステージ済みの削除として一覧に出る
+                await GitRunner.RunAsync(root, new[] { "rm", "-q", "--cached", "--", ":(literal)" + share });
+                var staged = Encoding.UTF8.GetString(await repo.GetWorkingDiffAsync(new FileItem { Path = share, Status = 'D', Staged = true }));
+                Check(staged.Contains("-in share"), "ステージ済みの差分: 名前が共有フォルダの形なら、作業フォルダの .gitattributes を探さない");
+                await GitRunner.RunAsync(root, new[] { "reset", "-q" });
+            }
+            // 取り出しに失敗したクローンと同じく、外を指す名前がコミットにだけあり、インデックスは空。外の .gitattributes に従うと、差分はバイナリ扱いになる
+            {
+                var far = Path.Combine(top, "far");
+                Directory.CreateDirectory(far);
+                async Task<string> InFar(byte[]? stdin, params string[] a) => (await GitRunner.RunAsync(far, a, stdin)).Stdout.Trim();
+                await InFar(null, "init", "-q");
+                var blob = await InFar(Encoding.UTF8.GetBytes("far\n"), "hash-object", "-w", "--stdin");
+                var tree = await InFar(Encoding.UTF8.GetBytes($"100644 {top}/x.txt\0").Concat(Convert.FromHexString(blob)).ToArray(), "hash-object", "-t", "tree", "-w", "--literally", "--stdin");
+                await InFar(null, "update-ref", "HEAD", await InFar(null, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit-tree", "-m", "far", tree));
+                File.WriteAllText(Path.Combine(top, ".gitattributes"), "*.txt binary\n");
+                var farRepo = (await GitRepo.OpenAsync(far))!;
+                var deleted = (await farRepo.GetStatusAsync()).Where(e => e.HasStaged).Select(e => FileItem.FromStatus(e, staged: true)).Single();
+                Check(deleted.Path == top + "/x.txt" && Encoding.UTF8.GetString(await farRepo.GetWorkingDiffAsync(deleted)).Contains("-far"), "ステージ済みの差分: リポジトリの外の .gitattributes を探さない");
+                Check(Encoding.UTF8.GetString(await farRepo.GetCommitFileDiffAsync("HEAD", null, new FileItem { Path = deleted.Path, Status = 'A' })).Contains("+far"), "コミットの差分: リポジトリの外の .gitattributes を探さない");
+                File.Delete(Path.Combine(top, ".gitattributes"));
+            }
+            // 取り込む前のプレビュー: 同じ行を変えた 2 つのコミット。union なら、git はコンフリクトにしない
+            File.WriteAllText(Path.Combine(root, "a.txt"), "ours\n");
+            var ours = await Commit("ours", "a.txt");
+            await GitRunner.RunAsync(root, new[] { "checkout", "-q", "--detach", "HEAD^" });
+            File.WriteAllText(Path.Combine(root, "a.txt"), "theirs\n");
+            var theirs = await Commit("theirs", "a.txt");
+            await GitRunner.RunAsync(root, new[] { "checkout", "-q", "--detach", ours });
+            File.WriteAllText(attributes, "*.txt merge=union\n");
+            Check(await repo.PredictConflictsAsync("HEAD", theirs) is { Supported: true, Files: ["a.txt"] } && await repo.CountChangedFilesAsync("HEAD", theirs) == 1,
+                "取り込みのプレビュー: 作業フォルダの .gitattributes を探さない");
+            File.Delete(attributes);
+        }
+    }
+
+    // git show は、コミットにないパスがディスクにあるかを調べる。Windows では、それだけで共有フォルダに接続する
+    var trace = Path.Combine(top, "trace.txt");
+    var oldTrace = Environment.GetEnvironmentVariable("GIT_TRACE");
+    Environment.SetEnvironmentVariable("GIT_TRACE", trace);
+    try
+    {
+        Check(await Read("HEAD", "//edamichi.invalid/share/x.txt") == null && !File.Exists(trace), "コミットのファイルでも、共有フォルダの形のパスは git に渡さない");
+        Check(await Read("HEAD", "a.txt") != null && File.Exists(trace), "コミットのファイルは git で読む");
+    }
+    finally { Environment.SetEnvironmentVariable("GIT_TRACE", oldTrace); }
+    try { foreach (var f in Directory.EnumerateFiles(top, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(top, true); } catch { }
+}
+
 Console.WriteLine("\nファイルのプレビュー");
 Check(Edamichi.Views.FilePreview.KindOf("docs/README.md") == Edamichi.Views.FilePreview.Kind.Markdown
       && Edamichi.Views.FilePreview.KindOf("a/index.HTML") == Edamichi.Views.FilePreview.Kind.Html
@@ -2876,6 +3095,8 @@ Check(GitIgnore.PatternsFor(new[] { "a", "a/b", "c" }, new[] { "a/x.txt", "d.txt
     var lrepo = (await GitRepo.OpenAsync(ldir))!;
     var lfs = await lrepo.GetLfsPathsAsync(new[] { "a.psd", "dir/b c.txt" });
     Check(lfs.SetEquals(new[] { "a.psd" }), "filter=lfs のファイルを見分ける (git check-attr)");
+    lfs = await lrepo.GetLfsPathsAsync(new[] { "//edamichi.invalid/share/b.psd", "../c.psd", "a.psd" });
+    Check(lfs.SetEquals(new[] { "a.psd" }), $"filter=lfs: リポジトリの外を指す名前は git に渡さない ({lfs.Count} 件)");
     var tracked = await lrepo.ListTrackedIgnoredAsync(new[] { "/dir/" });
     Check(tracked.SequenceEqual(new[] { "dir/b c.txt" }), "無視するパターンに一致する追跡中のファイル (git ls-files -ci)");
     try { Directory.Delete(ldir, true); } catch { }
