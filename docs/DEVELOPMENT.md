@@ -295,7 +295,7 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 |---|---|
 | `<設定フォルダ>/settings.json` | 開いているタブ・最近のリポジトリ・リポジトリのフォルダ (と前回見つけたリポジトリ)・ウィンドウの位置・表示の設定 |
 | `<設定フォルダ>/pending-reviews.json` | 未送信のレビューコメント |
-| `<設定フォルダ>/error.log` | 予期しないエラーの記録 (Windows 版だけ) |
+| `<設定フォルダ>/error.log` | 予期しないエラーの記録 |
 | `%LOCALAPPDATA%\Edamichi\WebView2` | WebView2 の作業用フォルダ (Windows 版だけ) |
 | `avatars` (Windows では `%LOCALAPPDATA%\Edamichi\avatars`) | アバター画像のキャッシュ。場所は .NET の `LocalApplicationData` の下の `Edamichi` |
 

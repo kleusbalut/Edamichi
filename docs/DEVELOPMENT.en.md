@@ -290,7 +290,7 @@ python tools\icon\make-icon.py src\Edamichi\Assets\Edamichi
 |---|---|
 | `<settings folder>/settings.json` | Open tabs, recent repositories, repository folders (and the repositories found last time), window position, display options |
 | `<settings folder>/pending-reviews.json` | Unsent review comments |
-| `<settings folder>/error.log` | Unexpected errors (Windows version only) |
+| `<settings folder>/error.log` | Unexpected errors |
 | `%LOCALAPPDATA%\Edamichi\WebView2` | WebView2 working folder (Windows version only) |
 | `avatars` (`%LOCALAPPDATA%\Edamichi\avatars` on Windows) | Avatar cache, in `Edamichi` under .NET's `LocalApplicationData` |
 
