@@ -10,6 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  # リリース PR だけ: 英語の紹介文がない変更を知らせる (Release の英語の欄は紹介文からしか作られない)。
+  # マージに必須のチェックではないので、紹介文なしでリリースすることもできる
+  release-notes:
+    if: startsWith(github.head_ref, 'release-please--')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # 前のタグのあとの変更と紹介文を、履歴から探す
+
+      - name: 英語の紹介文の抜け
+        run: |
+          latest=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+          bash tools/ci/release-notes-check.sh "$latest"
+
   build:
     runs-on: windows-latest
     steps:

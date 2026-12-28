@@ -4,7 +4,7 @@ GitHub の Release ページの本文の先頭に入れる紹介文です。
 
 ## どこに書くか
 
-- **PR ごとの紹介文** (ふつうはこちら): 新しい機能や画面の変更を入れた PR で、`docs/release-notes/next/<名前>.md` を足します (名前は自由。例 `diff-text-select.md`)。
+- **PR ごとの紹介文** (ふつうはこちら): 使う人に関わる変更 (`feat`・`improve`・`perf` と、不具合を直す `fix`) を入れた PR で、`docs/release-notes/next/<名前>.md` を足します (名前は自由。例 `diff-text-select.md`)。
   - 版の番号は Release Please がリリースのときに決めるので、PR では版を書きません。
   - リリースのとき、前の版のあとに足した紹介文を集めて 1 つにします。ファイルは消さなくてかまいません (同じものが次の版に入ることはありません)。
   - 先頭に `<!-- 種類: feat -->` (`feat` / `improve` / `fix`) と書くと、「新しい機能 / 改善 / 修正」の節に分けます。書かなければ `feat` です。
@@ -74,6 +74,19 @@ Edit ignored files as a list. Drop files and folders from Local changes to add t
 ```
 
 英語は `<details><summary>English</summary> … </details>` で畳んで書きます。紹介文ごとの英語を 1 つにまとめ (節も英語の名前で付けます)、Release の本文の**一番上に置きます** (畳んだまま)。英語がない紹介文は、日本語だけが載ります。
+
+**英語の説明は、紹介文からしか作られません。** その下の変更履歴は PR のタイトル (日本語) のままなので、紹介文のない変更は、英語では何も載りません。
+
+### あとから足すとき
+
+リリース PR の CI (`release-notes` のチェック) は、英語つきの紹介文がない `feat` / `fix` / `improve` / `perf` の変更を並べて失敗します ([tools/ci/release-notes-check.sh](../../tools/ci/release-notes-check.sh))。マージに必須のチェックではありません。
+
+足すときは、リリース PR をマージする前に、紹介文だけの PR (`docs: …`) を main に入れます。どの変更の紹介文かが分かるように、PR の番号を書きます (1 つの紹介文で複数の変更を説明してもかまいません)。
+
+```markdown
+<!-- 種類: fix -->
+<!-- PR: #119, #122 -->
+```
 
 ## 画面の変更
 

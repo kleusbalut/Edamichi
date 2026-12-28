@@ -88,7 +88,9 @@ END_COMMIT_OVERRIDE
 
 ## 紹介文
 
-任意です。新しい機能や画面の変更を入れた PR で、`docs/release-notes/next/<名前>.md` に紹介文を足しておくと、リリースのときに前の版のあとに足したものを集めて、Release の本文の先頭に入れます。版の全体の説明は `docs/release-notes/<タグ>.md` (例: `docs/release-notes/v0.6.0.md`) に書けます (書き方は [docs/release-notes/README.md](release-notes/README.md))。
+使う人に関わる変更 (`feat`・`fix`・`improve`・`perf`) を入れた PR で、`docs/release-notes/next/<名前>.md` に紹介文を日本語と英語で足しておくと、リリースのときに前の版のあとに足したものを集めて、Release の本文の先頭に入れます。版の全体の説明は `docs/release-notes/<タグ>.md` (例: `docs/release-notes/v0.6.0.md`) に書けます (書き方は [docs/release-notes/README.md](release-notes/README.md))。
+
+なくてもリリースはできますが、**Release の英語の説明は紹介文からしか作られない** ので、紹介文のない変更は英語では載りません。抜けは、リリース PR の CI の `release-notes` のチェックで分かります (マージに必須ではありません)。
 
 ## セットアップ (最初に一度)
 
