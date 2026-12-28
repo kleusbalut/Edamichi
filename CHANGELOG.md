@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.14.1](https://github.com/kleusbalut/Edamichi/compare/v0.14.0...v0.14.1) (2026-12-28)
+
+
+### 不具合修正
+
+* スタッシュしてプルするとき、確定した直後から操作中にする ([#119](https://github.com/kleusbalut/Edamichi/issues/119)) ([856bc01](https://github.com/kleusbalut/Edamichi/commit/856bc014c053fed98c3463e84b8fd2f01e371971))
+* ハンク・行単位のステージや破棄が、選んでいない場所に適用されることがある ([#124](https://github.com/kleusbalut/Edamichi/issues/124)) ([d6de107](https://github.com/kleusbalut/Edamichi/commit/d6de10714e4857d0a7324c57bf3d791a43ff53ae))
+* フォークの PR をもう一度チェックアウトすると、手元のコミットが外れる ([#126](https://github.com/kleusbalut/Edamichi/issues/126)) ([efcdff4](https://github.com/kleusbalut/Edamichi/commit/efcdff44a8ff77512913901f184353f30e859116))
+* 分岐の解決と「元に戻す」で、コミットしていない変更が消えることがある ([#125](https://github.com/kleusbalut/Edamichi/issues/125)) ([f6e3f2f](https://github.com/kleusbalut/Edamichi/commit/f6e3f2f440905a91b12cf5d509da7984106eded0))
+* 日時がおかしいコミットがあると、アプリが落ちる ([#128](https://github.com/kleusbalut/Edamichi/issues/128)) ([6bd574c](https://github.com/kleusbalut/Edamichi/commit/6bd574c4b1034b4e5f6ad185b42d2bbe965f1a10))
+* 選んだものと違うスタッシュを適用・削除することがある ([#127](https://github.com/kleusbalut/Edamichi/issues/127)) ([6efa49a](https://github.com/kleusbalut/Edamichi/commit/6efa49aea97c3e7f7b62a4664cac08d81650c2ee))
+
+
+### 改善
+
+* 使用中のファイルのエラーを OS によらない文にする ([#122](https://github.com/kleusbalut/Edamichi/issues/122)) ([8501dc5](https://github.com/kleusbalut/Edamichi/commit/8501dc5935b27287f8935dbcf20b7266f1d25a8a))
+
+
+### 依存の更新
+
+* .NET 10 に移行する ([#117](https://github.com/kleusbalut/Edamichi/issues/117)) ([cfafaeb](https://github.com/kleusbalut/Edamichi/commit/cfafaebc069dd91bc3f61f0418ecfa6d4a219cd6))
+
+
+### ドキュメント
+
+* 説明を Mac・Linux にも合わせる ([#120](https://github.com/kleusbalut/Edamichi/issues/120)) ([fc15bb9](https://github.com/kleusbalut/Edamichi/commit/fc15bb95960a78ddbc2a6e006ec0da5b83b06caf))
+
 ## [0.14.0](https://github.com/kleusbalut/Edamichi/compare/v0.13.0...v0.14.0) (2026-12-26)
 
 
