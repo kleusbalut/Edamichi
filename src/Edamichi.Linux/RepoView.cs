@@ -827,7 +827,7 @@ public sealed partial class RepoView : UserControl
         else if (s.Kind == SideKind.RemoteBranch) await CheckoutRemoteAsync(s.Branch!);
         else if (s.Stash is { IsBackup: false } stash) await ApplyStashAsync(stash, pop: false);
         else if (s.Worktree is { IsCurrent: false } w) await OpenWorktreeAsync(w);
-        else if (s.Submodule is { HasRepo: true } m) await _window.OpenRepoAsync(_repo.FullPathOf(m.Path));
+        else if (s.Submodule is { HasRepo: true } m) await OpenSubmoduleAsync(m.Path);
     }
 
     // ------------------------------------------------------------------ 操作

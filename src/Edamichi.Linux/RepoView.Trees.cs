@@ -153,7 +153,8 @@ public sealed partial class RepoView
 
     private readonly SubmoduleChanges _subs;
 
-    private Task OpenSubmoduleAsync(string path) => _window.OpenRepoAsync(_repo.FullPathOf(path));
+    private Task OpenSubmoduleAsync(string path) => _repo.FullPathOf(path) is { } full ? _window.OpenRepoAsync(full) : Task.CompletedTask;
+    private Task RevealSubmoduleAsync(string path) => _repo.FullPathOf(path) is { } full ? _window.RevealAsync(full) : Task.CompletedTask;
 
     private ContextMenu SubmoduleMenu(SubmoduleInfo s)
     {
@@ -163,7 +164,7 @@ public sealed partial class RepoView
             items.Add(Item(L("中身を取得 (submodule update --init)"), () => RunOp(L("サブモジュールの取得"), () => _repo.UpdateSubmoduleAsync(s.Path))));
         if (s.State == SubmoduleState.Moved) items.Add(Item(L("中のコミットを親の記録としてステージ"), () => StagePointersAsync(new[] { s.Path })));
         items.Add(new Separator());
-        items.Add(Item(RepoFoldersPanel.FileManager, () => _window.RevealAsync(_repo.FullPathOf(s.Path)), Directory.Exists(_repo.FullPathOf(s.Path))));
+        items.Add(Item(RepoFoldersPanel.FileManager, () => RevealSubmoduleAsync(s.Path), Directory.Exists(_repo.FullPathOf(s.Path))));
         items.Add(Item(L("パスをコピー"), () => CopyAsync(s.Path)));
         if (s.Url != null) items.Add(Item(L("URL をコピー"), () => CopyAsync(s.Url)));
         return Menu(items.ToArray());
@@ -175,7 +176,7 @@ public sealed partial class RepoView
         Item(L(".gitignore に追加 (親とは別に管理)"), () => IgnorePatternsAsync(new() { "/" + path + "/" }, refresh: true)),
         new Separator(),
         Item(L("タブで開く"), () => OpenSubmoduleAsync(path)),
-        Item(RepoFoldersPanel.FileManager, () => _window.RevealAsync(_repo.FullPathOf(path))),
+        Item(RepoFoldersPanel.FileManager, () => RevealSubmoduleAsync(path)),
         Item(L("パスをコピー"), () => CopyAsync(path)));
 
     /// <summary>サブモジュールの中のコミットを、親の記録としてステージする。</summary>

@@ -386,7 +386,8 @@ public sealed class FileBrowser : UserControl
         }
     }
 
-    private string FullPath(string path) => System.IO.Path.Combine(_repo!.Root, path.Replace('/', '\\'));
+    // 外を指す名前は、ルート (ファイルではない) にして、ないものとして扱う
+    private string FullPath(string path) => GitRepo.PathInside(_repo!.Root, path) ?? _repo.Root;
 
     private void RevealInExplorer(string path)
     {

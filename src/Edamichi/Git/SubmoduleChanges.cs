@@ -22,8 +22,7 @@ public sealed class SubmoduleChanges
     public async Task<GitRepo?> InnerRepoAsync(string path)
     {
         if (_innerRepos.TryGetValue(path, out var cached)) return cached;
-        if (!_repo.IsRepoDir(path)) return null;
-        var full = _repo.FullPathOf(path);
+        if (!_repo.IsRepoDir(path) || _repo.FullPathOf(path) is not { } full) return null;
         var repo = await GitRepo.OpenAsync(full);
         // 中に .git があってもリポジトリとして開けなければ (壊れているなど)、親を返さないようにする
         if (repo == null || !string.Equals(Path.GetFullPath(repo.Root).TrimEnd('\\', '/'), Path.GetFullPath(full).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))

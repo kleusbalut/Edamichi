@@ -130,15 +130,16 @@ public sealed partial class GitRepo
         status.Where(e => e.IsUntracked && e.Path.EndsWith('/') && IsRepoDir(e.Path))
               .Select(e => e.Path.TrimEnd('/')).ToList();
 
-    /// <summary>ルートからのパスのフォルダに .git (フォルダ、またはサブモジュールの .git ファイル) があるか。</summary>
+    /// <summary>ルートからのパスのフォルダに .git (フォルダ、またはサブモジュールの .git ファイル) があるか。リポジトリの外を指すなら、調べずに false。</summary>
     public bool IsRepoDir(string relPath)
     {
-        var git = System.IO.Path.Combine(Root, relPath.TrimEnd('/').Replace('/', System.IO.Path.DirectorySeparatorChar), ".git");
+        if (FullPathOf(relPath) is not { } dir) return false;
+        var git = System.IO.Path.Combine(dir, ".git");
         return Directory.Exists(git) || File.Exists(git);
     }
 
-    public string FullPathOf(string relPath) =>
-        System.IO.Path.Combine(Root, relPath.TrimEnd('/').Replace('/', System.IO.Path.DirectorySeparatorChar));
+    /// <summary>ルートからのパスのフルパス。リポジトリの外を指すなら null (ルートで代用すると、親のリポジトリをサブモジュールとして操作してしまう)。</summary>
+    public string? FullPathOf(string relPath) => PathInside(Root, relPath.TrimEnd('/'));
 
     // インデックスの記録 (ls-files -s) は、インデックスと .gitmodules が変わったときだけ読み直す (大きなリポジトリでも毎回の更新を軽くするため)
     private (DateTime Index, DateTime Modules, Dictionary<string, string> Links)? _gitlinkCache;
@@ -191,8 +192,7 @@ public sealed partial class GitRepo
 
     private async Task<SubmoduleInfo> ReadInnerAsync(string path, SubmoduleInfo s)
     {
-        if (!IsRepoDir(path)) return s;
-        var dir = FullPathOf(path);
+        if (!IsRepoDir(path) || FullPathOf(path) is not { } dir) return s;
         var h = await GitRunner.RunAsync(dir, new[] { "rev-parse", "-q", "--verify", "HEAD" });
         var b = await GitRunner.RunAsync(dir, new[] { "branch", "--show-current" });
         return new SubmoduleInfo

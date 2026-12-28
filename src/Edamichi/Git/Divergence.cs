@@ -185,7 +185,7 @@ public static class DivergenceAnalyzer
     /// <summary>コミット → patch-id (変更内容から作るハッシュ。メッセージや日時が違っても内容が同じなら同じ値)。</summary>
     private static async Task<Dictionary<string, string>> PatchIdsAsync(string root, string range)
     {
-        var log = await GitRunner.RunAsync(root, new[] { "log", "-p", "--no-color", "--no-ext-diff", "--format=commit %H", range });
+        var log = await GitRunner.RunAsync(root, new[] { "log", "-p", "--no-color", "--no-ext-diff", "--format=commit %H", range }, env: GitRepo.AttributesFrom("HEAD"));
         var map = new Dictionary<string, string>();
         if (!log.Ok || log.StdoutBytes.Length == 0) return map;
         var pid = await GitRunner.RunAsync(root, new[] { "patch-id", "--stable" }, log.StdoutBytes);

@@ -6,7 +6,7 @@ public sealed partial class GitRepo
     /// <summary>branch のまだプッシュしていない (どのリモート追跡ブランチにもない) コミットのうち、path を含むもの ("短い SHA 概要"、新しい順)。</summary>
     public async Task<List<string>> UnpushedCommitsTouchingAsync(string branch, string path, int max = 5)
     {
-        var r = await QueryAsync("log", "--no-decorate", $"--max-count={max}", "--format=%h %s", branch, "--not", "--remotes", "--", ":(literal)" + path);
+        var r = await QueryAsync("log", "--no-decorate", $"--max-count={max}", "--format=%h %s", branch, "--not", "--remotes", "--", Lit(path));
         return r.Ok ? r.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList() : new();
     }
 
@@ -51,14 +51,13 @@ public sealed partial class GitRepo
         {
             foreach (var p in paths)
             {
-                var full = FullPathOf(p);
-                if (!File.Exists(full)) continue;
+                if (FullPathOf(p) is not { } full || !File.Exists(full)) continue;
                 var to = Path.Combine(keep, p.Replace('/', Path.DirectorySeparatorChar));
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
                 File.Copy(full, to, true);   // 移すと「削除」の変更になって書き換えが止まるので、写しを取る
                 moved.Add((full, to));
             }
-            var filter = "git rm -q --cached --ignore-unmatch -- " + string.Join(" ", paths.Select(p => LargeFilePush.ShQuote(":(literal)" + p)));
+            var filter = "git rm -q --cached --ignore-unmatch -- " + string.Join(" ", paths.Select(p => LargeFilePush.ShQuote(Lit(p))));
             var args = new List<string> { "filter-branch", "--force", "--index-filter", filter, "--", branch, "--not", "--remotes" };
             var env = new Dictionary<string, string> { ["FILTER_BRANCH_SQUELCH_WARNING"] = "1" };
             var display = GitRunner.Display(args);

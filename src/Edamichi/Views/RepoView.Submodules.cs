@@ -71,7 +71,10 @@ public partial class RepoView
             Notify(L($"{path} をサブモジュールとして登録しました。.gitmodules と記録をステージしたので、コミットすると確定します"));
     }
 
-    private void OpenSubmoduleTab(string path) => OpenRepoRequested?.Invoke(Repo.FullPathOf(path));
+    private void OpenSubmoduleTab(string path)
+    {
+        if (Repo.FullPathOf(path) is { } full) OpenRepoRequested?.Invoke(full);
+    }
 
     /// <summary>入れ子のリポジトリの行の右クリック。</summary>
     private void BuildNestedMenu(ContextMenu menu, string path)
@@ -115,7 +118,7 @@ public partial class RepoView
         if (s.State == SubmoduleState.Moved)
             Add(menu, L("中のコミットを親の記録としてステージ"), () => StagePointersAsync(new[] { s.Path }));
         menu.Items.Add(new Separator());
-        Add(menu, L("エクスプローラーで開く"), () => { try { Process.Start("explorer.exe", Repo.FullPathOf(s.Path)); } catch { } return Task.CompletedTask; }, Directory.Exists(Repo.FullPathOf(s.Path)));
+        Add(menu, L("エクスプローラーで開く"), () => { try { if (Repo.FullPathOf(s.Path) is { } full) Process.Start("explorer.exe", full); } catch { } return Task.CompletedTask; }, Directory.Exists(Repo.FullPathOf(s.Path)));
         Add(menu, L("パスをコピー"), () => Copy(s.Path));
         if (s.Url != null) Add(menu, L("URL をコピー"), () => Copy(s.Url));
     }
