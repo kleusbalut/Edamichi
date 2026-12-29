@@ -3593,7 +3593,8 @@ public partial class RepoView : UserControl
     private string DefaultRemote() =>
         _refs.RemoteNames.Contains("origin") ? "origin" : _refs.RemoteNames.FirstOrDefault() ?? "origin";
 
-    private string FullPath(string rel) => Path.Combine(Repo.Root, rel.Replace('/', '\\'));
+    // Linux で付けた名前には、Windows では共有フォルダなどを指すものがある (\\server\share\x)。ファイルではないルートを返して、ないものとして扱う
+    private string FullPath(string rel) => GitRepo.PathInside(Repo.Root, rel) ?? Repo.Root;
 
     private void RevealInExplorer(string rel)
     {

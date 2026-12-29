@@ -197,7 +197,8 @@ public sealed class GitIgnoreEditor : Window
     /// </summary>
     public async Task OpenAsync(string? relPath, IEnumerable<string>? select = null)
     {
-        var target = Path.GetFullPath(Path.Combine(_repo.Root, (relPath ?? ".gitignore").Replace('/', '\\')));
+        // リポジトリの外を指す名前なら、ルートの .gitignore を開く
+        var target = (relPath == null ? null : GitRepo.PathInside(_repo.Root, relPath)) ?? Path.GetFullPath(Path.Combine(_repo.Root, ".gitignore"));
         if (_path.Length > 0 && !string.Equals(target, _path, StringComparison.OrdinalIgnoreCase))
         {
             if (!ConfirmLeave()) return;
@@ -674,8 +675,8 @@ public sealed class GitIgnoreEditor : Window
         e.Handled = true;
         if (e.Data.GetData(RepoView.ChangeDragData.Format) is RepoView.ChangeDragData d)
         {
-            string Full(string rel) => Path.GetFullPath(Path.Combine(_repo.Root, rel.Replace('/', '\\')));
-            AddPaths(d.Files.Select(f => Full(f.Path)), d.Folders.Select(Full));
+            string? Full(string rel) => GitRepo.PathInside(_repo.Root, rel);
+            AddPaths(d.Files.Select(f => Full(f.Path)).OfType<string>(), d.Folders.Select(Full).OfType<string>());
         }
         else if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
         {
