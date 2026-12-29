@@ -2880,7 +2880,7 @@ Console.WriteLine("\nWSL の中のパス");
     var psi = GitRunner.CreateStartInfo(wslRepo, new[] { "worktree", "add", @"\\wsl.localhost\ubuntu\home\me\wt", "main" }, env: GitRunner.NonInteractiveEnv);
     var a = psi.ArgumentList.ToList();
     int g = a.IndexOf("git");
-    Check(psi.FileName == "wsl.exe" && a.Take(6).SequenceEqual(new[] { "-d", "Ubuntu", "--cd", "/", "--exec", "env" })
+    Check(psi.FileName == Path.Combine(Environment.SystemDirectory, "wsl.exe") && a.Take(6).SequenceEqual(new[] { "-d", "Ubuntu", "--cd", "/", "--exec", "env" })
         && a.Skip(g).SequenceEqual(new[] { "git", "-C", "/home/me/my app", "-c", "core.quotepath=false", "-c", "color.ui=false", "worktree", "add", "/home/me/wt", "main" }),
         "WSL の中のフォルダでは、WSL の中の git を動かす (パスは Linux の形で渡す)");
     Check(a.Take(g).Contains("GIT_TERMINAL_PROMPT=0") && a.Take(g).Contains("GIT_EDITOR=true") && a.Take(g).Contains("LANGUAGE=en") && a.Take(g).Contains("GCM_INTERACTIVE=never")
@@ -2893,7 +2893,7 @@ Console.WriteLine("\nWSL の中のパス");
     Check(psi.ArgumentList.Contains("GH_ENTERPRISE_TOKEN=") && psi.Environment["GH_ENTERPRISE_TOKEN"] == "" && psi.Environment["WSLENV"]!.Split(':').Contains("GH_ENTERPRISE_TOKEN"),
         "渡さないと決めたトークンは、WSL の中から起動する Windows の gh にも渡さない");
     psi = GitRunner.CreateStartInfo(Path.GetTempPath(), new[] { "status" });
-    Check(psi.FileName == GitRunner.GitExe && psi.WorkingDirectory == Path.GetTempPath() && psi.ArgumentList.Last() == "status" && psi.Environment["GIT_EDITOR"] == "true",
+    Check(Path.IsPathFullyQualified(psi.FileName) && Path.GetFileNameWithoutExtension(psi.FileName) == "git" && psi.WorkingDirectory == Path.GetTempPath() && psi.ArgumentList.Last() == "status" && psi.Environment["GIT_EDITOR"] == "true",
         "WSL の外では、これまでどおり Windows の git を動かす");
     var at = WslPath.Parse(wslRepo)!;
     Check(WslPath.ToLinuxArg(@"C:\Users\me\a b", at) == "/mnt/c/Users/me/a b" && WslPath.ToLinuxArg(@"\\wsl$\Ubuntu", at) == "/"
@@ -2968,6 +2968,64 @@ Console.WriteLine("\nWSL の中のパス");
             Check(!gone.Ok && gone.Stderr.Contains("cannot change to"), "[WSL] フォルダがなければ、別の場所で動かさずに止まる");
         }
         finally { await GitRunner.RunAsync($@"\\wsl.localhost\{distro}\", new[] { "-c", "alias.x=!rm -rf '" + WslPath.Parse(top)!.LinuxPath + "'", "x" }); }
+    }
+}
+
+Console.WriteLine("\ngit と gh の場所");
+{
+    var tdir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-tools-" + Guid.NewGuid().ToString("N")[..8]);
+    var here = Path.Combine(tdir, "repo");
+    var bin = Path.Combine(tdir, "bin");
+    var (oldPath, oldDir) = (Environment.GetEnvironmentVariable("PATH"), Environment.CurrentDirectory);
+    // Windows では中身が exe ではないので、起動しようとすると失敗する
+    static string Tool(string folder, string name)
+    {
+        Directory.CreateDirectory(folder);
+        var f = Path.Combine(folder, OperatingSystem.IsWindows() ? name + ".exe" : name);
+        File.WriteAllText(f, "#!/bin/sh\necho planted\n");
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(f, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return f;
+    }
+    static void SetPath(params string?[] folders) => Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator, folders));
+    try
+    {
+        Tool(here, "git");
+        Tool(here, "gh");
+        Tool(Path.Combine(here, "tools"), "gh");
+        Environment.CurrentDirectory = here;
+        Check((await GitRunner.RunAsync(here, new[] { "--version" })).Stdout.StartsWith("git version", StringComparison.Ordinal), "カレントフォルダに git があっても、PATH の git を動かす");
+        SetPath(".", "tools", bin, oldPath);
+        var gh = Tool(bin, "gh");
+        Check(GhCli.CreateStartInfo(here, new[] { "--version" }).FileName == gh, "gh も PATH のものを絶対パスで動かす (PATH の相対パスの項目は見ない)");
+
+        Check(ToolPath.Folders(Environment.GetEnvironmentVariable("PATH") + Path.PathSeparator + bin).Count(d => d == bin) == 1, "同じフォルダは 1 回だけ調べる");
+
+        SetPath(".", Path.Combine(tdir, "none"));
+        var noGit = await GitRunner.RunAsync(here, new[] { "--version" });
+        var noGh = await GhCli.StatusAsync(here);
+        Check(noGit is { Ok: false, ExitCode: -1 } && noGit.Stderr.StartsWith(Edamichi.Loc.L("git を起動できませんでした: "), StringComparison.Ordinal) && !await GitRunner.IsUsableAsync()
+            && !noGh.Installed && noGh.Error!.StartsWith(Edamichi.Loc.L("GitHub CLI (gh) を起動できませんでした: "), StringComparison.Ordinal),
+            $"PATH になければ、カレントフォルダのものは使わず「起動できない」にする ({noGit.Stderr})");
+        var late = Tool(Path.Combine(tdir, "none"), "git");
+        Check(GitRunner.CreateStartInfo(here, new[] { "--version" }).FileName == late, "あとから PATH のフォルダに入れた git を見つける");
+        SetPath(Path.GetDirectoryName(late), oldPath);
+        var first = GitRunner.CreateStartInfo(here, new[] { "--version" }).FileName;
+        File.Delete(late);
+        Check(first == late && await GitRunner.IsUsableAsync(), "見つけた git がなくなったら、探し直す");
+
+        // PATH の相対パスの項目から見つけると、エディタもカレントフォルダのものになる
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory("bin").FullName, "code.cmd"), "");
+        Tool(here, "Code");
+        Tool(Path.Combine(here, "bin"), "code");
+        SetPath("bin", oldPath);
+        Check(Edamichi.ExternalEditors.Installed.All(e => Path.IsPathFullyQualified(e.Exe)), "エディタも PATH の相対パスの項目からは探さない");
+    }
+    catch (Exception ex) { Console.WriteLine("  FAIL 例外: " + ex.Message); failures++; }
+    finally
+    {
+        Environment.CurrentDirectory = oldDir;
+        Environment.SetEnvironmentVariable("PATH", oldPath);
+        try { Directory.Delete(tdir, true); } catch { }
     }
 }
 

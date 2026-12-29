@@ -22,7 +22,10 @@ public sealed class GhRepoEntry
 /// </summary>
 public static class GhCli
 {
-    public static string Exe { get; set; } = "gh";
+    private static string s_exe = "gh";
+
+    /// <summary>gh の実行ファイル。名前 (既定) か絶対パスを入れると、起動に使う絶対パスを返す (見つからなければ空)。</summary>
+    public static string Exe { get => ToolPath.Resolve(s_exe); set => s_exe = value; }
     /// <summary>テスト用の偽の gh (null = 本物を呼ぶ)。</summary>
     public static Func<string, IReadOnlyList<string>, Task<GitResult>>? Fake { get; set; }
 
@@ -32,7 +35,7 @@ public static class GhCli
         if (Fake != null) return await Fake(workDir, env?.TryGetValue("EDAMICHI_GH_USER", out var fu) == true ? args.Append("--as:" + fu).ToList() : args);
         var psi = CreateStartInfo(workDir, args, env);
         using var p = new Process { StartInfo = psi };
-        try { await Task.Run(() => p.Start()).ConfigureAwait(false); }   // 起動は UI のスレッドでしない (GitRunner と同じ)
+        try { await Task.Run(() => ToolPath.Start(p)).ConfigureAwait(false); }   // 起動は UI のスレッドでしない (GitRunner と同じ)
         catch (Exception ex) { return new GitResult(-1, Array.Empty<byte>(), L("GitHub CLI (gh) を起動できませんでした: ") + ex.Message); }
         var outTask = p.StandardOutput.ReadToEndAsync();
         var errTask = p.StandardError.ReadToEndAsync();

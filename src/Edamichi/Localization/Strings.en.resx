@@ -740,6 +740,9 @@ Click to switch or add</value>
   <data name="git を起動できませんでした: " xml:space="preserve">
     <value>Could not start git: </value>
   </data>
+  <data name="PATH に見つかりません" xml:space="preserve">
+    <value>not found in PATH</value>
+  </data>
   <data name="github.com または GitHub Enterprise のホスト名" xml:space="preserve">
     <value>github.com or a GitHub Enterprise host name</value>
   </data>

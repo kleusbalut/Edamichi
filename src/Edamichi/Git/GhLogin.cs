@@ -61,7 +61,7 @@ public sealed class GhLogin
 
         var psi = CreateStartInfo(workDir, host);
         using var p = new Process { StartInfo = psi };
-        try { p.Start(); }
+        try { ToolPath.Start(p); }
         catch (Exception ex) { return (false, null, L("GitHub CLI (gh) を起動できませんでした: ") + ex.Message); }
 
         var all = new StringBuilder();

@@ -1065,7 +1065,7 @@ public partial class MainWindow : Window
         var dir = d.AddText(Settings.Dir, dim: true, mono: true);
         Views.CopyMenu.AttachText(dir);
         var open = new Button { Content = L("フォルダを開く"), Style = (Style)FindResource("FlatButton"), HorizontalAlignment = HorizontalAlignment.Left };
-        open.Click += (_, _) => { try { Directory.CreateDirectory(Settings.Dir); System.Diagnostics.Process.Start("explorer.exe", Settings.Dir); } catch { } };
+        open.Click += (_, _) => { try { Directory.CreateDirectory(Settings.Dir); System.Diagnostics.Process.Start(ToolPath.Explorer, Settings.Dir); } catch { } };
         d.AddElement(open);
 
         // ---- 更新 (新しい版の確認・更新)

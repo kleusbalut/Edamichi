@@ -69,12 +69,23 @@ public static class Program
             else if (a == "--theme" && i + 1 < args.Length) theme = args[++i];
             else if (!a.StartsWith("--", StringComparison.Ordinal)) StartupRepos.Add(Path.GetFullPath(a));
         }
+        LeaveStartupFolder();   // 引数の相対パスを直したあとで
 
         AppEnv.TestMode = ScreenshotPath != null || Environment.GetEnvironmentVariable("EDAMICHI_TEST") == "1";
         AppSettings = AppEnv.TestMode ? new Settings() : Settings.Load();
         ApplyAppearance(lang, terms, theme);
 
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    /// <summary>
+    /// カレントフォルダをホームに移す。Avalonia は、ファイルや URL を開くコマンド (open・xdg-open) を名前だけで起動するので、
+    /// リポジトリの中から起動されたときに、その中の同じ名前のファイルを動かしてしまわないように。
+    /// </summary>
+    internal static void LeaveStartupFolder()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Environment.CurrentDirectory = home.Length > 0 ? home : "/";
     }
 
     /// <summary>設定の言語・Git 用語・テーマを使うようにする (画面はこのあと作る)。引数で渡したものは、設定より優先し、保存しない。</summary>

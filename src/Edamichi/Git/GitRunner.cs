@@ -47,7 +47,10 @@ public sealed class GitException : Exception
 /// <summary>git をウィンドウなしで起動して結果を受け取る薄いラッパー。WSL の中のフォルダでは、WSL の中の git を動かす (<see cref="WslGit"/>)。</summary>
 public static class GitRunner
 {
-    public static string GitExe { get; set; } = "git";
+    private static string s_gitExe = "git";
+
+    /// <summary>git の実行ファイル。名前 (既定) か絶対パスを入れると、起動に使う絶対パスを返す (見つからなければ空)。</summary>
+    public static string GitExe { get => ToolPath.Resolve(s_gitExe); set => s_gitExe = value; }
 
     /// <summary>バックグラウンド処理用: 資格情報のダイアログを出さない。</summary>
     public static readonly IReadOnlyDictionary<string, string> NonInteractiveEnv = new Dictionary<string, string>
@@ -68,7 +71,7 @@ public static class GitRunner
     public static ProcessStartInfo CreateStartInfo(string workDir, IReadOnlyList<string> args, bool stdin = false, IReadOnlyDictionary<string, string>? env = null)
     {
         var wsl = WslPath.Parse(workDir);
-        var psi = new ProcessStartInfo(wsl != null ? "wsl.exe" : GitExe)
+        var psi = new ProcessStartInfo(wsl != null ? ToolPath.Wsl : GitExe)
         {
             WorkingDirectory = wsl != null ? Environment.SystemDirectory : workDir,
             RedirectStandardOutput = true,
@@ -119,7 +122,7 @@ public static class GitRunner
         try
         {
             // 起動は UI のスレッドでしない (環境によっては 1 回に 0.1〜0.3 秒かかり、続けて起動すると画面が固まる)
-            await Task.Run(() => p.Start()).ConfigureAwait(false);
+            await Task.Run(() => ToolPath.Start(p)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

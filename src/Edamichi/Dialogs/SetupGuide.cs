@@ -20,9 +20,9 @@ public static class Dependencies
     public static List<ToolCheck> Check()
     {
         var git = FindExe("git", @"Git\cmd\git.exe", @"Git\bin\git.exe");
-        if (git != null && !OnPath("git")) Git.GitRunner.GitExe = git;
+        if (git != null) Git.GitRunner.GitExe = git;
         var gh = FindExe("gh", @"GitHub CLI\gh.exe");
-        if (gh != null && !OnPath("gh")) Git.GhCli.Exe = gh;
+        if (gh != null) Git.GhCli.Exe = gh;
         return new List<ToolCheck>
         {
             new("git", "Git", true,
@@ -36,8 +36,6 @@ public static class Dependencies
                 "winget install --id Microsoft.EdgeWebView2Runtime -e", "https://developer.microsoft.com/microsoft-edge/webview2/", WebView2Version()),
         };
     }
-
-    private static bool OnPath(string name) => SearchPath(name) != null;
 
     private static string? FindExe(string name, params string[] programFilesRelative)
     {
@@ -59,25 +57,10 @@ public static class Dependencies
     }
 
     /// <summary>PATH (プロセスとユーザー・マシンの環境変数) から実行ファイルを探す。</summary>
-    private static string? SearchPath(string name)
-    {
-        var dirs = new[]
-        {
-            Environment.GetEnvironmentVariable("PATH"),
-            Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User),
-            Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine),
-        }.Where(s => !string.IsNullOrEmpty(s)).SelectMany(s => s!.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        foreach (var d in dirs.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            try
-            {
-                var full = Path.Combine(Environment.ExpandEnvironmentVariables(d), name + ".exe");
-                if (File.Exists(full)) return full;
-            }
-            catch { }
-        }
-        return null;
-    }
+    private static string? SearchPath(string name) =>
+        Git.ToolPath.Find(name, string.Join(Path.PathSeparator,
+            new[] { EnvironmentVariableTarget.Process, EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine }
+                .Select(t => Environment.ExpandEnvironmentVariables(Environment.GetEnvironmentVariable("PATH", t) ?? ""))));
 
     private static string? WebView2Version()
     {

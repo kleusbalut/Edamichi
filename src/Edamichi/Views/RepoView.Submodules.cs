@@ -115,7 +115,7 @@ public partial class RepoView
         if (s.State == SubmoduleState.Moved)
             Add(menu, L("中のコミットを親の記録としてステージ"), () => StagePointersAsync(new[] { s.Path }));
         menu.Items.Add(new Separator());
-        Add(menu, L("エクスプローラーで開く"), () => { try { Process.Start("explorer.exe", Repo.FullPathOf(s.Path)); } catch { } return Task.CompletedTask; }, Directory.Exists(Repo.FullPathOf(s.Path)));
+        Add(menu, L("エクスプローラーで開く"), () => { try { Process.Start(ToolPath.Explorer, Repo.FullPathOf(s.Path)); } catch { } return Task.CompletedTask; }, Directory.Exists(Repo.FullPathOf(s.Path)));
         Add(menu, L("パスをコピー"), () => Copy(s.Path));
         if (s.Url != null) Add(menu, L("URL をコピー"), () => Copy(s.Url));
     }

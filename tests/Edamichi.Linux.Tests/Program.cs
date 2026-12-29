@@ -610,6 +610,49 @@ async Task RunAsync()
         finally { GitRunner.GitExe = "git"; }
     });
 
+    await Case("カレントフォルダの git などを動かさない", async () =>
+    {
+        if (OperatingSystem.IsWindows()) return;   // 実行権限を使うので (Windows の分は Edamichi.SelfTest)
+        w = await Restart(w);
+        var (a, b) = (Small("cwd-a"), Small("cwd-b"));
+        var bin = Directory.CreateDirectory(Path.Combine(work, "cwd-bin")).FullName;
+        static void Tool(string path, UnixFileMode mode)
+        {
+            File.WriteAllText(path, "#!/bin/sh\necho planted\n");
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, mode);
+        }
+        const UnixFileMode Rw = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        foreach (var n in new[] { "git", "gh", "open", "xdg-open" }) Tool(a.Full(n), Rw | UnixFileMode.UserExecute);
+        Tool(Path.Combine(bin, "git"), Rw);
+        // 切れたリンクも、実行できないものとして飛ばす
+        var gone = Directory.CreateDirectory(Path.Combine(work, "cwd-gone")).FullName;
+        File.CreateSymbolicLink(Path.Combine(gone, "git"), Path.Combine(gone, "none"));
+        var (path, dir) = (Environment.GetEnvironmentVariable("PATH"), Environment.CurrentDirectory);
+        try
+        {
+            Environment.CurrentDirectory = a.Root;
+            Environment.SetEnvironmentVariable("PATH", gone + ":" + bin);
+            _ = w.OpenFromOsAsync(a.Root);
+            var d = await NextDialog(w);
+            Check(Texts(d).Any(t => t.Contains("git を使えません")), "PATH に実行できる git がなければ、カレントフォルダのものは使わず、git がないと知らせる");
+            d.Close();
+            await Idle(w);
+            Environment.SetEnvironmentVariable("PATH", gone + ":" + bin + ":" + path);
+            await Open(w, a);
+            await Open(w, b);
+            Check(Names(w) == "cwd-a cwd-b" && Texts(w).Contains("cwd-b のコミット"), "あとから PATH に入った git で開く: " + Names(w));
+
+            // ファイルや URL を開くコマンド (Avalonia が名前だけで起動する) も、リポジトリの中のものにならないように
+            Edamichi.Linux.Program.LeaveStartupFolder();
+            Check(!File.Exists("open") && !File.Exists("xdg-open"), "起動したフォルダをカレントフォルダのままにしない");
+        }
+        finally
+        {
+            Environment.CurrentDirectory = dir;
+            Environment.SetEnvironmentVariable("PATH", path);
+        }
+    });
+
     await Case("タブ: 並べ替え・ピン留め・グループ", async () =>
     {
         w = await Restart(w);
