@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.2](https://github.com/kleusbalut/Edamichi/compare/v0.14.1...v0.14.2) (2026-12-29)
+
+
+### 不具合修正
+
+* セキュリティに関わる 4 つの不具合を直す ([#130](https://github.com/kleusbalut/Edamichi/issues/130)) ([a729041](https://github.com/kleusbalut/Edamichi/commit/a72904172d028ebe2a58851249969f5555fd91d0))
+
 ## [0.14.1](https://github.com/kleusbalut/Edamichi/compare/v0.14.0...v0.14.1) (2026-12-28)
 
 
