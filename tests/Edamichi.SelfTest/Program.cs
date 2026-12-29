@@ -961,6 +961,95 @@ try
             "GitHub: remote の URL を解析 (https / scp 形式 / ユーザー名付き)");
         Check(p3 != null && !p3.IsGitHubCom && p3.ApiBase == "https://github.example.co.jp/api/v3", $"GitHub: Enterprise の API URL ({p3?.ApiBase})");
 
+        foreach (var (url, host) in new[]
+        {
+            ("http://github.com/o/r", "github.com"), ("https://github.com:443/o/r.git/", "github.com"), ("https://user:pa%40ss@github.com/o/r.git", "github.com"),
+            ("ssh://git@github.com/o/r.git", "github.com"), ("ssh://git@ssh.github.com:443/o/r.git", "github.com"), ("git@ssh.github.com:o/r.git", "github.com"),
+            ("git@github-work:o/r.git", "github-work"), ("git@github.com_work:o/r.git", "github.com_work"), ("github_2:o/r", "github_2"),
+            ("https://GitHub.example.com:8443/o/r.git", "GitHub.example.com"), ("git@github.example.com:o/r", "github.example.com"), ("git://github.example.com/o/r", "github.example.com"),
+        })
+            Check(GitHubRepoRef.Parse(url) is { FullName: "o/r" } g && g.Host == host, $"GitHub: URL のホスト ({url})");
+
+        // ホストの部分に区切りの文字を混ぜた URL は、別のサーバーを GitHub と取り違えないように、対象にしない
+        {
+            var urls = new[]
+            {
+                "https://evil.example?.github.com/o/r.git", "https://evil.example#.github.com/o/r.git", @"https://evil.example\.github.com/o/r.git",
+                "https://evil.example%2f.github.com/o/r.git", "https://evil.example .github.com/o/r.git", "https://a@evil.example?.github.com:443/o/r.git",
+                "ssh://git@evil.example?.github.com/o/r.git", "git@evil.example?.github.com:o/r.git", @"git@evil.example\.github.com:o/r.git",
+                "https://github.com@evil.example/o/r.git", "https://github.com:x@evil.example/o/r.git", "https://a@github.com@evil.example/o/r.git",
+                "https://evil.example?@github.com/o/r.git", "https://evil.example#@github.com/o/r.git", "https://evil.example/a/b/c@github.com:o/r.git",
+                "https://evil.example@.github.com/o/r.git", "https://a..github.com/o/r.git", "git@.github.com:o/r.git",
+            };
+            var dir3 = Path.Combine(Path.GetTempPath(), "edamichi-selftest-host-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(dir3);
+            await GitRunner.RunAsync(dir3, new[] { "init", "-q" });
+            await GitRunner.RunAsync(dir3, new[] { "remote", "add", "origin", "https://github.com/o/r.git" });
+            var hrepo = (await GitRepo.OpenAsync(dir3))!;
+            Check(await GitHubService.DetectAsync(hrepo, new[] { "origin" }) is { Repo.Host: "github.com" }, "GitHub: 普通の URL のリモートは GitHub とみなす");
+            foreach (var url in urls)
+            {
+                await GitRunner.RunAsync(dir3, new[] { "config", "remote.origin.url", url });
+                Check(await GitHubService.DetectAsync(hrepo, new[] { "origin" }) == null, $"GitHub: 別のサーバーを GitHub とみなさない ({url})");
+            }
+            try { Directory.Delete(dir3, true); } catch { }
+        }
+
+        // 環境変数のトークンは、どのホストのものか分からない。github.com と、GH_HOST で指定したホストだけに使う
+        {
+            var tokens = new[] { "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN" };
+            var saved = tokens.Append("GH_HOST").Append("EDAMICHI_GITHUB_TOKEN").ToDictionary(n => n, Environment.GetEnvironmentVariable);
+            Edamichi.Git.GhCli.Exe = "gh-is-broken";   // 本物の gh と Git Credential Manager には聞かない
+            GitRunner.GitExe = "git-is-broken";
+            try
+            {
+                foreach (var n in tokens) Environment.SetEnvironmentVariable(n, "dummy");
+                Environment.SetEnvironmentVariable("EDAMICHI_GITHUB_TOKEN", " dummy-edamichi ");
+                int Passed(string host, string? user = null) => tokens.Count(GitHubClient.CreateTokenStartInfo(host, user).Environment.ContainsKey);
+                async Task<string?> Token(string host) => (await GitHubClient.GetTokenAsync(host, Path.GetTempPath())).Token;
+
+                Environment.SetEnvironmentVariable("GH_HOST", null);
+                Check(Passed("github.com") == 4 && Passed("GitHub.com", "me") == 4 && Passed("foo.github.com") == 4, "GitHub: github.com では、環境変数のトークンを gh に渡す");
+                Check(Passed("github.example.com") == 0 && Passed("github.example.com", "me") == 0 && Passed("github.com.example.com") == 0 && Passed("notgithub.com") == 0,
+                    "GitHub: ほかのホストでは、環境変数のトークンを gh に渡さない");
+                Check(await Token("github.com") == "dummy-edamichi" && await Token("GitHub.com") == "dummy-edamichi", "GitHub: EDAMICHI_GITHUB_TOKEN を github.com に使う");
+                Check(await Token("github.example.com") == null && await Token("github.com.example.com") == null, "GitHub: EDAMICHI_GITHUB_TOKEN をほかのホストに使わない");
+
+                Environment.SetEnvironmentVariable("GH_HOST", "github.example.com");
+                Check(Passed("GitHub.example.com") == 4 && await Token("GitHub.example.com") == "dummy-edamichi" && Passed("github.com") == 4 && await Token("github.com") == "dummy-edamichi",
+                    "GitHub: GH_HOST のホストには、環境変数のトークンを使う");
+                Check(Passed("github.other.example") == 0 && await Token("github.other.example") == null, "GitHub: GH_HOST があっても、ほかのホストには使わない");
+                int PassedToLogin(string host) => tokens.Count(GhLogin.CreateStartInfo(Path.GetTempPath(), host).Environment.ContainsKey);
+                Check(PassedToLogin("github.other.example") == 0 && PassedToLogin("github.example.com") == 4 && PassedToLogin("github.com") == 4,
+                    "GitHub: 使わない環境変数のトークンは、gh のログインにも渡さない (あると gh がログインを断る)");
+
+                var psi = GitHubClient.CreateTokenStartInfo("github.example.com", "me");
+                Check(psi.ArgumentList.SequenceEqual(new[] { "auth", "token", "--hostname", "github.example.com", "--user", "me" })
+                      && GitHubClient.CreateTokenStartInfo("github.com").ArgumentList.SequenceEqual(new[] { "auth", "token", "--hostname", "github.com" })
+                      && psi.Environment["GH_PROMPT_DISABLED"] == "1", "GitHub: gh auth token の引数");
+
+                // git の資格情報のヘルパーが gh auth git-credential のときも、gh は渡された環境変数のトークンを返す
+                Environment.SetEnvironmentVariable("EDAMICHI_GITHUB_TOKEN", null);
+                GitRunner.GitExe = "git";
+                var credDir = Path.Combine(Path.GetTempPath(), "edamichi-selftest-cred-" + Guid.NewGuid().ToString("N")[..8]);
+                Directory.CreateDirectory(credDir);
+                await GitRunner.RunAsync(credDir, new[] { "init", "-q" });
+                await GitRunner.RunAsync(credDir, new[] { "config", "--add", "credential.helper", "" });   // 本物のヘルパーを呼ばない
+                await GitRunner.RunAsync(credDir, new[] { "config", "--add", "credential.helper",
+                    "!f() { echo username=u; echo \"password=" + string.Concat(tokens.Select(n => "$" + n)) + "\"; }; f" });
+                async Task<string?> FromHelper(string host) => (await GitHubClient.GetTokenAsync(host, credDir)).Token;
+                var all = string.Concat(tokens.Select(_ => "dummy"));
+                Check(await FromHelper("github.com") == all && await FromHelper("github.example.com") == all, "GitHub: git の資格情報のヘルパーにも、github.com と GH_HOST のホストでは環境変数のトークンを渡す");
+                Check(await FromHelper("github.other.example") == null, "GitHub: git の資格情報のヘルパーにも、ほかのホストでは環境変数のトークンを渡さない");
+                try { Directory.Delete(credDir, true); } catch { }
+            }
+            finally
+            {
+                foreach (var (n, v) in saved) Environment.SetEnvironmentVariable(n, v);
+                (Edamichi.Git.GhCli.Exe, GitRunner.GitExe) = ("gh", "git");
+            }
+        }
+
         // 初期化したばかりのリポジトリ (コミットなし・core.autocrlf=true・LF のファイル):
         // 未追跡ファイルの差分 (diff --no-index は差分があると終了コード 1) や HEAD の確認で、失敗を報告しない
         {
@@ -2797,6 +2886,12 @@ Console.WriteLine("\nWSL の中のパス");
     Check(a.Take(g).Contains("GIT_TERMINAL_PROMPT=0") && a.Take(g).Contains("GIT_EDITOR=true") && a.Take(g).Contains("LANGUAGE=en") && a.Take(g).Contains("GCM_INTERACTIVE=never")
         && psi.Environment["WSLENV"]!.EndsWith("GCM_INTERACTIVE", StringComparison.Ordinal) && !psi.Environment.ContainsKey("GIT_CONFIG_COUNT"),
         "環境変数を WSL の中の git に渡す");
+    var oldToken = Environment.GetEnvironmentVariable("GH_ENTERPRISE_TOKEN");
+    Environment.SetEnvironmentVariable("GH_ENTERPRISE_TOKEN", "dummy");
+    psi = GitRunner.CreateStartInfo(wslRepo, new[] { "credential", "fill" }, env: new Dictionary<string, string>(GitRunner.NonInteractiveEnv) { ["GH_ENTERPRISE_TOKEN"] = "" });
+    Environment.SetEnvironmentVariable("GH_ENTERPRISE_TOKEN", oldToken);
+    Check(psi.ArgumentList.Contains("GH_ENTERPRISE_TOKEN=") && psi.Environment["GH_ENTERPRISE_TOKEN"] == "" && psi.Environment["WSLENV"]!.Split(':').Contains("GH_ENTERPRISE_TOKEN"),
+        "渡さないと決めたトークンは、WSL の中から起動する Windows の gh にも渡さない");
     psi = GitRunner.CreateStartInfo(Path.GetTempPath(), new[] { "status" });
     Check(psi.FileName == GitRunner.GitExe && psi.WorkingDirectory == Path.GetTempPath() && psi.ArgumentList.Last() == "status" && psi.Environment["GIT_EDITOR"] == "true",
         "WSL の外では、これまでどおり Windows の git を動かす");

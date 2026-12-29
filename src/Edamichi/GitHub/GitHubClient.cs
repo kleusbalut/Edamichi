@@ -593,25 +593,26 @@ public sealed class GitHubClient
 
     /// <summary>
     /// トークンを取得する (保存はしない)。
-    /// 1) 環境変数 EDAMICHI_GITHUB_TOKEN  2) gh auth token  3) Git Credential Manager (git credential fill)
+    /// 1) 環境変数 EDAMICHI_GITHUB_TOKEN (github.com と GH_HOST のホストだけ)  2) gh auth token  3) Git Credential Manager (git credential fill)
     /// </summary>
     public static async Task<(string? Token, string Source)> GetTokenAsync(string host, string repoRoot, string? user = null)
     {
         var env = Environment.GetEnvironmentVariable("EDAMICHI_GITHUB_TOKEN");
-        if (!string.IsNullOrWhiteSpace(env)) return (env.Trim(), L("環境変数 EDAMICHI_GITHUB_TOKEN"));
+        if (!string.IsNullOrWhiteSpace(env) && UsesEnvToken(host)) return (env.Trim(), L("環境変数 EDAMICHI_GITHUB_TOKEN"));
 
         // リポジトリごとに決めたアカウント (gh にログイン済みのもの)
         if (!string.IsNullOrEmpty(user))
         {
-            var ut = await RunGhAsync("auth", "token", "--hostname", host, "--user", user);
+            var ut = await RunGhAsync(CreateTokenStartInfo(host, user));
             if (ut != null && ut.Length > 0) return (ut, L($"GitHub CLI (gh) の {user}"));
         }
 
-        var gh = await RunGhAsync("auth", "token", "--hostname", host);
+        var gh = await RunGhAsync(CreateTokenStartInfo(host));
         if (gh != null && gh.Length > 0) return (gh, "GitHub CLI (gh)");
 
         var input = Encoding.UTF8.GetBytes($"protocol=https\nhost={host}\n\n");
         var env2 = new Dictionary<string, string>(GitRunner.NonInteractiveEnv) { ["GIT_TERMINAL_PROMPT"] = "0" };
+        foreach (var name in TokensToHide(host)) env2[name] = "";   // 資格情報のヘルパーが gh (gh auth git-credential) のこともある
         var r = await GitRunner.RunAsync(repoRoot, new[] { "credential", "fill" }, input, env: env2);
         if (r.Ok)
         {
@@ -621,19 +622,39 @@ public sealed class GitHubClient
         return (null, "");
     }
 
-    private static async Task<string?> RunGhAsync(params string[] args)
+    /// <summary>環境変数のトークンを使ってよいホストか。どのホストのトークンかは書かれていないので、github.com と、ユーザーが GH_HOST で指定したものだけ。</summary>
+    private static bool UsesEnvToken(string host) =>
+        host.Equals("github.com", StringComparison.OrdinalIgnoreCase) || host.Equals(Environment.GetEnvironmentVariable("GH_HOST"), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// host のトークンを聞くとき、gh に渡さない環境変数。gh は GH_ENTERPRISE_TOKEN などを、どの GitHub Enterprise のホストにも返す
+    /// (渡さなければ、そのホストに保存したトークンだけを返す)。
+    /// </summary>
+    internal static string[] TokensToHide(string host) =>
+        UsesEnvToken(host) || host.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase)
+            ? Array.Empty<string>() : new[] { "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN" };
+
+    /// <summary>gh auth token の起動のしかた (user が null なら、そのホストで使用中のアカウント)。</summary>
+    public static ProcessStartInfo CreateTokenStartInfo(string host, string? user = null)
+    {
+        var psi = new ProcessStartInfo(Git.GhCli.Exe)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var a in new[] { "auth", "token", "--hostname", host }) psi.ArgumentList.Add(a);
+        if (user != null) foreach (var a in new[] { "--user", user }) psi.ArgumentList.Add(a);
+        psi.Environment["GH_PROMPT_DISABLED"] = "1";
+        foreach (var name in TokensToHide(host)) psi.Environment.Remove(name);
+        return psi;
+    }
+
+    private static async Task<string?> RunGhAsync(ProcessStartInfo psi)
     {
         try
         {
-            var psi = new ProcessStartInfo(Git.GhCli.Exe)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var a in args) psi.ArgumentList.Add(a);
-            psi.Environment["GH_PROMPT_DISABLED"] = "1";
             using var p = await Task.Run(() => Process.Start(psi)!).ConfigureAwait(false);   // 起動は UI のスレッドでしない
             var output = await p.StandardOutput.ReadToEndAsync();
             await p.WaitForExitAsync();

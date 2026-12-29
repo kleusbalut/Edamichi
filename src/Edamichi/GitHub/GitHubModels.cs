@@ -21,17 +21,20 @@ public sealed record GitHubRepoRef(string Host, string Owner, string Name)
     /// <summary>ブランチのページ。repoFullName はブランチのあるリポジトリ (fork からのプルリクエストのマージ元など。null ならこのリポジトリ)。</summary>
     public string BranchUrl(string name, string? repoFullName = null) => $"https://{Host}/{repoFullName ?? FullName}/tree/{string.Join("/", name.Split('/').Select(Uri.EscapeDataString))}";
 
+    private const string HostPattern = @"(?<host>[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)";
+
     /// <summary>
     /// remote の URL を解析する。対応: https://host/owner/repo(.git), https://user@host/owner/repo,
     /// git@host:owner/repo.git, ssh://git@host(:port)/owner/repo.git
+    /// ホストに使えない文字があるものは null (このホストにトークンを送るので、読み違えると別のサーバーに渡る)。
     /// </summary>
     public static GitHubRepoRef? Parse(string url)
     {
         url = url.Trim();
         var m = System.Text.RegularExpressions.Regex.Match(url,
-            @"^(?:https?|ssh|git)://(?:[^@/]+@)?(?<host>[^/:]+)(?::\d+)?/(?<owner>[^/]+)/(?<repo>[^/]+?)(?:\.git)?/?$");
+            @"^(?:https?|ssh|git)://(?:[^@/?#]+@)?" + HostPattern + @"(?::\d+)?/(?<owner>[^/]+)/(?<repo>[^/]+?)(?:\.git)?/?$");
         if (!m.Success)
-            m = System.Text.RegularExpressions.Regex.Match(url, @"^(?:[^@]+@)?(?<host>[^/:]+):(?<owner>[^/]+)/(?<repo>[^/]+?)(?:\.git)?/?$");
+            m = System.Text.RegularExpressions.Regex.Match(url, @"^(?:[^@/?#]+@)?" + HostPattern + @":(?<owner>[^/]+)/(?<repo>[^/]+?)(?:\.git)?/?$");
         if (!m.Success) return null;
         var host = m.Groups["host"].Value;
         // SSH の別名 (ssh.github.com など) は github.com として扱う

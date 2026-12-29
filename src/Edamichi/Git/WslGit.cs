@@ -31,11 +31,11 @@ public static class WslGit
             prev = a;
         }
         psi.Environment["WSL_UTF8"] = "1";   // wsl.exe 自身のエラーを UTF-8 で
-        if (vars.TryGetValue("GCM_INTERACTIVE", out var gcm))
+        // WSL の中から起動する Windows の Git Credential Manager と gh (GH_TOKEN など) まで届ける
+        foreach (var name in vars.Keys.Where(k => k == "GCM_INTERACTIVE" || k.EndsWith("_TOKEN", StringComparison.Ordinal)))
         {
-            // WSL の中から起動する Windows の Git Credential Manager まで届ける
-            psi.Environment["GCM_INTERACTIVE"] = gcm;
-            psi.Environment["WSLENV"] = psi.Environment.TryGetValue("WSLENV", out var w) && !string.IsNullOrEmpty(w) ? w + ":GCM_INTERACTIVE" : "GCM_INTERACTIVE";
+            psi.Environment[name] = vars[name];
+            psi.Environment["WSLENV"] = psi.Environment.TryGetValue("WSLENV", out var w) && !string.IsNullOrEmpty(w) ? w + ":" + name : name;
         }
     }
 

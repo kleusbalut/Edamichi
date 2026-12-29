@@ -30,11 +30,9 @@ public sealed class GhLogin
 
     public static string? ParseUser(string text) => UserRx.Match(text) is { Success: true } m ? m.Groups[1].Value.TrimEnd('.') : null;
 
-    /// <summary>ログインを実行して、終わるまで待つ。キャンセルすると gh を止める。</summary>
-    public async Task<(bool Ok, string? User, string Output)> RunAsync(string workDir, string host, CancellationToken ct)
+    /// <summary>gh auth login の起動のしかた。</summary>
+    public static ProcessStartInfo CreateStartInfo(string workDir, string host)
     {
-        if (GhCli.Fake != null) return await RunFakeAsync(workDir, host, ct);
-
         var psi = new ProcessStartInfo(GhCli.Exe)
         {
             WorkingDirectory = Directory.Exists(workDir) ? workDir : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -49,9 +47,19 @@ public sealed class GhLogin
         foreach (var a in Args(host)) psi.ArgumentList.Add(a);
         psi.Environment["GH_NO_UPDATE_NOTIFIER"] = "1";
         psi.Environment["NO_COLOR"] = "1";
+        // 環境変数にトークンがあると、gh はログインを断る
+        foreach (var name in GitHub.GitHubClient.TokensToHide(host)) psi.Environment.Remove(name);
         // ブラウザは Edamichi が開く (gh には開かせない)
         psi.Environment["GH_BROWSER"] = psi.Environment["BROWSER"] = OperatingSystem.IsWindows() ? "cmd /c rem" : "true";
+        return psi;
+    }
 
+    /// <summary>ログインを実行して、終わるまで待つ。キャンセルすると gh を止める。</summary>
+    public async Task<(bool Ok, string? User, string Output)> RunAsync(string workDir, string host, CancellationToken ct)
+    {
+        if (GhCli.Fake != null) return await RunFakeAsync(workDir, host, ct);
+
+        var psi = CreateStartInfo(workDir, host);
         using var p = new Process { StartInfo = psi };
         try { p.Start(); }
         catch (Exception ex) { return (false, null, L("GitHub CLI (gh) を起動できませんでした: ") + ex.Message); }

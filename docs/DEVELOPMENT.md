@@ -421,7 +421,7 @@ CI の macos ジョブも同じスクリプトでアプリを作り、更新の�
 
 | 名前 | 内容 |
 |---|---|
-| `EDAMICHI_GITHUB_TOKEN` | GitHub のトークンを直接渡す (gh・Git Credential Manager より優先) |
+| `EDAMICHI_GITHUB_TOKEN` | GitHub のトークンを直接渡す (gh・Git Credential Manager より優先)。github.com と、環境変数 `GH_HOST` で指定したホストだけに使う。gh 用の `GH_TOKEN`・`GITHUB_TOKEN`・`GH_ENTERPRISE_TOKEN`・`GITHUB_ENTERPRISE_TOKEN` も、PR / Issue では同じホストだけに使う |
 | `EDAMICHI_TEST=1` | テストモード (本物の gh を呼ばない) |
 | `EDAMICHI_SETTINGS_DIR` | 設定と error.log の保存先 (テスト用。本物の設定を使わない) |
 | `EDAMICHI_LOC_MISSING` | 英語の画面で訳がなかった文言を、終了時にこのファイルへ書き出す |
